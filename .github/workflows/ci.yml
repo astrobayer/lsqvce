@@ -12,6 +12,14 @@ on:
   # run after the merge would test the same tree again and occupy A8.
   # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   workflow_dispatch:
+    inputs:
+      extended:
+        description: >-
+          Run the benchmarks (test_speedBudget, test_speed) instead of the
+          gate. The gate skips them since 2026-11-14 (owner: benchmarks run
+          apart from the unit tests).
+        type: boolean
+        default: false
   pull_request:        # ONE run per dev push, on the MERGE PREVIEW commit.
                        # User decision 2026-08-19: the previous push-on-all-
                        # branches + pull_request pair ran everything TWICE
@@ -71,8 +79,16 @@ jobs:
         timeout-minutes: 2
 
       - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
+        if: ${{ !inputs.extended }}
         with:
           command: cd('dev/tests'); ci_gate
+      - name: Benchmarks (manual extended run only)
+        if: ${{ inputs.extended }}
+        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
+        with:
+          command: >-
+            cd('dev/tests'); addpath(fileparts(fileparts(pwd)));
+            r = runtests({'test_speedBudget', 'test_speed'}); disp(table(r)); assertSuccess(r);
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()           # the log is wanted MOST when the run is red
         with: { name: run_all_log, path: dev/tests/last_run_all.txt }
