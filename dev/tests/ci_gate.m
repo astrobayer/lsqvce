@@ -14,15 +14,18 @@ function ci_gate()
 %   WHAT IT DOES
 %     1. Runs RUN_ALL_LSQVCE on the toolbox root (the folder above tests/).
 %     2. Under CI (environment variable LSQVCE_CI=1):
-%        - runs EVERY suite, the pool suite test_parallel included (R6
+%        - runs every registered suite but test_speedBudget (below), the
+%          pool suite test_parallel included (R6
 %          WP-103: the self-hosted runner is the user's PC and carries the
 %          Parallel Computing Toolbox; the hosted-runner skip and its
 %          2-worker pool cap are gone, so the CI run IS the full gate on
 %          the target platform -- one gate, no postflight debt);
 %        - creates figures invisible (MATLAB -batch is display-less; this
 %          guards tests that open figures).
-%        A skip, should one ever be reinstated here, is PRINTED by run_all
-%        and recorded in the log, never silent.
+%        - skips test_speedBudget (ratio budgets, a benchmark; owner
+%          2026-11-14), which the CI workflow's manual 'extended' run
+%          executes. A skip is PRINTED by run_all and recorded in the log,
+%          never silent.
 %     3. Globs dev/tests/test_*.m and hands run + skip + disk + the
 %        documented benchmark exclusion (test_speed) + the time the run
 %        started (WP-145: the log must be THIS run's) to GATEVERDICT.
@@ -53,6 +56,9 @@ function ci_gate()
 %
 %   See also RUN_ALL_LSQVCE, GATEVERDICT, LSQVCE_SETUP
 %
+%   Updated 2026-11-14 (CET, UTC+01:00): test_speedBudget skipped in the
+%   gate (benchmarks apart from the unit tests, owner decision). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: the run's start time goes
 %   to GATEVERDICT, so a stale log cannot pass as this run's. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -76,7 +82,13 @@ function ci_gate()
     % interactive run judge the SAME suites (the hosted-runner skip of
     % test_parallel lived here 2026-08-18 .. 2026-09-09).
     isCI = strcmp(getenv('LSQVCE_CI'), '1');
-    skip = {};
+    % 2026-11-14 (owner): benchmarks run apart from the unit tests. The
+    % ratio budgets of test_speedBudget are SKIPPED here -- visibly, run_all
+    % prints and logs the skip -- and run by the CI workflow's manual
+    % 'extended' run (runtests on test_speedBudget and test_speed). The
+    % suite stays registered, so the category matrix (audit check 16)
+    % still counts its speed points.
+    skip = {'test_speedBudget'};
     if isCI
         set(groot, 'DefaultFigureVisible', 'off');  % -batch is display-less
     end
