@@ -7,8 +7,11 @@
 name: lsqvce CI
 
 on:
-  push:
-    branches: [main]   # the post-merge run on main (the DONE evidence)
+  # No push trigger: main takes changes only through pull requests whose
+  # required checks are strict (the branch contains the latest main), so a
+  # run after the merge would test the same tree again and occupy A8.
+  # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
+  workflow_dispatch:
   pull_request:        # ONE run per dev push, on the MERGE PREVIEW commit.
                        # User decision 2026-08-19: the previous push-on-all-
                        # branches + pull_request pair ran everything TWICE
