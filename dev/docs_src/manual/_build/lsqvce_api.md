@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.0.1 — API Reference"
+title: "lsqvce 7.1.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -440,6 +440,7 @@ is merged onto the defaults; an unknown field is refused
 |---|---|---|
 | `TolF` | 1e-10 | relative change of the objective that ends the iteration |
 | `Lambda0` | 1e-6 | initial Marquardt damping (rows `sqrt(λ·diag(JᵀPJ))·dx ≈ 0`); a rejected step multiplies it by 10 (from 0: 1e-3), an accepted one divides it (below 1e-12: 0) |
+| `NoiseFloor` | `false` | `true` stops at the measured noise floor of the objective: when two rejected steps in a row are predicted to lower it by less than their observed change differs from the prediction, the objective cannot resolve the step (a model with noise or undeclared kinks). `stopReason` is `"noiseFloor"`, warning `lsqvce:adjustNonlinear:noiseFloor`; `R.noise.floorF` is that difference and `R.noise.floorSigma` the undamped step left at the estimate in formal sigmas; the run counts as converged only when that step is below one sigma. Off, a rejected step is re-solved shorter until `Tolerance` is met by a damped step or `MaxPasses` ends the run (v7.1, WP-166) |
 
 
 # Priors
@@ -1736,8 +1737,11 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                  Test "auto"|"pope"|"baarda"|"mad", RobustCheck true,
                  Store "all"|"flagged"|"none", NWorst 1000
     Parallel     Mode "serial"|"parfor"|"spmd", DistributeDays false, Threshold 8
-    GaussNewton  TolF 1e-10, Lambda0 1e-6     (x0 problems; MaxPasses / Tolerance
-                 are the budget and the step tolerance)
+    GaussNewton  TolF 1e-10, Lambda0 1e-6,     (x0 problems; MaxPasses / Tolerance
+                 NoiseFloor false              are the budget and the step tolerance;
+                                               NoiseFloor true stops at the measured
+                                               floor of F, stopReason "noiseFloor":
+                                               lsqvce.engine.adjustNonlinear, WP-166)
 
   REGULARISATION is not an option: it is DECLARED on the task, as
   pseudo-observations on named parameters -- task.addPrior on the common
@@ -2335,6 +2339,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:adjustNonlinear:badX0` | engine.adjustNonlinear | error | v4.0 |
 | `lsqvce:adjustNonlinear:diverged` | engine.adjustNonlinear | warning | v4.0 |
 | `lsqvce:adjustNonlinear:maxIter` | engine.adjustNonlinear | warning | v4.0 |
+| `lsqvce:adjustNonlinear:noiseFloor` | engine.adjustNonlinear | warning | v7.1 |
 | `lsqvce:adjustNonlinear:nonFinite` | engine.adjustNonlinear | error | v4.0 |
 | `lsqvce:adjustRobust:collapsed` | engine.adjustRobust | error | v4.0 |
 | `lsqvce:adjustRobust:notConverged` | engine.adjustRobust | warning | v4.0 |

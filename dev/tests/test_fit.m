@@ -1919,6 +1919,53 @@ function testGaussNewtonPriorIsOnXNotOnTheStep(tc)
     end
 end
 
+function testGaussNewtonStopsAtTheNoiseFloorOfF(tc)
+% categories: robustness, metamorphic, contract
+    % WP-166: a model whose F carries noise (an orbit integrated across
+    % undeclared kinks, orbitIntegration O-20a) makes short steps coin flips:
+    % the loop rejected at rising damping until a step damped to nothing met
+    % TolX and read "converged" (here 12 rejections in 16 passes). With
+    % GaussNewton.NoiseFloor a rejected step whose PREDICTED gain is below
+    % |observed - predicted| twice in a row stops the run, stopReason
+    % "noiseFloor". Fixture: y = exp(-2 t) + 0.01 noise, 2000 rows, the model
+    % carrying eps * sin(1e9 (a + 3 b)) -- deterministic, rough in x.
+    t = linspace(0, 1, 2000).';  sig = 0.01;
+    rs = RandStream('mt19937ar', 'Seed', 1);
+    y = exp(-2*t) + sig*randn(rs, size(t));
+    function R = run(epsf, jscale, nf)
+        f  = @(x) x(1)*exp(x(2)*t) + epsf*sin(1e9*(x(1) + 3*x(2)));
+        bf = @(k, x) deal([exp(x(2)*t), jscale*x(1)*t.*exp(x(2)*t)] / sig, (y - f(x)) / sig, []);
+        o = lsqvce.Options(MaxPasses=20, Tolerance=1e-3, Verbose=false);
+        o.GaussNewton = struct('NoiseFloor', nf);
+        R = lsqvce.engine.fitDeclaration(struct('batchFcn', bf, 'numBatches', 1, 'x0', [0.9; -1.8]), o);
+    end
+    % metamorphic: on a smooth F the switch changes nothing, bitwise
+    R0 = run(0, 1, false);  R1 = run(0, 1, true);
+    tc.verifyEqual(R1.x, R0.x, 'smooth F: the same estimate, bitwise');
+    tc.verifyEqual([R1.history.vPv], [R0.history.vPv], 'smooth F: the same passes');
+    tc.verifyEqual(R1.stopReason, "converged");
+    tc.verifyTrue(isnan(R1.noise.floorF) && isnan(R1.noise.floorSigma), 'no floor reported');
+    % noisy F: the floor is met, named, and the estimate is at the optimum
+    Rn = tc.verifyWarning(@() run(1e-6, 1, true), 'lsqvce:adjustNonlinear:noiseFloor');
+    tc.verifyEqual(Rn.stopReason, "noiseFloor");
+    tc.verifyTrue(Rn.converged, 'the step left lies inside one formal sigma');
+    tc.verifyLessThan(Rn.noise.floorSigma, 1);
+    tc.verifyGreaterThan(Rn.noise.floorF, 0);
+    tc.verifyLessThan(numel(Rn.history), 8, 'it stops instead of thrashing (16 passes without)');
+    se = sqrt(diag(R0.sol.Cxx));
+    % tol: 0.05 formal sd -- the noise term is 1e-4 of a whitened row and moves
+    % the noisy F's own optimum by ~1e-3 sd (measured 1.4e-3); the floor stop
+    % may leave up to floorSigma (6e-4) of the step unresolved on top
+    tc.verifyLessThan(max(abs(Rn.x - R0.x) ./ se), 0.05, 'the estimate is the smooth optimum''s');
+    % a wrong Jacobian (one column halved) is not reported converged
+    muteWarn(tc, 'lsqvce:adjustNonlinear:noiseFloor');
+    Rw = run(0, 0.5, true);
+    tc.verifyFalse(Rw.converged, 'a wrong Jacobian leaves a large step: unconverged');
+    if Rw.stopReason == "noiseFloor"
+        tc.verifyGreaterThan(Rw.noise.floorSigma, 1);
+    end
+end
+
 function testDatumCovarianceIsTheMinimumConstraintOne(tc)
 % categories: precision, contract
     % R7 WP-114 (R7-05): a datum fixes x for ANY sigma, and now the covariance

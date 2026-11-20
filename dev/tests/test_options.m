@@ -54,6 +54,23 @@ function testKnobCountIsDeliberate(tc)
         'Noise','RobustOpts','Diagnostics','Parallel','GaussNewton'}));
 end
 
+function testGaussNewtonNoiseFloorIsOffAndForwarded(tc)
+% categories: contract
+    % WP-166: NoiseFloor is off unless asked (no existing fit changes), its
+    % default has one authority, and engineArgs forwards it to adjustNonlinear.
+    o = lsqvce.Options();
+    tc.verifyEqual(o.GaussNewton, lsqvce.Options.gaussNewtonDefaults());
+    tc.verifyFalse(o.GaussNewton.NoiseFloor);
+    a = o.engineArgs('adjustNonlinear');
+    k = find(strcmp(a.nv(1:2:end), 'NoiseFloor'));
+    tc.verifyNumElements(k, 1);
+    tc.verifyEqual(a.nv{2*k}, false);
+    o.GaussNewton = struct('NoiseFloor', true);
+    a = o.engineArgs('adjustNonlinear');
+    tc.verifyEqual(a.nv{2*find(strcmp(a.nv(1:2:end), 'NoiseFloor'))}, true);
+    tc.verifyEqual(o.GaussNewton.TolF, 1e-10, 'the other fields keep their defaults');
+end
+
 function testTypedRefusalsAtAssignment(tc)
 % categories: contract, robustness
     tc.verifyError(@() lsqvce.Options(Estimate="vce"),   'MATLAB:validators:mustBeMember');

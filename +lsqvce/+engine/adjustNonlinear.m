@@ -31,7 +31,29 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   < TolX, or the relative change of F < TolF. A converged run returns x plus
 %   the final UNDAMPED step; an unconverged one returns the best ACCEPTED point
 %   x (never a rejected one). The covariance is that of the undamped
-%   linearised problem at x. Mirror (mirrors/wp113/gauss_newton.py): the
+%   linearised problem at x.
+%
+%   THE NOISE FLOOR (WP-166, 'NoiseFloor' true). A model whose F(x) carries
+%   noise -- an orbit integrated across kinks nobody declares, a table read
+%   without smoothing -- makes every short step a coin flip: a step rejected
+%   at rising damping is solved again shorter, until a step damped to nothing
+%   meets TolX and the run reads "converged" (measured on an exponential fit
+%   whose model carries 1e-6 of noise: 12 rejections, then TolX met by a step
+%   of 4e-5 sigma). With 'NoiseFloor' each rejected step's PREDICTED gain
+%   (the linearised objective at x: 2 n'dx - dx'N dx from the accumulation,
+%   plus the prior's exact change) is compared with the OBSERVED one,
+%   F(x) - F(x + dx). With an exact Jacobian and a smooth F the two agree
+%   as the step shrinks; two consecutive rejections whose predicted gain is
+%   below |observed - predicted| say that F cannot resolve the step, and the
+%   run stops there (stopReason "noiseFloor", warning
+%   lsqvce:adjustNonlinear:noiseFloor). It returns the best accepted x; the
+%   floor is reported in R.noise (floorF: the last |observed - predicted|;
+%   floorSigma: max|dx/sigma| of the UNDAMPED step at x, what was left
+%   unresolved). converged is true only when floorSigma < 1: the unresolved
+%   step lies inside one formal sigma of the estimate (a wrong Jacobian
+%   leaves a larger one, and the run then reads unconverged). No evaluation
+%   is added: the prediction comes from the accumulation the step was
+%   solved on. Mirror (mirrors/wp113/gauss_newton.py): the
 %   exponential fit from [10 -5] / [0.1 1] and Rosenbrock from five starts
 %   reach the optimum (|x - x*| <= 3e-9, 5e-16); the prior fixture lands on
 %   the declared optimum to 1e-7.
@@ -43,16 +65,19 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %     x0        u x 1 double        starting point
 %   NAME-VALUE
 %     'MaxIter' 20; 'TolX' 1e-8; 'TolF' 1e-10; 'Lambda0' 1e-6 (0 = start
-%     undamped; a rejected step still turns the damping on);
+%     undamped; a rejected step still turns the damping on); 'NoiseFloor'
+%     false (true: stop at the measured noise floor of F, WP-166);
 %     'Backend' "qr"|"normal"; 'Parallel', 'DistributeDays', 'ParallelThreshold';
 %     'Verbose' false; 'Provenance' struct (fit's resolved Options);
 %     'Prior' [] | lsqvce.engine.CommonPrior on the common block; 'Diagnostics'
 %     {} (Name-Value pairs for lsqvce.engine.verdict.diagnose); 'OnPass' [] | @(ctx)
 %     the per-pass hook (lsqvce.util.onPass) with 'OnPassContext' struct()
 %   OUTPUT
-%     R  1x1 lsqvce.Results  stopReason "converged" | "maxPasses"; history(k):
+%     R  1x1 lsqvce.Results  stopReason "converged" | "maxPasses" | "diverged" |
+%        "noiseFloor" | "userStop"; history(k):
 %        .pass .vPv (F(x), the prior included) .dxRel .lambda .accepted;
-%        R.noise = struct('x0', x0, 'reason')
+%        R.noise = struct('x0', x0, 'reason', 'kind', 'floorF', 'floorSigma')
+%        (floorF, floorSigma NaN unless stopReason is "noiseFloor")
 %
 %   ERRORS
 %     lsqvce:adjustNonlinear:badX0       x0 is not u x 1
@@ -62,6 +87,7 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   WARNINGS
 %     lsqvce:adjustNonlinear:diverged    damping reached 1e12 without a downhill step
 %     lsqvce:adjustNonlinear:maxIter     MaxIter reached (stopReason "maxPasses")
+%     lsqvce:adjustNonlinear:noiseFloor  stopped at the noise floor of F (NoiseFloor true)
 %
 %   ACCURACY  the Gauss-Newton fixed point of the dense reference in test_fit (x to 1e-8 on
 %   the exponential-decay fixture); with a prior, the optimum of the declared
@@ -74,6 +100,9 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
+%   Updated 2026-11-20 (CET, UTC+01:00), WP-166: 'NoiseFloor' -- a run whose F
+%   cannot resolve the step stops at the measured floor and says so (stopReason
+%   "noiseFloor"). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-133 (review 3): a non-finite trial
 %   point is a rejected step, not an abort; R.sol.xLin names the
 %   linearisation point, so R.residuals() measures the residuals at x (it
@@ -113,6 +142,7 @@ arguments
     opt.TolX (1,1) double {mustBePositive} = 1e-8
     opt.TolF (1,1) double {mustBePositive} = 1e-10
     opt.Lambda0 (1,1) double {mustBeNonnegative} = 1e-6
+    opt.NoiseFloor (1,1) logical = false   % WP-166: stop at the measured floor of F
     opt.Backend (1,1) string {mustBeMember(opt.Backend, ["normal","qr"])} = "qr"
     opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
     opt.DistributeDays (1,1) logical = false
@@ -134,6 +164,7 @@ end
     days = 1:nBatch;
 
     x = x0;  lam = opt.Lambda0;  converged = false;  reason = 'maxIter';  userStop = false;
+    floorHits = 0;  floorF = NaN;  floorSigma = NaN;           % WP-166
     hist = struct('pass', {}, 'vPv', {}, 'dxRel', {}, 'lambda', {}, 'accepted', {});
     if opt.Verbose
         lsqvce.util.log.msg('Gauss-Newton on the block path: u = %d, %d batch(es)\n', u, nBatch);
@@ -163,6 +194,33 @@ end
             if lam == 0, lam = 1e-3; else, lam = lam * 10; end   % rejected: do not move
             hist(end+1) = struct('pass', it, 'vPv', FNew, 'dxRel', NaN, 'lambda', lam, 'accepted', false); %#ok<AGROW>
             if opt.Verbose, lsqvce.util.log.msg('  %4d %16.8e %14s %12.1e   step rejected\n', it, FNew, '-', lam); end
+            if opt.NoiseFloor && isfinite(FNew)
+                % WP-166: is the step below what F resolves? (a non-finite trial
+                % point is the model's domain, not noise, and resets nothing)
+                gainP = predictedGain(acc, x, dx, opt);
+                gainO = F - FNew;
+                if gainP > 0 && gainP < abs(gainO - gainP)
+                    floorHits = floorHits + 1;  floorF = abs(gainO - gainP);
+                else
+                    floorHits = 0;
+                end
+                if floorHits >= 2
+                    s0 = stepSolve(acc, x, 0, d, opt);         % the undamped step left at x
+                    sig0 = sqrt(max(real(diag(s0.Cxx)), 0)) / max(s0.sigma0, realmin);
+                    floorSigma = max(abs(s0.x(:)) ./ sig0);
+                    reason = 'noiseFloor';  converged = floorSigma < 1;
+                    verdict = ['UNCONVERGED: a step that large unresolved means F is ' ...
+                        'that noisy or the Jacobian is wrong (check it against a finite ' ...
+                        'difference)'];
+                    if converged, verdict = 'converged: the step left lies inside one formal sigma'; end
+                    lsqvce.util.log.warn('lsqvce:adjustNonlinear:noiseFloor', ...
+                        ['Stopped at the noise floor of F: two steps in a row were predicted ' ...
+                         'to lower F by less than their observed change differs from the ' ...
+                         'prediction (%.3e). The undamped step left at the best accepted x is ' ...
+                         '%.3e sigma (TolX %.3e); %s.'], floorF, floorSigma, opt.TolX, verdict);
+                    break
+                end
+            end
             if lam > 1e12
                 reason = 'diverged';
                 lsqvce.util.log.warn('lsqvce:adjustNonlinear:diverged', ...
@@ -182,7 +240,7 @@ end
             dxRel = max(abs(dx)) / max(max(abs(x)), 1);   % sigma0 NaN-honest: a relative step
         end
         Fold = F;
-        x = xNew;  acc = accNew;  F = FNew;  d = dNew;
+        x = xNew;  acc = accNew;  F = FNew;  d = dNew;  floorHits = 0;
         lam = lam / 10;  if lam < 1e-12, lam = 0; end
         sol = stepSolve(acc, x, lam, d, opt);                 % the next step
         hist(end+1) = struct('pass', it, 'vPv', F, 'dxRel', dxRel, 'lambda', lam, 'accepted', true); %#ok<AGROW>
@@ -200,7 +258,8 @@ end
         end
         if userStop, reason = 'userStop';  break, end
     end
-    if ~converged && ~strcmp(reason, 'diverged') && ~userStop
+    atFloor = strcmp(reason, 'noiseFloor');
+    if ~converged && ~strcmp(reason, 'diverged') && ~userStop && ~atFloor
         lastRel = NaN;  ok = [hist.accepted];
         if any(ok), lastRel = hist(find(ok, 1, 'last')).dxRel; end
         lsqvce.util.log.warn('lsqvce:adjustNonlinear:maxIter', ...
@@ -220,7 +279,7 @@ end
     % on a logistic plateau: formal errors 4x too small), and D.x was the
     % increment, so the report's x column and the ellipse centre read ~0.
     acc = finalAcc(L, days, x, state, opt);  xR = x;  FR = F;
-    if converged
+    if converged && ~atFloor                  % WP-166: at the floor the last step is unresolvable
         dsol = acc.solve();
         xF = x + dsol.x(:);
         try
@@ -248,7 +307,9 @@ end
     R = lsqvce.Results(sol, D, acc, dsol2, batchFcn, nB, [], lsqvce.engine.runMeta(struct(), prov));
     sr = "";
     if userStop, sr = "userStop"; elseif strcmp(reason, 'diverged'), sr = "diverged"; end   % WP-130
-    R.setIterative(hist, struct('x0', x0, 'reason', reason, 'kind', 'nonlinear'), converged, sr);
+    if atFloor, sr = "noiseFloor"; end                                                       % WP-166
+    R.setIterative(hist, struct('x0', x0, 'reason', reason, 'kind', 'nonlinear', ...
+        'floorF', floorF, 'floorSigma', floorSigma), converged, sr);
 end
 
 function [acc, F, d] = trialAccumulate(L, days, x, state, opt)
@@ -261,6 +322,17 @@ function [acc, F, d] = trialAccumulate(L, days, x, state, opt)
         if ~strcmp(e.identifier, 'lsqvce:accum:arcNotFinite'), rethrow(e), end
         acc = [];  F = Inf;  d = [];
     end
+end
+
+function g = predictedGain(acc, x, dx, opt)
+%PREDICTEDGAIN  WP-166: the decrease of the LINEARISED objective a step dx
+%   promises from x -- the data's 2 n'dx - dx'N dx from the accumulation at x
+%   (N = A'PA, n = A'Pl, l the reduced observation there) plus the prior's
+%   change, exact because the prior is linear in x. The damping rows are not
+%   part of the objective and do not enter.
+    [N, n] = acc.sys.commonBlocks();
+    g = 2 * (n(:).' * dx) - dx.' * N * dx;
+    if ~isempty(opt.Prior), g = g + opt.Prior.vtv(x) - opt.Prior.vtv(x + dx); end
 end
 
 function s = atZeroStep(dsol, x, F)

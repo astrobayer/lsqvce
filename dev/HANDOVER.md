@@ -8,7 +8,8 @@ architecture, the task list, and the implementation prompts — lives HERE.
 
 Created 2026-07-19 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Fable 5.
-Last substantive update: 2026-11-09 — WP-165 DONE (PR #217; no tier: records only; user request 2026-11-09: fix the four review findings left in the text #216 added): the rule of WP-164 corrected -- the merge hash is found with `gh pr view NNN --json mergeCommit`, not `git log --merges --grep`; the row's date is the day it is written; `main` past a tag holds a real WP, not "coincides with the tag"; one spelling for the tier (CLAUDE.md hard rules, §0 amendment, §12.97 corrected); no code change; version 7.0.1 stays; §12.98.
+Last substantive update: 2026-11-20 — WP-166 DONE (PR #221; v7.1.0; tier A; user, in an orbitIntegration session: "Go for lsqvce", its P19 step 2(c)): Options.GaussNewton.NoiseFloor -- a Gauss-Newton run whose F cannot resolve the step stops at the measured floor and says so (stopReason "noiseFloor"); §12.99.
+Preceding entry: Last substantive update: 2026-11-09 — WP-165 DONE (PR #217; no tier: records only; user request 2026-11-09: fix the four review findings left in the text #216 added): the rule of WP-164 corrected -- the merge hash is found with `gh pr view NNN --json mergeCommit`, not `git log --merges --grep`; the row's date is the day it is written; `main` past a tag holds a real WP, not "coincides with the tag"; one spelling for the tier (CLAUDE.md hard rules, §0 amendment, §12.97 corrected); no code change; version 7.0.1 stays; §12.98.
 Preceding entry: Last substantive update: 2026-11-08 — WP-164 DONE (PR #216; no tier: records only, a rule change; user: "Put the ledger row into the release PR itself"): a WP's own PR now carries its ledger row as DONE and its round note, no closure PR after the merge (CLAUDE.md hard rules, §0 amended); this row is the first under the rule; no code change; version 7.0.1 stays; §12.97.
 Preceding entry: Last substantive update: 2026-11-03 — WP-163 DONE (PR #214, merge cf0a9ed; CI GREEN on 719ff91: audit, matlab ci_gate); closure PR (the loop's record step after the merge): the ledger row in §12.96; no code change; version 7.0.1 stays.
 Preceding entry: Last substantive update: 2026-11-03 — WP-163 IN BRANCH on `claude/wp-163` (tier A; model Claude Opus 5.5; user: "Prepare tutorials on using the toolbox for each case: the single matrix, batch and streaming case"): three tutorials (demo_tutorialMatrix, demo_tutorialBatch, demo_tutorialStreaming renamed from demo_tutorial) and the Manual chapter *Tutorials*; version 7.0.1; §12.96.
@@ -13137,3 +13138,51 @@ from a fresh build" -- the local-pandoc caveat of CLAUDE.md, untouched by this W
 before and after, the same one (23, "a group field missing from the API reference": healthy 2,
 after fault 3), because check 23 already fires on the healthy tree under this pandoc. CI on the PR
 (audit, ci_gate) is the gate.
+
+### 12.99 WP-166 — the Gauss–Newton loop stops at the noise floor of F (2026-11-20, model Claude Opus 5.5, tier A)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 166 | `Options.GaussNewton.NoiseFloor` (default false): `engine.adjustNonlinear` compares each rejected step's predicted gain (the linearised objective at x, 2 n'dx - dx'N dx from the accumulation plus the prior's exact change) with the observed one and stops after two rejections in a row whose predicted gain is below \|observed - predicted\|: stopReason "noiseFloor", warning `lsqvce:adjustNonlinear:noiseFloor`, `R.noise.floorF` / `floorSigma`, converged only when the undamped step left is below one formal sigma; the GaussNewton defaults in one place (`Options.gaussNewtonDefaults`) | 165 | **DONE** (2026-11-20, PR #221; v7.1.0) |
+
+**The request.** orbitIntegration's P19 (its HANDOVER M52, M57, O-20a): the model-mode orbit fit
+over 22 h stops at MaxPasses 20 with max|dx/sigma| 3.5e-2 against Tolerance 1e-3, and over 2 h
+it "converges" after four rejections at rising damping, accepted at 1.8e-4 sigma. Its orbit is
+rough in the initial state at ~3e-8 m (measured; not the shadow, not any switchable model
+family), so its v'Pv is noisy at a few 1e-3 and no comparison F(x + dx) <= F(x) resolves a step
+below ~4e-3 sigma. The owner chose, of three candidates (event-located breakpoints in odeSuite, a
+smoother shadow in NonGravForces, a noise-floor stop here), the stop here: "Go for lsqvce". Per
+that repository's rule 8 the feature is lsqvce's, not a workaround in its caller.
+
+**What the loop did (measured, a fixture in test_fit).** y = exp(-2 t) + 0.01 noise on 2000
+rows, the model carrying eps sin(1e9 (a + 3 b)) -- deterministic, rough in x. eps = 0: 4 passes.
+eps = 1e-6: 12 rejections in 16 passes, then a step damped to nothing met TolX 1e-3 and the run
+read "converged". TolX cannot tell a converged run from a strangled step.
+
+**The criterion.** With an exact Jacobian and a smooth F the observed gain F(x) - F(x + dx) and
+the predicted gain of the linearised objective agree as the step shrinks (the same gradient, to
+first order); a discrepancy that stays while the predicted gain falls below it is noise in F.
+Two rejections in a row with predicted gain < |observed - predicted| stop the run; one could be a
+nonlinear far step. No evaluation is added: the prediction comes from the accumulation (N, n) the
+step was solved on, and the prior's change is exact because the prior is linear. Off by default:
+no existing fit changes (the metamorphic test holds it bitwise on a smooth F).
+
+**What is returned.** The best accepted x (the final undamped step is NOT applied: at the floor it
+is what F cannot resolve), its covariance as before, and in R.noise the floor: floorF, the last
+|observed - predicted|, and floorSigma, max|dx/sigma| of the undamped step at x. converged is
+floorSigma < 1 -- the unresolved step lies inside one formal sigma of the estimate. A wrong
+Jacobian meets the same signature with a large step left (one column halved: floorSigma 94) and
+reads unconverged; its warning names both causes and the finite-difference check.
+
+**Measured (fixture, TolX 1e-3).** eps 1e-7: 4 passes, floorSigma 8.2e-3, the estimate 8e-3
+sigma from the smooth optimum; eps 1e-6: 5 passes against 16, floorSigma 6.3e-4, 1.4e-3 sigma;
+eps 1e-5: 5 passes against 10, floorSigma 1.9e-2, and closer to the smooth optimum than the old
+damped-step "convergence" (5.5e-4 sigma against 1.8e-2, the larger of a and b).
+
+**Tests.** test_fit `testGaussNewtonStopsAtTheNoiseFloorOfF` (robustness, metamorphic, contract:
+smooth F bitwise unchanged; noisy F stops named, converged, floor reported, < 8 passes, estimate
+within 0.05 sigma of the smooth optimum; a wrong Jacobian not converged); test_options
+`testGaussNewtonNoiseFloorIsOffAndForwarded` (default, one authority, forwarded). Predicted:
+test_fit 99 -> 100, test_options 9 -> 10, every other suite unchanged.
+
+**Gates.** Recorded in the PR description.

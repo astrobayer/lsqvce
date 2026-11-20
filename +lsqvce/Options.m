@@ -124,8 +124,11 @@ classdef Options
 %                  Test "auto"|"pope"|"baarda"|"mad", RobustCheck true,
 %                  Store "all"|"flagged"|"none", NWorst 1000
 %     Parallel     Mode "serial"|"parfor"|"spmd", DistributeDays false, Threshold 8
-%     GaussNewton  TolF 1e-10, Lambda0 1e-6     (x0 problems; MaxPasses / Tolerance
-%                  are the budget and the step tolerance)
+%     GaussNewton  TolF 1e-10, Lambda0 1e-6,     (x0 problems; MaxPasses / Tolerance
+%                  NoiseFloor false              are the budget and the step tolerance;
+%                                                NoiseFloor true stops at the measured
+%                                                floor of F, stopReason "noiseFloor":
+%                                                lsqvce.engine.adjustNonlinear, WP-166)
 %
 %   REGULARISATION is not an option: it is DECLARED on the task, as
 %   pseudo-observations on named parameters -- task.addPrior on the common
@@ -255,7 +258,7 @@ classdef Options
         RobustOpts  (1,1) struct = struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8)
         Diagnostics (1,1) struct = lsqvce.Options.diagnosticsDefaults()
         Parallel    (1,1) struct = struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8)
-        GaussNewton (1,1) struct = struct('TolF', 1e-10, 'Lambda0', 1e-6)
+        GaussNewton (1,1) struct = lsqvce.Options.gaussNewtonDefaults()
 
     end
 
@@ -274,7 +277,7 @@ classdef Options
         function obj = set.RobustOpts(obj, s),  obj.RobustOpts  = lsqvce.Options.mergeGroup(struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8), s, 'RobustOpts'); end
         function obj = set.Diagnostics(obj, s), obj.Diagnostics = lsqvce.Options.mergeGroup(lsqvce.Options.diagnosticsDefaults(), s, 'Diagnostics'); end
         function obj = set.Parallel(obj, s),    obj.Parallel    = lsqvce.Options.mergeGroup(struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8), s, 'Parallel'); end
-        function obj = set.GaussNewton(obj, s), obj.GaussNewton = lsqvce.Options.mergeGroup(struct('TolF', 1e-10, 'Lambda0', 1e-6), s, 'GaussNewton'); end
+        function obj = set.GaussNewton(obj, s), obj.GaussNewton = lsqvce.Options.mergeGroup(lsqvce.Options.gaussNewtonDefaults(), s, 'GaussNewton'); end
 
         function validate(obj)
             % R6 WP-101: "auto" is refused HERE, at assignment. It used to be
@@ -336,6 +339,7 @@ classdef Options
                 case 'adjustNonlinear'
                     args.nv = [{'MaxIter', obj.MaxPasses, 'TolX', obj.Tolerance, ...
                                'TolF', obj.GaussNewton.TolF, 'Lambda0', obj.GaussNewton.Lambda0, ...
+                               'NoiseFloor', logical(obj.GaussNewton.NoiseFloor), ...
                                'Backend', obj.Backend}, par, {'Verbose', logical(obj.Verbose), 'Diagnostics', obj.diagnoseNV(), ...
                                'OnPass', obj.OnPass}];
                 case 'adjustRobust'
@@ -425,12 +429,16 @@ classdef Options
                 g.(f{k}) = s.(f{k});
             end
         end
+        function d = gaussNewtonDefaults()
+        %GAUSSNEWTONDEFAULTS  The GaussNewton group's defaults, one authority (WP-166).
+            d = struct('TolF', 1e-10, 'Lambda0', 1e-6, 'NoiseFloor', false);
+        end
         function d = groupDefaults()
             d = struct('Noise', lsqvce.Options.noiseDefaults(), ...
                        'RobustOpts', struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8), ...
                        'Diagnostics', lsqvce.Options.diagnosticsDefaults(), ...
                        'Parallel', struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8), ...
-                       'GaussNewton', struct('TolF', 1e-10, 'Lambda0', 1e-6));
+                       'GaussNewton', lsqvce.Options.gaussNewtonDefaults());
         end
     end
 
