@@ -64,6 +64,7 @@ lsqvce:adjustBlock:noDays,engine.private.normalizeSystems,error,v4.0
 lsqvce:adjustNonlinear:badX0,engine.adjustNonlinear,error,v4.0
 lsqvce:adjustNonlinear:diverged,engine.adjustNonlinear,warning,v4.0
 lsqvce:adjustNonlinear:maxIter,engine.adjustNonlinear,warning,v4.0
+lsqvce:adjustNonlinear:noiseFloor,engine.adjustNonlinear,warning,v7.1
 lsqvce:adjustNonlinear:nonFinite,engine.adjustNonlinear,error,v4.0
 lsqvce:adjustRobust:collapsed,engine.adjustRobust,error,v4.0
 lsqvce:adjustRobust:notConverged,engine.adjustRobust,warning,v4.0

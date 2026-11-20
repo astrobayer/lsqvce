@@ -166,8 +166,11 @@ GROUPS (structs; set fields one at a time or give a whole struct)
                Test &quot;auto&quot;|&quot;pope&quot;|&quot;baarda&quot;|&quot;mad&quot;, RobustCheck true,
                Store &quot;all&quot;|&quot;flagged&quot;|&quot;none&quot;, NWorst 1000
   Parallel     Mode &quot;serial&quot;|&quot;parfor&quot;|&quot;spmd&quot;, DistributeDays false, Threshold 8
-  GaussNewton  TolF 1e-10, Lambda0 1e-6     (x0 problems; MaxPasses / Tolerance
-               are the budget and the step tolerance)
+  GaussNewton  TolF 1e-10, Lambda0 1e-6,     (x0 problems; MaxPasses / Tolerance
+               NoiseFloor false              are the budget and the step tolerance;
+                                             NoiseFloor true stops at the measured
+                                             floor of F, stopReason &quot;noiseFloor&quot;:
+                                             lsqvce.engine.adjustNonlinear, WP-166)
 
 REGULARISATION is not an option: it is DECLARED on the task, as
 pseudo-observations on named parameters -- task.addPrior on the common

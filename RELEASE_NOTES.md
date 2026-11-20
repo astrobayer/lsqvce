@@ -1,5 +1,24 @@
 # lsqvce release notes
 
+## 7.1.0 — 2026-11-20 (WP-166: the Gauss–Newton loop stops at the noise floor of F)
+
+No estimate changes unless asked: the new option is off by default.
+
+- `Options.GaussNewton.NoiseFloor` (default `false`). With `true`, a Gauss–Newton run whose
+  objective carries noise (a model integrated across kinks nobody declares, a table read
+  without smoothing) stops where the objective can no longer resolve the step: two rejected
+  steps in a row whose predicted gain is below the difference between the observed and the
+  predicted change. `stopReason` is `"noiseFloor"` and the warning
+  `lsqvce:adjustNonlinear:noiseFloor` names the floor; `R.noise.floorF` and
+  `R.noise.floorSigma` (the undamped step left at the estimate, in formal sigmas) record it.
+  The run counts as converged only when that step is below one sigma, so a wrong Jacobian
+  reads unconverged. No model evaluation is added.
+- Why: without it, such a run rejects step after step at rising damping until a step damped
+  to nothing meets `Tolerance`, and reads "converged" (an exponential fit with 1e-6 of model
+  noise: 12 rejections in 16 passes; with the option, 5 passes and the same estimate to
+  1.4e-3 sigma). Requested by orbitIntegration (its O-20a: the model-mode orbit fit).
+- `Options.GaussNewton`'s defaults have one authority, `lsqvce.Options.gaussNewtonDefaults`.
+
 ## 7.0.1 — 2026-11-03 (WP-163: one tutorial per kind of task)
 
 No estimate changes.
