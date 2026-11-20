@@ -8,7 +8,8 @@ architecture, the task list, and the implementation prompts — lives HERE.
 
 Created 2026-07-19 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Fable 5.
-Last substantive update: 2026-11-20 — WP-166 DONE (PR #221; v7.1.0; tier A; user, in an orbitIntegration session: "Go for lsqvce", its P19 step 2(c)): Options.GaussNewton.NoiseFloor -- a Gauss-Newton run whose F cannot resolve the step stops at the measured floor and says so (stopReason "noiseFloor"); §12.99.
+Last substantive update: 2026-11-20 — WP-167 DONE (PR #222; v7.1.1; tier A; found by orbitIntegration's gate on the first use of WP-166): a noise floor whose undamped step meets TolX is "converged", without a warning; §12.100.
+Preceding entry: Last substantive update: 2026-11-20 — WP-166 DONE (PR #221; v7.1.0; tier A; user, in an orbitIntegration session: "Go for lsqvce", its P19 step 2(c)): Options.GaussNewton.NoiseFloor -- a Gauss-Newton run whose F cannot resolve the step stops at the measured floor and says so (stopReason "noiseFloor"); §12.99.
 Preceding entry: Last substantive update: 2026-11-09 — WP-165 DONE (PR #217; no tier: records only; user request 2026-11-09: fix the four review findings left in the text #216 added): the rule of WP-164 corrected -- the merge hash is found with `gh pr view NNN --json mergeCommit`, not `git log --merges --grep`; the row's date is the day it is written; `main` past a tag holds a real WP, not "coincides with the tag"; one spelling for the tier (CLAUDE.md hard rules, §0 amendment, §12.97 corrected); no code change; version 7.0.1 stays; §12.98.
 Preceding entry: Last substantive update: 2026-11-08 — WP-164 DONE (PR #216; no tier: records only, a rule change; user: "Put the ledger row into the release PR itself"): a WP's own PR now carries its ledger row as DONE and its round note, no closure PR after the merge (CLAUDE.md hard rules, §0 amended); this row is the first under the rule; no code change; version 7.0.1 stays; §12.97.
 Preceding entry: Last substantive update: 2026-11-03 — WP-163 DONE (PR #214, merge cf0a9ed; CI GREEN on 719ff91: audit, matlab ci_gate); closure PR (the loop's record step after the merge): the ledger row in §12.96; no code change; version 7.0.1 stays.
@@ -13184,5 +13185,29 @@ smooth F bitwise unchanged; noisy F stops named, converged, floor reported, < 8 
 within 0.05 sigma of the smooth optimum; a wrong Jacobian not converged); test_options
 `testGaussNewtonNoiseFloorIsOffAndForwarded` (default, one authority, forwarded). Predicted:
 test_fit 99 -> 100, test_options 9 -> 10, every other suite unchanged.
+
+**Gates.** Recorded in the PR description.
+
+### 12.100 WP-167 — a floor below TolX is convergence (2026-11-20, model Claude Opus 5.5, tier A)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 167 | With `GaussNewton.NoiseFloor`, a run stopped at the floor whose undamped step left meets TolX reads stopReason "converged" without a warning (`R.noise.reason` "noiseFloor; TolX met by the undamped step", floorF / floorSigma kept); above TolX unchanged ("noiseFloor", the warning, converged when < 1 sigma) | 166 | **DONE** (2026-11-20, PR #222; v7.1.1) |
+
+**Found by the first consumer.** orbitIntegration turned NoiseFloor on in its fitArc (its D-69)
+and its gate went red: twelve `lsqvce:adjustNonlinear:noiseFloor` warnings and two tests that
+expect "converged". The step left at the floor was measured in every one of those fits: 1.5e-5
+to 5.8e-4 sigma, all below its Tolerance 1e-3. These runs had converged; the floor test merely
+saw a rejection (the orbit's rounding noise, ~1e-9 m, is enough at a step that small) before
+TolX saw an acceptance. WP-166 reported "noiseFloor" whatever the size of that step, which is a
+false alarm whenever the step already meets TolX. Under the rule of 2026-11-08 a correction
+after a merge rides in its own WP.
+
+**The rule.** At the floor, floorSigma < TolX is TolX met, measured on the undamped step at the
+returned point, the stricter of the two step measures (an accepted step's dxRel can be a damped
+one). The returned point is the same as before (the best accepted x, the final step not
+applied); only stopReason and the warning change. The WP-166 test now runs its noisy fit at TolX
+1e-4 (floor 6.3e-4: "noiseFloor", warned) and adds the same fit at 1e-3 ("converged", warning
+free, the floor recorded). Count unchanged.
 
 **Gates.** Recorded in the PR description.

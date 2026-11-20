@@ -45,11 +45,16 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   F(x) - F(x + dx). With an exact Jacobian and a smooth F the two agree
 %   as the step shrinks; two consecutive rejections whose predicted gain is
 %   below |observed - predicted| say that F cannot resolve the step, and the
-%   run stops there (stopReason "noiseFloor", warning
-%   lsqvce:adjustNonlinear:noiseFloor). It returns the best accepted x; the
-%   floor is reported in R.noise (floorF: the last |observed - predicted|;
-%   floorSigma: max|dx/sigma| of the UNDAMPED step at x, what was left
-%   unresolved). converged is true only when floorSigma < 1: the unresolved
+%   run stops there. It returns the best accepted x; the floor is reported
+%   in R.noise (floorF: the last |observed - predicted|; floorSigma:
+%   max|dx/sigma| of the UNDAMPED step at x, what was left unresolved). When
+%   floorSigma < TolX the run met TolX by that step's own measure: stopReason
+%   "converged", no warning (WP-167; R.noise.reason says it was found at the
+%   floor -- measured on orbitIntegration's fit tests: 1.5e-5 to 5.8e-4 sigma
+%   against TolX 1e-3, where WP-166 called each a "noiseFloor" and warned).
+%   Otherwise stopReason is "noiseFloor" with the warning
+%   lsqvce:adjustNonlinear:noiseFloor, and converged is true only when
+%   floorSigma < 1: the unresolved
 %   step lies inside one formal sigma of the estimate (a wrong Jacobian
 %   leaves a larger one, and the run then reads unconverged). No evaluation
 %   is added: the prediction comes from the accumulation the step was
@@ -77,7 +82,8 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %        "noiseFloor" | "userStop"; history(k):
 %        .pass .vPv (F(x), the prior included) .dxRel .lambda .accepted;
 %        R.noise = struct('x0', x0, 'reason', 'kind', 'floorF', 'floorSigma')
-%        (floorF, floorSigma NaN unless stopReason is "noiseFloor")
+%        (floorF, floorSigma NaN unless the run stopped at the floor; reason
+%        'noiseFloor; TolX met by the undamped step' when that step met TolX)
 %
 %   ERRORS
 %     lsqvce:adjustNonlinear:badX0       x0 is not u x 1
@@ -87,7 +93,8 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   WARNINGS
 %     lsqvce:adjustNonlinear:diverged    damping reached 1e12 without a downhill step
 %     lsqvce:adjustNonlinear:maxIter     MaxIter reached (stopReason "maxPasses")
-%     lsqvce:adjustNonlinear:noiseFloor  stopped at the noise floor of F (NoiseFloor true)
+%     lsqvce:adjustNonlinear:noiseFloor  stopped at the noise floor of F above TolX
+%                                        (NoiseFloor true)
 %
 %   ACCURACY  the Gauss-Newton fixed point of the dense reference in test_fit (x to 1e-8 on
 %   the exponential-decay fixture); with a prior, the optimum of the declared
@@ -100,6 +107,9 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
+%   Updated 2026-11-20 (CET, UTC+01:00), WP-167: a floor whose undamped step
+%   meets TolX is "converged", without a warning. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-20 (CET, UTC+01:00), WP-166: 'NoiseFloor' -- a run whose F
 %   cannot resolve the step stops at the measured floor and says so (stopReason
 %   "noiseFloor"). With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -208,7 +218,15 @@ end
                     s0 = stepSolve(acc, x, 0, d, opt);         % the undamped step left at x
                     sig0 = sqrt(max(real(diag(s0.Cxx)), 0)) / max(s0.sigma0, realmin);
                     floorSigma = max(abs(s0.x(:)) ./ sig0);
-                    reason = 'noiseFloor';  converged = floorSigma < 1;
+                    converged = floorSigma < 1;
+                    if floorSigma < opt.TolX
+                        % WP-167: the undamped step left meets TolX -- the run IS
+                        % converged by TolX's own measure, found at a rejection
+                        % instead of at an acceptance; nothing to warn about
+                        reason = 'noiseFloor; TolX met by the undamped step';
+                        break
+                    end
+                    reason = 'noiseFloor';
                     verdict = ['UNCONVERGED: a step that large unresolved means F is ' ...
                         'that noisy or the Jacobian is wrong (check it against a finite ' ...
                         'difference)'];
@@ -258,7 +276,7 @@ end
         end
         if userStop, reason = 'userStop';  break, end
     end
-    atFloor = strcmp(reason, 'noiseFloor');
+    atFloor = startsWith(reason, 'noiseFloor');      % WP-167: also when TolX was met there
     if ~converged && ~strcmp(reason, 'diverged') && ~userStop && ~atFloor
         lastRel = NaN;  ok = [hist.accepted];
         if any(ok), lastRel = hist(find(ok, 1, 'last')).dxRel; end
@@ -307,7 +325,7 @@ end
     R = lsqvce.Results(sol, D, acc, dsol2, batchFcn, nB, [], lsqvce.engine.runMeta(struct(), prov));
     sr = "";
     if userStop, sr = "userStop"; elseif strcmp(reason, 'diverged'), sr = "diverged"; end   % WP-130
-    if atFloor, sr = "noiseFloor"; end                                                       % WP-166
+    if strcmp(reason, 'noiseFloor'), sr = "noiseFloor"; end   % WP-166; below TolX: "converged" (WP-167)
     R.setIterative(hist, struct('x0', x0, 'reason', reason, 'kind', 'nonlinear', ...
         'floorF', floorF, 'floorSigma', floorSigma), converged, sr);
 end

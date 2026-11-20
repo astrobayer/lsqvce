@@ -87,11 +87,16 @@ plus the prior&#x27;s exact change) is compared with the OBSERVED one,
 F(x) - F(x + dx). With an exact Jacobian and a smooth F the two agree
 as the step shrinks; two consecutive rejections whose predicted gain is
 below |observed - predicted| say that F cannot resolve the step, and the
-run stops there (stopReason &quot;noiseFloor&quot;, warning
-lsqvce:adjustNonlinear:noiseFloor). It returns the best accepted x; the
-floor is reported in R.noise (floorF: the last |observed - predicted|;
-floorSigma: max|dx/sigma| of the UNDAMPED step at x, what was left
-unresolved). converged is true only when floorSigma &lt; 1: the unresolved
+run stops there. It returns the best accepted x; the floor is reported
+in R.noise (floorF: the last |observed - predicted|; floorSigma:
+max|dx/sigma| of the UNDAMPED step at x, what was left unresolved). When
+floorSigma &lt; TolX the run met TolX by that step&#x27;s own measure: stopReason
+&quot;converged&quot;, no warning (WP-167; R.noise.reason says it was found at the
+floor -- measured on orbitIntegration&#x27;s fit tests: 1.5e-5 to 5.8e-4 sigma
+against TolX 1e-3, where WP-166 called each a &quot;noiseFloor&quot; and warned).
+Otherwise stopReason is &quot;noiseFloor&quot; with the warning
+lsqvce:adjustNonlinear:noiseFloor, and converged is true only when
+floorSigma &lt; 1: the unresolved
 step lies inside one formal sigma of the estimate (a wrong Jacobian
 leaves a larger one, and the run then reads unconverged). No evaluation
 is added: the prediction comes from the accumulation the step was
@@ -118,7 +123,8 @@ the per-pass hook (lsqvce.util.onPass) with &#x27;OnPassContext&#x27; struct()</
    &quot;noiseFloor&quot; | &quot;userStop&quot;; history(k):
    .pass .vPv (F(x), the prior included) .dxRel .lambda .accepted;
    R.noise = struct(&#x27;x0&#x27;, x0, &#x27;reason&#x27;, &#x27;kind&#x27;, &#x27;floorF&#x27;, &#x27;floorSigma&#x27;)
-   (floorF, floorSigma NaN unless stopReason is &quot;noiseFloor&quot;)</pre>
+   (floorF, floorSigma NaN unless the run stopped at the floor; reason
+   &#x27;noiseFloor; TolX met by the undamped step&#x27; when that step met TolX)</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:adjustNonlinear:badX0       x0 is not u x 1
   lsqvce:adjustNonlinear:nonFinite   the model returned non-finite residuals
@@ -127,7 +133,8 @@ the per-pass hook (lsqvce.util.onPass) with &#x27;OnPassContext&#x27; struct()</
 WARNINGS
   lsqvce:adjustNonlinear:diverged    damping reached 1e12 without a downhill step
   lsqvce:adjustNonlinear:maxIter     MaxIter reached (stopReason &quot;maxPasses&quot;)
-  lsqvce:adjustNonlinear:noiseFloor  stopped at the noise floor of F (NoiseFloor true)
+  lsqvce:adjustNonlinear:noiseFloor  stopped at the noise floor of F above TolX
+                                     (NoiseFloor true)
 
 ACCURACY  the Gauss-Newton fixed point of the dense reference in test_fit (x to 1e-8 on
 the exponential-decay fixture); with a prior, the optimum of the declared
@@ -139,6 +146,9 @@ objective (test_fit, R7 WP-113).</pre>
 See also LSQVCE.ENGINE.BATCHSYSTEM,
          LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 
+Updated 2026-11-20 (CET, UTC+01:00), WP-167: a floor whose undamped step
+meets TolX is &quot;converged&quot;, without a warning. With assistance from Claude
+(Anthropic), model Claude Opus 5.5.
 Updated 2026-11-20 (CET, UTC+01:00), WP-166: &#x27;NoiseFloor&#x27; -- a run whose F
 cannot resolve the step stops at the measured floor and says so (stopReason
 &quot;noiseFloor&quot;). With assistance from Claude (Anthropic), model Claude Opus 5.5.

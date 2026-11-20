@@ -1932,10 +1932,11 @@ function testGaussNewtonStopsAtTheNoiseFloorOfF(tc)
     t = linspace(0, 1, 2000).';  sig = 0.01;
     rs = RandStream('mt19937ar', 'Seed', 1);
     y = exp(-2*t) + sig*randn(rs, size(t));
-    function R = run(epsf, jscale, nf)
+    function R = run(epsf, jscale, nf, tol)
+        if nargin < 4, tol = 1e-4; end
         f  = @(x) x(1)*exp(x(2)*t) + epsf*sin(1e9*(x(1) + 3*x(2)));
         bf = @(k, x) deal([exp(x(2)*t), jscale*x(1)*t.*exp(x(2)*t)] / sig, (y - f(x)) / sig, []);
-        o = lsqvce.Options(MaxPasses=20, Tolerance=1e-3, Verbose=false);
+        o = lsqvce.Options(MaxPasses=20, Tolerance=tol, Verbose=false);
         o.GaussNewton = struct('NoiseFloor', nf);
         R = lsqvce.engine.fitDeclaration(struct('batchFcn', bf, 'numBatches', 1, 'x0', [0.9; -1.8]), o);
     end
@@ -1951,7 +1952,15 @@ function testGaussNewtonStopsAtTheNoiseFloorOfF(tc)
     tc.verifyTrue(Rn.converged, 'the step left lies inside one formal sigma');
     tc.verifyLessThan(Rn.noise.floorSigma, 1);
     tc.verifyGreaterThan(Rn.noise.floorF, 0);
-    tc.verifyLessThan(numel(Rn.history), 8, 'it stops instead of thrashing (16 passes without)');
+    tc.verifyLessThan(numel(Rn.history), 8, 'it stops instead of thrashing');
+    tc.verifyGreaterThan(Rn.noise.floorSigma, 1e-4, 'above TolX: the floor, not TolX, ended it');
+    % WP-167: the same floor below TolX (1e-3 here, floorSigma ~6e-4) is TolX met
+    % by the undamped step's own measure -- "converged", silent, the floor recorded
+    Rc = tc.verifyWarningFree(@() run(1e-6, 1, true, 1e-3));
+    tc.verifyEqual(Rc.stopReason, "converged");
+    tc.verifyTrue(Rc.converged);
+    tc.verifyLessThan(Rc.noise.floorSigma, 1e-3);
+    tc.verifyEqual(string(Rc.noise.reason), "noiseFloor; TolX met by the undamped step");
     se = sqrt(diag(R0.sol.Cxx));
     % tol: 0.05 formal sd -- the noise term is 1e-4 of a whitened row and moves
     % the noisy F's own optimum by ~1e-3 sd (measured 1.4e-3); the floor stop

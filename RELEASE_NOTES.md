@@ -1,5 +1,15 @@
 # lsqvce release notes
 
+## 7.1.1 — 2026-11-20 (WP-167: a floor below Tolerance is convergence)
+
+- With `GaussNewton.NoiseFloor`, a run that reaches the noise floor with an undamped step left
+  below `Tolerance` now reads `stopReason` `"converged"` and raises no warning: it met
+  `Tolerance` by that step's own measure, found at a rejected step instead of at an accepted
+  one. `R.noise.reason` (`"noiseFloor; TolX met by the undamped step"`) and `R.noise.floorF` /
+  `floorSigma` still record it. 7.1.0 called each such run `"noiseFloor"` and warned: on
+  orbitIntegration's fit tests the step left was 1.5e-5 to 5.8e-4 sigma against a `Tolerance`
+  of 1e-3, twelve warnings for twelve converged fits. Above `Tolerance` nothing changes.
+
 ## 7.1.0 — 2026-11-20 (WP-166: the Gauss–Newton loop stops at the noise floor of F)
 
 No estimate changes unless asked: the new option is off by default.
