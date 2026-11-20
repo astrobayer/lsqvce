@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 7.1.0 — API Reference</title>
+  <title>lsqvce 7.1.1 — API Reference</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 7.1.0 — API Reference</h1>
+<h1 class="title">lsqvce 7.1.1 — API Reference</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -1890,10 +1890,13 @@ kinks). <code>stopReason</code> is <code>"noiseFloor"</code>, warning
 <code>lsqvce:adjustNonlinear:noiseFloor</code>;
 <code>R.noise.floorF</code> is that difference and
 <code>R.noise.floorSigma</code> the undamped step left at the estimate
-in formal sigmas; the run counts as converged only when that step is
-below one sigma. Off, a rejected step is re-solved shorter until
-<code>Tolerance</code> is met by a damped step or <code>MaxPasses</code>
-ends the run (v7.1, WP-166)</td>
+in formal sigmas; when that step is below <code>Tolerance</code> the run
+met <code>Tolerance</code> by its own measure and reads
+<code>"converged"</code>, without a warning (<code>R.noise.reason</code>
+says it was found at the floor); above it, the run counts as converged
+only when that step is below one sigma. Off, a rejected step is
+re-solved shorter until <code>Tolerance</code> is met by a damped step
+or <code>MaxPasses</code> ends the run (v7.1, WP-166)</td>
 </tr>
 </tbody>
 </table>
