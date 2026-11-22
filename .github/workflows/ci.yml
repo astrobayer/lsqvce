@@ -3,7 +3,8 @@
 # R2026a with the Parallel Computing Toolbox): since R6 WP-103 it runs EVERY
 # suite, test_parallel included, so the CI run IS the full gate on the target
 # platform (tier B); the MATLAB MCP bridge is the interactive tier (tier A).
-# Checks `audit` + `matlab` are the branch-protection requirements on main.
+# Checks `audit` + `local / MATLAB local` are the branch-protection requirements
+# on main (shared workflows since 2026-11-22, CI_GUIDE stage 2).
 name: lsqvce CI
 
 on:
@@ -28,9 +29,9 @@ on:
                        # The D8 loop now opens a DRAFT PR right after the
                        # first push, so every push still gets its verdict.
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   audit:                       # < 1 min, no MATLAB: fail fast
@@ -49,46 +50,30 @@ jobs:
       - run: python dev/docs_src/audit_selftest.py   # R5 M0: every new check must fire on its fault
       - run: for f in dev/validation/v10review.py; do python "$f"; done
 
-  matlab:
+  # The gate on the local runner, through the organisation's shared workflow
+  # (CI_GUIDE stage 2): gate job, MATLAB probe, checkout and the log artifact
+  # live there. LSQVCE_CI=1 (headless figures) is set in the command, since
+  # the shared workflow takes no environment. Check: "local / MATLAB local".
+  local:
+    if: ${{ !inputs.extended }}
     needs: audit
-    runs-on: [self-hosted, Windows]
-    timeout-minutes: 45        # backstop: no wedge sits for hours
-    env:
-      LSQVCE_CI: 1             # ci_gate: headless figures (no skip, no pool
-                               # cap since WP-103 -- the runner has the PCT)
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      # The probe and the reasoning behind it now live in
-      # .github/actions/matlab-probe. Same step, one definition.
-      # Moves to astrobayer/ci-actions once that repository exists.
-      # The probe and the reasoning behind it live in
-      # astrobayer/ci-actions. Six repositories carried this step
-      # byte-for-byte identically; one editing mistake in a copied step
-      # has already cost this repository its checkout.
-      #
-      # PINNED TO AN IMMUTABLE TAG, not @v1 and not @main: a moving tag
-      # would let a commit in ci-actions change this repository's CI
-      # with nothing in its diff to explain it. Bumping is a deliberate
-      # edit here, in a pull request - the same rule the fixture tag in
-      # shAnalysis follows.
-      #
-      # timeout-minutes sits here and not in the action: GitHub's
-      # composite-action schema rejects the key on a step. The job-level
-      # cap above is the backstop regardless.
-      - uses: astrobayer/ci-actions/matlab-probe@v1.0.0
-        timeout-minutes: 2
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
+      timeout-minutes: 45      # backstop: no wedge sits for hours
+      artifact-name: run_all_log
+      artifacts: dev/tests/last_run_all.txt
 
-      - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        if: ${{ !inputs.extended }}
-        with:
-          command: cd('dev/tests'); ci_gate
-      - name: Benchmarks (manual extended run only)
-        if: ${{ inputs.extended }}
-        uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: >-
-            cd('dev/tests'); addpath(fileparts(fileparts(pwd)));
-            r = runtests({'test_speedBudget', 'test_speed'}); disp(table(r)); assertSuccess(r);
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()           # the log is wanted MOST when the run is red
-        with: { name: run_all_log, path: dev/tests/last_run_all.txt }
+  # Benchmarks on a manual run with `extended` only (owner, 2026-11-14), on A8
+  # where the budgets were measured.
+  benchmarks:
+    if: ${{ inputs.extended }}
+    needs: audit
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      labels: '["speed"]'
+      timeout-minutes: 45
+      artifact-name: benchmarks
+      command: >-
+        setenv('LSQVCE_CI', '1'); cd('dev/tests'); addpath(fileparts(fileparts(pwd)));
+        r = runtests({'test_speedBudget', 'test_speed'}); disp(table(r)); assertSuccess(r);

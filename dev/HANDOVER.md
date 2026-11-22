@@ -13211,3 +13211,19 @@ applied); only stopReason and the warning change. The WP-166 test now runs its n
 free, the floor recorded). Count unchanged.
 
 **Gates.** Recorded in the PR description.
+
+### 12.101 WP-168 — CI on the organisation's shared workflows (2026-11-22, model Claude Opus 5.5, no tier: CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 168 | `ci.yml`'s MATLAB job calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0` (CI_GUIDE stage 2): the required check `matlab` becomes `local / MATLAB local`; the benchmarks of a manual `extended` run become their own call on A8 (label `speed`); no workflow-level concurrency | 167 | **DONE** (2026-11-22, PR #PRNUM; no version) |
+
+**Why.** The organisation's CI guide (ci-admin `docs/CI_GUIDE.md`, decisions D-11 to D-13)
+moves every toolbox onto one shared local workflow before the runner group admits only that
+workflow. The gate, the MATLAB probe, the checkout and the upload live there; this file keeps
+the audit job and the command (`ci_gate`, unchanged). `LSQVCE_CI=1`, which the job's `env`
+set, is set by the command (`setenv`), since a called workflow takes no environment. The
+required check moves in ci-admin `settings/repos.json` in the same round. No MATLAB file
+changed.
+
+**Gates.** Recorded in the PR description.
