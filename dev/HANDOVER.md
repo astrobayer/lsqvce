@@ -13216,7 +13216,7 @@ free, the floor recorded). Count unchanged.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 168 | `ci.yml`'s MATLAB job calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0` (CI_GUIDE stage 2): the required check `matlab` becomes `local / MATLAB local`; the benchmarks of a manual `extended` run become their own call on A8 (label `speed`); no workflow-level concurrency | 167 | **DONE** (2026-11-22, PR #PRNUM; no version) |
+| 168 | `ci.yml`'s MATLAB job calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0` (CI_GUIDE stage 2): the required check `matlab` becomes `local / MATLAB local`; the benchmarks of a manual `extended` run become their own call on A8 (label `speed`); no workflow-level concurrency | 167 | **DONE** (2026-11-22, PR #223; no version) |
 
 **Why.** The organisation's CI guide (ci-admin `docs/CI_GUIDE.md`, decisions D-11 to D-13)
 moves every toolbox onto one shared local workflow before the runner group admits only that
