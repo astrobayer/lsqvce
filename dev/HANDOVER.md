@@ -13232,7 +13232,7 @@ changed.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 169 | `measure.yml`'s job calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0` like `ci.yml` (WP-168): same command, same artifact, its pull-request `paths` now the shared workflow's path filter; no workflow-level concurrency | 168 | **DONE** (2026-11-22, PR #PRNUM; no version) |
+| 169 | `measure.yml`'s job calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0` like `ci.yml` (WP-168): same command, same artifact, its pull-request `paths` now the shared workflow's path filter; no workflow-level concurrency | 168 | **DONE** (2026-11-22, PR #224; no version) |
 
 **Why.** CI_GUIDE stage 3 locks the runner group to the shared workflow; a workflow with its
 own `runs-on: [self-hosted, …]` could not reach A8 afterwards. Not a gate; nothing in the
