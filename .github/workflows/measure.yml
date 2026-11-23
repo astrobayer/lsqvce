@@ -14,23 +14,21 @@ on:
       - '.github/workflows/measure.yml'
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
+  # On the local runner through the organisation's shared workflow (CI_GUIDE
+  # B.3, WP-169). A pull request runs it only when a measurement script or
+  # this file changed (the shared workflow's path filter).
   measure:
-    runs-on: [self-hosted, Windows]
-    timeout-minutes: 60
-    env:
-      LSQVCE_CI: 1
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: astrobayer/ci-actions/matlab-probe@v1.0.0
-        timeout-minutes: 2
-      - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: cd('dev/validation'); wp156_acceptance_measure('wp156_acceptance_measure.txt')
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with: { name: wp156_acceptance_measure, path: dev/validation/wp156_acceptance_measure.txt }
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      timeout-minutes: 60
+      paths: |
+        dev/validation/*.m
+        .github/workflows/measure.yml
+      artifact-name: wp156_acceptance_measure
+      artifacts: dev/validation/wp156_acceptance_measure.txt
+      command: setenv('LSQVCE_CI', '1'); cd('dev/validation'); wp156_acceptance_measure('wp156_acceptance_measure.txt')
