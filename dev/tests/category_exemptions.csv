@@ -32,7 +32,6 @@ engine.ReducedContribution,speed,covered by the fit-level solve budget (test_spe
 engine.ReducedContribution,metamorphic,the scaling / partition / permutation invariances are asserted through fit in test_metamorphic, which exercises this unit on the block path
 engine.adjustBlock,vectorisation,the data loop lives in the accumulator / kernels (vectorised there); this unit orchestrates
 engine.adjustNonlinear,precision,the numbers it produces are pinned at the fit level against dense closed forms (test_fit, test_lsqvce*, test_physOracle); the driver adds plumbing, not arithmetic
-engine.adjustNonlinear,robustness,its refusals are named identifiers pinned under contract; no numerical edge regime beyond those
 engine.adjustNonlinear,vectorisation,the data loop lives in the accumulator / kernels (vectorised there); this unit orchestrates
 engine.adjustNonlinear,speed,covered by the fit-level solve budget (test_speedBudget) and the WP-79 measurements pinned in dev/DEVELOPMENT.md; a per-driver budget would double-count
 engine.adjustNonlinear,metamorphic,the scaling / partition / permutation invariances are asserted through fit in test_metamorphic, which exercises this unit on the block path
@@ -267,7 +266,6 @@ kernel.wSnoop,speed,its cost is inside its caller's budget (the noise sweep, O(m
 kernel.truncationDeficit,vectorisation,already the vectorised form (FFT lag sums in column blocks, the private columnLagSums the speed budget pins through redundancyLags); a loop reference would be the slower twin
 kernel.truncationDeficit,speed,its cost is inside its caller's budget (the noise sweep, O(m^2 log m) against the sweep's O(m^3) factor; measured 0.12 s at m = 4000, HANDOVER 12.91); a standalone budget would pin FFTW, not the toolbox
 solveContributions,vectorisation,already the vectorised form (one merge of stacked square-root rows per day and one solve); a loop reference would be the slower twin
-TaskDefinition,metamorphic,the fit-level invariances in test_metamorphic carry over: a task compiles to the declaration those tests transport, pinned bitwise in test_taskDefinition testCompiledTaskFitsBitwiseLikeTheStruct
 SystemDefinition,metamorphic,as TaskDefinition: compiled to the declaration test_metamorphic transports, pinned bitwise in test_taskDefinition
 SystemDefinition,speed,its compiled Build/Prepare wrappers are the per-build cost timed by test_taskDefinition testTaskOverheadIsSmall (named there through TaskDefinition)
 Noise,metamorphic,a specification without arithmetic; the law-level invariances are covModels (test_metamorphic through fit)

@@ -93,9 +93,15 @@ A system is complete with one `addStream`. Its methods:
 | `fromMatrices(A, l, Weights=p)` | A m×u, l m×1, p m×1 | weights are the diagonal of P (`1./sigma.^2`); absent = unit weights |
 | `fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)` | `[A, l, p] = batchFcn(k)`, k = 1…K | one batch of design rows, observations and weights at a time |
 | `fromBatches(@batchFcn, NumBatches=K, X0=x0)` | `[J, w, p] = batchFcn(k, x)` | the nonlinear form: the Jacobian at x and `w = l − f(x)`; damped Gauss–Newton; u = `numel(x0)` |
+| `fromBatches(@batchFcn, NumBatches=K, X0=x0, Groups=names)` | `[J, w, p, g] = batchFcn(k, x)` | the nonlinear form with **observation groups**: `g` (m×1) is each row's index into `names` (1 × G strings, distinct) |
 
 Both take priors by `L` only (they have no parameter names) and run with
-`Estimate = "none"` (variance components need streams, `lsqvce:fit:modelKind`); `Robust`
+`Estimate = "none"` (variance components need streams, `lsqvce:fit:modelKind`) — except
+the nonlinear form with `Groups`: there `Estimate = "noise"` estimates one variance
+factor per group around Gauss–Newton (simplified Helmert, `f_g ← f_g v_g'P_g v_g / r_g`;
+`MaxPasses` / `Tolerance` are its budget and its factor change), and `R.noise.groups`
+reports the factors with their redundancy contributions under either `Estimate`. A full
+weight matrix `p` must not couple two groups (`lsqvce:batchSystem:groupCoupling`). `Robust`
 selects M-estimation, except on the nonlinear form (`lsqvce:fit:notYet`). Their
 per-observation diagnostics are in the whitened frame, `R.diag.v = sqrt(p).*v`.
 
@@ -124,6 +130,7 @@ uses. `row` is the position of a name in `addCommon` / `addLocal` order.
 | `lsqvce:TaskDefinition:badHandle` | `addSystem`, `addStream` | `Prepare` or `Build` is not a function handle taking `(day, ctx)` |
 | `lsqvce:TaskDefinition:missingArgument` | `addStream`, `addPrior`, `fromBatches` | `Build`, `Noise`, `Sigma` or `NumBatches` missing |
 | `lsqvce:TaskDefinition:priorTarget` | `addPrior` | both `On` and `L`, or neither |
+| `lsqvce:TaskDefinition:badGroups` | `fromBatches` | `Groups` without `X0`, or names that are empty or repeated |
 | `lsqvce:TaskDefinition:wrongKind` | `addCommon`, `addSystem`, `addPrior`, `layout` | a streaming call on an in-memory task |
 | `lsqvce:TaskDefinition:badArcs` | `declaration` | some streams of a system have a schedule and others none |
 | `lsqvce:TaskDefinition:incomplete` | `declaration` | no common parameter, no system, a system without a stream, or no calendar |

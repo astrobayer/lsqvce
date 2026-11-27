@@ -53,7 +53,10 @@ classdef Options
 %                                   bin's own standard error sqrt(2/r) where
 %                                   that is larger (WP-147: bins the data
 %                                   barely determine need no finer step than
-%                                   their estimate has; R.history.binRatio)
+%                                   their estimate has; R.history.binRatio).
+%                                   On a nonlinear batched task with Groups
+%                                   both are also the group-factor loop's:
+%                                   updates, and max factor change (WP-170)
 %     Backend    "qr" | "normal"    square-root vs normal equations
 %     Probes     double  100        Hutchinson probes for the per-lag
 %                                   redundancies; an integer >= 1 (Ellmer's
@@ -166,6 +169,9 @@ classdef Options
 %
 %   See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 %
+%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): MaxPasses and
+%   Tolerance also govern the group-factor loop of a nonlinear batched task.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
 %   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.

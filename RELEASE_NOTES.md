@@ -1,5 +1,33 @@
 # lsqvce release notes
 
+## 7.2.0 — 2026-11-27 (WP-170: variance factors for observation groups on a nonlinear batched task)
+
+No estimate changes for an existing task: the new argument is opt-in.
+
+- `lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, X0=x0, Groups=names)` declares
+  observation groups on the nonlinear form. `batchFcn` then returns `[J, w, p, g]`, where `g`
+  (m×1) is each row's index into `names`.
+- `lsqvce.fit(task, Estimate="noise")` on such a task estimates one variance factor per group
+  around Gauss–Newton (simplified Helmert, `f_g ← f_g v_g'P_g v_g / r_g`, with each group's
+  exact redundancy). Each update starts from the converged point at the current factors, and
+  Gauss–Newton runs again at the new ones, so the returned `x` is the solve at the factors
+  reported. `MaxPasses` and `Tolerance` are the loop's budget and its factor change.
+- `R.noise.groups` reports, per group, `factor`, `sigmaScale` (the declared sigma times it is
+  the group's), `m`, the redundancy contribution `r`, `vtv`, `ratio = vtv ./ r` and `held`,
+  plus the factor `history`. It is filled with either `Estimate`: under `"none"` the factors
+  stay 1 and `ratio` says how well each group's declared sigma fits.
+- Refused by name: `Groups` without `X0` (`lsqvce:TaskDefinition:badGroups`), a bad `g`
+  (`lsqvce:batchSystem:badGroups`), and a full weight matrix that couples two groups
+  (`lsqvce:batchSystem:groupCoupling`). Two warnings are new: a group whose redundancy is below
+  1 keeps its factor (`lsqvce:adjustNonlinear:groupNotEstimable`), and factors that do not
+  settle in `MaxPasses` updates give `lsqvce:adjustNonlinear:groupMaxIter`.
+- Not included: `Robust` on the nonlinear form (still `lsqvce:fit:notYet`), and the sigma of a
+  prior group with `Estimate="scale"` on this kind, which stays at its declared value
+  (`lsqvce:fit:priorScaleHeld`).
+- Why: orbitintegration's joint GRACE-FO orbit fit (issue #225) has three groups (the positions
+  of C, the positions of D, and the K-band range-rate) whose a-priori sigmas disagree by orders
+  of magnitude.
+
 ## 7.1.1 — 2026-11-20 (WP-167: a floor below Tolerance is convergence)
 
 - With `GaussNewton.NoiseFloor`, a run that reaches the noise floor with an undamped step left

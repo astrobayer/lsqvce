@@ -56,7 +56,14 @@ ready for adjustBlock / adjustRobust / adjustNonlinear.
 Linear source:      [A, l]    = batchFcn(k)   or   [A, l, p] = batchFcn(k)
 Nonlinear source:   [A, w, p] = batchFcn(k, x)  -- when &#x27;State&#x27; is given,
 the day builder reads the CURRENT x from xState(&#x27;x&#x27;) at every call, so a
-Gauss-Newton driver re-linearises by writing xState(&#x27;x&#x27;) and re-reading.</pre>
+Gauss-Newton driver re-linearises by writing xState(&#x27;x&#x27;) and re-reading.
+Grouped source:     [A, w, p, g] = batchFcn(k, x)  with &#x27;NumGroups&#x27; G &gt; 0
+(WP-170): g (m x 1) names each row&#x27;s observation group, 1..G. Batch k is
+then day k with G arcs, arc g holding the rows of group g (an empty cell
+where the batch has none), so a per-arc pass -- the redundancy pass of
+LSQVCE.ENGINE.ADJUSTNONLINEAR&#x27;s group factors -- sees the groups. The rows
+of group g are divided by sqrt(f(g)), f = xState(&#x27;factors&#x27;) (G x 1, the
+groups&#x27; variance factors; all ones while the key is absent).</pre>
 <h3>Input</h3>
 <pre class="example">u         1x1 double          number of unknowns (columns of A)
 batchFcn  1x1 function_handle the batch source (called through
@@ -71,7 +78,10 @@ nBatch    1x1 double          number of batches (&gt;= 1)</pre>
                              and B = rows(:, LocalColumns) -- how snoop&#x27;s
                              clean re-solve rebuilds a block-arrow system
                              from its batches (WP-86 part 3)
-&#x27;SystemId&#x27;      1x1          the system&#x27;s identifier (default 1)</pre>
+&#x27;SystemId&#x27;      1x1          the system&#x27;s identifier (default 1)
+&#x27;NumGroups&#x27;     1x1 double   observation groups G (default 0: none, one
+                             arc per batch). G &gt; 0 needs &#x27;State&#x27; and a
+                             batchFcn with four outputs (WP-170)</pre>
 <h3>Output</h3>
 <pre class="example">L  1x1 struct   the Loader (see LSQVCE.ENGINE.MAKELOADER)</pre>
 <h3>Errors</h3>
@@ -80,11 +90,19 @@ nBatch    1x1 double          number of batches (&gt;= 1)</pre>
   lsqvce:batchSystem:weightMatrix a batch returned a weight argument that is
                                  neither m x 1 nor an m x m SPD matrix, or
                                  m x 1 weights that are negative or not finite
+  lsqvce:batchSystem:badGroups   (NumGroups &gt; 0) g is not m x 1 integers in
+                                 1..G, or &#x27;State&#x27; is missing
+  lsqvce:batchSystem:groupCoupling (NumGroups &gt; 0) an m x m weight matrix
+                                 couples rows of different groups: a variance
+                                 factor per group needs P block-diagonal by group
   + whatever batchFcn throws, as lsqvce:callUser:threw with the cause
 
 ACCURACY  exact: pre-whitening by sqrt(p) is the diagonal-P GLS identity;
 the per-observation residual the block path reports is the whitened one,
-sqrt(p) .* v.
+sqrt(p) .* v. With groups, the Cholesky factor of a P that is
+block-diagonal by group has no entry between groups (no fill-in across
+disconnected blocks: exact zeros), so the split into arcs after whitening
+is exact too.
 A row of weight p = 0 keeps its index but is NOT an observation (WP-133):
 it leaves the degrees of freedom and the verdict calls it &#x27;rejected&#x27;.</pre>
 <h3>Example</h3>
@@ -93,6 +111,10 @@ it leaves the degrees of freedom and the verdict calls it &#x27;rejected&#x27;.<
 
 See also LSQVCE.FIT, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTNONLINEAR
 
+Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): &#x27;NumGroups&#x27; --
+observation groups as arcs, a variance factor per group from
+xState(&#x27;factors&#x27;). With assistance from Claude (Anthropic), model Claude
+Opus 5.5.
 Updated 2026-10-13 (CEST, UTC+02:00), WP-133: m x 1 weights must be &gt;= 0
 and finite; a zero weight marks its row excluded (out of the dof). With
 assistance from Claude (Anthropic), model Claude Opus 5.5.

@@ -37,7 +37,9 @@ function R = fitDeclaration(data, opts, nv)
 %                     matrix is kind C's: return it from batchFcn
 %     (C) batched     data.batchFcn @(k) -> [A, l, p] (or @(k, x) -> [J, w, p] with
 %                     data.x0 for Gauss-Newton), data.numUnknowns, data.numBatches;
-%                     optional data.priors
+%                     optional data.priors; with x0 optional data.groups (1 x G
+%                     names): batchFcn then returns [J, w, p, g], g the group
+%                     index of each row (WP-170)
 %   WHAT RUNS (opts.Estimate / opts.Robust / data.x0):
 %     Estimate "none"    one generalised solve under the declared laws (adjustBlock)
 %     Estimate "noise"   the joint variance-component estimator (adjustVCEjoint):
@@ -45,7 +47,11 @@ function R = fitDeclaration(data, opts, nv)
 %                        per-arc factors when ArcFactors; prior groups with
 %                        estimate "scale" get their sigma by Helmert / Koch-Kusche,
 %                        one step per pass from the previous solution, and the
-%                        loop converges only when that step is below Tolerance too
+%                        loop converges only when that step is below Tolerance too.
+%                        On kind C with x0 and data.groups: one variance factor
+%                        per observation group around Gauss-Newton (Helmert;
+%                        MaxPasses / Tolerance its budget and factor change),
+%                        R.noise.groups (LSQVCE.ENGINE.ADJUSTNONLINEAR, WP-170)
 %     Robust "huber" | "igg3" | "bisquare"   IRLS on the same loop: alone it is
 %                        adjustRobust; with Estimate "noise" the robust pass runs
 %                        INSIDE the joint loop, R.noise.robust carries
@@ -136,7 +142,10 @@ function R = fitDeclaration(data, opts, nv)
 %                                  (x0): IRLS inside Gauss-Newton is not written;
 %                                  linearise first
 %       lsqvce:fit:modelKind       Estimate = "noise" on kinds B / C, which have
-%                                  no streams to estimate a law for
+%                                  no streams to estimate a law for -- unless
+%                                  kind C is nonlinear with data.groups (WP-170)
+%       lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
+%                                  or comes without x0 (WP-170)
 %       lsqvce:batchSystem:weightMatrix  a batch returned a weight argument that
 %                                  is neither m x 1 nor an m x m SPD matrix. A
 %                                  full SPD P IS accepted on kind C and whitened
@@ -180,6 +189,9 @@ function R = fitDeclaration(data, opts, nv)
 %            LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTNONLINEAR
 %
+%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): kind C with x0
+%   takes data.groups, and Estimate "noise" estimates one variance factor per
+%   group. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the body of lsqvce.fit moved
 %   here, to the engine tier, with the struct declaration (D1); lsqvce.fit
 %   takes a lsqvce.TaskDefinition only. With assistance from Claude
@@ -422,7 +434,7 @@ function R = fitBatch(data, opts)
 %FITBATCH  Kind C: batched callback (linear, or nonlinear with x0) -> Results.
 %   v3: u is stated ONCE -- numUnknowns on the linear form, numel(x0) on the
 %   nonlinear form (numUnknowns must then be absent, lsqvce:fit:uCount).
-    rejectUnknown(fieldnames(data), {'batchFcn', 'numUnknowns', 'numBatches', 'x0', 'priors'}, 'data');
+    rejectUnknown(fieldnames(data), {'batchFcn', 'numUnknowns', 'numBatches', 'x0', 'groups', 'priors'}, 'data');
     for f = {'batchFcn', 'numBatches'}
         if ~isfield(data, f{1}) || isempty(data.(f{1}))
             error('lsqvce:fit:missingField', 'data lacks the required field %s.', f{1});
@@ -443,6 +455,16 @@ function R = fitBatch(data, opts)
         end
         u = numel(x0);
     end
+    if isfield(data, 'groups') && ~isempty(data.groups)
+        % WP-170: observation groups -- named, distinct, and on the nonlinear form only
+        g = data.groups;
+        if isempty(x0) || ~(isstring(g) || iscellstr(g)) || any(strlength(string(g)) == 0) ...
+                || numel(unique(string(g))) < numel(g)
+            error('lsqvce:fit:badGroups', ...
+                  ['data.groups must be distinct, non-empty names, on the nonlinear form ' ...
+                   '(x0): batchFcn then returns [J, w, p, g], g the group index of each row.']);
+        end
+    end
     R = runBatch(u, data.batchFcn, data.numBatches, x0, opts, 'batch', data);
 end
 
@@ -451,10 +473,13 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
 %   (R5 M5 5b): linear (gls / IRLS) through the batch adapter, nonlinear
 %   through adjustNonlinear; a datum or any regularisation is a declared
 %   prior (data.priors), so the flat drivers have no user-surface caller left.
-    if ~strcmp(opts.Estimate, "none")
+    groups = strings(1, 0);
+    if isfield(data, 'groups') && ~isempty(data.groups), groups = string(data.groups(:).'); end
+    if ~strcmp(opts.Estimate, "none") && isempty(groups)
         error('lsqvce:fit:modelKind', ...
             ['Estimate = "noise" needs the streaming kind (variance components are ' ...
-             'per stream of a system); the %s kind is Estimate "none".'], kind);
+             'per stream of a system) or a nonlinear batched task with observation ' ...
+             'groups (fromBatches(..., X0=x0, Groups=names)); the %s kind is Estimate "none".'], kind);
     end
     [pri, priorGroups] = priorsOf(data, u);
     if ~isempty(priorGroups) && any([priorGroups.from] > 1)
@@ -476,7 +501,12 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
     end
     a = opts.engineArgs('adjustNonlinear');
     prov = opts.toStruct();  prov.kind = kind;
-    R = lsqvce.engine.adjustNonlinear(u, batchFcn, nBatch, x0, a.nv{:}, 'Provenance', prov, 'Prior', pri, ...
+    gnv = {};                                  % WP-170: the groups, and whether to estimate them
+    if ~isempty(groups)
+        gnv = {'Groups', groups, 'EstimateGroups', strcmp(opts.Estimate, "noise"), ...
+               'GroupMaxIter', opts.MaxPasses, 'GroupTol', opts.Tolerance};
+    end
+    R = lsqvce.engine.adjustNonlinear(u, batchFcn, nBatch, x0, a.nv{:}, gnv{:}, 'Provenance', prov, 'Prior', pri, ...
                                       'OnPassContext', struct('data', data, 'processingOptions', {{}}));
 end
 function R = fitEllmer(systems, days, opts, pri, opc, priorGroups, froms)
