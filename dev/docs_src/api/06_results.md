@@ -15,7 +15,7 @@ the map.
 | `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), … |
 | `diag` | struct | per-observation diagnostics: residuals in the whitened frame, redundancy numbers, test statistics, minimal detectable biases, the robust check |
 | `history` | 1×I struct | one record per pass of an iterative run (empty for a single solve) |
-| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`) |
+| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`); on a nonlinear batched task with `Groups`, `.groups` (G×1 `.name`, `.factor`, `.sigmaScale`, `.m`, `.r`, `.vtv`, `.ratio`, `.held`; `.estimated`, `.converged`, `.history`, `.passes`) |
 | `acc` | `BlockAccumulator` | the accumulator: re-solve, inspect blocks, residuals |
 | `systems` | 1×M struct | what ran per system: id, nl, day list, name |
 | `meta` | struct | provenance: `.toolboxVersion`, `.matlabRelease`, `.createdUTC`, `.seeds`, `.options` (the resolved options), `.warnings` |

@@ -48,6 +48,13 @@ classdef TaskDefinition < handle
 %     fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
 %     fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)   [A, l, p] = batchFcn(k)
 %     fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)
+%     fromBatches(@batchFcn, NumBatches=K, X0=x0, Groups=names)   [J, w, p, g] = batchFcn(k, x)
+%       Groups  1 x G string   observation groups of the nonlinear form (WP-170):
+%                              g (m x 1) is each row's index into names.
+%                              lsqvce.fit(task, Estimate="noise") estimates one
+%                              variance factor per group; R.noise.groups reports
+%                              the factors with their redundancies (both
+%                              Estimate values)
 %
 %   INPUT
 %     Days  1 x D double   integer day identifiers (e.g. MJD), each once
@@ -77,6 +84,8 @@ classdef TaskDefinition < handle
 %     lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
 %     lsqvce:TaskDefinition:wrongKind        addCommon / addSystem / a prior with On
 %                                            on an in-memory task
+%     lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
+%                                            empty or repeated (fromBatches)
 %     lsqvce:TaskDefinition:badArcs          a system mixes scheduled and
 %                                            unscheduled streams
 %     lsqvce:TaskDefinition:incomplete       declaration() of a task without a
@@ -99,6 +108,9 @@ classdef TaskDefinition < handle
 %   See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
 %            LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
 %
+%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): fromBatches
+%   takes Groups, the observation groups of the nonlinear form. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
 
@@ -255,16 +267,31 @@ classdef TaskDefinition < handle
                 opts.NumBatches double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
                 opts.NumUnknowns double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
                 opts.X0 (:,1) double = []
+                opts.Groups (1,:) string = strings(1, 0)
             end
             if isempty(opts.NumBatches)
                 error('lsqvce:TaskDefinition:missingArgument', ...
                       'fromBatches needs NumBatches=K, the number of batches batchFcn serves.');
+            end
+            if ~isempty(opts.Groups)
+                % WP-170: observation groups, named once; batchFcn's 4th output indexes them
+                if isempty(opts.X0)
+                    error('lsqvce:TaskDefinition:badGroups', ...
+                          ['Groups belong to the nonlinear form: give X0 (the linear form has ' ...
+                           'no group factors).']);
+                end
+                if any(strlength(opts.Groups) == 0) || numel(unique(opts.Groups)) < numel(opts.Groups)
+                    error('lsqvce:TaskDefinition:badGroups', ...
+                          'Groups must be distinct, non-empty names (got %s).', ...
+                          strjoin('"' + opts.Groups + '"', ', '));
+                end
             end
             task = lsqvce.TaskDefinition();
             task.Kind = "batched";
             task.InMemory = struct('batchFcn', batchFcn, 'numBatches', opts.NumBatches);
             if ~isempty(opts.NumUnknowns), task.InMemory.numUnknowns = opts.NumUnknowns; end
             if ~isempty(opts.X0), task.InMemory.x0 = opts.X0; end
+            if ~isempty(opts.Groups), task.InMemory.groups = opts.Groups; end
         end
     end
 

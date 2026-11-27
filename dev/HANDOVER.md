@@ -13237,3 +13237,74 @@ changed.
 **Why.** CI_GUIDE stage 3 locks the runner group to the shared workflow; a workflow with its
 own `runs-on: [self-hosted, …]` could not reach A8 afterwards. Not a gate; nothing in the
 suite changes.
+
+### 12.103 WP-170 — variance factors for observation groups on a nonlinear batched task (2026-11-27, model Claude Opus 5.5, tier A)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 170 | `TaskDefinition.fromBatches(..., X0=x0, Groups=names)`: `batchFcn` returns `[J, w, p, g]`; `fit(task, Estimate="noise")` estimates one variance factor per group around Gauss–Newton (`engine.adjustNonlinear` 'Groups' / 'EstimateGroups', simplified Helmert from the exact redundancy pass, the batch one arc per group); `R.noise.groups` (factor, sigmaScale, m, r, vtv, ratio, held, history) under either Estimate; `lsqvce:TaskDefinition:badGroups`, `lsqvce:fit:badGroups`, `lsqvce:batchSystem:badGroups` / `groupCoupling`, warnings `lsqvce:adjustNonlinear:groupNotEstimable` / `groupMaxIter` | 169 | **DONE** (2026-11-27, PR #226; v7.2.0) |
+
+**The request.** Issue #225, from orbitintegration's P22.c (its handover G.15, D-78): the joint
+orbit fit of the two GRACE-FO satellites is one nonlinear task with three observation groups --
+the positions of C, the positions of D, the K-band range-rate -- whose a-priori sigmas disagree
+(2 cm class against 1e-7 m/s class, measured there as M62 / M63). Their relative weights are to
+be estimated, and by that toolbox's rule (D-50) the estimator is lsqvce's: an outer Helmert loop
+written there would be a second estimator. Until 7.1.1 `Estimate = "noise"` on a batched task
+was `lsqvce:fit:modelKind`. (The issue says the nonlinear form estimates a prior group's sigma
+with `Estimate = "scale"`. It does not: every batched kind holds it at the declared value with
+`lsqvce:fit:priorScaleHeld`, WP-150, and 7.2.0 leaves that unchanged.)
+
+**The shape (the issue left it to lsqvce).** The groups are NAMED once, on the task
+(`Groups=["posC" "posD" "krr"]`), and `batchFcn`'s fourth output indexes them per row, so the
+labels in `R.noise.groups.name` come from one declaration and a row's group travels with the row.
+The existing `Estimate = "noise"` switches the estimation on; no new Options value (one name per
+thing: on this kind the noise model is the group factors). `Groups` without `X0` is refused at
+declaration: on the linear form a group factor would need its own loop around `adjustBlock`,
+which nobody asked for.
+
+**The estimator.** `f_g <- f_g * v_g'P_g v_g / r_g` (simplified Helmert, as `engine.vce`), with
+r_g from `engine.redundancy`, the exact per-arc leverage pass, including a prior's redundancy.
+No new arithmetic: `batchSystem` with `NumGroups` G returns batch k as day k with G arcs (arc g
+holds the rows of group g, an empty cell where there are none; the rows are divided by
+sqrt(f_g)), and the redundancy pass groups by the arc id. A full weight matrix is whitened before
+the split, which is exact when P is block-diagonal by group (no Cholesky fill-in across
+disconnected blocks); one that couples two groups is refused (`groupCoupling`).
+
+**Where the update sits (the issue's "one step per pass or after convergence").** After
+convergence. The Gauss–Newton step control compares F(x) = v'Pv across passes, and F changes
+with the weights, so a factor update inside the loop would make the acceptance test compare two
+objectives. Each update therefore starts from the CONVERGED point at the current factors, and
+Gauss–Newton then runs again from that point at the new ones. The last run is the solve at the
+final factors, so `R.x`, `R.sol.Cxx` and `R.noise.groups.factor` belong to one weighting. The
+Gauss–Newton loop moved, unchanged, into a local function `gaussNewton` so it can run more than
+once; its passes are numbered on in `R.history` (`R.noise.groups.passes` marks each run's end). A
+group with r_g < 1 keeps its factor (`groupNotEstimable`); unsettled factors after `MaxPasses`
+updates give `groupMaxIter`, converged false, stopReason "maxPasses".
+
+**Measured (scratch prototype, then the tests).** Exponential fit, two interleaved groups,
+true sigma 0.01 / 0.2, declared 1 / 1, 2000 rows in 4 batches: 3 factor updates, sigmaScale
+0.0103 / 0.1988, x within 1.2e-6 (absolute, on a = 2) of the fit weighted by the TRUE sigmas. The dense oracle
+(three groups, 1000 rows): factors to 1.4e-14 relative, r_g to 1e-16, sum r_g = m - u exactly,
+x to 7e-12 sd; the Helmert iteration contracts at 2e-3 per update there. Fault injection: the
+update divided by m_g instead of r_g fails both numerical tests (factors 1e-2 off).
+
+**Tests.** test_fit `testGroupFactorsAreTheHelmertFixedPoint` (precision, reference: the dense
+Helmert iteration written out in the test), `testGroupFactorsRecoverTheTrueSigmasOnANonlinearFit`
+(precision, metamorphic, robustness: true sigmas within 4 sampling sd; a fit declared at the
+estimated sigmas is the same x; a group declared 10x too precise gets a 100x factor and the same
+x; groups under `Estimate = "none"` equal the ungrouped fit to 1e-10 sd),
+`testGroupFactorsContract` (contract, robustness: every new identifier, a weight matrix within a
+group accepted, a group of one row held, the factor budget, residuals on the grouped rows).
+Predicted: test_fit 100 -> 103, every other suite unchanged; the static count 828 -> 831. Two
+category exemptions are now covered and were deleted (TaskDefinition / metamorphic,
+engine.adjustNonlinear / robustness).
+
+**What the next session could be wrong for not reading.** (1) The verdict counts the grouped
+arcs as batches: a 2-batch, 2-group task reports "4 batches" in `R.report()`. That is the arc
+count, not an error. (2) `Robust` on the nonlinear form is still `lsqvce:fit:notYet`, and a prior
+group's `Estimate = "scale"` is still held on this kind: both are the same family, and neither is
+in this WP. (3) On Windows `audit_selftest.py` reports one failure (case 23, "a group field
+missing from the API reference"): its healthy run already carries the two check-23 findings of
+Windows pandoc 3.11. Under WSL with the Debian pandoc all 76 cases pass.
+
+**Gates.** Recorded in the PR description.

@@ -15,6 +15,11 @@ function tests = test_fit
 %
 %   Run: runtests('tests/test_fit')
 %
+%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): three tests of the
+%   observation-group factors of the nonlinear batched kind -- the dense
+%   Helmert fixed point, the recovery of true sigmas with its metamorphic
+%   twins, and the contract. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the guard of demo_tutorial,
 %   the Manual's tutorial and the worked example of prepareDay. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -3179,6 +3184,210 @@ function testContributionsCostIsIndependentOfTheSamples(tc)
     out = lsqvce.solveContributions(Cb, [3 0 1]);
     tc.verifyEqual(size(out.x), [Cb.nc 1]);
     tc.verifyTrue(all(isfinite(out.x)) && isfinite(out.sigma0), 'a replicate from the stored rows');
+end
+
+function testGroupFactorsAreTheHelmertFixedPoint(tc)
+% categories: precision, reference
+    % WP-170 (issue #225): one variance factor per observation group on the
+    % nonlinear batched kind. Oracle: the simplified Helmert iteration
+    % f_g <- f_g v_g'P_g v_g / (n_g - tr(N^-1 N_g)) written out densely here
+    % (inv(N), every trace in full, iterated to 1e-14) -- none of the
+    % accumulator, the batch adapter or the redundancy pass. A LINEAR model
+    % through the Gauss-Newton path, so the oracle needs no linearisation:
+    % three groups (sigma 0.01, 0.05, 0.3, declared 1), uneven sizes, 3 batches.
+    [A, y, g, idx] = groupFixture(false);
+    bf = @(k, x) deal(A(idx{k}, :), y(idx{k}) - A(idx{k}, :) * x, ones(numel(idx{k}), 1), g(idx{k}));
+    task = lsqvce.TaskDefinition.fromBatches(bf, NumBatches=3, X0=zeros(3, 1), Groups=["pos" "vel" "rr"]);
+    R = lsqvce.fit(task, Estimate="noise", MaxPasses=50, Tolerance=1e-10);
+    G = R.noise.groups;
+    f = ones(3, 1);
+    for it = 1:500
+        w = 1 ./ f(g);  N = A.' * (w .* A);  Q = inv(N);
+        xh = N \ (A.' * (w .* y));  v = y - A * xh;
+        r = zeros(3, 1);  vtv = zeros(3, 1);
+        for k = 1:3
+            s = g == k;
+            r(k) = nnz(s) - trace(Q * (A(s, :).' * (w(s) .* A(s, :))));
+            vtv(k) = sum(w(s) .* v(s).^2);
+        end
+        fN = f .* vtv ./ r;
+        done = max(abs(fN ./ f - 1)) < 1e-14;  f = fN;
+        if done, break, end
+    end
+    tc.verifyTrue(R.converged && G.converged && G.estimated, 'the factors settled');
+    tc.verifyEqual(R.stopReason, "converged");
+    % tol: the loop stops when a factor changes by < Tolerance 1e-10; the
+    % iteration contracts (measured rate 2e-3) so the distance left is below
+    % that change; measured 1.4e-14 -- 1e-8 bounds the stop rule, not rounding
+    tc.verifyEqual(G.factor, f, 'RelTol', 1e-8, 'the Helmert fixed point');
+    % tol: sqrt of the line above: half its relative error
+    tc.verifyEqual(G.sigmaScale, sqrt(f), 'RelTol', 1e-8);
+    % tol: r_g moves with the factors (first order) -- the factors' 1e-8 bound;
+    % measured 1e-16
+    tc.verifyEqual(G.r, r, 'RelTol', 1e-8, 'the redundancy contributions');
+    tc.verifyEqual(G.m, accumarray(g, 1), 'the group sizes');
+    % tol: the exact identity sum r_g = m - u, to the rounding of three traces
+    tc.verifyEqual(sum(G.r), numel(y) - 3, 'AbsTol', 1e-8, 'sum r_g = m - u');
+    % tol: vtv / r = 1 at the fixed point, to the factors' 1e-8
+    tc.verifyEqual(G.ratio, ones(3, 1), 'RelTol', 1e-7, 'the final weights fit every group');
+    w = 1 ./ f(g);  xh = (A.' * (w .* A)) \ (A.' * (w .* y));
+    % tol: the GLS solve at the oracle factors; 1e-8 of the factors moves x by
+    % ~1e-8 of its sd (measured 7e-12); 1e-6 is the bound with GN's TolX 1e-10
+    se = sqrt(diag(R.sol.Cxx));
+    tc.verifyLessThan(max(abs(R.x - xh) ./ se), 1e-6, 'x is the solve at the final factors');
+    tc.verifyEqual(G.name, ["pos"; "vel"; "rr"]);
+    tc.verifyEqual(G.history(1, :), ones(1, 3), 'the first row: the declared weights');
+    tc.verifyEqual(G.history(end, :), G.factor.', 'the last row: the factors reported');
+end
+
+function testGroupFactorsRecoverTheTrueSigmasOnANonlinearFit(tc)
+% categories: precision, metamorphic, robustness
+    % WP-170: the issue's case -- a NONLINEAR model whose groups have a-priori
+    % sigmas wrong by different factors. Exponential fit, two interleaved
+    % groups with true sigma 0.01 and 0.2 declared 0.05 and 0.05.
+    [t, y, g, idx, sig] = groupFixture(true);
+    sd = 0.05;
+    bf = @(k, x) expBatch(k, x, t, y, g, idx, sd * ones(2, 1));
+    task = lsqvce.TaskDefinition.fromBatches(bf, NumBatches=4, X0=[1; 0], Groups=["c" "d"]);
+    R = lsqvce.fit(task, Estimate="noise", Tolerance=1e-6, MaxPasses=30);
+    G = R.noise.groups;
+    tc.verifyEqual(R.stopReason, "converged");
+    % tol: 4 sampling sd -- a sigma estimated from r_g ~ 1000 redundancies
+    % has relative sd sqrt(1 / (2 r_g)) ~ 0.022
+    est = sd * G.sigmaScale;
+    tc.verifyEqual(est, sig, 'RelTol', 4 * sqrt(1 ./ (2 * min(G.r))), 'the true sigmas, recovered');
+    % metamorphic: a fit DECLARED at the estimated sigmas, without estimation,
+    % minimises the same objective as the estimate's closing solve -- the
+    % same x up to GN's TolX 1e-6 in formal sd
+    bfE = @(k, x) expBatch(k, x, t, y, g, idx, est);
+    tE = lsqvce.TaskDefinition.fromBatches(bfE, NumBatches=4, X0=[1; 0], Groups=["c" "d"]);
+    RE = lsqvce.fit(tE, Tolerance=1e-6, MaxPasses=30);
+    se = sqrt(diag(R.sol.Cxx));
+    % tol: both runs stop with < 1e-6 sd left, and the factors differ by
+    % < Tolerance 1e-6 relative from the declared est -- 1e-4 sd bounds both
+    tc.verifyLessThan(max(abs(R.x - RE.x) ./ se), 1e-4, 'x = the fit declared at the estimated sigmas');
+    tc.verifyFalse(RE.noise.groups.estimated, 'Estimate "none": the groups are reported, not estimated');
+    tc.verifyEqual(RE.noise.groups.factor, ones(2, 1));
+    % tol: declared at the estimate, every group fits its weights to the factors' 1e-6
+    tc.verifyEqual(RE.noise.groups.ratio, ones(2, 1), 'RelTol', 1e-4);
+    % metamorphic: declaring group d 10x too precise changes only d's factor (100x)
+    bf10 = @(k, x) expBatch(k, x, t, y, g, idx, [sd; sd / 10]);
+    R10 = lsqvce.fit(lsqvce.TaskDefinition.fromBatches(bf10, NumBatches=4, X0=[1; 0], ...
+                     Groups=["c" "d"]), Estimate="noise", Tolerance=1e-6, MaxPasses=30);
+    % tol: two settled loops, each within Tolerance 1e-6 of the same fixed point
+    tc.verifyEqual(R10.noise.groups.factor, G.factor .* [1; 100], 'RelTol', 1e-4);
+    tc.verifyLessThan(max(abs(R10.x - R.x) ./ se), 1e-4, 'the same estimate');
+    % Estimate "none" with groups is the ungrouped fit (rows only regrouped into arcs)
+    bf3 = @(k, x) expBatch3(k, x, t, y, g, idx, sd);
+    R3 = lsqvce.fit(lsqvce.TaskDefinition.fromBatches(bf3, NumBatches=4, X0=[1; 0]), ...
+                    Tolerance=1e-6, MaxPasses=30);
+    R0 = lsqvce.fit(lsqvce.TaskDefinition.fromBatches(bf, NumBatches=4, X0=[1; 0], ...
+                    Groups=["c" "d"]), Tolerance=1e-6, MaxPasses=30);
+    % tol: the same normal equations summed in another row order: ~1e-15
+    % relative per entry, through the solve 1e-10 sd
+    tc.verifyLessThan(max(abs(R0.x - R3.x) ./ se), 1e-10, 'groups without estimation change nothing');
+    tc.verifyFalse(isfield(R3.noise, 'groups'), 'no groups declared: R.noise as before');
+end
+
+function testGroupFactorsContract(tc)
+% categories: contract, robustness
+    % WP-170: every refusal of the grouped form, by id, before or while reading
+    [t, y, g, idx] = groupFixture(true);
+    bf = @(k, x) expBatch(k, x, t, y, g, idx, [0.05; 0.05]);
+    tc.verifyError(@() lsqvce.TaskDefinition.fromBatches(bf, NumBatches=4, NumUnknowns=2, ...
+        Groups=["c" "d"]), 'lsqvce:TaskDefinition:badGroups', 'Groups need X0');
+    tc.verifyError(@() lsqvce.TaskDefinition.fromBatches(bf, NumBatches=4, X0=[1; 0], ...
+        Groups=["c" "c"]), 'lsqvce:TaskDefinition:badGroups', 'distinct names');
+    tc.verifyError(@() lsqvce.TaskDefinition.fromBatches(bf, NumBatches=4, X0=[1; 0], ...
+        Groups=["c" ""]), 'lsqvce:TaskDefinition:badGroups', 'non-empty names');
+    tc.verifyError(@() lsqvce.engine.fitDeclaration(struct('batchFcn', bf, 'numBatches', 4, ...
+        'numUnknowns', 2, 'groups', ["c" "d"])), 'lsqvce:fit:badGroups', 'engine tier: x0');
+    % without groups the batched kind keeps its refusal of Estimate "noise"
+    bf3 = @(k, x) expBatch3(k, x, t, y, g, idx, 0.05);
+    tc.verifyError(@() lsqvce.fit(lsqvce.TaskDefinition.fromBatches(bf3, NumBatches=4, X0=[1; 0]), ...
+        Estimate="noise"), 'lsqvce:fit:modelKind');
+    % the group vector: its length, its range, its integrality
+    function T = taskOf(fcn)
+        T = lsqvce.TaskDefinition.fromBatches(fcn, NumBatches=4, X0=[1; 0], Groups=["c" "d"]);
+    end
+    bad = {@(gg) gg(1:end-1), @(gg) gg + 1, @(gg) gg - 0.5};
+    for b = 1:numel(bad)
+        h = bad{b};
+        bfB = @(k, x) withGroups(bf, k, x, h);
+        tc.verifyError(@() lsqvce.fit(taskOf(bfB)), 'lsqvce:batchSystem:badGroups', sprintf('bad g #%d', b));
+    end
+    % a weight matrix across groups is refused; one within them is accepted
+    bfP = @(k, x) withFullP(bf, k, x, true);
+    tc.verifyError(@() lsqvce.fit(taskOf(bfP)), 'lsqvce:batchSystem:groupCoupling');
+    tc.verifyWarningFree(@() lsqvce.fit(taskOf(@(k, x) withFullP(bf, k, x, false)), Tolerance=1e-6));
+    % a group the data cannot estimate keeps its factor, warned: one row of d
+    bf1 = @(k, x) withGroups(bf, k, x, @(gg, kk) 1 + ((1:numel(gg)).' == 1 & kk == 1));
+    R1 = tc.verifyWarning(@() lsqvce.fit(taskOf(bf1), Estimate="noise", Tolerance=1e-6), ...
+                          'lsqvce:adjustNonlinear:groupNotEstimable');
+    tc.verifyEqual(R1.noise.groups.factor(2), 1, 'held at its declared value');
+    tc.verifyTrue(R1.noise.groups.held(2) && ~R1.noise.groups.held(1));
+    % a factor budget too small: warned, unconverged, "maxPasses"
+    Rm = tc.verifyWarning(@() lsqvce.engine.adjustNonlinear(2, bf, 4, [1; 0], 'Groups', ["c" "d"], ...
+        'EstimateGroups', true, 'GroupMaxIter', 1, 'TolX', 1e-6), 'lsqvce:adjustNonlinear:groupMaxIter');
+    tc.verifyFalse(Rm.converged);
+    tc.verifyEqual(Rm.stopReason, "maxPasses");
+    tc.verifyFalse(Rm.noise.groups.converged);
+    % the run's diagnostics work on the grouped rows
+    Rg = lsqvce.fit(taskOf(bf), Estimate="noise", Tolerance=1e-6);
+    tc.verifyEqual(Rg.residuals().dof, numel(y) - 2, 'every row once, in the dof');
+end
+
+function [A, y, g, idx, sig] = groupFixture(nonlinear)
+%GROUPFIXTURE  WP-170: observations in groups of unlike precision.
+%   linear:    A m x 3 (a line and a sine), three groups (sigma 0.01 / 0.05 /
+%              0.3; 300 / 500 / 200 rows), idx the rows of three batches
+%   nonlinear: t (A), y = 2 exp(-0.7 t) + noise, two interleaved groups
+%              (sigma 0.01 / 0.2), idx four batches of 500 rows
+    rs = RandStream('mt19937ar', 'Seed', 170);
+    if ~nonlinear
+        m = 1000;  t = linspace(0, 10, m).';
+        A = [ones(m, 1), t, sin(t)];
+        g = [ones(300, 1); 2 * ones(500, 1); 3 * ones(200, 1)];
+        g = g(randperm(rs, m));
+        sig = [0.01; 0.05; 0.3];
+        y = A * [1; -0.2; 0.5] + sig(g) .* randn(rs, m, 1);
+        idx = {1:350, 351:700, 701:1000};
+    else
+        m = 2000;  t = linspace(0, 3, m).';
+        g = 1 + mod((1:m).', 2);
+        sig = [0.01; 0.2];
+        y = 2 * exp(-0.7 * t) + sig(g) .* randn(rs, m, 1);
+        A = t;
+        idx = num2cell(reshape(1:m, [], 4), 1);
+    end
+end
+
+function [J, w, p, gg] = expBatch(k, x, t, y, g, idx, sd)
+%EXPBATCH  WP-170: batch k of the exponential fit, declared sigma sd(g).
+    r = idx{k};  e = exp(x(2) * t(r));
+    J = [e, x(1) * t(r) .* e];  w = y(r) - x(1) * e;  gg = g(r);  p = 1 ./ sd(gg).^2;
+end
+
+function [J, w, p] = expBatch3(k, x, t, y, g, idx, sd)
+%EXPBATCH3  WP-170: the same batch without groups (three outputs).
+    [J, w, p] = expBatch(k, x, t, y, g, idx, sd * ones(2, 1));
+end
+
+function [J, w, p, gg] = withGroups(bf, k, x, h)
+%WITHGROUPS  WP-170: bf's batch with its group vector replaced by h(g) (h may use k).
+    [J, w, p, gg] = bf(k, x);
+    if nargin(h) == 1, gg = h(gg); else, gg = h(gg, k); end
+    gg = double(gg);
+end
+
+function [J, w, P, gg] = withFullP(bf, k, x, across)
+%WITHFULLP  WP-170: bf's batch with its weights as a full matrix, with an
+%   off-diagonal entry between two rows of one group, or of two groups.
+    [J, w, p, gg] = bf(k, x);
+    P = diag(p);
+    i = find(gg == 1, 1);
+    if across, j = find(gg == 2, 1); else, j = find(gg == 1, 2); j = j(2); end
+    P(i, j) = 0.1 * sqrt(p(i) * p(j));  P(j, i) = P(i, j);
 end
 
 function data = bootFixture(days, srcDay, law, m)

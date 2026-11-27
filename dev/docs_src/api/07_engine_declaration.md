@@ -141,9 +141,12 @@ tables (`R.toTable(task)` reads them into one table).
 | `numUnknowns` | scalar | u, linear form only |
 | `x0` | u×1 | the starting point; makes the problem **nonlinear** (damped Gauss–Newton). u = `numel(x0)`; `numUnknowns` must then be absent (`lsqvce:fit:uCount`). |
 | `priors` | struct array | prior groups (section Priors) |
+| `groups` | 1×G string | observation groups, nonlinear form only: `batchFcn` returns `[J, w, p, g]`; distinct non-empty names (`lsqvce:fit:badGroups`) |
 
 Both in-memory kinds run with `Estimate = "none"` (variance components need the
-streams of a streaming system, `lsqvce:fit:modelKind`); `Robust` selects
+streams of a streaming system, `lsqvce:fit:modelKind`) — except the nonlinear form
+with `groups`, where `Estimate = "noise"` estimates one variance factor per group
+(`lsqvce.engine.adjustNonlinear`, `R.noise.groups`); `Robust` selects
 M-estimation, except on the nonlinear form: `Robust` with `x0` is refused
 (`lsqvce:fit:notYet`; linearise first). Their per-observation diagnostics are in the whitened frame,
 `R.diag.v = sqrt(p).*v`.

@@ -90,7 +90,14 @@ METHODS
 STATIC CONSTRUCTORS (in-memory tasks; both take addPrior with L only)
   fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
   fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)   [A, l, p] = batchFcn(k)
-  fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)</pre>
+  fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)
+  fromBatches(@batchFcn, NumBatches=K, X0=x0, Groups=names)   [J, w, p, g] = batchFcn(k, x)
+    Groups  1 x G string   observation groups of the nonlinear form (WP-170):
+                           g (m x 1) is each row&#x27;s index into names.
+                           lsqvce.fit(task, Estimate=&quot;noise&quot;) estimates one
+                           variance factor per group; R.noise.groups reports
+                           the factors with their redundancies (both
+                           Estimate values)</pre>
 <h3>Input</h3>
 <pre class="example">Days  1 x D double   integer day identifiers (e.g. MJD), each once
 Name  1x1 string     a label for the run (default &quot;&quot;)</pre>
@@ -118,6 +125,8 @@ ERRORS  (raised by the call that makes the mistake, before any data is read)
   lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
   lsqvce:TaskDefinition:wrongKind        addCommon / addSystem / a prior with On
                                          on an in-memory task
+  lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
+                                         empty or repeated (fromBatches)
   lsqvce:TaskDefinition:badArcs          a system mixes scheduled and
                                          unscheduled streams
   lsqvce:TaskDefinition:incomplete       declaration() of a task without a
@@ -139,6 +148,9 @@ ERRORS  (raised by the call that makes the mistake, before any data is read)
 See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
          LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
 
+Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): fromBatches
+takes Groups, the observation groups of the nonlinear form. With
+assistance from Claude (Anthropic), model Claude Opus 5.5.
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>

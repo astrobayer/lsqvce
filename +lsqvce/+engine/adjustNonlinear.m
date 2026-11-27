@@ -63,6 +63,22 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   reach the optimum (|x - x*| <= 3e-9, 5e-16); the prior fixture lands on
 %   the declared optimum to 1e-7.
 %
+%   OBSERVATION GROUPS (WP-170, issue #225). With 'Groups' (G names) the
+%   source is [J, w, p, g] = batchFcn(k, x), g (m x 1) each row's group index.
+%   A joint fit of unlike observations -- positions at 2 cm and range-rates
+%   at 1e-7 m/s -- has a-priori sigmas that need not agree with each other;
+%   'EstimateGroups' estimates one variance factor f_g per group, so that
+%   group g's covariance is f_g times the declared one (weights p / f_g):
+%       f_g <- f_g * v_g'P_g v_g / r_g     (simplified Helmert, as LSQVCE.ENGINE.VCE)
+%   with r_g the group's exact redundancy (LSQVCE.ENGINE.REDUNDANCY, batch k
+%   one arc per group). One update per pass, each from the CONVERGED
+%   Gauss-Newton point at the current factors, then Gauss-Newton again from
+%   that point at the new ones: F changes with the weights, so the step
+%   control compares F only within one weighting. The run stops when every
+%   factor changed by less than 'GroupTol'; the returned x is the solve at
+%   the final factors. A group with r_g < 1 keeps its factor (warned). The
+%   groups are reported in R.noise.groups with or without EstimateGroups.
+%
 %   INPUT
 %     u         1x1 double          unknowns
 %     batchFcn  1x1 function_handle [A, w(, p)] = batchFcn(k, x)
@@ -76,14 +92,25 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %     'Verbose' false; 'Provenance' struct (fit's resolved Options);
 %     'Prior' [] | lsqvce.engine.CommonPrior on the common block; 'Diagnostics'
 %     {} (Name-Value pairs for lsqvce.engine.verdict.diagnose); 'OnPass' [] | @(ctx)
-%     the per-pass hook (lsqvce.util.onPass) with 'OnPassContext' struct()
+%     the per-pass hook (lsqvce.util.onPass) with 'OnPassContext' struct();
+%     'Groups' 1 x G string (default none: batchFcn returns three outputs);
+%     'EstimateGroups' false; 'GroupMaxIter' 10 (factor updates);
+%     'GroupTol' 1e-2 (max |f_new / f_old - 1|) -- WP-170
 %   OUTPUT
 %     R  1x1 lsqvce.Results  stopReason "converged" | "maxPasses" | "diverged" |
 %        "noiseFloor" | "userStop"; history(k):
 %        .pass .vPv (F(x), the prior included) .dxRel .lambda .accepted;
 %        R.noise = struct('x0', x0, 'reason', 'kind', 'floorF', 'floorSigma')
 %        (floorF, floorSigma NaN unless the run stopped at the floor; reason
-%        'noiseFloor; TolX met by the undamped step' when that step met TolX)
+%        'noiseFloor; TolX met by the undamped step' when that step met TolX);
+%        with 'Groups' also R.noise.groups, a struct of G x 1 fields at the
+%        returned point: name, factor (f_g; 1 unless estimated), sigmaScale
+%        sqrt(f_g) (the declared sigma times it is the group's), m, r (the
+%        redundancy contribution), vtv (v_g'P_g v_g under the final weights),
+%        ratio vtv ./ r (~1 once the factors settled), held (r_g < 1); and
+%        estimated, converged, history (one row of factors per update, the
+%        first all ones), passes (Gauss-Newton passes done before each
+%        solve). Unsettled factors: converged false, stopReason "maxPasses"
 %
 %   ERRORS
 %     lsqvce:adjustNonlinear:badX0       x0 is not u x 1
@@ -95,10 +122,18 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %     lsqvce:adjustNonlinear:maxIter     MaxIter reached (stopReason "maxPasses")
 %     lsqvce:adjustNonlinear:noiseFloor  stopped at the noise floor of F above TolX
 %                                        (NoiseFloor true)
+%     lsqvce:adjustNonlinear:groupMaxIter  the group factors did not settle in
+%                                        GroupMaxIter updates (WP-170)
+%     lsqvce:adjustNonlinear:groupNotEstimable  a group's redundancy is below 1:
+%                                        its factor is held (WP-170)
+%   The batch adapter's lsqvce:batchSystem:badGroups / groupCoupling come
+%   from LSQVCE.ENGINE.BATCHSYSTEM (a bad g, a weight matrix across groups).
 %
 %   ACCURACY  the Gauss-Newton fixed point of the dense reference in test_fit (x to 1e-8 on
 %   the exponential-decay fixture); with a prior, the optimum of the declared
-%   objective (test_fit, R7 WP-113).
+%   objective (test_fit, R7 WP-113). The group factors: the Helmert fixed
+%   point of a dense reference to the loop's GroupTol (test_fit, WP-170);
+%   their own sampling error is sqrt(2 / r_g) relative in f_g.
 %
 %   EXAMPLE
 %     bf = @(k, x) deal(J(x, k), l(k) - f(x, k));       % your model
@@ -107,6 +142,10 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
+%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): observation
+%   groups ('Groups') and their variance factors ('EstimateGroups'), the loop
+%   of Gauss-Newton runs in a local function. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-20 (CET, UTC+01:00), WP-167: a floor whose undamped step
 %   meets TolX is "converged", without a warning. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
@@ -163,23 +202,173 @@ arguments
     opt.OnPass = []                    % R5 M5 5c': per-pass inspection hook (lsqvce.util.onPass)
     opt.OnPassContext struct = struct()
     opt.Provenance struct = struct()
+    opt.Groups (1,:) string = strings(1, 0)   % WP-170: observation-group names; batchFcn -> [J, w, p, g]
+    opt.EstimateGroups (1,1) logical = false  % WP-170: estimate one variance factor per group
+    opt.GroupMaxIter (1,1) double {mustBeInteger, mustBePositive} = 10
+    opt.GroupTol (1,1) double {mustBePositive} = 1e-2
 end
     x0 = x0(:);
     if numel(x0) ~= u
         error('lsqvce:adjustNonlinear:badX0', 'x0 must have %d entries; it has %d.', u, numel(x0));
     end
+    G = numel(opt.Groups);                          % WP-170: observation groups
     state = containers.Map('KeyType', 'char', 'ValueType', 'any');
     state('x') = x0;
-    L = lsqvce.engine.batchSystem(u, batchFcn, nBatch, 'State', state, 'Name', 'nonlinear');
+    if G > 0, state('factors') = ones(G, 1); end
+    L = lsqvce.engine.batchSystem(u, batchFcn, nBatch, 'State', state, 'Name', 'nonlinear', ...
+                                  'NumGroups', G);
     days = 1:nBatch;
 
-    x = x0;  lam = opt.Lambda0;  converged = false;  reason = 'maxIter';  userStop = false;
-    floorHits = 0;  floorF = NaN;  floorSigma = NaN;           % WP-166
     hist = struct('pass', {}, 'vPv', {}, 'dxRel', {}, 'lambda', {}, 'accepted', {});
     if opt.Verbose
         lsqvce.util.log.msg('Gauss-Newton on the block path: u = %d, %d batch(es)\n', u, nBatch);
         lsqvce.util.log.msg('  %4s %16s %14s %12s\n', 'pass', 'F(x)', 'max|dx/sig|', 'lambda');
     end
+    [x, F, hist, gn] = gaussNewton(L, days, x0, state, opt, hist);
+    grp = [];
+    if G > 0 && opt.EstimateGroups
+        [x, F, hist, gn, grp] = groupFactorLoop(L, days, x, F, state, opt, hist, gn);
+    end
+    converged = gn.converged;  reason = gn.reason;  userStop = gn.userStop;
+    floorF = gn.floorF;  floorSigma = gn.floorSigma;
+    if ~isempty(grp) && ~grp.converged
+        converged = false;                     % the factors, not the step, are unsettled
+        reason = [reason '; group factors unsettled'];
+    end
+    atFloor = startsWith(reason, 'noiseFloor');      % WP-167: also when TolX was met there
+
+    prov = opt.Provenance;
+    if isempty(fieldnames(prov)), prov = rmfield(rmfield(rmfield(rmfield(rmfield(opt, 'Provenance'), 'Prior'), 'Diagnostics'), 'OnPass'), 'OnPassContext'); end
+    % R7-14 / WP-127: a converged run takes the final undamped step when it
+    % does not raise F; an UNconverged one returns the best ACCEPTED point x.
+    % WP-130: whichever point xR is returned, sigma0, Cxx and the diagnostics
+    % are evaluated AT xR -- the linearisation at xR with a ZERO step, vtv =
+    % F(xR). Before, sol = dsol carried vtv of the linear PREDICTION at x + dx
+    % even when that step was rejected (sigma0 0.19 against sqrt(F/r) = 0.77
+    % on a logistic plateau: formal errors 4x too small), and D.x was the
+    % increment, so the report's x column and the ellipse centre read ~0.
+    acc = finalAcc(L, days, x, state, opt);  xR = x;  FR = F;
+    if converged && ~atFloor                  % WP-166: at the floor the last step is unresolvable
+        dsol = acc.solve();
+        xF = x + dsol.x(:);
+        try
+            accF = finalAcc(L, days, xF, state, opt);
+            FF = objectiveOf(accF, xF, opt);
+        catch e                                % WP-133: a model undefined there is a
+            if ~strcmp(e.identifier, 'lsqvce:accum:arcNotFinite'), rethrow(e), end
+            FF = Inf;                          % rejected final step, as in the loop
+        end
+        % tol: a rise below 1e-10 relative is the rounding of F's sum over the
+        % rows (~n eps up to n ~ 1e6), not ascent -- at the optimum the step is ~0
+        if isfinite(FF) && FF <= F * (1 + 1e-10)
+            acc = accF;  xR = xF;  FR = FF;
+        else
+            reason = [reason '; final step rejected'];
+        end
+    end
+    state('x') = xR;                          % the diagnostics replay the batches at xR
+    dsol = acc.solve();                       % the linearisation at xR (prior shifted to xR)
+    sol  = atZeroStep(dsol, xR, FR);
+    sol.xLin = xR;   % WP-133 (review 3 finding 4): acc's rows are increments about xR
+    [D, dsol2, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, ...
+        atZeroStep(dsol, zeros(size(dsol.x)), FR), opt.Diagnostics{:});
+    D.x(1:u) = xR;                            % the estimate, not the (zero) increment
+    R = lsqvce.Results(sol, D, acc, dsol2, batchFcn, nB, [], lsqvce.engine.runMeta(struct(), prov));
+    sr = "";
+    if userStop, sr = "userStop"; elseif strcmp(reason, 'diverged'), sr = "diverged"; end   % WP-130
+    if strcmp(reason, 'noiseFloor'), sr = "noiseFloor"; end   % WP-166; below TolX: "converged" (WP-167)
+    noise = struct('x0', x0, 'reason', reason, 'kind', 'nonlinear', ...
+                   'floorF', floorF, 'floorSigma', floorSigma);
+    if G > 0
+        % WP-170: the groups AT the returned point -- their residual mass and
+        % redundancy under the final weights (vtv / r ~ 1 once the factors settled)
+        noise.groups = groupTable(opt.Groups, groupStats(acc, dsol, G), grp, state('factors'));
+    end
+    R.setIterative(hist, noise, converged, sr);
+end
+
+function [x, F, hist, gn, grp] = groupFactorLoop(L, days, x, F, state, opt, hist, gn)
+%GROUPFACTORLOOP  WP-170: one variance factor per observation group on the
+%   nonlinear problem (Helmert, simplified: sigma_g^2 = v_g'P_g v_g / r_g).
+%   Each pass takes the converged Gauss-Newton point at the current factors,
+%   runs the exact redundancy pass there (LSQVCE.ENGINE.REDUNDANCY, one arc per
+%   group and batch), updates f_g <- f_g * vtv_g / r_g and runs Gauss-Newton
+%   again from x at the new factors -- so the LAST run is the solve at the
+%   final factors, and the returned x is the optimum under the weights
+%   reported. Stops when every factor changed by less than GroupTol; a group
+%   with r_g < 1 keeps its factor (lsqvce:adjustNonlinear:groupNotEstimable).
+    G = numel(opt.Groups);  f = state('factors');
+    grp = struct('converged', false, 'passes', numel(hist), 'history', f.', 'held', false(G, 1));
+    for v = 1:opt.GroupMaxIter
+        if ~gn.converged || gn.userStop
+            return                             % no settled point to estimate from
+        end
+        acc = finalAcc(L, days, x, state, opt);
+        st = groupStats(acc, acc.solve(), G);
+        ok = st.r >= 1;
+        fNew = f;  fNew(ok) = f(ok) .* st.vtv(ok) ./ st.r(ok);
+        if any(~ok)
+            grp.held = grp.held | ~ok;
+            lsqvce.util.log.warnOnce('lsqvce:adjustNonlinear:groupNotEstimable', ...
+                ['%d observation group(s) (%s) have a redundancy below 1: their variance ' ...
+                 'factor is not estimable and keeps its value.'], nnz(~ok), ...
+                 strjoin(cellstr(opt.Groups(~ok)), ', '));
+        end
+        change = max(abs(fNew ./ f - 1));
+        f = fNew;  state('factors') = f;
+        grp.history(end+1, :) = f.';
+        if opt.Verbose
+            lsqvce.util.log.msg('  group factors, pass %d: %s (max change %.2e)\n', v, ...
+                                mat2str(f.', 4), change);
+        end
+        [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist);   % the solve at f
+        grp.passes(end+1) = numel(hist);
+        if change < opt.GroupTol
+            grp.converged = gn.converged;
+            return
+        end
+    end
+    lsqvce.util.log.warn('lsqvce:adjustNonlinear:groupMaxIter', ...
+        ['The observation-group factors did not settle in %d pass(es) (last change %.3e, ' ...
+         'target %.3e); the estimate is the solve at the last factors.'], ...
+         opt.GroupMaxIter, change, opt.GroupTol);
+end
+
+function st = groupStats(acc, sol, G)
+%GROUPSTATS  WP-170: per group, the observations m, the redundancy r and the
+%   residual mass vtv of the linearised problem on acc (rows weighted by the
+%   current factors), from the exact redundancy pass with the arc id as the
+%   group key. A group no batch carries has m = r = vtv = 0.
+    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', @(~, ~, arc, ~) arc, ...
+                                   'Collect', false, 'Verbose', false);
+    st = struct('m', zeros(G, 1), 'r', zeros(G, 1), 'vtv', zeros(G, 1));
+    for k = 1:numel(red.group)
+        g = red.group(k).key;
+        st.m(g) = red.group(k).m;  st.r(g) = red.group(k).r;  st.vtv(g) = red.group(k).vtv;
+    end
+end
+
+function T = groupTable(names, st, grp, f)
+%GROUPTABLE  WP-170: R.noise.groups -- one field per quantity, G x 1 each.
+    T = struct('name', names(:), 'factor', f(:), 'sigmaScale', sqrt(f(:)), ...
+               'm', st.m, 'r', st.r, 'vtv', st.vtv, 'ratio', st.vtv ./ st.r);
+    T.estimated = ~isempty(grp);
+    T.converged = false;  T.history = f(:).';  T.passes = [];  T.held = false(numel(f), 1);
+    if ~isempty(grp)
+        T.converged = grp.converged;  T.history = grp.history;
+        T.passes = grp.passes;  T.held = grp.held;
+    end
+end
+
+function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
+%GAUSSNEWTON  One damped Gauss-Newton run from x at the current weights (the
+%   loop of R7 WP-113 / WP-166 / WP-167, moved here unchanged by WP-170 so the
+%   group-factor loop can run it again at new factors). hist is extended; the
+%   passes are numbered on from what it holds. gn: converged, reason,
+%   userStop, floorF, floorSigma.
+    lam = opt.Lambda0;  converged = false;  reason = 'maxIter';  userStop = false;
+    floorHits = 0;  floorF = NaN;  floorSigma = NaN;           % WP-166
+    p0 = numel(hist);                      % WP-170: passes before this run (group loop)
 
     % R7 WP-113: one accumulation per point x (the evaluation of F and the
     % linearisation at once); the STEP is a solve on that accumulation with the
@@ -192,7 +381,7 @@ end
                'no step can be measured from there; start where the model is defined.']);
     end
     sol = stepSolve(acc, x, lam, d, opt);
-    for it = 1:opt.MaxIter
+    for it = p0 + (1:opt.MaxIter)
         dx   = sol.x(:);
         xNew = x + dx;
         % WP-133 (review 3): a trial point where the model overflows (exp of a
@@ -271,63 +460,23 @@ end
         if dxRel < opt.TolX
             converged = true;  reason = 'tolX';  break
         end
-        if it > 1 && relF < opt.TolF
+        if it > p0 + 1 && relF < opt.TolF
             converged = true;  reason = 'tolF';  break
         end
         if userStop, reason = 'userStop';  break, end
     end
-    atFloor = startsWith(reason, 'noiseFloor');      % WP-167: also when TolX was met there
+    atFloor = startsWith(reason, 'noiseFloor');
     if ~converged && ~strcmp(reason, 'diverged') && ~userStop && ~atFloor
-        lastRel = NaN;  ok = [hist.accepted];
-        if any(ok), lastRel = hist(find(ok, 1, 'last')).dxRel; end
+        lastRel = NaN;  ok = [hist(p0+1:end).accepted];  hp = hist(p0+1:end);
+        if any(ok), lastRel = hp(find(ok, 1, 'last')).dxRel; end
         lsqvce.util.log.warn('lsqvce:adjustNonlinear:maxIter', ...
             ['Reached MaxIter = %d without meeting the tolerance (last max|dx/sigma| = %.3e, ' ...
              'target %.3e). The diagnostics describe an UNCONVERGED solution.'], ...
              opt.MaxIter, lastRel, opt.TolX);
     end
 
-    prov = opt.Provenance;
-    if isempty(fieldnames(prov)), prov = rmfield(rmfield(rmfield(rmfield(rmfield(opt, 'Provenance'), 'Prior'), 'Diagnostics'), 'OnPass'), 'OnPassContext'); end
-    % R7-14 / WP-127: a converged run takes the final undamped step when it
-    % does not raise F; an UNconverged one returns the best ACCEPTED point x.
-    % WP-130: whichever point xR is returned, sigma0, Cxx and the diagnostics
-    % are evaluated AT xR -- the linearisation at xR with a ZERO step, vtv =
-    % F(xR). Before, sol = dsol carried vtv of the linear PREDICTION at x + dx
-    % even when that step was rejected (sigma0 0.19 against sqrt(F/r) = 0.77
-    % on a logistic plateau: formal errors 4x too small), and D.x was the
-    % increment, so the report's x column and the ellipse centre read ~0.
-    acc = finalAcc(L, days, x, state, opt);  xR = x;  FR = F;
-    if converged && ~atFloor                  % WP-166: at the floor the last step is unresolvable
-        dsol = acc.solve();
-        xF = x + dsol.x(:);
-        try
-            accF = finalAcc(L, days, xF, state, opt);
-            FF = objectiveOf(accF, xF, opt);
-        catch e                                % WP-133: a model undefined there is a
-            if ~strcmp(e.identifier, 'lsqvce:accum:arcNotFinite'), rethrow(e), end
-            FF = Inf;                          % rejected final step, as in the loop
-        end
-        % tol: a rise below 1e-10 relative is the rounding of F's sum over the
-        % rows (~n eps up to n ~ 1e6), not ascent -- at the optimum the step is ~0
-        if isfinite(FF) && FF <= F * (1 + 1e-10)
-            acc = accF;  xR = xF;  FR = FF;
-        else
-            reason = [reason '; final step rejected'];
-        end
-    end
-    state('x') = xR;                          % the diagnostics replay the batches at xR
-    dsol = acc.solve();                       % the linearisation at xR (prior shifted to xR)
-    sol  = atZeroStep(dsol, xR, FR);
-    sol.xLin = xR;   % WP-133 (review 3 finding 4): acc's rows are increments about xR
-    [D, dsol2, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, ...
-        atZeroStep(dsol, zeros(size(dsol.x)), FR), opt.Diagnostics{:});
-    D.x(1:u) = xR;                            % the estimate, not the (zero) increment
-    R = lsqvce.Results(sol, D, acc, dsol2, batchFcn, nB, [], lsqvce.engine.runMeta(struct(), prov));
-    sr = "";
-    if userStop, sr = "userStop"; elseif strcmp(reason, 'diverged'), sr = "diverged"; end   % WP-130
-    if strcmp(reason, 'noiseFloor'), sr = "noiseFloor"; end   % WP-166; below TolX: "converged" (WP-167)
-    R.setIterative(hist, struct('x0', x0, 'reason', reason, 'kind', 'nonlinear', ...
-        'floorF', floorF, 'floorSigma', floorSigma), converged, sr);
+    gn = struct('converged', converged, 'reason', reason, 'userStop', userStop, ...
+                'floorF', floorF, 'floorSigma', floorSigma);
 end
 
 function [acc, F, d] = trialAccumulate(L, days, x, state, opt)

@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.1.1 — API Reference"
+title: "lsqvce 7.2.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -98,9 +98,15 @@ A system is complete with one `addStream`. Its methods:
 | `fromMatrices(A, l, Weights=p)` | A m×u, l m×1, p m×1 | weights are the diagonal of P (`1./sigma.^2`); absent = unit weights |
 | `fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)` | `[A, l, p] = batchFcn(k)`, k = 1…K | one batch of design rows, observations and weights at a time |
 | `fromBatches(@batchFcn, NumBatches=K, X0=x0)` | `[J, w, p] = batchFcn(k, x)` | the nonlinear form: the Jacobian at x and `w = l − f(x)`; damped Gauss–Newton; u = `numel(x0)` |
+| `fromBatches(@batchFcn, NumBatches=K, X0=x0, Groups=names)` | `[J, w, p, g] = batchFcn(k, x)` | the nonlinear form with **observation groups**: `g` (m×1) is each row's index into `names` (1 × G strings, distinct) |
 
 Both take priors by `L` only (they have no parameter names) and run with
-`Estimate = "none"` (variance components need streams, `lsqvce:fit:modelKind`); `Robust`
+`Estimate = "none"` (variance components need streams, `lsqvce:fit:modelKind`) — except
+the nonlinear form with `Groups`: there `Estimate = "noise"` estimates one variance
+factor per group around Gauss–Newton (simplified Helmert, `f_g ← f_g v_g'P_g v_g / r_g`;
+`MaxPasses` / `Tolerance` are its budget and its factor change), and `R.noise.groups`
+reports the factors with their redundancy contributions under either `Estimate`. A full
+weight matrix `p` must not couple two groups (`lsqvce:batchSystem:groupCoupling`). `Robust`
 selects M-estimation, except on the nonlinear form (`lsqvce:fit:notYet`). Their
 per-observation diagnostics are in the whitened frame, `R.diag.v = sqrt(p).*v`.
 
@@ -129,6 +135,7 @@ uses. `row` is the position of a name in `addCommon` / `addLocal` order.
 | `lsqvce:TaskDefinition:badHandle` | `addSystem`, `addStream` | `Prepare` or `Build` is not a function handle taking `(day, ctx)` |
 | `lsqvce:TaskDefinition:missingArgument` | `addStream`, `addPrior`, `fromBatches` | `Build`, `Noise`, `Sigma` or `NumBatches` missing |
 | `lsqvce:TaskDefinition:priorTarget` | `addPrior` | both `On` and `L`, or neither |
+| `lsqvce:TaskDefinition:badGroups` | `fromBatches` | `Groups` without `X0`, or names that are empty or repeated |
 | `lsqvce:TaskDefinition:wrongKind` | `addCommon`, `addSystem`, `addPrior`, `layout` | a streaming call on an in-memory task |
 | `lsqvce:TaskDefinition:badArcs` | `declaration` | some streams of a system have a schedule and others none |
 | `lsqvce:TaskDefinition:incomplete` | `declaration` | no common parameter, no system, a system without a stream, or no calendar |
@@ -524,7 +531,7 @@ the map.
 | `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), … |
 | `diag` | struct | per-observation diagnostics: residuals in the whitened frame, redundancy numbers, test statistics, minimal detectable biases, the robust check |
 | `history` | 1×I struct | one record per pass of an iterative run (empty for a single solve) |
-| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`) |
+| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`); on a nonlinear batched task with `Groups`, `.groups` (G×1 `.name`, `.factor`, `.sigmaScale`, `.m`, `.r`, `.vtv`, `.ratio`, `.held`; `.estimated`, `.converged`, `.history`, `.passes`) |
 | `acc` | `BlockAccumulator` | the accumulator: re-solve, inspect blocks, residuals |
 | `systems` | 1×M struct | what ran per system: id, nl, day list, name |
 | `meta` | struct | provenance: `.toolboxVersion`, `.matlabRelease`, `.createdUTC`, `.seeds`, `.options` (the resolved options), `.warnings` |
@@ -732,9 +739,12 @@ tables (`R.toTable(task)` reads them into one table).
 | `numUnknowns` | scalar | u, linear form only |
 | `x0` | u×1 | the starting point; makes the problem **nonlinear** (damped Gauss–Newton). u = `numel(x0)`; `numUnknowns` must then be absent (`lsqvce:fit:uCount`). |
 | `priors` | struct array | prior groups (section Priors) |
+| `groups` | 1×G string | observation groups, nonlinear form only: `batchFcn` returns `[J, w, p, g]`; distinct non-empty names (`lsqvce:fit:badGroups`) |
 
 Both in-memory kinds run with `Estimate = "none"` (variance components need the
-streams of a streaming system, `lsqvce:fit:modelKind`); `Robust` selects
+streams of a streaming system, `lsqvce:fit:modelKind`) — except the nonlinear form
+with `groups`, where `Estimate = "noise"` estimates one variance factor per group
+(`lsqvce.engine.adjustNonlinear`, `R.noise.groups`); `Robust` selects
 M-estimation, except on the nonlinear form: `Robust` with `x0` is refused
 (`lsqvce:fit:notYet`; linearise first). Their per-observation diagnostics are in the whitened frame,
 `R.diag.v = sqrt(p).*v`.
@@ -1139,6 +1149,13 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
     fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
     fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)   [A, l, p] = batchFcn(k)
     fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)
+    fromBatches(@batchFcn, NumBatches=K, X0=x0, Groups=names)   [J, w, p, g] = batchFcn(k, x)
+      Groups  1 x G string   observation groups of the nonlinear form:
+                             g (m x 1) is each row's index into names.
+                             lsqvce.fit(task, Estimate="noise") estimates one
+                             variance factor per group; R.noise.groups reports
+                             the factors with their redundancies (both
+                             Estimate values)
 
   INPUT
     Days  1 x D double   integer day identifiers (e.g. MJD), each once
@@ -1168,6 +1185,8 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
     lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
     lsqvce:TaskDefinition:wrongKind        addCommon / addSystem / a prior with On
                                            on an in-memory task
+    lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
+                                           empty or repeated (fromBatches)
     lsqvce:TaskDefinition:badArcs          a system mixes scheduled and
                                            unscheduled streams
     lsqvce:TaskDefinition:incomplete       declaration() of a task without a
@@ -1666,7 +1685,10 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   bin's own standard error sqrt(2/r) where
                                   that is larger (WP-147: bins the data
                                   barely determine need no finer step than
-                                  their estimate has; R.history.binRatio)
+                                  their estimate has; R.history.binRatio).
+                                  On a nonlinear batched task with Groups
+                                  both are also the group-factor loop's:
+                                  updates, and max factor change
     Backend    "qr" | "normal"    square-root vs normal equations
     Probes     double  100        Hutchinson probes for the per-lag
                                   redundancies; an integer >= 1 (Ellmer's
@@ -2338,6 +2360,8 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:adjustBlock:noDays` | engine.private.normalizeSystems | error | v4.0 |
 | `lsqvce:adjustNonlinear:badX0` | engine.adjustNonlinear | error | v4.0 |
 | `lsqvce:adjustNonlinear:diverged` | engine.adjustNonlinear | warning | v4.0 |
+| `lsqvce:adjustNonlinear:groupMaxIter` | engine.adjustNonlinear | warning | v7.2 |
+| `lsqvce:adjustNonlinear:groupNotEstimable` | engine.adjustNonlinear | warning | v7.2 |
 | `lsqvce:adjustNonlinear:maxIter` | engine.adjustNonlinear | warning | v4.0 |
 | `lsqvce:adjustNonlinear:noiseFloor` | engine.adjustNonlinear | warning | v7.1 |
 | `lsqvce:adjustNonlinear:nonFinite` | engine.adjustNonlinear | error | v4.0 |
@@ -2377,8 +2401,10 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:armaWhiten:badSigma` | kernel.armaWhiten | error | v4.0 |
 | `lsqvce:armaWhiten:sizeMismatch` | kernel.armaWhiten | error | v4.0 |
 | `lsqvce:armaWhiten:startupNotPD` | kernel.armaWhiten | warning | v4.0 |
+| `lsqvce:batchSystem:badGroups` | engine.batchSystem | error | v7.2 |
 | `lsqvce:batchSystem:badMatrix` | engine.batchSystem | error | v4.0 |
 | `lsqvce:batchSystem:badSource` | engine.batchSystem | error | v4.0 |
+| `lsqvce:batchSystem:groupCoupling` | engine.batchSystem | error | v7.2 |
 | `lsqvce:batchSystem:weightMatrix` | engine.batchSystem | error | v4.0 |
 | `lsqvce:callUser:badHandle` | util.callUser | error | v4.0 |
 | `lsqvce:callUser:threw` | util.callUser | error | v4.0 |
@@ -2431,6 +2457,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:ellipse:samePair` | engine.verdict | error | v4.0 |
 | `lsqvce:fit:badArcs` | engine.declaration | error | v4.0 |
 | `lsqvce:fit:badEstimate` | engine.fitDeclaration | error | v4.0 |
+| `lsqvce:fit:badGroups` | engine.fitDeclaration | error | v7.2 |
 | `lsqvce:fit:badId` | engine.declaration | error | v4.0 |
 | `lsqvce:fit:badMatrix` | engine.fitDeclaration | error | v4.0 |
 | `lsqvce:fit:badParamColumns` | engine.declaration | error | v4.0 |
@@ -2632,6 +2659,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:TaskDefinition:badHandle` | TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:missingArgument` | SystemDefinition, TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:priorTarget` | TaskDefinition | error | v7.0.0 |
+| `lsqvce:TaskDefinition:badGroups` | TaskDefinition | error | v7.2 |
 | `lsqvce:TaskDefinition:wrongKind` | TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:badArcs` | SystemDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:incomplete` | SystemDefinition, TaskDefinition | error | v7.0.0 |
