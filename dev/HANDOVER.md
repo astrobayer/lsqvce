@@ -13242,7 +13242,7 @@ suite changes.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 170 | `TaskDefinition.fromBatches(..., X0=x0, Groups=names)`: `batchFcn` returns `[J, w, p, g]`; `fit(task, Estimate="noise")` estimates one variance factor per group around Gauss–Newton (`engine.adjustNonlinear` 'Groups' / 'EstimateGroups', simplified Helmert from the exact redundancy pass, the batch one arc per group); `R.noise.groups` (factor, sigmaScale, m, r, vtv, ratio, held, history) under either Estimate; `lsqvce:TaskDefinition:badGroups`, `lsqvce:fit:badGroups`, `lsqvce:batchSystem:badGroups` / `groupCoupling`, warnings `lsqvce:adjustNonlinear:groupNotEstimable` / `groupMaxIter` | 169 | **DONE** (2026-11-27, PR #PRNUM; v7.2.0) |
+| 170 | `TaskDefinition.fromBatches(..., X0=x0, Groups=names)`: `batchFcn` returns `[J, w, p, g]`; `fit(task, Estimate="noise")` estimates one variance factor per group around Gauss–Newton (`engine.adjustNonlinear` 'Groups' / 'EstimateGroups', simplified Helmert from the exact redundancy pass, the batch one arc per group); `R.noise.groups` (factor, sigmaScale, m, r, vtv, ratio, held, history) under either Estimate; `lsqvce:TaskDefinition:badGroups`, `lsqvce:fit:badGroups`, `lsqvce:batchSystem:badGroups` / `groupCoupling`, warnings `lsqvce:adjustNonlinear:groupNotEstimable` / `groupMaxIter` | 169 | **DONE** (2026-11-27, PR #226; v7.2.0) |
 
 **The request.** Issue #225, from orbitintegration's P22.c (its handover G.15, D-78): the joint
 orbit fit of the two GRACE-FO satellites is one nonlinear task with three observation groups --
