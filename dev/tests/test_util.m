@@ -495,3 +495,105 @@ function testLabelledRowKeepsOverlongLabelWhole(tc)
     tc.verifyTrue(endsWith(strtrim(s), 'x'));
 end
 
+
+%% ================================================= lsqvce_setup: the Save option (WP-171)
+% lsqvce_setup is at the root, outside +lsqvce. These tests never write the real
+% pathdef.m: savepath is shadowed by a stub in a temporary folder that counts its
+% calls and returns the status it is told to, the session path is restored, and the
+% Help browser index folders (helpsearch-v4*) that uninstall deletes are moved aside
+% and put back.
+function testSetupSaveFalseNeverCallsSavepath(tc)
+% categories: contract
+    st = setupSandbox(tc, 0);
+    root = st.root;
+    echoWarnings(evalc('lsqvce_setup("install", Save=false)'));
+    echoWarnings(evalc('lsqvce_setup("install", "Save", false)'));
+    tc.verifyEqual(stubCalls(), 0, 'Save=false must not call savepath');
+    tc.verifyTrue(onPathNow(root) && onPathNow(fullfile(root, 'examples')));
+    echoWarnings(evalc('lsqvce_setup("uninstall", Save=false)'));
+    tc.verifyEqual(stubCalls(), 0, 'uninstall with Save=false must not call savepath');
+    tc.verifyFalse(onPathNow(root) || onPathNow(fullfile(root, 'examples')));
+end
+
+function testSetupSaveDefaultCallsSavepathAndWarnsOnFailure(tc)
+% categories: contract
+% The default is unchanged (Save=true): install and uninstall each call savepath
+% once, and a failed savepath (status 1, pathdef.m not writable) is a warning. No
+% evalc here: verifyWarning keeps the expected warning out of the gate's inventory,
+% a capture would carry it there (echoWarnings re-emits it; measured R2026a).
+    st = setupSandbox(tc, 1);
+    tc.verifyWarning(@() lsqvce_setup("install"), 'lsqvce:setup:savepath');
+    tc.verifyEqual(stubCalls(), 1);
+    tc.verifyWarning(@() lsqvce_setup("install", Save=true), 'lsqvce:setup:savepath');
+    tc.verifyEqual(stubCalls(), 2);
+    tc.verifyWarning(@() lsqvce_setup("uninstall"), 'lsqvce:setup:savepath');
+    tc.verifyEqual(stubCalls(), 3);
+    tc.verifyFalse(onPathNow(st.root));
+end
+
+function testSetupActionIsNotReadAsTheSaveOption(tc)
+% categories: robustness
+% MATLAB reads a leading text argument that is a prefix of "Save" as the option when a
+% value follows. No action word is one: each is taken as the action, and a word that
+% is neither an action nor a prefix of Save is refused by name.
+    setupSandbox(tc, 0);
+    tc.verifyEqual(stubCalls(), 0);
+    out = evalc('lsqvce_setup("check", Save=false)');
+    echoWarnings(out);
+    tc.verifyTrue(contains(out, 'lsqvce.fit resolves'));
+    echoWarnings(evalc('lsqvce_setup("install", "Save", true)'));
+    tc.verifyEqual(stubCalls(), 1, '"install", "Save", true is the action plus the option');
+    tc.verifyError(@() lsqvce_setup("bogus", Save=false), 'lsqvce:setup:badAction');
+    tc.verifyError(@() lsqvce_setup("install", Save="maybe"), ...
+        'MATLAB:validation:UnableToConvert');
+end
+
+function st = setupSandbox(tc, status)
+% A stub savepath first on the path (returning STATUS), the path and the root's
+% helpsearch-v4* folders restored on teardown.
+    st.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+    before = path;
+    tmp = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+    stubDir = fullfile(tmp, 'stub');
+    asideDir = fullfile(tmp, 'aside');
+    mkdir(stubDir); mkdir(asideDir);
+    fid = fopen(fullfile(stubDir, 'savepath.m'), 'w');
+    fprintf(fid, '%s\n', 'function status = savepath(varargin)', ...
+        '    s = getappdata(0, ''lsqvceTestSavepath'');', ...
+        '    s.calls = s.calls + 1;', ...
+        '    setappdata(0, ''lsqvceTestSavepath'', s);', ...
+        '    status = s.status;', 'end');
+    fclose(fid);
+    setappdata(0, 'lsqvceTestSavepath', struct('calls', 0, 'status', status));
+    d = dir(fullfile(st.root, 'helpsearch-v4*'));
+    moved = {d([d.isdir]).name};
+    for k = 1:numel(moved)
+        movefile(fullfile(st.root, moved{k}), fullfile(asideDir, moved{k}));
+    end
+    % teardown runs last-in first-out: the path first, then the index, then the stub state
+    tc.addTeardown(@() rmappdata(0, 'lsqvceTestSavepath'));
+    tc.addTeardown(@() restoreIndex(st.root, asideDir, moved));
+    tc.addTeardown(@() path(before));
+    w = warning('off', 'MATLAB:dispatcher:nameConflict');
+    addpath(stubDir, '-begin');
+    warning(w);
+    tc.assertEqual(fileparts(which('savepath')), stubDir, 'the savepath stub must shadow MATLAB''s');
+end
+
+function restoreIndex(root, asideDir, moved)
+    d = dir(fullfile(root, 'helpsearch-v4*'));
+    for k = find([d.isdir])
+        rmdir(fullfile(root, d(k).name), 's');
+    end
+    for k = 1:numel(moved)
+        movefile(fullfile(asideDir, moved{k}), fullfile(root, moved{k}));
+    end
+end
+
+function n = stubCalls()
+    n = getappdata(0, 'lsqvceTestSavepath').calls;
+end
+
+function tf = onPathNow(folder)
+    tf = any(strcmpi(strsplit(path, pathsep), folder));
+end

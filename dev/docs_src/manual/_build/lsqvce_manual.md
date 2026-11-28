@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.2.0 — User Manual"
+title: "lsqvce 7.3.0 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -117,6 +117,12 @@ Run this once, from the folder that holds `+lsqvce`. It adds exactly two path en
 the root with the `lsqvce.*` packages, and `examples/` — builds the Help browser index so that `doc lsqvce` opens this Manual, saves
 the path, and prints a check report. `template/` is not added: you copy a template into
 your own project.
+
+To change the path for this MATLAB session only, without writing `pathdef.m`:
+
+```matlab
+lsqvce_setup("install", Save=false)    % also lsqvce_setup("uninstall", Save=false)
+```
 
 ## Check
 

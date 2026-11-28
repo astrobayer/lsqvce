@@ -1,4 +1,4 @@
-# lsqvce v7.2.0 — least-squares adjustment with variance component estimation
+# lsqvce v7.3.0 — least-squares adjustment with variance component estimation
 
 Declare your problem as a `lsqvce.TaskDefinition`, `fit` it, and get a judged
 result: estimates with formal errors, per-observation diagnostics, and a
@@ -40,6 +40,7 @@ decisions, measurements) lives in `dev/DEVELOPMENT.md`.
 cd <toolbox root>
 lsqvce_setup           % adds the root (lsqvce.* packages) + examples/,
                        % registers the Help browser docs -> doc lsqvce
+                       % Save=false: this session only, pathdef.m untouched
 ```
 
 The setup adds **only** the root and
