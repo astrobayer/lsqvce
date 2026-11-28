@@ -1,5 +1,17 @@
 # lsqvce release notes
 
+## 7.3.0 — 2026-11-28 (WP-171: `lsqvce_setup` takes `Save`)
+
+No estimate changes; nothing changes for a call without the new option.
+
+- `lsqvce_setup(action, Save=tf)`: with `Save=false`, `install` and `uninstall` change the
+  path for this MATLAB session only and do not call `savepath`, so `pathdef.m` is left as it
+  was. The default `Save=true` keeps the behaviour of every earlier version (the path is
+  saved, and a failed save is the warning `lsqvce:setup:savepath`). The name-value form
+  `lsqvce_setup("install", "Save", false)` works too.
+- Why: toolboxInstaller offers a "Save path (savepath)" tick box for the toolboxes it
+  installs, and passes it to the setup by name.
+
 ## 7.2.0 — 2026-11-27 (WP-170: variance factors for observation groups on a nonlinear batched task)
 
 No estimate changes for an existing task: the new argument is opt-in.

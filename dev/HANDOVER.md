@@ -13308,3 +13308,43 @@ missing from the API reference"): its healthy run already carries the two check-
 Windows pandoc 3.11. Under WSL with the Debian pandoc all 76 cases pass.
 
 **Gates.** Recorded in the PR description.
+
+### 12.104 WP-171 — `lsqvce_setup` takes `Save` (2026-11-28, model Claude Opus 5.5, tier A)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 171 | `lsqvce_setup(action, Save=tf)`: `Save (1,1) logical = true`; install and uninstall call `savepath` only when Save is true (a failed save still warns `lsqvce:setup:savepath`), so the default is unchanged; `lsqvce_setup("install", "Save", false)` works too; Manual chapter Installation and README name it | 170 | **DONE** (2026-11-28, PR #NNN; v7.3.0) |
+
+**The request.** toolboxInstaller (astrobayer/toolboxInstaller 3.0.1) offers a "Save path
+(savepath)" tick box for gracefoReading, odeSuite, lgdToolbox, lsqvce and
+timeSeriesPreparation, as geoMap and referenceSystem already have it (owner's decision
+2026-11-28: default on in all five). Its descriptor for lsqvce called `lsqvce_setup("install")`
+positionally; it will call `lsqvce_setup("install", Save=<value>)` with the option
+`{"name": "Save", "type": "logical", "label": "Save path (savepath)", "default": true}`.
+
+**The parsing.** The positional `action` stays; `Save` is a name-value option of the same
+`arguments` block. Measured on R2026a: MATLAB reads a leading text argument that is a prefix
+of "Save" followed by a value as the option (`lsqvce_setup("s", false)` installs with
+Save=false). No action word ("install", "check", "uninstall") is such a prefix, so the
+installer's form is unambiguous; the help block's NOTE says so. `check` accepts the option and
+saves nothing either way.
+
+**Tests.** test_util `testSetupSaveFalseNeverCallsSavepath` (contract),
+`testSetupSaveDefaultCallsSavepathAndWarnsOnFailure` (contract),
+`testSetupActionIsNotReadAsTheSaveOption` (robustness). None writes the real `pathdef.m`:
+`savepath` is shadowed by a stub in a temporary folder that counts its calls and returns the
+status it is given, the path is restored, and the root's `helpsearch-v4*` folders, which
+uninstall deletes, are moved aside and put back. Fault injection: with Save ignored (savepath
+always called) the first test fails, the other two stay green. Predicted: test_util +3,
+every other suite unchanged; the static count 831 -> 834, the gate 806 -> 809 (test_speed's
+12 excluded, test_speedBudget's 13 skipped). The first prediction written here said 822: it
+subtracted test_speed but forgot the skip; the run's 809 is the corrected count. The first run
+was red on test_ci_gate's evalc lock (WP-145): every capture goes to `echoWarnings`, and the
+test that expects `lsqvce:setup:savepath` calls the setup bare inside `verifyWarning`, which
+keeps the expected warning out of the log (an evalc capture would carry it into the inventory).
+
+**What the next session could be wrong for not reading.** `lsqvce_setup` lives at the root,
+outside `+lsqvce`, so it has no unit page and no category row; its tests sit in test_util. A
+version bump was still needed: the installer installs releases, and 7.2.0 refuses `Save`.
+
+**Gates.** Recorded in the PR description.

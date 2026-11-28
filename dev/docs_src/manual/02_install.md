@@ -17,6 +17,12 @@ the root with the `lsqvce.*` packages, and `examples/` — builds the Help brows
 the path, and prints a check report. `template/` is not added: you copy a template into
 your own project.
 
+To change the path for this MATLAB session only, without writing `pathdef.m`:
+
+```matlab
+lsqvce_setup("install", Save=false)    % also lsqvce_setup("uninstall", Save=false)
+```
+
 ## Check
 
 ```matlab
