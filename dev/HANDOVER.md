@@ -13353,7 +13353,7 @@ version bump was still needed: the installer installs releases, and 7.2.0 refuse
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 172 | `docs/DATA_POOL.md`: sections 1-5 of the owner's data-pool convention (approved 2026-11-28, `toolboxInstaller/DATA_POOL_CONVENTION.md`) copied verbatim, section 6 says lsqvce reads and writes no data and names its generated fixture; README links it; the setup's defaults checked, nothing to turn on; no MATLAB file touched, so no version bump (7.3.0 stays) | 171 | **DONE** (2026-11-28, PR #NNN; no version) |
+| 172 | `docs/DATA_POOL.md`: sections 1-5 of the owner's data-pool convention (approved 2026-11-28, `toolboxInstaller/DATA_POOL_CONVENTION.md`) copied verbatim, section 6 says lsqvce reads and writes no data and names its generated fixture; README links it; the setup's defaults checked, nothing to turn on; no MATLAB file touched, so no version bump (7.3.0 stays) | 171 | **DONE** (2026-11-28, PR #228; no version) |
 
 **The request.** The owner deprecated toolboxInstaller on 2026-11-28: each toolbox's own setup
 does the whole installation with every option on by default, and all data follow one
