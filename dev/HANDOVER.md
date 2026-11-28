@@ -13313,7 +13313,7 @@ Windows pandoc 3.11. Under WSL with the Debian pandoc all 76 cases pass.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 171 | `lsqvce_setup(action, Save=tf)`: `Save (1,1) logical = true`; install and uninstall call `savepath` only when Save is true (a failed save still warns `lsqvce:setup:savepath`), so the default is unchanged; `lsqvce_setup("install", "Save", false)` works too; Manual chapter Installation and README name it | 170 | **DONE** (2026-11-28, PR #NNN; v7.3.0) |
+| 171 | `lsqvce_setup(action, Save=tf)`: `Save (1,1) logical = true`; install and uninstall call `savepath` only when Save is true (a failed save still warns `lsqvce:setup:savepath`), so the default is unchanged; `lsqvce_setup("install", "Save", false)` works too; Manual chapter Installation and README name it | 170 | **DONE** (2026-11-28, PR #227; v7.3.0) |
 
 **The request.** toolboxInstaller (astrobayer/toolboxInstaller 3.0.1) offers a "Save path
 (savepath)" tick box for gracefoReading, odeSuite, lgdToolbox, lsqvce and
