@@ -42,7 +42,7 @@ spec.loader.exec_module(audit)
 # every check -- not only the ten that had a case -- can be fault-injected.
 COPY = ['+lsqvce', 'html', 'helptoc.xml', 'dev/docs_src', 'dev/tests', 'template',
         'examples', 'README.md', 'RELEASE_NOTES.md', 'dev/DEVELOPMENT.md', 'dev/HANDOVER.md',
-        'dev/GRAVFIRE_INTERFACE.md',
+        'dev/GRAVFIRE_INTERFACE.md', 'docs',
         'lsqvce_manual.pdf', 'lsqvce_api.pdf']
 
 

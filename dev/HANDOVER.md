@@ -13353,7 +13353,7 @@ version bump was still needed: the installer installs releases, and 7.2.0 refuse
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 172 | `docs/DATA_POOL.md`: sections 1-5 of the owner's data-pool convention (approved 2026-11-28, `toolboxInstaller/DATA_POOL_CONVENTION.md`) copied verbatim, section 6 says lsqvce reads and writes no data and names its generated fixture; README links it; the setup's defaults checked, nothing to turn on; no MATLAB file touched, so no version bump (7.3.0 stays) | 171 | **DONE** (2026-11-28, PR #228; no version) |
+| 172 | `docs/DATA_POOL.md`: sections 1-5 of the owner's data-pool convention (approved 2026-11-28, `toolboxInstaller/DATA_POOL_CONVENTION.md`) copied verbatim, section 6 says lsqvce reads and writes no data and names its generated fixture; README links it; `audit_selftest.py` copies `docs` into its scratch tree; the setup's defaults checked, nothing to turn on; no MATLAB file touched, so no version bump (7.3.0 stays) | 171 | **DONE** (2026-11-28, PR #228; no version) |
 
 **The request.** The owner deprecated toolboxInstaller on 2026-11-28: each toolbox's own setup
 does the whole installation with every option on by default, and all data follow one
@@ -13373,6 +13373,15 @@ then section 6. A later change of the convention is copied in again, never edite
 **No version.** Like WP-164/165 the WP touches no MATLAB file; the new file is Markdown, so
 `main` stays past v7.3.0 holding a real WP. The installer is deprecated, so no release is
 needed for it to see the file.
+
+**The self-test.** CI's first run was red on `audit_selftest.py`, not the audit: its scratch
+tree is a fixed list of paths (`COPY`), which had no `docs`, so in the copy the README's two
+pointers to `docs/DATA_POOL.md` (link and backticked path) were dead and check 26's four cases
+saw a healthy count of 2 instead of 0. `docs` is now on the list. A new top-level folder that a
+document in check 26's scope points at needs a `COPY` entry too. `docs/DATA_POOL.md` itself
+stays outside check 26's scope (`MD_SCOPE`): the shared text names other toolboxes' paths
+(`tests/data/SOURCES.json`) that do not exist here. The self-test was not run locally before
+the first push; under WSL it now passes (82 cases ok).
 
 **Gates.** Audit under WSL with Debian pandoc 3.1.3: CLEAN (exit 0); the Windows audit at its
 two-finding pandoc-3.11 baseline. ci_gate predicted 809 passed / 13 skipped (no test touched,
