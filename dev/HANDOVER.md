@@ -13391,7 +13391,7 @@ the count of WP-171); the result is in the PR description.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 173 | The owner's plan of 2026-11-29 (`toolboxInstaller/PLAN_USER_DATA_LEAN_CI.md`, wave 1, approved): `ci_gate` is the FAST tier and leaves 12 slow test points (named in its speed list) to `ci_gate("speed")`, which runs with the benchmarks only by hand (`ci.yml` input `tier`, replacing `extended`); the MATLAB job's hard stop is 8 min; `measure.yml` runs only on `workflow_dispatch` (D7); `docs/DATA_POOL.md` sections 4 and 5 replaced by the plan's text; no shipped file touched, so no version (7.3.0 stays) | 172 | **DONE** (2026-11-29, PR #NNN; no version) |
+| 173 | The owner's plan of 2026-11-29 (`toolboxInstaller/PLAN_USER_DATA_LEAN_CI.md`, wave 1, approved): `ci_gate` is the FAST tier and leaves 12 slow test points (named in its speed list) to `ci_gate("speed")`, which runs with the benchmarks only by hand (`ci.yml` input `tier`, replacing `extended`); the MATLAB job's hard stop is 8 min; `measure.yml` runs only on `workflow_dispatch` (D7); `docs/DATA_POOL.md` sections 4 and 5 replaced by the plan's text; no shipped file touched, so no version (7.3.0 stays) | 172 | **DONE** (2026-11-29, PR #229; no version) |
 
 **The request.** The plan's goal for every astrobayer repository: no toolbox fetches data, the
 pull-request tests read only committed data, every CI job takes 5 minutes or less (run time on
