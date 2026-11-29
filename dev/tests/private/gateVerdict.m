@@ -26,15 +26,19 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %        editor on Windows, used to pass as this run's; reproduced),
 %     6. every suite EXECUTED exactly the points it DECLARES (WP-47,
 %        results.declared vs .total; a suite that runs fewer points than
-%        it declares is hiding tests),
+%        it declares is hiding tests); since WP-173 the points it left to
+%        the speed tier (.tiered) count as accounted for,
 %     7. the warning inventory holds NO identifier other than
 %        lsqvce:internal:testProbe, and every PROBE SUITE that ran must
 %        have reported it: test_ci_gate (the suite capture) and, since
 %        WP-145, test_examples (the examples' inner capture, which until
 %        then discarded every warning an example raised). An empty
 %        inventory there means the capture is blind, not that the code is
-%        warning-free. Rules 6/7 apply only when the fields exist --
-%        pre-WP-47 result structs stay judgeable.
+%        warning-free,
+%     8. no entry of the speed list names a point its suite does not have
+%        (.tierStale, WP-173: the list cannot go stale in silence).
+%     Rules 6-8 apply only when the fields exist -- pre-WP-47 result
+%     structs stay judgeable.
 %
 %   INPUT
 %     results   1xF struct   as returned by RUN_ALL_LSQVCE: fields .name
@@ -43,7 +47,9 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %                            suite that failed to load); since WP-47 also
 %                            .declared (1x1 double, NaN on load failure)
 %                            and .warnIds (1xW cell of char identifiers) --
-%                            both OPTIONAL, rules 6/7 engage when present.
+%                            both OPTIONAL, rules 6/7 engage when present;
+%                            since WP-173 also .tiered (1x1 double) and
+%                            .tierStale (1xQ cell of char), OPTIONAL.
 %     skipped   1xS cell     suite names (char, no extension) that were
 %                            skipped ON REQUEST (the skip argument of
 %                            RUN_ALL_LSQVCE). May be {}.
@@ -76,6 +82,9 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %
 %   See also CI_GATE, RUN_ALL_LSQVCE, ECHOWARNINGS
 %
+%   Updated 2026-11-29 (CET, UTC+01:00), WP-173: rule 6 counts the points
+%   left to the speed tier, rule 8 refuses a stale speed list. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: rule 5 binds the log to
 %   this run (runStart), rule 7 requires the probe of test_examples too.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -161,12 +170,22 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
     if isfield(results, 'declared')
         for k = 1:numel(results)
             if ~isnan(results(k).total) && ~isnan(results(k).declared) ...
-                    && results(k).declared ~= results(k).total
+                    && results(k).declared ~= results(k).total + tieredOf(results(k))
                 reasons{end+1} = sprintf( ...
-                    '%s DECLARES %d test point(s) but RAN %d.', ...
+                    '%s DECLARES %d test point(s) but RAN %d (speed tier %d).', ...
                     results(k).name, results(k).declared, ...
-                    results(k).total); %#ok<AGROW>
+                    results(k).total, tieredOf(results(k))); %#ok<AGROW>
             end
+        end
+    end
+
+    % 8. the speed list (WP-173): an entry that names no point of its suite
+    %    is a stale list -- red, so the list cannot rot in silence.
+    if isfield(results, 'tierStale')
+        stale = [results.tierStale];
+        if ~isempty(stale)
+            reasons{end+1} = sprintf( ...
+                'speed list names no such test point: %s.', strjoin(stale, ', '));
         end
     end
 
@@ -208,6 +227,15 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
         verdict.summary = sprintf('RED: %s', strjoin(reasons, ' | '));
     end
 end
+
+function n = tieredOf(r)
+%TIEREDOF  Points of one suite left to the speed tier (0 before WP-173).
+    n = 0;
+    if isfield(r, 'tiered') && ~isempty(r.tiered)
+        n = r.tiered;
+    end
+end
+
 
 function c = local_cellstr(c, name)
 %LOCAL_CELLSTR  Normalise to a cell array of char rows or error.

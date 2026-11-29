@@ -14,13 +14,15 @@ on:
   # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   workflow_dispatch:
     inputs:
-      extended:
+      tier:
         description: >-
-          Run the benchmarks (test_speedBudget, test_speed) instead of the
-          gate. The gate skips them since 2026-11-14 (owner: benchmarks run
-          apart from the unit tests).
-        type: boolean
-        default: false
+          fast = the gate every pull request runs; speed = the benchmarks
+          (test_speedBudget, test_speed) and the slow test points of
+          ci_gate's speed list, which the fast tier leaves out (WP-173,
+          plan of 2026-11-29: speed work runs only when started by hand).
+        type: choice
+        options: [fast, speed]
+        default: fast
   pull_request:        # ONE run per dev push, on the MERGE PREVIEW commit.
                        # User decision 2026-08-19: the previous push-on-all-
                        # branches + pull_request pair ran everything TWICE
@@ -54,26 +56,27 @@ jobs:
   # (CI_GUIDE stage 2): gate job, MATLAB probe, checkout and the log artifact
   # live there. LSQVCE_CI=1 (headless figures) is set in the command, since
   # the shared workflow takes no environment. Check: "local / MATLAB local".
+  # WP-173: the fast tier takes 5 minutes or less on A8 (plan of 2026-11-29,
+  # D6); 8 minutes is the hard stop, not the budget.
   local:
-    if: ${{ !inputs.extended }}
+    if: ${{ inputs.tier != 'speed' }}
     needs: audit
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
     with:
       command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
-      timeout-minutes: 45      # backstop: no wedge sits for hours
+      timeout-minutes: 8
       artifact-name: run_all_log
       artifacts: dev/tests/last_run_all.txt
 
-  # Benchmarks on a manual run with `extended` only (owner, 2026-11-14), on A8
-  # where the budgets were measured.
-  benchmarks:
-    if: ${{ inputs.extended }}
+  # The speed tier on a manual run with tier=speed only (owner, 2026-11-14;
+  # WP-173), on A8 where the budgets were measured: ci_gate("speed") runs
+  # the benchmarks and the speed list's points, and errors on a failure.
+  speed:
+    if: ${{ inputs.tier == 'speed' }}
     needs: audit
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
     with:
       labels: '["speed"]'
       timeout-minutes: 45
-      artifact-name: benchmarks
-      command: >-
-        setenv('LSQVCE_CI', '1'); cd('dev/tests'); addpath(fileparts(fileparts(pwd)));
-        r = runtests({'test_speedBudget', 'test_speed'}); disp(table(r)); assertSuccess(r);
+      artifact-name: speed
+      command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate('speed')
