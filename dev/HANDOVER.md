@@ -13386,3 +13386,52 @@ the first push; under WSL it now passes (82 cases ok).
 **Gates.** Audit under WSL with Debian pandoc 3.1.3: CLEAN (exit 0); the Windows audit at its
 two-finding pandoc-3.11 baseline. ci_gate predicted 809 passed / 13 skipped (no test touched,
 the count of WP-171); the result is in the PR description.
+
+### 12.106 WP-173 — the fast tier and the speed tier: the pull-request job at 5 minutes or less (2026-11-29, model Claude Opus 5.5, tier A)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 173 | The owner's plan of 2026-11-29 (`toolboxInstaller/PLAN_USER_DATA_LEAN_CI.md`, wave 1, approved): `ci_gate` is the FAST tier and leaves 12 slow test points (named in its speed list) to `ci_gate("speed")`, which runs with the benchmarks only by hand (`ci.yml` input `tier`, replacing `extended`); the MATLAB job's hard stop is 8 min; `measure.yml` runs only on `workflow_dispatch` (D7); `docs/DATA_POOL.md` sections 4 and 5 replaced by the plan's text; no shipped file touched, so no version (7.3.0 stays) | 172 | **DONE** (2026-11-29, PR #NNN; no version) |
+
+**The request.** The plan's goal for every astrobayer repository: no toolbox fetches data, the
+pull-request tests read only committed data, every CI job takes 5 minutes or less (run time on
+the runner, without the queue), and speed, benchmark and measurement runs start only by hand.
+lsqvce has no data and no network call (inventory: no `websave`, `webread`, `urlread`,
+`urlwrite`, `matlab.net.http`, `ftp(` in shipped code, setup, tests or workflows; no test reads
+`DATAPOOL`), so its share was the CI time: 8.5 min on PR #228's last run (suite 475.8 s).
+
+**What moved, and why these.** A local timed run (2026-11-29, per test point) put 224 s of the
+431 s of the 14 largest suites into 12 points, each an end-to-end loop or oracle:
+`test_vcePolicy` PriorActivationAndGroupPattern (39 s), RobustLevelOfARedStreamMatchesThePlainRun
+(31), LatePriorBeyondTheLastPassIsReported (28), PriorScaleReachesTheHelmertFixedPoint (20),
+RobustKeepsTheVarianceOfARedStreamUnderTruncation (16), DemoNoisePolicyIsTheWorkedPolicyExample
+(7), RobustPassInsideTheJointLoopRecoversTheLawUnderOutliers (5), OnPassFiresEveryPassWithTheContext
+(5); `test_physOracle` KbrClosedLoopThroughFit (36); `test_fit` DistributeDaysThroughFitEqualsFused
+(17), ArmaAndPsdLawsAgreeNoWorseUnderIrls (10), WhitenerReachesADeclaredPsdLaw (10). None is
+deleted and no tolerance changed: they run in the speed tier. Every suite keeps fast points for
+the same units (vcePolicy 53, physOracle 17, fit 100). `test_examples` stays in the fast tier
+(the WP-99 rule), and so do the setup and pool tests (moving the pool test only moves the
+pool's start-up to the next one).
+
+**The mechanism.** Function-based suites carry no `TestTags`, and moving the points to new
+files would have duplicated their local fixtures, so the points stay where they are and are
+named: `ci_gate.m` holds the speed list (`'suite/point'`, the one policy place);
+`run_all_lsqvce`'s `skip` takes such entries, runs the suite without them, and records
+`.tiered` and `.tierStale` per suite; `gateVerdict` rule 6 compares the declared count with
+run + tiered, and the new rule 8 refuses an entry that names no point (a renamed test cannot
+fall out of both tiers in silence). The log's headline says how many points the run left to the
+speed tier. `ci_gate("speed")` runs `test_speedBudget`, `test_speed` and the listed points and
+errors on a failure or on a stale entry. Five new points in `test_ci_gate` (25 → 30).
+
+**D7.** Nothing in lsqvce blocked on a stale measurement: no audit check reads one, and
+`measure` was never a required check. The change is the trigger: a pull request that touched
+`dev/validation/*.m` started the 60-min measurement on A8; now only a dispatch does.
+
+**Gates.** ci_gate locally (`matlab -batch`, LSQVCE_CI=1): predicted 802 (809 − 12 + 5), GREEN
+802/802, 28/28 suites accounted for, test_speedBudget skipped, 12 points in the speed tier,
+inventory `lsqvce:internal:testProbe` only; suite 184.8 s, 200 s with MATLAB start-up (it was
+about 431 s for the 14 largest suites alone before). Audit under WSL with Debian pandoc 3.1.3:
+one finding before the fix (DEVELOPMENT.md's count 834 → 839), then CLEAN. The CI job time on
+A8 is in the PR description. `ci_gate("speed")` locally: GREEN 37/37 (test_speedBudget 13, test_speed
+12, the 12 listed points), 187.5 s; its first run showed the speed tier's own seam (an empty
+`TestSuite` cannot be concatenated with `Test` rows), fixed before the commit.

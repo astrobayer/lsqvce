@@ -3,6 +3,7 @@ function results = run_all_lsqvce(root, skip)
 %   results = run_all_lsqvce()          uses the folder this file lives in
 %   results = run_all_lsqvce(root)      root is the toolbox root (contains +lsqvce)
 %   results = run_all_lsqvce(root, skip)  additionally skips the named suites
+%                                         and test points
 %
 %   WHY FILE-BY-FILE, NOT runtests('tests','IncludeSubfolders',true)
 %     Each accum test file defines a local helper makeCfg(); running the whole
@@ -21,6 +22,14 @@ function results = run_all_lsqvce(root, skip)
 %                            Default: {} (skip nothing). The POLICY of what
 %                            to skip and when lives in CI_GATE (one place per
 %                            decision); this argument is only the mechanism.
+%                            An entry 'suite/point' (WP-173) leaves ONE test
+%                            point of a suite that otherwise runs to the
+%                            speed tier. The count is recorded per suite
+%                            (.tiered), an entry that names no point of the
+%                            suite is recorded too (.tierStale), and the
+%                            log's headline says how many points were left
+%                            out. The suite of such an entry must be
+%                            registered (run_all_lsqvce:badSkip otherwise).
 %
 %   OUTPUT
 %     results  1xF struct  one row per suite file with fields
@@ -38,6 +47,12 @@ function results = run_all_lsqvce(root, skip)
 %                                declared ~= total: a suite that runs fewer
 %                                points than it declares is hiding tests
 %                                (WP-47; NaN for a suite that failed to load).
+%              .tiered   1x1     test points left to the speed tier (the
+%                                'suite/point' entries of skip; WP-173).
+%                                GATEVERDICT compares declared with
+%                                total + tiered.
+%              .tierStale 1xQ cell 'suite/point' entries of skip that name
+%                                no point of this suite (GATEVERDICT reds).
 %              .warnIds  1xW cell warning identifiers seen in this suite's
 %                                capture ('<unidentified>' for a warning
 %                                without one). GATEVERDICT allows exactly
@@ -52,12 +67,17 @@ function results = run_all_lsqvce(root, skip)
 %   ERRORS
 %     run_all_lsqvce:noToolbox   root does not contain a +lsqvce package.
 %     run_all_lsqvce:badSkip     skip is not a cell array of char / string
-%                                array of suite names.
+%                                array of suite names, or a 'suite/point'
+%                                entry names a suite that is not registered.
 %
 %   See also RUN_LSQVCE, CI_GATE
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
+%   Updated 2026-11-29 (CET, UTC+01:00), WP-173: 'suite/point' entries of
+%   skip leave single test points to the speed tier, counted (.tiered) and
+%   checked for existence (.tierStale). With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: a log that cannot be
 %   written is reported, not skipped in silence (CI_GATE reds on it). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -133,9 +153,22 @@ function results = run_all_lsqvce(root, skip)
         fullfile(root,'dev','tests','test_taskDefinition.m') };   % WP-160
     % Note: test_speed.m is a benchmark, not a pass/fail suite; run it manually.
 
+    % WP-173: 'suite/point' entries leave single points to the speed tier.
+    isPoint = contains(skip, '/');
+    skipPts = skip(isPoint);
+    skip    = skip(~isPoint);
+    ptSuite = regexprep(skipPts, '/.*$', '');
+    [~, regNames] = cellfun(@fileparts, suites, 'UniformOutput', false);
+    unknown = setdiff(ptSuite, regNames);
+    if ~isempty(unknown)
+        error('run_all_lsqvce:badSkip', ...
+            'skip names points of unregistered suite(s): %s.', ...
+            strjoin(unknown, ', '));
+    end
     results = struct('name', {}, 'passed', {}, 'total', {}, ...
                      'failed', {}, 'incomplete', {}, 'secs', {}, ...
-                     'declared', {}, 'warnIds', {});
+                     'declared', {}, 'tiered', {}, 'tierStale', {}, ...
+                     'warnIds', {});
     % WP-47: warnings carry their identifier in the capture, so the
     % inventory below can be counted by id (external handover 2.5).
     verbPrev = warning('query', 'verbose');
@@ -169,8 +202,21 @@ function results = run_all_lsqvce(root, skip)
             % land in the log file rather than scrolling past. The summary
             % printed below is unaffected.
             dcl = declaredPoints(f);        % WP-47: static count, pre-run
+            myPts = skipPts(strcmp(ptSuite, nm));
+            tiered = 0;
+            stale = {};
             tSuite = tic;
-            capt = evalc('r = runtests(f);');
+            if isempty(myPts)
+                capt = evalc('r = runtests(f);');
+            else
+                % WP-173: the suite without its speed-tier points
+                ts = testsuite(f);
+                stale = reshape(setdiff(myPts, {ts.Name}), 1, []);
+                drop = ismember({ts.Name}, myPts);
+                tiered = sum(drop);
+                ts = ts(~drop);
+                capt = evalc('r = run(ts);');
+            end
             secs = toc(tSuite);
             capture{end+1} = sprintf('\n===== %s =====\n%s', nm, capt); %#ok<AGROW>
             p = sum([r.Passed]); t = numel(r);
@@ -194,7 +240,8 @@ function results = run_all_lsqvce(root, skip)
             loadErrors{end+1} = sprintf('%s: %s', nm, ME.message); %#ok<AGROW>
             results(end+1) = struct('name',nm,'passed',0,'total',NaN, ...
                                     'failed',NaN,'incomplete',NaN,'secs',NaN, ...
-                                    'declared',NaN,'warnIds',{{}}); %#ok<AGROW>
+                                    'declared',NaN,'tiered',0, ...
+                                    'tierStale',{{}},'warnIds',{{}}); %#ok<AGROW>
             capture{end+1} = sprintf(['\n===== %s =====\nLOAD ERROR: %s\n' ...
                 'NOTHING IN THIS FILE RAN. The pass counts below EXCLUDE it, ' ...
                 'so a green total here does not mean the suite is green.\n'], ...
@@ -203,14 +250,22 @@ function results = run_all_lsqvce(root, skip)
         end
         results(end+1) = struct('name',nm,'passed',p,'total',t, ...
                                 'failed',fl,'incomplete',ic,'secs',secs, ...
-                                'declared',dcl,'warnIds',{wid}); %#ok<AGROW>
+                                'declared',dcl,'tiered',tiered, ...
+                                'tierStale',{stale},'warnIds',{wid}); %#ok<AGROW>
         grandP = grandP + p; grandT = grandT + t; grandF = grandF + fl;
         flag = '';
         if fl > 0 || ic > 0, flag = '   <-- CHECK'; end
-        if dcl ~= t
+        if tiered > 0
+            flag = sprintf('%s   (+%d in the speed tier)', flag, tiered);
+        end
+        if dcl ~= t + tiered
             % WP-47 (2.6.4): a suite that EXECUTES fewer points than it
             % DECLARES is hiding tests -- flagged here, red in gateVerdict.
-            flag = sprintf('   <-- DECLARED %d, RAN %d', dcl, t);
+            flag = sprintf('   <-- DECLARED %d, RAN %d, SPEED TIER %d', ...
+                           dcl, t, tiered);
+        end
+        if ~isempty(stale)
+            flag = sprintf('%s   <-- NO SUCH POINT: %s', flag, strjoin(stale, ', '));
         end
         fprintf('  %-20s : %3d/%-3d pass, %d fail, %d incomplete  %6.1fs%s\n', ...
                 nm, p, t, fl, ic, secs, flag);
@@ -259,6 +314,10 @@ function results = run_all_lsqvce(root, skip)
         fprintf('==== %d SUITE(S) SKIPPED ON REQUEST: %s ====\n', ...
                 numel(skipped), strjoin(skipped, ', '));
     end
+    nTiered = sum([results.tiered]);
+    if nTiered > 0
+        fprintf('==== %d TEST POINT(S) LEFT TO THE SPEED TIER ====\n', nTiered);
+    end
     if ~isempty(loadErrors)
         fprintf(['==== %d FILE(S) FAILED TO LOAD - THE TOTAL ABOVE IS ' ...
                  'INCOMPLETE ====\n'], numel(loadErrors));
@@ -284,6 +343,10 @@ function results = run_all_lsqvce(root, skip)
             fprintf(fid, 'result : %d SUITE(S) SKIPPED ON REQUEST: %s\n', ...
                     numel(skipped), strjoin(skipped, ', '));
         end
+        if nTiered > 0
+            fprintf(fid, 'result : %d TEST POINT(S) LEFT TO THE SPEED TIER: %s\n', ...
+                    nTiered, strjoin(skipPts, ', '));
+        end
         if isempty(loadErrors)
             fprintf(fid, '\n');
         else
@@ -302,10 +365,10 @@ function results = run_all_lsqvce(root, skip)
         end
         for i = 1:numel(results)
             fprintf(fid, ['  %-20s : %3d/%-3d pass, %d fail, %d incomplete' ...
-                    '  %6.1fs  declared %d\n'], ...
+                    '  %6.1fs  declared %d, speed tier %d\n'], ...
                     results(i).name, results(i).passed, results(i).total, ...
                     results(i).failed, results(i).incomplete, ...
-                    results(i).secs, results(i).declared);
+                    results(i).secs, results(i).declared, results(i).tiered);
         end
         for i = 1:numel(capture)
             fprintf(fid, '%s', capture{i});

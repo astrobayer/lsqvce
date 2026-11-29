@@ -51,7 +51,7 @@ into your own project.
 **Data.** lsqvce reads and writes no data, so the setup downloads nothing; its
 test fixtures are generated. [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
 data-pool convention every astrobayer toolbox follows (one pool, one folder per
-product, one owner per product, what a setup does by default), with lsqvce's
+product, one documenting toolbox per product, what a setup does), with lsqvce's
 own section 6.
 
 ## Quick start

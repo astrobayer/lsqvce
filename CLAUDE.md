@@ -43,6 +43,11 @@ added without a row in its call table. Before that the example run lived in a
 scratch directory and was rebuilt by hand every round, so the "examples N/N"
 in each PR had no authority in the tree.
 
+Since WP-173 `ci_gate` is the FAST tier (5 min or less on A8): it leaves the
+benchmarks and the slow points of its own speed list to `ci_gate("speed")`,
+which runs only by hand (`ci.yml`, workflow_dispatch with tier=speed), like
+`measure.yml`. A point is moved, never dropped; the list lives in `ci_gate.m`.
+
 Local ground-truth run: `matlab -batch "cd('dev/tests'); ci_gate"` — on the
 user's PC preferably through the MATLAB MCP bridge (official
 matlab-mcp-server; ~4-min call window: detach long runs as
