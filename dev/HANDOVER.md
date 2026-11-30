@@ -13431,8 +13431,9 @@ errors on a failure or on a stale entry. Five new points in `test_ci_gate` (25 �
 802/802, 28/28 suites accounted for, test_speedBudget skipped, 12 points in the speed tier,
 inventory `lsqvce:internal:testProbe` only; suite 184.8 s, 200 s with MATLAB start-up (it was
 about 431 s for the 14 largest suites alone before). Audit under WSL with Debian pandoc 3.1.3:
-one finding before the fix (DEVELOPMENT.md's count 834 → 839), then CLEAN. The CI job time on
-A8 is in the PR description. `ci_gate("speed")` locally: GREEN 37/37 (test_speedBudget 13, test_speed
+one finding before the fix (DEVELOPMENT.md's count 834 → 839), then CLEAN. CI on A8 (PR
+#229): MATLAB job 5 min 39 s, suite 303.2 s (A8 under load, about 1.7 times the local run);
+accepted by the owner on 2026-11-30, no tuning (recorded in WP-175's PR, §12.108). `ci_gate("speed")` locally: GREEN 37/37 (test_speedBudget 13, test_speed
 12, the 12 listed points), 187.5 s; its first run showed the speed tier's own seam (an empty
 `TestSuite` cannot be concatenated with `Test` rows), fixed before the commit.
 
@@ -13498,3 +13499,34 @@ Audit CLEAN, self-test silent.
 
 **Gates.** Recorded in the PR description. The ground truth for this WP is a MATLAB run on the
 box that failed (tier A), since the defect is platform-dependent.
+
+### 12.108 WP-175 — cleanup after the data-pool rollout: ci-actions v1.6.0, `docs/DATA_POOL.md` sections 1 to 5 as revised (2026-11-30, model Claude Opus 5.5, tier A)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 175 | The owner's cleanup round after the rollout (`toolboxInstaller/docs/rollout/CLEANUP_PROMPTS.md`, approved 2026-11-30): every workflow that uses `astrobayer/ci-actions` is pinned to v1.6.0 (`ci.yml` local and speed, `measure.yml`, `release.yml`'s `matlab-release`, unchanged since v1.3.1); `docs/DATA_POOL.md` sections 1 to 5 copied from the revised convention (owner "documents it", `referenceSystem.downloadData` the one download function, CI passes `Save=false`); §12.106 records the A8 job time; no shipped file touched, so no version (7.4.0 stays) | 174 | **DONE** (2026-11-30, PR #PRNUM; no version) |
+
+**The request.** After the rollout of `PLAN_USER_DATA_LEAN_CI.md` the owner asked every
+toolbox repository to remove its leftovers (owner, 2026-11-30: "Do all of them"); the A8 job
+times of 2026-11-30 are accepted as they are, with no tuning.
+
+**What applied here.** v1.6.0 exports the organisation variable under its new name
+`DATAPOOL` (and `READING_DATA_POOL` with the same value for one more release); between
+v1.5.0 and v1.6.0 only `matlab-local.yml` changed, its inputs did not. lsqvce never worked
+around the old name, and no code, test or workflow reads `READING_DATA_POOL`,
+`ORBITINTEGRATION_DATAPOOL`, a hard-coded `E:\DATAPOOL`, a per-toolbox preference or an old
+folder name, so item 2 (fallbacks) had nothing to remove. `matlab-release` moves from
+v1.3.1 to v1.6.0 for one pin across the repository; the action has no change between them,
+so the release behaviour is the same. `docs/DATA_POOL.md` was the only place naming the
+removed download functions (`downloadEop`, `downloadKernels`, `fetchL1b`, `fetch*`); section 6
+is unchanged. The A8 numbers of WP-173 (5 min 39 s, suite 303.2 s) are now in §12.106,
+which said they were in the PR description (no records-only PR, CLAUDE.md).
+
+**Gates.** ci_gate locally (`matlab -batch`, LSQVCE_CI=1): predicted 829, GREEN 804/804,
+28/28 suites accounted for, 12 points in the speed tier, inventory `lsqvce:internal:testProbe`
+only; suite 387.7 s. The prediction took its base from §12.107's "fast tier 827 -> 829",
+which counts the full `run_all_lsqvce` run (the 12 speed-tier points included); the fast tier
+is 802 (WP-173) + 2 (WP-174) = 804, which the run met. No test changed. Audit under WSL: the
+one baseline finding of a box without pandoc (check 23, the Manual could not be rebuilt; no
+input of the Manual changed), self-test silent; CI rebuilds the Manual. The PR's MATLAB job
+time on A8 is in the PR description, against 5 min 39 s.
