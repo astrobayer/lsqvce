@@ -61,7 +61,7 @@ jobs:
   local:
     if: ${{ inputs.tier != 'speed' }}
     needs: audit
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
       timeout-minutes: 8
@@ -74,7 +74,7 @@ jobs:
   speed:
     if: ${{ inputs.tier == 'speed' }}
     needs: audit
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       labels: '["speed"]'
       timeout-minutes: 45
