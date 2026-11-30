@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.3.0 — API Reference"
+title: "lsqvce 7.4.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -417,7 +417,8 @@ is merged onto the defaults; an unknown field is refused
 |---|---|---|
 | `Tuning` | `[]` | tuning constant of the influence function; empty = Huber 1.345, IGG3 (1.5, 2.5), bisquare 4.685 |
 | `MaxIter` | 30 | IRLS passes |
-| `Tol` | 1e-8 | IRLS stops when every parameter moved by less than `Tol` of its own formal sigma between two passes |
+| `Tol` | 1e-8 | IRLS stops when every parameter moved by less than `Tol` of its own formal sigma between two passes (or by less than its own rounding, 64 eps \|x\|) |
+| `Stall` | 1e-3 | the noise-floor stop, in formal sigma: when the step has not reached a new smallest value for 3 passes and none of those steps exceeds `Stall`, the passes circle a fixed point that rounding does not let them reach (the residuals carry each coordinate's last bits into the weights). The run stops `converged` with `stopReason = "noiseFloor"`, no warning, and `R.noise.floorSigma` the largest of those steps. 0 turns it off; `Tol` then has to be met or `MaxIter` ends the run (v7.4, WP-174) |
 
 ### `Diagnostics` — the per-observation tests
 
@@ -526,7 +527,7 @@ the map.
 |---|---|---|
 | `x` | nc×1 | the common-parameter estimate |
 | `sigma0` | scalar | a-posteriori standard deviation of unit weight |
-| `stopReason` | string | `"single"`, `"converged"`, `"maxPasses"`, `"userStop"` or `"diverged"` (Gauss–Newton found no downhill step) |
+| `stopReason` | string | `"single"`, `"converged"`, `"maxPasses"`, `"userStop"`, `"diverged"` (Gauss–Newton found no downhill step) or `"noiseFloor"` (Gauss–Newton with `GaussNewton.NoiseFloor`, or IRLS by `RobustOpts.Stall`: stopped at the floor its arithmetic resolves; `R.noise.floorSigma`) |
 | `converged` | logical | whether the iteration converged (true for a single solve) |
 | `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), … |
 | `diag` | struct | per-observation diagnostics: residuals in the whitened frame, redundancy numbers, test statistics, minimal detectable biases, the robust check |
@@ -1754,7 +1755,10 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                  FreezeRedundancy 1               components below it hold
                  SkipThreshold 0.2                skip RATE of ONE stream's arcs
                                                   that refuses the pass
-    RobustOpts   Tuning [], MaxIter 30, Tol 1e-8
+    RobustOpts   Tuning [], MaxIter 30, Tol 1e-8,   (Stall: IRLS circling below
+                 Stall 1e-3                      Stall sigma for 3 passes stops
+                                                 "converged", stopReason
+                                                 "noiseFloor"; 0 = off, WP-174)
     Diagnostics  Alpha 1e-3, Bonferroni true, Beta 0.2, RMin 0.01, RWeak 0.1,
                  Test "auto"|"pope"|"baarda"|"mad", RobustCheck true,
                  Store "all"|"flagged"|"none", NWorst 1000
@@ -1823,7 +1827,10 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     sigma0     1x1      double   A-posteriori variance factor (global).
     stopReason 1x1      string   Why the loop stopped: "single" |
                                  "converged" | "maxPasses" | "userStop" |
-                                 "diverged" (Gauss-Newton). Convergence
+                                 "diverged" (Gauss-Newton) | "noiseFloor"
+                                 (Gauss-Newton or IRLS stopped at the
+                                 floor its arithmetic resolves; R.noise
+                                 .floorSigma). Convergence
                                  failure is a RESULT: the last pass is
                                  returned with its covariance and one warning.
     converged  1x1      logical  Did the pipeline converge? (true for a single

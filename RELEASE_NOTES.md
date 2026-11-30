@@ -1,5 +1,27 @@
 # lsqvce release notes
 
+## 7.4.0 — 2026-11-30 (WP-174: the IRLS noise-floor stop; examples leave the session alone)
+
+A robust fit whose steps kept shrinking until `RobustOpts.Tol` was met is unchanged, bit for bit. One that used to
+run to `RobustOpts.MaxIter` while its steps circled below a thousandth of a formal sigma now
+stops earlier, converged, and returns the pass it stopped on.
+
+- `RobustOpts.Stall` (default 1e-3, in formal sigma): the stand-alone IRLS
+  (`Robust` with `Estimate = "none"`) stops when its step has not reached a new smallest
+  value for 3 passes and none of those steps exceeds `Stall`. `R.stopReason` is
+  `"noiseFloor"`, `R.converged` is true, no warning; `R.noise.floorSigma` is the largest of
+  those steps (NaN at any other stop). `Stall = 0` restores the rule of 7.3.
+- Why: the rounding floor of 6.28's per-parameter stop rule (WP-150) covers each parameter's
+  own rounding, not the rounding the residuals carry into the weights. On a 6.4e6 intercept
+  with noise of 1e-3, the intercept jittered by about 2 ulp (1.7e-4 of its sigma) and moved
+  the slope on every pass: on one platform the default run went to `MaxIter = 30` with the
+  warning `lsqvce:adjustRobust:notConverged`, on another it landed on an exact fixed point.
+- `R.stopReason` documents `"noiseFloor"` (Gauss–Newton since 7.1, IRLS now).
+- `demo_combine`, `demo_lsqvce`, `demo_sensors` and `demo_workflow` no longer run `clc`
+  (`demo_lsqvce` and `demo_workflow` no longer `clear` your workspace, `demo_workflow` no longer
+  closes your figures). An interactive `ci_gate` cleared its own Command Window when the
+  example suite ran them.
+
 ## 7.3.0 — 2026-11-28 (WP-171: `lsqvce_setup` takes `Save`)
 
 No estimate changes; nothing changes for a call without the new option.

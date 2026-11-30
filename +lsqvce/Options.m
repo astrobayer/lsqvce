@@ -122,7 +122,10 @@ classdef Options
 %                  FreezeRedundancy 1               components below it hold
 %                  SkipThreshold 0.2                skip RATE of ONE stream's arcs
 %                                                   that refuses the pass
-%     RobustOpts   Tuning [], MaxIter 30, Tol 1e-8
+%     RobustOpts   Tuning [], MaxIter 30, Tol 1e-8,   (Stall: IRLS circling below
+%                  Stall 1e-3                      Stall sigma for 3 passes stops
+%                                                  "converged", stopReason
+%                                                  "noiseFloor"; 0 = off, WP-174)
 %     Diagnostics  Alpha 1e-3, Bonferroni true, Beta 0.2, RMin 0.01, RWeak 0.1,
 %                  Test "auto"|"pope"|"baarda"|"mad", RobustCheck true,
 %                  Store "all"|"flagged"|"none", NWorst 1000
@@ -169,6 +172,9 @@ classdef Options
 %
 %   See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 %
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: RobustOpts.Stall (default
+%   1e-3), the noise-floor stop of the stand-alone IRLS. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): MaxPasses and
 %   Tolerance also govern the group-factor loop of a nonlinear batched task.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -261,7 +267,7 @@ classdef Options
         OnPass     = []
 
         Noise       (1,1) struct = lsqvce.Options.noiseDefaults()
-        RobustOpts  (1,1) struct = struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8)
+        RobustOpts  (1,1) struct = struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3)
         Diagnostics (1,1) struct = lsqvce.Options.diagnosticsDefaults()
         Parallel    (1,1) struct = struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8)
         GaussNewton (1,1) struct = lsqvce.Options.gaussNewtonDefaults()
@@ -280,7 +286,7 @@ classdef Options
         % group setters MERGE a partial struct onto the defaults, so
         % Options(Noise=struct('Grid', 2160)) and opts.Noise.Grid = 2160 both work
         function obj = set.Noise(obj, s),       obj.Noise       = lsqvce.Options.mergeGroup(lsqvce.Options.noiseDefaults(), s, 'Noise'); end
-        function obj = set.RobustOpts(obj, s),  obj.RobustOpts  = lsqvce.Options.mergeGroup(struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8), s, 'RobustOpts'); end
+        function obj = set.RobustOpts(obj, s),  obj.RobustOpts  = lsqvce.Options.mergeGroup(struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3), s, 'RobustOpts'); end
         function obj = set.Diagnostics(obj, s), obj.Diagnostics = lsqvce.Options.mergeGroup(lsqvce.Options.diagnosticsDefaults(), s, 'Diagnostics'); end
         function obj = set.Parallel(obj, s),    obj.Parallel    = lsqvce.Options.mergeGroup(struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8), s, 'Parallel'); end
         function obj = set.GaussNewton(obj, s), obj.GaussNewton = lsqvce.Options.mergeGroup(lsqvce.Options.gaussNewtonDefaults(), s, 'GaussNewton'); end
@@ -352,7 +358,7 @@ classdef Options
                     args.nv = [{'Backend', obj.Backend, 'PsdMode', lower(string(N.Whitener)), ...
                                'Influence', obj.Robust, ...
                                'Tuning', obj.RobustOpts.Tuning, 'MaxIter', obj.RobustOpts.MaxIter, ...
-                               'Tol', obj.RobustOpts.Tol}, par, {'Verbose', logical(obj.Verbose), 'Diagnostics', obj.diagnoseNV(), ...
+                               'Tol', obj.RobustOpts.Tol, 'Stall', obj.RobustOpts.Stall}, par, {'Verbose', logical(obj.Verbose), 'Diagnostics', obj.diagnoseNV(), ...
                                'OnPass', obj.OnPass}];
                 case 'adjustVCEjoint'
                     args.nv = {'NumLags', N.Grid, 'MaxIter', obj.MaxPasses, ...
@@ -441,7 +447,7 @@ classdef Options
         end
         function d = groupDefaults()
             d = struct('Noise', lsqvce.Options.noiseDefaults(), ...
-                       'RobustOpts', struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8), ...
+                       'RobustOpts', struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3), ...
                        'Diagnostics', lsqvce.Options.diagnosticsDefaults(), ...
                        'Parallel', struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8), ...
                        'GaussNewton', lsqvce.Options.gaussNewtonDefaults());

@@ -36,6 +36,12 @@ function R = adjustRobust(systems, days, opt)
 %                  own formal sigma, |dx_j| <= Tol sigma_j -- or by less than
 %                  its own rounding, 64 eps |x_j|, which no step can beat
 %                                                           default 1e-8
+%     'Stall'      the noise-floor stop, in formal sigma (0 = off): when the
+%                  step has not reached a new smallest value for 3 passes and
+%                  every one of those steps is <= Stall, the passes are
+%                  circling a fixed point that rounding does not let them
+%                  reach, and the run stops "converged" with stopReason
+%                  "noiseFloor" (WP-174)                     default 1e-3
 %     'Parallel', 'DistributeDays', 'ParallelThreshold'     as adjustBlock
 %     'Verbose'    logical                                  default false
 %     'Provenance' struct   resolved user options for Results.meta (fit)
@@ -46,7 +52,10 @@ function R = adjustRobust(systems, days, opt)
 %     'OnPassContext' struct  fields merged into every ctx (lsqvce.fit
 %                passes .data and .processingOptions)            default struct()
 %   OUTPUT
-%     R  1x1 lsqvce.Results   stopReason "converged" | "maxPasses"; history(k):
+%     R  1x1 lsqvce.Results   stopReason "converged" | "noiseFloor" |
+%        "maxPasses" | "userStop"; R.noise .influence .scale .floorSigma
+%        (noiseFloor: the largest step of the passes since the smallest,
+%        max|dx|/sigma -- the size of the circling; NaN otherwise); history(k):
 %        .pass .scale .dx (max_j |dx_j| / sigma_j, the stop quantity; Inf on
 %        pass 1) .nDown (0 < factor < 0.5) .nZero (factor == 0), counted
 %        over the rows the declaration did not exclude
@@ -81,7 +90,9 @@ function R = adjustRobust(systems, days, opt)
 %   ACCURACY  on a diagonal law the fixed point is classic IRLS (same
 %   influence, same MAD scale as the retired flat driver had); on a
 %   correlated law the factors act on the LAW-WHITENED residuals (Yang 1994),
-%   which the flat driver could not express.
+%   which the flat driver could not express. Stopped at the noise floor,
+%   the estimate is within R.noise.floorSigma (<= Stall) formal sigma of
+%   every pass it circled.
 %
 %   EXAMPLE
 %     R = lsqvce.engine.adjustRobust(systems, 1:3, 'Influence', "igg3");
@@ -90,6 +101,13 @@ function R = adjustRobust(systems, days, opt)
 %   See also LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.KERNEL.ROBUSTWEIGHTS,
 %            LSQVCE.ENGINE.RESIDUALS, LSQVCE.FIT
 %
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: 'Stall', the noise-floor
+%   stop. The rounding floor of WP-150 covers each parameter's OWN rounding,
+%   not the rounding the residuals carry into the weights: a 6.4e6 intercept
+%   jittering by 2 ulp moved the slope by 1e-4 of its sigma on every pass,
+%   and on one platform the default run went to MaxIter with a warning while
+%   another landed on an exact fixed point. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-150: the stop rule per parameter
 %   in its own formal sigma (F2), and the rows the declaration excluded out
 %   of the MAD scale and the counts (F4). With assistance from Claude
@@ -144,6 +162,7 @@ arguments
     opt.Tuning double = []
     opt.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 30
     opt.Tol (1,1) double {mustBePositive} = 1e-8
+    opt.Stall (1,1) double {mustBeNonnegative, mustBeFinite} = 1e-3
     opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
     opt.DistributeDays (1,1) logical = false
     opt.ParallelThreshold (1,1) double {mustBeInteger, mustBeNonnegative} = 8
@@ -159,6 +178,7 @@ end
 
     W = containers.Map('KeyType', 'char', 'ValueType', 'any');   % factors per arc
     x = [];  converged = false;  userStop = false;
+    floorReason = "";  floorSigma = NaN;   % WP-174: set by the noise-floor stop
     hist = struct('pass', {}, 'scale', {}, 'dx', {}, 'nDown', {}, 'nZero', {}, ...
                   'factor', {}, 'keys', {});
     if opt.Verbose
@@ -236,6 +256,21 @@ end
             converged = true;
             break
         end
+        % WP-174: the noise floor. A contracting IRLS makes a new smallest
+        % step on every pass; three passes without one, all within Stall
+        % sigma, are passes circling a fixed point that rounding forbids
+        % (the residuals carry each coordinate's last bits into the weights,
+        % which no per-parameter floor sees). The estimate is as good as
+        % this problem's arithmetic resolves it.
+        [floorSigma, atFloor] = noiseFloor([hist.dx], opt.Stall);
+        if atFloor
+            converged = true;  floorReason = "noiseFloor";
+            if opt.Verbose
+                lsqvce.util.log.msg(['  IRLS at its noise floor: no smaller step for 3 passes, ' ...
+                                     'all <= %.3e sigma (Stall %.1e)\n'], floorSigma, opt.Stall);
+            end
+            break
+        end
         if userStop, break, end
         % write the factors for the next pass -- into a NEW map (WP-133, review
         % 3 finding 2): W is a handle that this pass's accumulator holds as
@@ -270,11 +305,28 @@ end
     if isempty(fieldnames(prov)), prov = rmfield(rmfield(rmfield(rmfield(rmfield(opt, 'Provenance'), 'Prior'), 'Diagnostics'), 'OnPass'), 'OnPassContext'); end
     R = lsqvce.Results(sol, D, acc, dsol, batchFcn, nB, specs, ...
                        lsqvce.engine.runMeta(struct(), prov));
-    reason = "";  if userStop, reason = "userStop"; end
-    R.setIterative(hist, struct('influence', char(opt.Influence), 'scale', s), converged, reason);
+    reason = floorReason;  if userStop, reason = "userStop"; end
+    if reason ~= "noiseFloor", floorSigma = NaN; end
+    R.setIterative(hist, struct('influence', char(opt.Influence), 'scale', s, ...
+                                'floorSigma', floorSigma), converged, reason);
 end
 
 %==========================================================================
+function [floorSigma, atFloor] = noiseFloor(dx, stall)
+%NOISEFLOOR  Has IRLS stopped contracting at a step below Stall (WP-174)?
+%   dx 1xK double (history.dx so far; dx(1) = Inf), stall 1x1 double (0 = off).
+%   atFloor: the last 3 or more steps came after the smallest one (a tie is
+%   no new minimum: an exact cycle repeats it) and none exceeds stall.
+%   floorSigma: the largest of those steps (NaN when not at the floor).
+    floorSigma = NaN;  atFloor = false;
+    if stall <= 0 || numel(dx) < 4, return, end
+    [~, kBest] = min(dx);
+    after = dx(kBest + 1:end);
+    if numel(after) >= 3 && all(after <= stall)
+        atFloor = true;  floorSigma = max(after);
+    end
+end
+
 function f = appliedFactors(W, keys, sizes)
 %APPLIEDFACTORS  The factors the last accumulation applied, in sweep order
 %   (WP-132): W's entry per arc, 1 for an arc W does not hold (pass 1 is

@@ -13435,3 +13435,66 @@ one finding before the fix (DEVELOPMENT.md's count 834 → 839), then CLEAN. The
 A8 is in the PR description. `ci_gate("speed")` locally: GREEN 37/37 (test_speedBudget 13, test_speed
 12, the 12 listed points), 187.5 s; its first run showed the speed tier's own seam (an empty
 `TestSuite` cannot be concatenated with `Test` rows), fixed before the commit.
+
+### 12.107 WP-174 — IRLS stops at its noise floor; the examples leave the session alone (2026-11-30, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 174 | `RobustOpts.Stall` (default 1e-3, formal sigma; 0 = off): `engine.adjustRobust` stops when its step has not reached a new smallest value for 3 passes and none of those steps exceeds Stall -- stopReason "noiseFloor", converged, no warning, `R.noise.floorSigma` the largest of those steps (NaN otherwise); `Results` and the API reference list "noiseFloor" (Gauss-Newton's since WP-166 was missing); `demo_combine`, `demo_lsqvce`, `demo_sensors`, `demo_workflow` run no `clc` / `clear` / `close all`, and `test_examples` refuses one; test_fit `testRobustStopRuleIsPerParameterSigma` made platform-independent | 173 | **DONE** (2026-11-30, PR #NNN; v7.4.0) |
+
+**The request.** The user's run after an installation (Windows, MATLAB, 20 pool workers;
+`run_all_lsqvce` log of 2026-11-30): 826/827, the one failure test_fit
+`testRobustStopRuleIsPerParameterSigma` -- `R1.converged` false and `history(end).dx` 1.73e-4
+against 1e-8 -- and "the screen gets cleared during the test". User: "Go ahead, with the
+library stall rule".
+
+**Diagnosis (from the log; no MATLAB in the session).** The `notConverged` warning's stack
+names test_fit line 2961: R1, the DEFAULT run (Tol 1e-8, MaxIter 30), not the deliberately
+unreachable R2. Scale 1.144e-3 at n = 1e4 puts the intercept's sigma near 1.1e-5, so the
+last step of 1.73e-4 sigma is ~1.9e-9 absolute: about 2 ulp of 6.4e6 (ulp 9.3e-10). That
+step is inside the intercept's own WP-150 floor (64 eps |x| ~ 9e-8). The parameter that never
+settles is the SLOPE: its own floor is 64 eps 2 ~ 3e-14 and Tol sigma ~ 2e-13, while the
+intercept's last bits reach it through the residuals and the Huber weights on every pass.
+The WP-150 floor sees each parameter's own rounding, not rounding coupled in through the
+observations. Whether a run lands on an exact fixed point or circles by an ulp depends on the
+reduction order (BLAS build, code path, threads): CI landed (22 passes, §12.85), this box did
+not. The test's own comment already said the weights jitter at ~1e-5 sigma on this fixture,
+and its `dx < 1e-8` contradicted the stop rule it guards (a run converged on the rounding
+floor may end at up to ~8e-3 sigma on the intercept).
+
+**The rule.** A contracting IRLS makes a new smallest step on every pass. Three passes with no
+new smallest step (a tie is none: an exact cycle repeats its minimum), all <= Stall, are
+passes circling a fixed point rounding forbids; the run stops converged, stopReason
+"noiseFloor", and returns the pass it stopped on, every circled pass within floorSigma of it.
+No warning: at <= 1e-3 sigma the step left is far inside the estimate's own error, and a
+warning that fires on one platform and not on another is a false alarm (the WP-167 lesson).
+The test runs after the Tol test, so a run whose steps keep shrinking until Tol is met is
+bitwise unchanged. Stall = 0 is the 7.3 rule. Checked in Python on the predicate alone: a
+geometric sequence never stops; a 1.2e-4 / 1.7e-4 cycle stops after three circled passes,
+floorSigma 1.7e-4; circling above Stall does not stop. The joint loop's robust pass
+(adjustVCEjoint) has its own stop and is untouched.
+
+**The screen.** evalc captures text, not `clc`: four examples cleared the Command Window of an
+interactive `ci_gate` halfway through; `demo_lsqvce` and `demo_workflow` also ran `clear`
+(a user running them lost their workspace) and `demo_workflow` `close all`. Under
+`matlab -batch` none of it shows, so CI never saw it. Removed; `test_examples`
+`testNoExampleClearsTheSession` refuses `clc`, `home`, `clear`, `clearvars`, `close all`
+as a statement in `examples/*.m` (the pattern was run against the tree before the fix: it
+names exactly the four lines). The Manual's two "It runs `clear; clc`" sentences say so.
+
+**Tests.** test_fit `testRobustStopRuleIsPerParameterSigma` keeps WP-150's claim (more than 2
+passes, within 0.01 sd of the tight reference) and accepts either convergent ending, the last
+step below Stall; new `testRobustStopsAtItsNoiseFloor` (contract, robustness, metamorphic: Tol
+1e-12 ends below the 200-pass budget, converged; at "noiseFloor" three circled passes and
+floorSigma their largest step, <= Stall; Stall 0 at MaxIter 5 is "maxPasses"; a run meeting
+Tol bitwise equal with Stall 0); the shared `robustFloorFixture`. Predicted: test_fit 103 ->
+104, test_examples 3 -> 4, fast tier 827 -> 829, every other suite unchanged; DEVELOPMENT.md
+839 -> 841.
+
+**Docs.** Unit pages regenerated (`build_missing_pages.py all`: Options, Results,
+adjustRobust); Manual and API reference rebuilt with pandoc 3.1.3 in the container (TeX Live
+from Debian; the PDFs differ in size from the WSL builds, which check 23 does not compare).
+Audit CLEAN, self-test silent.
+
+**Gates.** Recorded in the PR description. The ground truth for this WP is a MATLAB run on the
+box that failed (tier A), since the defect is platform-dependent.

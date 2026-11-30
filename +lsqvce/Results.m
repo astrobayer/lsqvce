@@ -14,7 +14,10 @@ classdef Results < handle
 %     sigma0     1x1      double   A-posteriori variance factor (global).
 %     stopReason 1x1      string   Why the loop stopped: "single" |
 %                                  "converged" | "maxPasses" | "userStop" |
-%                                  "diverged" (Gauss-Newton). Convergence
+%                                  "diverged" (Gauss-Newton) | "noiseFloor"
+%                                  (Gauss-Newton or IRLS stopped at the
+%                                  floor its arithmetic resolves; R.noise
+%                                  .floorSigma). Convergence
 %                                  failure is a RESULT: the last pass is
 %                                  returned with its covariance and one warning.
 %     converged  1x1      logical  Did the pipeline converge? (true for a single
@@ -144,6 +147,9 @@ classdef Results < handle
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
 %            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: stopReason lists "noiseFloor"
+%   (Gauss-Newton since WP-166, IRLS since WP-174). With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-163: R.reliability's help says
 %   that mdb is in the whitened frame of v (units of the observation's sigma).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -281,6 +287,8 @@ classdef Results < handle
                                % the last pass is returned WITH a warning),
                                % "userStop" (Options.OnPass returned false, R5 M5),
                                % "diverged" (Gauss-Newton found no downhill step, WP-130)
+                               % "noiseFloor" (Gauss-Newton, WP-166, or IRLS, WP-174:
+                               % stopped at the floor of its own arithmetic)
         history    = struct([]);
         noise      = struct([]);
     end
