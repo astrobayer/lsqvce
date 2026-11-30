@@ -13440,7 +13440,7 @@ A8 is in the PR description. `ci_gate("speed")` locally: GREEN 37/37 (test_speed
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 174 | `RobustOpts.Stall` (default 1e-3, formal sigma; 0 = off): `engine.adjustRobust` stops when its step has not reached a new smallest value for 3 passes and none of those steps exceeds Stall -- stopReason "noiseFloor", converged, no warning, `R.noise.floorSigma` the largest of those steps (NaN otherwise); `Results` and the API reference list "noiseFloor" (Gauss-Newton's since WP-166 was missing); `demo_combine`, `demo_lsqvce`, `demo_sensors`, `demo_workflow` run no `clc` / `clear` / `close all`, and `test_examples` refuses one; test_fit `testRobustStopRuleIsPerParameterSigma` made platform-independent | 173 | **DONE** (2026-11-30, PR #NNN; v7.4.0) |
+| 174 | `RobustOpts.Stall` (default 1e-3, formal sigma; 0 = off): `engine.adjustRobust` stops when its step has not reached a new smallest value for 3 passes and none of those steps exceeds Stall -- stopReason "noiseFloor", converged, no warning, `R.noise.floorSigma` the largest of those steps (NaN otherwise); `Results` and the API reference list "noiseFloor" (Gauss-Newton's since WP-166 was missing); `demo_combine`, `demo_lsqvce`, `demo_sensors`, `demo_workflow` run no `clc` / `clear` / `close all`, and `test_examples` refuses one; test_fit `testRobustStopRuleIsPerParameterSigma` made platform-independent | 173 | **DONE** (2026-11-30, PR #230; v7.4.0) |
 
 **The request.** The user's run after an installation (Windows, MATLAB, 20 pool workers;
 `run_all_lsqvce` log of 2026-11-30): 826/827, the one failure test_fit
