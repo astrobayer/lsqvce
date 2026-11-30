@@ -32,6 +32,9 @@
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %   DEMO_TUTORIAL, DEMO_FIT, DEMO_LSQVCE
 %
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
+%   an example leaves the caller's session alone. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-163: points at the three tutorials
 %   (demo_tutorialMatrix / Batch / Streaming). With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
@@ -88,7 +91,6 @@
 % batch is expensive to read from disk, cache it inside the closure; if it is
 % cheap to regenerate, don't bother.
 
-clear; clc; close all;
 rs = RandStream('mt19937ar', 'Seed', 2026);
 
 %% ------------------------------------------------------------------------

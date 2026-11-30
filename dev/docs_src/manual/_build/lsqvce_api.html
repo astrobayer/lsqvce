@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 7.3.0 — API Reference</title>
+  <title>lsqvce 7.4.0 — API Reference</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 7.3.0 — API Reference</h1>
+<h1 class="title">lsqvce 7.4.0 — API Reference</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -1765,7 +1765,21 @@ IRLS</h3>
 <td><code>Tol</code></td>
 <td>1e-8</td>
 <td>IRLS stops when every parameter moved by less than <code>Tol</code>
-of its own formal sigma between two passes</td>
+of its own formal sigma between two passes (or by less than its own
+rounding, 64 eps |x|)</td>
+</tr>
+<tr class="even">
+<td><code>Stall</code></td>
+<td>1e-3</td>
+<td>the noise-floor stop, in formal sigma: when the step has not reached
+a new smallest value for 3 passes and none of those steps exceeds
+<code>Stall</code>, the passes circle a fixed point that rounding does
+not let them reach (the residuals carry each coordinate’s last bits into
+the weights). The run stops <code>converged</code> with
+<code>stopReason = "noiseFloor"</code>, no warning, and
+<code>R.noise.floorSigma</code> the largest of those steps. 0 turns it
+off; <code>Tol</code> then has to be met or <code>MaxIter</code> ends
+the run (v7.4, WP-174)</td>
 </tr>
 </tbody>
 </table>
@@ -2099,8 +2113,12 @@ class="header-section-number">6.1</span> Properties</h2>
 <td><code>stopReason</code></td>
 <td>string</td>
 <td><code>"single"</code>, <code>"converged"</code>,
-<code>"maxPasses"</code>, <code>"userStop"</code> or
-<code>"diverged"</code> (Gauss–Newton found no downhill step)</td>
+<code>"maxPasses"</code>, <code>"userStop"</code>,
+<code>"diverged"</code> (Gauss–Newton found no downhill step) or
+<code>"noiseFloor"</code> (Gauss–Newton with
+<code>GaussNewton.NoiseFloor</code>, or IRLS by
+<code>RobustOpts.Stall</code>: stopped at the floor its arithmetic
+resolves; <code>R.noise.floorSigma</code>)</td>
 </tr>
 <tr class="even">
 <td><code>converged</code></td>
@@ -4258,7 +4276,10 @@ groups.</p>
                  FreezeRedundancy 1               components below it hold
                  SkipThreshold 0.2                skip RATE of ONE stream&#39;s arcs
                                                   that refuses the pass
-    RobustOpts   Tuning [], MaxIter 30, Tol 1e-8
+    RobustOpts   Tuning [], MaxIter 30, Tol 1e-8,   (Stall: IRLS circling below
+                 Stall 1e-3                      Stall sigma for 3 passes stops
+                                                 &quot;converged&quot;, stopReason
+                                                 &quot;noiseFloor&quot;; 0 = off, WP-174)
     Diagnostics  Alpha 1e-3, Bonferroni true, Beta 0.2, RMin 0.01, RWeak 0.1,
                  Test &quot;auto&quot;|&quot;pope&quot;|&quot;baarda&quot;|&quot;mad&quot;, RobustCheck true,
                  Store &quot;all&quot;|&quot;flagged&quot;|&quot;none&quot;, NWorst 1000
@@ -4323,7 +4344,10 @@ provenance.</p>
     sigma0     1x1      double   A-posteriori variance factor (global).
     stopReason 1x1      string   Why the loop stopped: &quot;single&quot; |
                                  &quot;converged&quot; | &quot;maxPasses&quot; | &quot;userStop&quot; |
-                                 &quot;diverged&quot; (Gauss-Newton). Convergence
+                                 &quot;diverged&quot; (Gauss-Newton) | &quot;noiseFloor&quot;
+                                 (Gauss-Newton or IRLS stopped at the
+                                 floor its arithmetic resolves; R.noise
+                                 .floorSigma). Convergence
                                  failure is a RESULT: the last pass is
                                  returned with its covariance and one warning.
     converged  1x1      logical  Did the pipeline converge? (true for a single

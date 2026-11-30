@@ -79,6 +79,12 @@ days     1xD double          the calendar</pre>
              own formal sigma, |dx_j| &lt;= Tol sigma_j -- or by less than
              its own rounding, 64 eps |x_j|, which no step can beat
                                                       default 1e-8
+&#x27;Stall&#x27;      the noise-floor stop, in formal sigma (0 = off): when the
+             step has not reached a new smallest value for 3 passes and
+             every one of those steps is &lt;= Stall, the passes are
+             circling a fixed point that rounding does not let them
+             reach, and the run stops &quot;converged&quot; with stopReason
+             &quot;noiseFloor&quot; (WP-174)                     default 1e-3
 &#x27;Parallel&#x27;, &#x27;DistributeDays&#x27;, &#x27;ParallelThreshold&#x27;     as adjustBlock
 &#x27;Verbose&#x27;    logical                                  default false
 &#x27;Provenance&#x27; struct   resolved user options for Results.meta (fit)
@@ -89,7 +95,10 @@ days     1xD double          the calendar</pre>
 &#x27;OnPassContext&#x27; struct  fields merged into every ctx (lsqvce.fit
            passes .data and .processingOptions)            default struct()</pre>
 <h3>Output</h3>
-<pre class="example">R  1x1 lsqvce.Results   stopReason &quot;converged&quot; | &quot;maxPasses&quot;; history(k):
+<pre class="example">R  1x1 lsqvce.Results   stopReason &quot;converged&quot; | &quot;noiseFloor&quot; |
+   &quot;maxPasses&quot; | &quot;userStop&quot;; R.noise .influence .scale .floorSigma
+   (noiseFloor: the largest step of the passes since the smallest,
+   max|dx|/sigma -- the size of the circling; NaN otherwise); history(k):
    .pass .scale .dx (max_j |dx_j| / sigma_j, the stop quantity; Inf on
    pass 1) .nDown (0 &lt; factor &lt; 0.5) .nZero (factor == 0), counted
    over the rows the declaration did not exclude
@@ -123,7 +132,9 @@ WARNINGS
 ACCURACY  on a diagonal law the fixed point is classic IRLS (same
 influence, same MAD scale as the retired flat driver had); on a
 correlated law the factors act on the LAW-WHITENED residuals (Yang 1994),
-which the flat driver could not express.</pre>
+which the flat driver could not express. Stopped at the noise floor,
+the estimate is within R.noise.floorSigma (&lt;= Stall) formal sigma of
+every pass it circled.</pre>
 <h3>Example</h3>
 <pre class="example">  R = lsqvce.engine.adjustRobust(systems, 1:3, &#x27;Influence&#x27;, &quot;igg3&quot;);
   R.report;  fac = R.history(end).factor;
@@ -131,6 +142,13 @@ which the flat driver could not express.</pre>
 See also LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.KERNEL.ROBUSTWEIGHTS,
          LSQVCE.ENGINE.RESIDUALS, LSQVCE.FIT
 
+Updated 2026-11-30 (CET, UTC+01:00), WP-174: &#x27;Stall&#x27;, the noise-floor
+stop. The rounding floor of WP-150 covers each parameter&#x27;s OWN rounding,
+not the rounding the residuals carry into the weights: a 6.4e6 intercept
+jittering by 2 ulp moved the slope by 1e-4 of its sigma on every pass,
+and on one platform the default run went to MaxIter with a warning while
+another landed on an exact fixed point. With assistance from Claude
+(Anthropic), model Claude Opus 5.5.
 Updated 2026-10-17 (CEST, UTC+02:00), WP-150: the stop rule per parameter
 in its own formal sigma (F2), and the rows the declaration excluded out
 of the MAD scale and the counts (F4). With assistance from Claude

@@ -25,6 +25,9 @@
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.RESULTS, LSQVCE.REPORT,
 %   DEMO_WORKFLOW, DEMO_TUTORIAL
 %
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
+%   an example leaves the caller's session alone. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as lsqvce.TaskDefinition, one Build per group. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the verdict is R.report()'s,
@@ -45,7 +48,6 @@
 %   Estimate="noise", Pool="stream", ArcFactors=false on a two-type streaming declaration. With assistance from
 %   Claude (Anthropic), model Claude Fable 5.
 
-clear; clc;
 rs = RandStream('mt19937ar', 'Seed', 2026);
 
 %% ------------------------------------------------------------------ setup

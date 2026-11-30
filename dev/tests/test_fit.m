@@ -2955,22 +2955,81 @@ function testRobustStopRuleIsPerParameterSigma(tc)
     % 6.4e6 known to 1e-4 stopped IRLS "converged" after 2 passes at 22.6
     % formal sd from its fixed point (reproduced). Every parameter's step is
     % now measured in its own formal sigma.
-    rng(1);  n = 1e4;  t = linspace(-1, 1, n).';  A = [ones(n, 1), t];
-    l = A*[6.4e6; 2] + 1e-3*randn(n, 1);
-    k = randperm(n, 1000);  l(k) = l(k) + 0.05 + 0.05*rand(1000, 1);
+    % WP-174: this fixture sits at the edge of double precision (observations
+    % of 6.4e6 against noise of 1e-3), so whether the default run meets Tol or
+    % circles at its noise floor depends on the platform's reduction order
+    % (Linux CI: Tol met; a Windows box: MaxIter 30 at 1.7e-4 sigma, until the
+    % Stall rule). Either ending is convergence; the distance is what F2 is about.
+    [A, l] = robustFloorFixture();
     R1 = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), Robust="huber", Verbose=false);
-    % the reference asks for 1e-12 sigma, which this problem cannot resolve:
-    % observations of 6.4e6 against noise of 1e-3 leave ~10 digits in the
-    % residuals, so the Huber weights jitter at ~1e-5 sigma -- its budget runs out
-    muteWarn(tc, 'lsqvce:adjustRobust:notConverged');
+    % the reference asks for 1e-12 sigma, which this problem cannot resolve;
+    % it ends at its noise floor (or, by chance, on an exact fixed point)
     R2 = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), Robust="huber", ...
                     RobustOpts=struct('Tol', 1e-12, 'MaxIter', 200), Verbose=false);
     tc.verifyTrue(R1.converged);
+    tc.verifyTrue(ismember(R1.stopReason, ["converged", "noiseFloor"]), ...
+                  sprintf('stopReason %s', R1.stopReason));
+    tc.verifyGreaterThan(numel(R1.history), 2, 'not the old 2-pass stop');
     % tol: the default Tol is 1e-8 of a formal sigma per step; the distance
-    % to a fixed point ten thousand times tighter stays far below 0.01 sd
-    % (measured 1.8e-7; the old rule left 22.6)
+    % to the tighter reference stays far below 0.01 sd
+    % (measured 1.8e-7 on CI; the old rule left 22.6)
     tc.verifyLessThan(max(abs(R1.x - R2.x) ./ sqrt(diag(R2.sol.Cxx))), 0.01);
-    tc.verifyLessThan(R1.history(end).dx, 1e-8, 'history.dx is the stop quantity, in formal sigma');
+    % tol: Stall's default -- the last step, in formal sigma, at either ending
+    tc.verifyLessThan(R1.history(end).dx, 1e-3, 'history.dx is the stop quantity, in formal sigma');
+end
+
+function testRobustStopsAtItsNoiseFloor(tc)
+% categories: contract, robustness, metamorphic
+    % WP-174: the per-parameter rounding floor (WP-150) does not see the
+    % rounding the residuals carry into the weights -- the 6.4e6 intercept of
+    % the fixture jitters by ~2 ulp (1.7e-4 of its sigma), and the slope,
+    % whose own floor is 3e-14, follows it. RobustOpts.Stall stops the passes
+    % once they circle: no new smallest step for 3 passes, all <= Stall.
+    [A, l] = robustFloorFixture();
+    d = struct('A', A, 'l', l);
+    % Tol 1e-12 cannot be met here (measured before the rule: 200 passes, the
+    % step stuck at 5e-5 sigma); the floor ends the run, without a warning
+    R = lsqvce.engine.fitDeclaration(d, Robust="huber", ...
+                RobustOpts=struct('Tol', 1e-12, 'MaxIter', 200), Verbose=false);
+    tc.verifyTrue(R.converged);
+    tc.verifyLessThan(numel(R.history), 200, 'the floor, not the budget, ends the run');
+    tc.verifyTrue(ismember(R.stopReason, ["noiseFloor", "converged"]), ...
+                  sprintf('stopReason %s', R.stopReason));
+    if R.stopReason == "noiseFloor"
+        dx = [R.history.dx];  [~, kBest] = min(dx);
+        tc.verifyGreaterThanOrEqual(numel(dx) - kBest, 3, 'three passes without a smaller step');
+        tc.verifyEqual(R.noise.floorSigma, max(dx(kBest + 1:end)), 'floorSigma is the circling');
+        tc.verifyLessThanOrEqual(R.noise.floorSigma, 1e-3, 'within Stall');
+    else
+        tc.verifyTrue(isnan(R.noise.floorSigma), 'NaN unless stopped at the floor');
+    end
+
+    % Stall = 0 is the rule of v7.3: Tol or MaxIter (5 passes from the
+    % least-squares start with 10 % outliers cannot meet 1e-12)
+    muteWarn(tc, 'lsqvce:adjustRobust:notConverged');   % MaxIter 5 at Tol 1e-12, by design
+    R0 = lsqvce.engine.fitDeclaration(d, Robust="huber", ...
+                RobustOpts=struct('Tol', 1e-12, 'MaxIter', 5, 'Stall', 0), Verbose=false);
+    tc.verifyEqual(R0.stopReason, "maxPasses");
+    tc.verifyFalse(R0.converged);
+
+    % metamorphic: a run that meets Tol never reaches the floor test, so the
+    % rule leaves it bitwise unchanged
+    [A, l, p] = matrixFixture();
+    l(7) = l(7) + 25;
+    dm = struct('A', A, 'l', l, 'p', p);
+    Ra = lsqvce.engine.fitDeclaration(dm, Robust="huber", Verbose=false);
+    Rb = lsqvce.engine.fitDeclaration(dm, Robust="huber", RobustOpts=struct('Stall', 0), Verbose=false);
+    tc.verifyEqual(Ra.stopReason, "converged");
+    tc.verifyEqual(Ra.x, Rb.x, 'the Stall rule does not touch a run that meets Tol');
+    tc.verifyEqual(numel(Ra.history), numel(Rb.history));
+end
+
+function [A, l] = robustFloorFixture()
+%ROBUSTFLOORFIXTURE  WP-150 F2 / WP-174: a 6.4e6 intercept known to 1e-5, a
+%   slope, 10 % one-sided outliers -- IRLS at the edge of double precision.
+    rng(1);  n = 1e4;  t = linspace(-1, 1, n).';  A = [ones(n, 1), t];
+    l = A*[6.4e6; 2] + 1e-3*randn(n, 1);
+    k = randperm(n, 1000);  l(k) = l(k) + 0.05 + 0.05*rand(1000, 1);
 end
 
 function testExcludedRowsStayOutOfTheRobustScale(tc)

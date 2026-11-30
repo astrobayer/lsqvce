@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 7.3.0 — User Manual</title>
+  <title>lsqvce 7.4.0 — User Manual</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 7.3.0 — User Manual</h1>
+<h1 class="title">lsqvce 7.4.0 — User Manual</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -4865,8 +4865,10 @@ build your own case</h2>
 your own data into a <code>lsqvce.TaskDefinition</code>, choosing what
 to estimate, and reading the result in the right order.</p>
 <p><strong>Run.</strong> <code>demo_workflow</code> is a script with no
-arguments and no outputs. It runs <code>clear; clc; close all</code>.
-The help text recommends running it section by section (Ctrl+Enter).</p>
+arguments and no outputs. It leaves your workspace, the Command Window
+and your figures alone (since 7.4.0 it no longer runs
+<code>clear; clc; close all</code>). The help text recommends running it
+section by section (Ctrl+Enter).</p>
 <p><strong>Outline and logic.</strong> The script is organised as
 Sections 0 to 5:</p>
 <ul>
@@ -4996,8 +4998,9 @@ diagnostics. Each of six scenarios isolates one failure, so that you see
 what <code>R.diag</code> and <code>R.report()</code> say when one
 specific thing is wrong, and what they say when nothing is.</p>
 <p><strong>Run.</strong> <code>demo_lsqvce</code> is a script with no
-arguments. It runs <code>clear; clc</code>. It draws one figure in case
-3.</p>
+arguments. It leaves your workspace and the Command Window alone (since
+7.4.0 it no longer runs <code>clear; clc</code>). It draws one figure in
+case 3.</p>
 <p><strong>Logic.</strong> All cases share a setup of 2000 observations,
 8 unknowns and per-row sigma in [0.5, 1.5], seeded with 2026. Each case
 fits an in-memory task,

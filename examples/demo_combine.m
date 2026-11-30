@@ -27,6 +27,9 @@ function demo_combine()
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.DAYCONTEXT,
 %   LSQVCE.FIT, LSQVCE.RESULTS, DEMO_SENSORS
 %
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
+%   an example leaves the caller's session alone. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, one Build per system. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
@@ -42,7 +45,6 @@ function demo_combine()
 %   diagnostics from the Results. With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
 
-clc;
 rs = RandStream('mt19937ar', 'Seed', 2026);
 
 %% ------------------------------------------------------------------------

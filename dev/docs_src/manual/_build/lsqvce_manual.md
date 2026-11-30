@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.3.0 — User Manual"
+title: "lsqvce 7.4.0 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -2292,7 +2292,8 @@ level relative to the declared one, and the verdict. The test suite checks these
 order.
 
 **Run.** `demo_workflow` is a script with no arguments and no outputs. It
-runs `clear; clc; close all`. The help text recommends running it section by
+leaves your workspace, the Command Window and your figures alone (since 7.4.0
+it no longer runs `clear; clc; close all`). The help text recommends running it section by
 section (Ctrl+Enter).
 
 **Outline and logic.** The script is organised as Sections 0 to 5:
@@ -2396,7 +2397,8 @@ scenarios isolates one failure, so that you see what `R.diag` and
 `R.report()` say when one specific thing is wrong, and what they say when
 nothing is.
 
-**Run.** `demo_lsqvce` is a script with no arguments. It runs `clear; clc`.
+**Run.** `demo_lsqvce` is a script with no arguments. It leaves your
+workspace and the Command Window alone (since 7.4.0 it no longer runs `clear; clc`).
 It draws one figure in case 3.
 
 **Logic.** All cases share a setup of 2000 observations, 8 unknowns and

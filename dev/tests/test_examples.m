@@ -16,7 +16,8 @@ function tests = test_examples
 %     * every example RUNS -- one call each, in its own workspace, figures off;
 %     * every example is IN THE TABLE -- a call table nobody updates is worse
 %       than no table, so adding examples/demo_new.m without a row FAILS here,
-%       naming the file.
+%       naming the file;
+%     * no example CLEARS THE SESSION -- no clc, clear, close all (WP-174).
 %
 %   WHAT IT DOES NOT ASSERT. Nothing about the numbers a demo prints. Those
 %   belong to the demo's own guarding test (demo_fit in test_fit, demo_gravity
@@ -46,6 +47,9 @@ function tests = test_examples
 %   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the row of demo_tutorial,
 %   the Manual's tutorial. With assistance from Claude (Anthropic), model
 %   Claude Opus 5.5.
+%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no example clears the
+%   session (clc, clear, close all). With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: the examples' warnings
 %   reach the gate, and the suite carries its capture probe. With assistance
 %   from Claude (Anthropic), model Claude Opus 5.5.
@@ -81,6 +85,35 @@ function testEveryExampleIsInTheCallTable(tc)
                  'In the table but not on disk: %s.'], ...
                  strjoin([setdiff(onDisk, inTable), {'(none)'}], ', '), ...
                  strjoin([setdiff(inTable, onDisk), {'(none)'}], ', ')));
+end
+
+function testNoExampleClearsTheSession(tc)
+% categories: contract
+    % WP-174: four examples ran clc (two also clear, one close all). evalc
+    % captures text, not clc, so an interactive ci_gate wiped its own Command
+    % Window halfway, and a user who ran demo_workflow lost their workspace and
+    % their figures. Under matlab -batch none of it shows, so CI never saw it.
+    % An example leaves the caller's session alone: no statement of these.
+    files = dir(fullfile(tc.TestData.exDir, '*.m'));
+    % a statement start, the command, then no identifier character and no
+    % assignment (home = ... or clearance = ... are variables, not commands)
+    pat = ['(^|[;,])\s*(clc|home|clearvars|clear|close\s+all|' ...
+           'close\s*\(\s*''all''|close\s*\(\s*"all")(?!\w)(?!\s*=[^=])'];
+    bad = {};
+    for k = 1:numel(files)
+        txt = splitlines(string(fileread(fullfile(files(k).folder, files(k).name))));
+        inBlock = false;
+        for j = 1:numel(txt)
+            ln = strtrim(txt(j));
+            if ln == "%{", inBlock = true;  continue, end
+            if ln == "%}", inBlock = false; continue, end
+            if inBlock || startsWith(ln, "%"), continue, end
+            if ~isempty(regexp(ln, pat, 'once'))
+                bad{end+1} = sprintf('%s:%d  %s', files(k).name, j, ln); %#ok<AGROW>
+            end
+        end
+    end
+    tc.verifyEmpty(bad, sprintf('examples that clear the session: %s', strjoin(bad, ' | ')));
 end
 
 function testEveryExampleRuns(tc)
