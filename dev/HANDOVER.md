@@ -13504,7 +13504,7 @@ box that failed (tier A), since the defect is platform-dependent.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 175 | The owner's cleanup round after the rollout (`toolboxInstaller/docs/rollout/CLEANUP_PROMPTS.md`, approved 2026-11-30): every workflow that uses `astrobayer/ci-actions` is pinned to v1.6.0 (`ci.yml` local and speed, `measure.yml`, `release.yml`'s `matlab-release`, unchanged since v1.3.1); `docs/DATA_POOL.md` sections 1 to 5 copied from the revised convention (owner "documents it", `referenceSystem.downloadData` the one download function, CI passes `Save=false`); §12.106 records the A8 job time; no shipped file touched, so no version (7.4.0 stays) | 174 | **DONE** (2026-11-30, PR #PRNUM; no version) |
+| 175 | The owner's cleanup round after the rollout (`toolboxInstaller/docs/rollout/CLEANUP_PROMPTS.md`, approved 2026-11-30): every workflow that uses `astrobayer/ci-actions` is pinned to v1.6.0 (`ci.yml` local and speed, `measure.yml`, `release.yml`'s `matlab-release`, unchanged since v1.3.1); `docs/DATA_POOL.md` sections 1 to 5 copied from the revised convention (owner "documents it", `referenceSystem.downloadData` the one download function, CI passes `Save=false`); §12.106 records the A8 job time; no shipped file touched, so no version (7.4.0 stays) | 174 | **DONE** (2026-11-30, PR #231; no version) |
 
 **The request.** After the rollout of `PLAN_USER_DATA_LEAN_CI.md` the owner asked every
 toolbox repository to remove its leftovers (owner, 2026-11-30: "Do all of them"); the A8 job
