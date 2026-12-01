@@ -13530,3 +13530,51 @@ is 802 (WP-173) + 2 (WP-174) = 804, which the run met. No test changed. Audit un
 one baseline finding of a box without pandoc (check 23, the Manual could not be rebuilt; no
 input of the Manual changed), self-test silent; CI rebuilds the Manual. The PR's MATLAB job
 time on A8 is in the PR description, against 5 min 39 s.
+
+### 12.109 WP-176 — the KBR template reads the data pool as downloaded; `docs/DATA_POOL.md` of 2026-12-01 (2026-12-01, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 176 | The owner's revision of the data-pool convention (2026-12-01: "The code shall be able to deal with the data download as is. No unzipping or sorting shall be required."; new layout only, no fallback): `docs/DATA_POOL.md` sections 1 to 5 copied byte for byte, section 6 names the template's product; `template/kbr_variational.m` reads the day's `GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<date>_RL04.ascii.<noLRI\|LRI\|ACX>.tgz` from `cfg.dataPool` (else `DATAPOOL`, else the preference `astrobayer/dataPool`), extracted into `<pool>/cache/lsqvce/<path>/` (tempdir where not writable), reused while size and date hold, members found by name; `cfg.dataDir` retired and refused; `kbrvar:noPool`, `kbrvar:noArchive`, `kbrvar:badArchive`; `kit.dayFiles`; `fixture_kbr_l1b` packs its day into a pool; new test_physOracle `testKbrReadsTheDayFromThePoolArchives`; Manual ch. 11; version 7.5.0 | 175 | **DONE** (2026-12-01, PR #232; v7.5.0) |
+
+**The request.** The owner, for every astrobayer repository: "harmonize the path of the data
+expected by the code. The code shall be able to deal with the data download as is. No
+unzipping or sorting shall be required." Decided with it: the new layout only (no reader of
+unpacked day folders), one branch and one PR per repository.
+
+**What applied here.** The package reads no data and the setup has no pool step; that stays.
+The one reader is `template/kbr_variational.m`, which read `sprintf(cfg.files.*, date, sat)`
+from `cfg.dataDir`, a folder of unpacked files. lsqvce does not depend on gracefoReading, so
+the template does not call `gracefoReading.poolFiles`; it carries its own small reader with
+the same cache rule (local functions `resolvePool`, `dayFiles`, `dayArchives`,
+`extractCached`, `unpack`, `isWritable`, `memberFile`). The archives' inner folder layout
+could not be inspected (the servers are not reachable from the container), so a member is
+found by name anywhere below the extracted archives (`dir(fullfile(c, '**', name))`), in
+name order of the day's archives; nested `.tgz` / `.tar.gz` / `.zip` are extracted beside
+themselves. The cache marker `.lsqvce_archive` holds the archive's bytes and datenum; a
+different value re-extracts the folder from scratch. An archive `untar` cannot open is
+`kbrvar:badArchive` with the MATLAB error as the cause.
+
+**Why `dataDir` is refused, not kept.** One name per thing (CLAUDE.md): with the pool the
+template has one data source; keeping a plain-folder mode would be a second way in, and the
+tests that used it (`testKbrClosedLoopThroughFit`, `wp122_measure`) now run through a pool.
+A `cfg.dataDir` is refused with `kbrvar:badConfig` naming `cfg.dataPool`.
+
+**Tests.** `fixture_kbr_l1b(pool)` writes its synthetic day and packs it into the pool as
+two archives of the day (noLRI: GNV1B, SCA1B, KBR1B; ACX: ACT1B), each member below a folder
+inside its archive; the speed-tier `testKbrClosedLoopThroughFit` reads them through `fit`.
+New fast `testKbrReadsTheDayFromThePoolArchives` (contract, robustness): no archive ->
+`kbrvar:noArchive`; the members found across two archives in the pool's cache, nothing
+written into the product folder, a member read; the marker present and the cache reused
+(a probe file survives); a re-packed archive re-extracted (the probe gone, the new value
+read); a member in no archive -> `kbrvar:noFile`; a corrupt archive -> `kbrvar:badArchive`
+naming it; `cfg.dataDir` -> `kbrvar:badConfig`; a pool that is not a folder ->
+`kbrvar:noPool`. Predicted: test_physOracle +1 point, fast tier 804 -> 805; DEVELOPMENT.md
+841 -> 842.
+
+**Docs.** Manual ch. 11 (the template's configuration, its data, kit, errors), the template
+help, RELEASE_NOTES 7.5.0; Manual and API reference rebuilt with pandoc 3.1.3 and TeX Live
+from Debian in the container.
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.

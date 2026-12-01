@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 7.4.0 — User Manual</title>
+  <title>lsqvce 7.5.0 — User Manual</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 7.4.0 — User Manual</h1>
+<h1 class="title">lsqvce 7.5.0 — User Manual</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -5696,23 +5696,36 @@ its gradient and the coefficient partials are analytic. The range-rate
 rows are formed on the fly, so <code>Psi</code> is never stored.</p>
 <p><strong>Run.</strong></p>
 <div class="sourceCode" id="cb76"><pre
-class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="va">cfg</span> <span class="op">=</span> <span class="va">struct</span>(<span class="ss">&#39;days&#39;</span><span class="op">,</span> <span class="fl">60000</span><span class="op">:</span><span class="fl">60029</span><span class="op">,</span> <span class="ss">&#39;dataDir&#39;</span><span class="op">,</span> <span class="ss">&#39;/data/gracefo/L1B&#39;</span><span class="op">,</span> <span class="op">...</span></span>
+class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="va">cfg</span> <span class="op">=</span> <span class="va">struct</span>(<span class="ss">&#39;days&#39;</span><span class="op">,</span> <span class="fl">60000</span><span class="op">:</span><span class="fl">60029</span><span class="op">,</span> <span class="ss">&#39;dataPool&#39;</span><span class="op">,</span> <span class="ss">&#39;E:\DATAPOOL&#39;</span><span class="op">,</span> <span class="op">...</span></span>
 <span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>             <span class="ss">&#39;gravityField&#39;</span><span class="op">,</span> <span class="ss">&#39;/data/models/GOCO06s.gfc&#39;</span><span class="op">,</span> <span class="op">...</span></span>
 <span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a>             <span class="ss">&#39;trf2crf&#39;</span><span class="op">,</span> <span class="op">@</span><span class="va">myIers2010</span><span class="op">,</span> <span class="ss">&#39;degree&#39;</span><span class="op">,</span> [<span class="fl">2</span> <span class="fl">60</span>]<span class="op">,</span> <span class="ss">&#39;arcsPerDay&#39;</span><span class="op">,</span> <span class="fl">4</span>)<span class="op">;</span></span>
 <span id="cb76-4"><a href="#cb76-4" aria-hidden="true" tabindex="-1"></a>[<span class="va">task</span><span class="op">,</span> <span class="va">kit</span>] <span class="op">=</span> <span class="va">kbr_variational</span>(<span class="va">cfg</span>)<span class="op">;</span></span>
 <span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>  <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Noise</span><span class="op">=</span><span class="va">struct</span>(<span class="ss">&#39;Grid&#39;</span><span class="op">,</span> <span class="fl">1080</span>)))<span class="op">;</span></span>
 <span id="cb76-6"><a href="#cb76-6" aria-hidden="true" tabindex="-1"></a><span class="va">dC</span> <span class="op">=</span> <span class="va">kit</span>.<span class="va">unitCommon</span> <span class="op">.*</span> <span class="va">R</span>.<span class="va">x</span><span class="op">;</span>                            <span class="co">% physical corrections</span></span>
 <span id="cb76-7"><a href="#cb76-7" aria-hidden="true" tabindex="-1"></a><span class="va">cfg</span>.<span class="va">fieldUpdate</span> <span class="op">=</span> <span class="va">dC</span><span class="op">;</span>  <span class="va">task</span> <span class="op">=</span> <span class="va">kbr_variational</span>(<span class="va">cfg</span>)<span class="op">;</span>    <span class="co">% second linearisation</span></span></code></pre></div>
-<p><strong>Configuration.</strong> Four fields of <code>cfg</code> are
+<p><strong>Configuration.</strong> Three fields of <code>cfg</code> are
 required:</p>
 <ul>
 <li><code>days</code> (MJD);</li>
-<li><code>dataDir</code>;</li>
 <li><code>gravityField</code>: an ICGEM <code>.gfc</code> file or a
 struct <code>.GM .R .C .S</code>;</li>
 <li><code>trf2crf</code>: a function
 <code>[R, Rdot] = f(tGps)</code>.</li>
 </ul>
+<p><strong>The data.</strong> The template reads the Level-1B files from
+the data pool as downloaded (<code>docs/DATA_POOL.md</code>): the day’s
+archives
+<code>GRACEFO/L1B/RL04/&lt;yyyy&gt;/gracefo_1B_&lt;yyyy-mm-dd&gt;_RL04.ascii.&lt;noLRI|LRI|ACX&gt;.tgz</code>.
+Nothing has to be unpacked or renamed. The pool is
+<code>cfg.dataPool</code>, else the environment variable
+<code>DATAPOOL</code>, else the preference
+<code>astrobayer/dataPool</code>. On first use the day’s archives are
+extracted into
+<code>&lt;pool&gt;/cache/lsqvce/GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;archive&gt;/</code>
+(below <code>tempdir</code> when the pool is not writable) and reused
+while an archive is unchanged; each file named by <code>cfg.files</code>
+is found there by its name. <code>cfg.dataDir</code>, a folder of
+unpacked files, is retired since 7.5.0 and refused.</p>
 <p>The other fields default as follows:</p>
 <table>
 <thead>
@@ -5823,7 +5836,8 @@ their sigmas in each arc’s <code>Sigma</code>.</p>
 <code>makeField</code> and <code>fieldEval</code>;</li>
 <li><code>propagate</code> and <code>accModel</code>;</li>
 <li><code>eraRotation</code>, <code>readGfc</code>,
-<code>readL1B</code>, <code>prepareDay</code> and
+<code>readL1B</code>, <code>dayFiles</code> (the day’s files, extracted
+from the pool’s archives), <code>prepareDay</code> and
 <code>buildDay</code>.</li>
 </ul>
 <p><code>prepareKbrDay</code>, the system’s <code>Prepare</code>,
@@ -5849,8 +5863,10 @@ through <code>background</code>.</li>
 for KBR at 5 s and degree 60.</li>
 </ul>
 <p>Errors carry <code>kbrvar:</code> identifiers, for example
-<code>kbrvar:badConfig</code>, <code>kbrvar:noFile</code>,
-<code>kbrvar:accGap</code> and <code>kbrvar:emptyArc</code>.</p>
+<code>kbrvar:badConfig</code>, <code>kbrvar:noPool</code>,
+<code>kbrvar:noArchive</code>, <code>kbrvar:badArchive</code>,
+<code>kbrvar:noFile</code>, <code>kbrvar:accGap</code> and
+<code>kbrvar:emptyArc</code>.</p>
 <h2 data-number="11.19"
 id="templatelsqvce_template.m-the-engine-tier-starting-point"><span
 class="header-section-number">11.19</span>

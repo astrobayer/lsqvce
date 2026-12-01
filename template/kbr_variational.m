@@ -45,6 +45,16 @@ function [task, kit] = kbr_variational(cfg)
 %     decision (1e3 eps on the pivots) would see the ACC scale as
 %     rank-deficient.
 %
+%     THE DATA. The Level-1B files are read from the data pool as downloaded
+%     (docs/DATA_POOL.md): the day's archives
+%         <pool>/GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz
+%     are extracted, on first use, into <pool>/cache/lsqvce/<the archive's path
+%     below the pool>/ (below tempdir/astrobayer-cache/lsqvce/ where the pool is
+%     not writable) and reused while the archive's size and date are unchanged;
+%     each instrument file is found by its name anywhere in the extracted
+%     archives of the day (in name order of the archives). Nothing is written
+%     into the product folder, and nothing has to be unpacked by hand.
+%
 %     WHERE THE DAILY WORK GOES. The system's Prepare (prepareKbrDay) runs once
 %     per build of a day: it reads the day's L1B files, integrates every arc
 %     of ctx.ArcIds for the pair ONCE and forms the rows of every stream, the
@@ -56,7 +66,10 @@ function [task, kit] = kbr_variational(cfg)
 %
 %   INPUT (cfg, 1x1 struct; [] = default)
 %     days          1xD  double  MJD of the days to process            REQUIRED
-%     dataDir       char         folder of the L1B files               REQUIRED
+%     dataPool      char         the data pool (docs/DATA_POOL.md, section 1):
+%                                  cfg.dataPool, else the environment variable
+%                                  DATAPOOL, else the preference
+%                                  astrobayer/dataPool                    (resolved)
 %     gravityField  char | struct  ICGEM .gfc file, or struct .GM .R .C .S
 %                                  ((N+1)x(N+1) fully normalized)     REQUIRED
 %     trf2crf       function_handle [R, Rdot] = f(tGps): r_crf = R r_trf,
@@ -75,8 +88,8 @@ function [task, kit] = kbr_variational(cfg)
 %                        LEVEL of each stream (Estimate="noise" updates it)
 %     obsTypes      cellstr  subset of {'kbr','posC','posD'}  (all three)
 %     files         struct .gnv .kbr .acc .sca: sprintf patterns of the file
-%                        names, called with (date 'yyyy-mm-dd', satellite
-%                        letter) -- default GRACE-FO v04: 'GNV1B_%s_%s_04.txt',
+%                        names inside the day's archives, called with (date
+%                        'yyyy-mm-dd', satellite letter) -- default GRACE-FO v04: 'GNV1B_%s_%s_04.txt',
 %                        'KBR1B_%s_%s_04.txt' (letter 'Y'), 'ACT1B_%s_%s_04.txt',
 %                        'SCA1B_%s_%s_04.txt'
 %     formats       struct .gnv .kbr .acc .sca: textscan formats and the
@@ -107,7 +120,9 @@ function [task, kit] = kbr_variational(cfg)
 %     kit   1x1 struct  the physics as function handles, for tests and for a
 %           second iteration: unitCommon, unitLocal, coeffIndex, harmonics,
 %           makeField, fieldEval, propagate, accModel, eraRotation, readGfc,
-%           readL1B, field (the reference field), and prepareDay / buildDay --
+%           readL1B, dayFiles (f(day): the day's L1B files, extracted from the
+%           pool's archives -- .gnv .acc .sca {C, D} and .kbr, '' without the KBR
+%           stream), field (the reference field), and prepareDay / buildDay --
 %           the system's Prepare and the streams' Build, f(day, ctx); the
 %           toolbox calls them with the LSQVCE.DAYCONTEXT it makes, so they are
 %           not called directly (WP-161; before, kit.buildDay took a procOpt)
@@ -123,7 +138,13 @@ function [task, kit] = kbr_variational(cfg)
 %
 %   ERRORS
 %     kbrvar:badConfig       a REQUIRED cfg field is missing, or a field is malformed
-%     kbrvar:noFile          an L1B or .gfc file does not exist
+%                            (cfg.dataDir is retired since 7.5.0: give cfg.dataPool)
+%     kbrvar:noPool          no data pool is set, or it is not a folder
+%     kbrvar:noArchive       the pool holds no GRACE-FO L1B archive of a day (the
+%                            message names the expected archive)
+%     kbrvar:badArchive      an archive of the day cannot be opened (named)
+%     kbrvar:noFile          an L1B file is in none of the day's archives, or a
+%                            .gfc file does not exist
 %     kbrvar:badFile         a file has no YAML header end, or no data rows
 %     kbrvar:gfcTimeVariable the .gfc carries time-variable terms (gfct/trnd/asin/acos)
 %     kbrvar:noInitialState  an arc has no GNV1B epoch on the grid for a satellite
@@ -137,7 +158,7 @@ function [task, kit] = kbr_variational(cfg)
 %     checks of a day while it is read, lsqvce:DayContext:*)
 %
 %   EXAMPLE
-%     cfg = struct('days', 60000:60029, 'dataDir', '/data/gracefo/L1B', ...
+%     cfg = struct('days', 60000:60029, 'dataPool', 'E:\DATAPOOL', ...
 %                  'gravityField', '/data/models/GOCO06s.gfc', ...
 %                  'trf2crf', @myIers2010, 'degree', [2 60], 'arcsPerDay', 4);
 %     [task, kit] = kbr_variational(cfg);
@@ -167,6 +188,10 @@ function [task, kit] = kbr_variational(cfg)
 %            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.LAYOUT,
 %            GRAVFIRE_DATA
 %
+%   Updated 2026-12-01 (CET, UTC+01:00), WP-176: reads the GRACE-FO L1B archives
+%   of the data pool as downloaded (cfg.dataPool, extraction to the pool's cache,
+%   kit.dayFiles); cfg.dataDir is retired. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: returns [task, kit]; the compiled
 %   struct is task.declaration(). With assistance from Claude (Anthropic), model
 %   Claude Opus 5.5.
@@ -274,7 +299,7 @@ end
                  'coeffIndex', @coeffIndex, 'harmonics', @harmonics, 'makeField', @makeField, ...
                  'fieldEval', @fieldEval, 'propagate', @propagate, 'accModel', @accModel, ...
                  'eraRotation', @eraRotation, 'readGfc', @readGfc, 'readL1B', @readL1B, ...
-                 'prepareDay', @prepareKbrDay, 'buildDay', @buildKbrDay, 'field', F);
+                 'dayFiles', @(day) dayFiles(day, cfg), 'prepareDay', @prepareKbrDay, 'buildDay', @buildKbrDay, 'field', F);
 end
 
 % ==========================================================================
@@ -282,10 +307,19 @@ end
 % ==========================================================================
 function cfg = withDefaults(cfg)
 %WITHDEFAULTS  The documented defaults; the REQUIRED fields are refused by name.
-    for f = {'days', 'dataDir', 'gravityField', 'trf2crf'}
+    for f = {'days', 'gravityField', 'trf2crf'}
         if ~isfield(cfg, f{1}) || isempty(cfg.(f{1}))
             error('kbrvar:badConfig', 'cfg.%s is required (see help kbr_variational).', f{1});
         end
+    end
+    if isfield(cfg, 'dataDir')
+        error('kbrvar:badConfig', ['cfg.dataDir is retired: give cfg.dataPool, the data pool that ' ...
+              'holds GRACEFO/L1B/RL04/<yyyy>/ as downloaded (docs/DATA_POOL.md).']);
+    end
+    if ~isfield(cfg, 'dataPool') || isempty(cfg.dataPool), cfg.dataPool = resolvePool(); end
+    cfg.dataPool = char(cfg.dataPool);
+    if ~isfolder(cfg.dataPool)
+        error('kbrvar:noPool', 'the data pool %s is not a folder.', cfg.dataPool);
     end
     if ~isa(cfg.trf2crf, 'function_handle')
         error('kbrvar:badConfig', 'cfg.trf2crf must be a function handle [R, Rdot] = f(tGps).');
@@ -384,15 +418,16 @@ function out = computeDay(day, ctx)
     dateStr = char(datetime(day, 'ConvertFrom', 'modifiedjuliandate', 'Format', 'yyyy-MM-dd'));
     t0day = (day - 51544.5) * 86400;                      % GPS seconds of the day start
     sats = {'C', 'D'};
+    files = dayFiles(day, po);                            % the day's archives, extracted once
     for k = 1:2
-        g  = readL1B(fullfile(po.dataDir, sprintf(po.files.gnv, dateStr, sats{k})), po.formats.gnv);
-        ac = readL1B(fullfile(po.dataDir, sprintf(po.files.acc, dateStr, sats{k})), po.formats.acc);
-        q  = readL1B(fullfile(po.dataDir, sprintf(po.files.sca, dateStr, sats{k})), po.formats.sca);
+        g  = readL1B(files.gnv{k}, po.formats.gnv);
+        ac = readL1B(files.acc{k}, po.formats.acc);
+        q  = readL1B(files.sca{k}, po.formats.sca);
         S.(sats{k}) = struct('gnv', g, 'acc', ac, 'sca', q);
     end
     kb = struct('t', zeros(0, 1));                        % read only when the stream is asked for
     if any(strcmp(po.obsTypes, 'kbr'))
-        kb = readL1B(fullfile(po.dataDir, sprintf(po.files.kbr, dateStr, 'Y')), po.formats.kbr);
+        kb = readL1B(files.kbr, po.formats.kbr);
     end
     ids = ctx.ArcIds;                                     % the system's arcs of the day
     nArc = numel(ids);
@@ -871,6 +906,128 @@ function v = headerValue(hdr, key)
     tok = regexp(hdr, ['(?m)^\s*' key '\s+(\S+)'], 'tokens', 'once');
     v = NaN;
     if ~isempty(tok), v = str2double(strrep(tok{1}, 'D', 'E')); end
+end
+
+% ==========================================================================
+%  THE DATA POOL (docs/DATA_POOL.md): the L1B archives as downloaded
+% ==========================================================================
+function pool = resolvePool()
+%RESOLVEPOOL  The data pool when cfg.dataPool is not given: the environment
+%   variable DATAPOOL, else the MATLAB preference astrobayer/dataPool.
+    pool = getenv('DATAPOOL');
+    if isempty(pool) && ispref('astrobayer', 'dataPool')
+        pool = getpref('astrobayer', 'dataPool');
+    end
+    if isempty(pool)
+        error('kbrvar:noPool', ['no data pool: give cfg.dataPool, or set the environment variable ' ...
+              'DATAPOOL (docs/DATA_POOL.md, section 1).']);
+    end
+end
+
+function f = dayFiles(day, po)
+%DAYFILES  The day's L1B files, found by name in the day's extracted archives.
+%   INPUT   day  1x1 double  the MJD of the day
+%           po   1x1 struct  the resolved cfg (.dataPool, .files, .obsTypes)
+%   OUTPUT  f    1x1 struct  .gnv .acc .sca {1x2 char} (C, D); .kbr char ('' when
+%                            the KBR stream is not asked for)
+    dateStr = char(datetime(day, 'ConvertFrom', 'modifiedjuliandate', 'Format', 'yyyy-MM-dd'));
+    dirs = dayArchives(po.dataPool, dateStr);
+    sats = 'CD';
+    f = struct('gnv', {cell(1, 2)}, 'acc', {cell(1, 2)}, 'sca', {cell(1, 2)}, 'kbr', '');
+    for key = {'gnv', 'acc', 'sca'}
+        for k = 1:2
+            f.(key{1}){k} = memberFile(dirs, sprintf(po.files.(key{1}), dateStr, sats(k)));
+        end
+    end
+    if any(strcmp(po.obsTypes, 'kbr'))
+        f.kbr = memberFile(dirs, sprintf(po.files.kbr, dateStr, 'Y'));
+    end
+end
+
+function dirs = dayArchives(pool, dateStr)
+%DAYARCHIVES  Every GRACE-FO L1B archive of the day (noLRI, LRI, ACX), each
+%   extracted into its cache folder; the folders in name order of the archives.
+    rel = fullfile('GRACEFO', 'L1B', 'RL04', dateStr(1:4));
+    L = dir(fullfile(pool, rel, sprintf('gracefo_1B_%s_RL04.ascii.*.tgz', dateStr)));
+    L = L(~[L.isdir]);
+    if isempty(L)
+        error('kbrvar:noArchive', 'the data pool holds no GRACE-FO L1B archive of %s: expected %s', ...
+              dateStr, fullfile(pool, rel, sprintf('gracefo_1B_%s_RL04.ascii.noLRI.tgz', dateStr)));
+    end
+    names = sort({L.name});
+    dirs = cell(1, numel(names));
+    for k = 1:numel(names)
+        dirs{k} = extractCached(pool, fullfile(rel, names{k}));
+    end
+end
+
+function c = extractCached(pool, rel)
+%EXTRACTCACHED  The cache folder of the archive <pool>/<rel>, extracted when the
+%   marker in it does not hold the archive's size and date (re-extracted then);
+%   below tempdir when the pool's cache is not writable. Archives inside the
+%   archive (.tgz, .tar.gz, .zip) are extracted beside themselves, recursively.
+    src = fullfile(pool, rel);
+    info = dir(src);
+    stamp = sprintf('%d %.10f', info.bytes, info.datenum);
+    root = fullfile(pool, 'cache', 'lsqvce');
+    if ~isWritable(root), root = fullfile(tempdir, 'astrobayer-cache', 'lsqvce'); end
+    c = fullfile(root, rel);
+    marker = fullfile(c, '.lsqvce_archive');
+    if isfile(marker) && strcmp(strtrim(fileread(marker)), stamp), return; end
+    if isfolder(c), rmdir(c, 's'); end
+    mkdir(c);
+    unpack(src, c, src);
+    done = {};
+    while true                                            % nested archives, recursively
+        L = [dir(fullfile(c, '**', '*.tgz')); dir(fullfile(c, '**', '*.tar.gz')); dir(fullfile(c, '**', '*.zip'))];
+        if isempty(L), break; end
+        todo = setdiff(fullfile({L.folder}, {L.name}), done);
+        if isempty(todo), break; end
+        for k = 1:numel(todo)
+            unpack(todo{k}, fileparts(todo{k}), src);
+        end
+        done = [done, todo];                              %#ok<AGROW>
+    end
+    fid = fopen(marker, 'w');
+    fprintf(fid, '%s\n', stamp);
+    fclose(fid);
+end
+
+function unpack(file, target, archive)
+%UNPACK  untar (.tgz, .tar.gz) or unzip (.zip) file into target; an archive that
+%   cannot be opened is refused, naming the pool's archive.
+    try
+        if endsWith(file, '.zip', 'IgnoreCase', true), unzip(file, target); else, untar(file, target); end
+    catch ME
+        err = MException('kbrvar:badArchive', 'cannot open the archive %s (%s).', archive, ME.message);
+        throw(err.addCause(ME));
+    end
+end
+
+function ok = isWritable(folder)
+%ISWRITABLE  True when folder exists or can be made, and a file can be written in it.
+    ok = false;
+    if ~isfolder(folder) && ~mkdir(folder), return; end
+    probe = [tempname(folder) '.probe'];
+    fid = fopen(probe, 'w');
+    if fid < 0, return; end
+    fclose(fid);
+    delete(probe);
+    ok = true;
+end
+
+function file = memberFile(dirs, name)
+%MEMBERFILE  The first file called name anywhere below the extracted archives.
+    for k = 1:numel(dirs)
+        L = dir(fullfile(dirs{k}, '**', name));
+        L = L(~[L.isdir]);
+        if ~isempty(L)
+            file = fullfile(L(1).folder, L(1).name);
+            return
+        end
+    end
+    [~, n, e] = cellfun(@fileparts, dirs, 'UniformOutput', false);
+    error('kbrvar:noFile', '%s is in none of the archives of the day (%s).', name, strjoin(strcat(n, e), ', '));
 end
 
 function o = readL1B(file, fm)
