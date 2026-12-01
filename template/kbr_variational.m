@@ -981,7 +981,7 @@ function c = extractCached(pool, rel)
     while true                                            % nested archives, recursively
         L = [dir(fullfile(c, '**', '*.tgz')); dir(fullfile(c, '**', '*.tar.gz')); dir(fullfile(c, '**', '*.zip'))];
         if isempty(L), break; end
-        todo = setdiff(fullfile({L.folder}, {L.name}), done);
+        todo = setdiff(strcat({L.folder}, filesep, {L.name}), done);
         if isempty(todo), break; end
         for k = 1:numel(todo)
             unpack(todo{k}, fileparts(todo{k}), src);
