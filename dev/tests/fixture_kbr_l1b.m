@@ -1,10 +1,14 @@
-function [cfg, truth] = fixture_kbr_l1b(dataDir)
-%FIXTURE_KBR_L1B  One synthetic day of GRACE-FO Level-1B files for KBR_VARIATIONAL.
+function [cfg, truth] = fixture_kbr_l1b(pool)
+%FIXTURE_KBR_L1B  One synthetic day of GRACE-FO Level-1B archives for KBR_VARIATIONAL.
 %
-%   [cfg, truth] = fixture_kbr_l1b(dataDir)
+%   [cfg, truth] = fixture_kbr_l1b(pool)
 %
 %   Writes GNV1B (C, D), KBR1B (Y), ACT1B and SCA1B (C, D) for MJD 60000 in
-%   the GRACE-FO v04 ASCII layout of template/kbr_variational into dataDir,
+%   the GRACE-FO v04 ASCII layout of template/kbr_variational and packs them
+%   into the pool as downloaded (docs/DATA_POOL.md):
+%   GRACEFO/L1B/RL04/2023/gracefo_1B_2023-02-25_RL04.ascii.noLRI.tgz (GNV1B,
+%   KBR1B, SCA1B) and ...ascii.ACX.tgz (ACT1B) -- a day spread over two
+%   archives, each member below a folder inside its archive,
 %   from a TRUE field (the reference field + a planted correction on degrees
 %   2..6) and a TRUE accelerometer calibration (bias, 1-3 % scale); returns
 %   the cfg that processes them against the REFERENCE field and the a-priori
@@ -13,15 +17,18 @@ function [cfg, truth] = fixture_kbr_l1b(dataDir)
 %   the PIPELINE; the physics have their own oracles (J2, Kepler, re-
 %   integration) in test_physOracle.
 %
-%   INPUT   dataDir  char  an existing, writable folder
+%   INPUT   pool     char  an existing, writable folder: the data pool
 %   OUTPUT  cfg      1x1 struct  the kbr_variational configuration
 %           truth    1x1 struct  .dc (the planted correction, commonParams
 %                    order), .accBias, .accScale (per satellite), .kit
 %
-%   ERRORS  none of its own (file errors of fopen pass through).
+%   ERRORS  none of its own (file errors of fopen and tar pass through).
 %
 %   Created 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-122.
+%   Updated 2026-12-01 (CET, UTC+01:00), WP-176: the day is packed into the
+%   pool's .tgz archives as downloaded (cfg.dataPool). With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
     day = 60000;  N = 6;  h = 5;
     gf = struct('GM', 3.986004415e14, 'R', 6378136.3, 'C', zeros(N + 1), 'S', zeros(N + 1));
     gf.C(1, 1) = 1;  gf.C(3, 1) = -4.841694573e-4;
@@ -32,7 +39,7 @@ function [cfg, truth] = fixture_kbr_l1b(dataDir)
             if m > 0, gf.S(n + 1, m + 1) = 1e-5 / n^2 * randn(rs); end
         end
     end
-    cfg = struct('days', day, 'dataDir', dataDir, 'gravityField', gf, ...
+    cfg = struct('days', day, 'dataPool', pool, 'gravityField', gf, ...
                  'trf2crf', @(t) eye(3), 'degree', [2 N], 'arcsPerDay', 2, ...
                  'step', h, 'posSampling', 30);
     [~, kit] = kbr_variational(cfg);
@@ -54,6 +61,11 @@ function [cfg, truth] = fixture_kbr_l1b(dataDir)
     tS = (t0 - h:h:t0 + 86400).';
     sep = 220e3 / (gf.R + 490e3);
     dateStr = char(datetime(day, 'ConvertFrom', 'modifiedjuliandate', 'Format', 'yyyy-MM-dd'));
+    stage = tempname;                                     % the archives' contents, then packed
+    cleanStage = onCleanup(@() rmdir(stage, 's'));
+    inner = @(kind) sprintf('gracefo_1B_%s_RL04.ascii.%s', dateStr, kind);
+    dirN = fullfile(stage, 'noLRI', inner('noLRI'));  mkdir(dirN);
+    dirX = fullfile(stage, 'ACX', inner('ACX'));      mkdir(dirX);
     sat = 'CD';  states = cell(1, 2);
     for k = 1:2
         phase = 0.2 - (k - 1) * sep;
@@ -64,14 +76,20 @@ function [cfg, truth] = fixture_kbr_l1b(dataDir)
         y0 = leoState(gf, 0.4 - (k - 1) * sep);
         states{k} = kit.propagate(FT, kit.eraRotation, accfun, truth.accBias.(sat(k)), ...
                                   truth.accScale.(sat(k)), t0, y0, h, 86400 / h - 1);
-        writeAcc(fullfile(dataDir, sprintf('ACT1B_%s_%s_04.txt', dateStr, sat(k))), tS, acc, sat(k));
-        writeSca(fullfile(dataDir, sprintf('SCA1B_%s_%s_04.txt', dateStr, sat(k))), tS, quat, sat(k));
-        writeGnv(fullfile(dataDir, sprintf('GNV1B_%s_%s_04.txt', dateStr, sat(k))), ...
+        writeAcc(fullfile(dirX, sprintf('ACT1B_%s_%s_04.txt', dateStr, sat(k))), tS, acc, sat(k));
+        writeSca(fullfile(dirN, sprintf('SCA1B_%s_%s_04.txt', dateStr, sat(k))), tS, quat, sat(k));
+        writeGnv(fullfile(dirN, sprintf('GNV1B_%s_%s_04.txt', dateStr, sat(k))), ...
                  t0 + (0:86400 / h - 1).' * h, states{k}, kit.eraRotation, sat(k));
     end
     dr = states{2}(:, 1:3) - states{1}(:, 1:3);  dv = states{2}(:, 4:6) - states{1}(:, 4:6);
     rr = sum(dr .* dv, 2) ./ sqrt(sum(dr.^2, 2));
-    writeKbr(fullfile(dataDir, sprintf('KBR1B_%s_Y_04.txt', dateStr)), t0 + (0:86400 / h - 1).' * h, rr);
+    writeKbr(fullfile(dirN, sprintf('KBR1B_%s_Y_04.txt', dateStr)), t0 + (0:86400 / h - 1).' * h, rr);
+    year = fullfile(pool, 'GRACEFO', 'L1B', 'RL04', dateStr(1:4));
+    if ~isfolder(year), mkdir(year); end
+    for kind = {'noLRI', 'ACX'}
+        tar(fullfile(year, [inner(kind{1}) '.tgz']), inner(kind{1}), fullfile(stage, kind{1}));
+    end
+    clear cleanStage
 end
 
 function [Q, acc] = attitudeAndAcc(t, phase)

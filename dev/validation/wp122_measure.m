@@ -20,6 +20,9 @@ function wp122_measure(outFile)
 %
 %   Created 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-122, CI round 1.
+%   Updated 2026-12-01 (CET, UTC+01:00), WP-176: the fixture is a pool of
+%   .tgz archives (cfg.dataPool). With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
     if nargin > 0 && ~isempty(outFile)
         diary(outFile);  cleanDiary = onCleanup(@() diary('off')); %#ok<NASGU>
     end
@@ -65,7 +68,7 @@ end
 
 function partials()
     gf = struct('GM', 3.986004415e14, 'R', 6378136.3, 'C', blkdiag(1, zeros(2)), 'S', zeros(3));
-    [~, kit] = kbr_variational(struct('days', 60000, 'dataDir', tempdir, 'gravityField', gf, ...
+    [~, kit] = kbr_variational(struct('days', 60000, 'dataPool', tempdir, 'gravityField', gf, ...
                                       'trf2crf', @(t) eye(3), 'degree', [2 2]));
     GM = gf.GM;  R = gf.R;  N = 6;
     [nn, mm, cs] = kit.coeffIndex(N);

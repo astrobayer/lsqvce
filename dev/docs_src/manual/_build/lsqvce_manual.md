@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.4.0 — User Manual"
+title: "lsqvce 7.5.0 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -2920,7 +2920,7 @@ fly, so `Psi` is never stored.
 **Run.**
 
 ```matlab
-cfg = struct('days', 60000:60029, 'dataDir', '/data/gracefo/L1B', ...
+cfg = struct('days', 60000:60029, 'dataPool', 'E:\DATAPOOL', ...
              'gravityField', '/data/models/GOCO06s.gfc', ...
              'trf2crf', @myIers2010, 'degree', [2 60], 'arcsPerDay', 4);
 [task, kit] = kbr_variational(cfg);
@@ -2929,12 +2929,22 @@ dC = kit.unitCommon .* R.x;                            % physical corrections
 cfg.fieldUpdate = dC;  task = kbr_variational(cfg);    % second linearisation
 ```
 
-**Configuration.** Four fields of `cfg` are required:
+**Configuration.** Three fields of `cfg` are required:
 
 - `days` (MJD);
-- `dataDir`;
 - `gravityField`: an ICGEM `.gfc` file or a struct `.GM .R .C .S`;
 - `trf2crf`: a function `[R, Rdot] = f(tGps)`.
+
+**The data.** The template reads the Level-1B files from the data pool as
+downloaded (`docs/DATA_POOL.md`): the day's archives
+`GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz`.
+Nothing has to be unpacked or renamed. The pool is `cfg.dataPool`, else the
+environment variable `DATAPOOL`, else the preference `astrobayer/dataPool`. On first
+use the day's archives are extracted into
+`<pool>/cache/lsqvce/GRACEFO/L1B/RL04/<yyyy>/<archive>/` (below `tempdir` when the
+pool is not writable) and reused while an archive is unchanged; each file named by
+`cfg.files` is found there by its name. `cfg.dataDir`, a folder of unpacked files, is
+retired since 7.5.0 and refused.
 
 The other fields default as follows:
 
@@ -2977,7 +2987,8 @@ Every parameter carries a declared unit as `Info`, so the physical value is
 - `unitCommon` and `unitLocal`;
 - `coeffIndex`, `harmonics`, `makeField` and `fieldEval`;
 - `propagate` and `accModel`;
-- `eraRotation`, `readGfc`, `readL1B`, `prepareDay` and `buildDay`.
+- `eraRotation`, `readGfc`, `readL1B`, `dayFiles` (the day's files, extracted from the
+  pool's archives), `prepareDay` and `buildDay`.
 
 `prepareKbrDay`, the system's `Prepare`, integrates every arc of the day once each time
 the day is built and forms the rows of every stream, taking the columns of each arc's
@@ -2998,7 +3009,8 @@ integration is kept; `CacheDays` keeps the built rows. `kit.prepareDay` and
   5 s and degree 60.
 
 Errors carry `kbrvar:` identifiers, for example `kbrvar:badConfig`,
-`kbrvar:noFile`, `kbrvar:accGap` and `kbrvar:emptyArc`.
+`kbrvar:noPool`, `kbrvar:noArchive`, `kbrvar:badArchive`, `kbrvar:noFile`,
+`kbrvar:accGap` and `kbrvar:emptyArc`.
 
 ## `template/lsqvce_template.m`: the engine-tier starting point
 

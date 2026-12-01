@@ -1,5 +1,28 @@
 # lsqvce release notes
 
+## 7.5.0 — 2026-12-01 (WP-176: the KBR template reads the data pool as downloaded)
+
+No estimate changes; the package (`+lsqvce`) is unchanged. Only `template/kbr_variational.m`
+reads data, and it now reads them as they are downloaded (`docs/DATA_POOL.md`, revised
+2026-12-01).
+
+- `kbr_variational` takes `cfg.dataPool` (else the environment variable `DATAPOOL`, else the
+  preference `astrobayer/dataPool`) and reads the day's GRACE-FO Level-1B archives
+  `GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz`. It
+  extracts them on first use into `<pool>/cache/lsqvce/<the archive's path>/` (below
+  `tempdir` where the pool is not writable), reuses that while the archive's size, date
+  and Adler-32 checksum are unchanged, and finds each file of `cfg.files` there by its name. Nothing is written
+  into the product folder; nothing has to be unpacked or renamed by hand.
+- `cfg.dataDir` (a folder of unpacked files) is retired and refused with `kbrvar:badConfig`;
+  there is no fallback to unpacked day folders.
+- New errors: `kbrvar:noPool`, `kbrvar:noArchive` (names the expected archive),
+  `kbrvar:badArchive` (an archive that cannot be opened, named). `kit.dayFiles(day)` returns
+  the day's extracted files.
+- A partial `cfg.files` or `cfg.formats` keeps the defaults of the fields it does not give
+  (it replaced the whole default before, so a partial one failed with a MATLAB error).
+- `docs/DATA_POOL.md` sections 1 to 5 are the convention of 2026-12-01; section 6 names the
+  template's product and files.
+
 ## 7.4.0 — 2026-11-30 (WP-174: the IRLS noise-floor stop; examples leave the session alone)
 
 A robust fit whose steps kept shrinking until `RobustOpts.Tol` was met is unchanged, bit for bit. One that used to
