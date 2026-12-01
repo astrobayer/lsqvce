@@ -50,7 +50,8 @@ function [task, kit] = kbr_variational(cfg)
 %         <pool>/GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz
 %     are extracted, on first use, into <pool>/cache/lsqvce/<the archive's path
 %     below the pool>/ (below tempdir/astrobayer-cache/lsqvce/ where the pool is
-%     not writable) and reused while the archive's size and date are unchanged;
+%     not writable) and reused while the archive's size, date and checksum are
+%     unchanged;
 %     each instrument file is found by its name anywhere in the extracted
 %     archives of the day (in name order of the archives). Nothing is written
 %     into the product folder, and nothing has to be unpacked by hand.
@@ -92,6 +93,8 @@ function [task, kit] = kbr_variational(cfg)
 %                        'yyyy-mm-dd', satellite letter) -- default GRACE-FO v04: 'GNV1B_%s_%s_04.txt',
 %                        'KBR1B_%s_%s_04.txt' (letter 'Y'), 'ACT1B_%s_%s_04.txt',
 %                        'SCA1B_%s_%s_04.txt'
+%                        (a partial struct keeps the other defaults, as for
+%                        sigma and formats)
 %     formats       struct .gnv .kbr .acc .sca: textscan formats and the
 %                        field positions (see L1BFORMATS below) -- default the
 %                        GRACE-FO Level-1B v04 ASCII columns
@@ -190,7 +193,8 @@ function [task, kit] = kbr_variational(cfg)
 %
 %   Updated 2026-12-01 (CET, UTC+01:00), WP-176: reads the GRACE-FO L1B archives
 %   of the data pool as downloaded (cfg.dataPool, extraction to the pool's cache,
-%   kit.dayFiles); cfg.dataDir is retired. With assistance from Claude
+%   kit.dayFiles, the cache marker with an Adler-32 checksum; a partial
+%   cfg.files or cfg.formats keeps the other defaults); cfg.dataDir is retired. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: returns [task, kit]; the compiled
 %   struct is task.declaration(). With assistance from Claude (Anthropic), model
@@ -334,8 +338,10 @@ function cfg = withDefaults(cfg)
     for f = fieldnames(d).'
         if ~isfield(cfg, f{1}) || isempty(cfg.(f{1})), cfg.(f{1}) = d.(f{1}); end
     end
-    for f = fieldnames(d.sigma).'                          % a partial sigma keeps the other default
-        if ~isfield(cfg.sigma, f{1}), cfg.sigma.(f{1}) = d.sigma.(f{1}); end
+    for g = {'sigma', 'files', 'formats'}                 % a partial struct keeps the other defaults
+        for f = fieldnames(d.(g{1})).'
+            if ~isfield(cfg.(g{1}), f{1}), cfg.(g{1}).(f{1}) = d.(g{1}).(f{1}); end
+        end
     end
     cfg.obsTypes = cellstr(cfg.obsTypes);
     cfg.obsTypes = cfg.obsTypes(:).';
@@ -963,12 +969,14 @@ end
 
 function c = extractCached(pool, rel)
 %EXTRACTCACHED  The cache folder of the archive <pool>/<rel>, extracted when the
-%   marker in it does not hold the archive's size and date (re-extracted then);
+%   marker in it does not hold the archive's size, date and Adler-32 checksum
+%   (re-extracted then: a rewrite at the same size within the file system's
+%   time resolution is still seen);
 %   below tempdir when the pool's cache is not writable. Archives inside the
 %   archive (.tgz, .tar.gz, .zip) are extracted beside themselves, recursively.
     src = fullfile(pool, rel);
     info = dir(src);
-    stamp = sprintf('%d %.10f', info.bytes, info.datenum);
+    stamp = sprintf('%d %.10f %d', info.bytes, info.datenum, adler32(src));
     root = fullfile(pool, 'cache', 'lsqvce');
     if ~isWritable(root), root = fullfile(tempdir, 'astrobayer-cache', 'lsqvce'); end
     c = fullfile(root, rel);
@@ -977,6 +985,10 @@ function c = extractCached(pool, rel)
     if isfolder(c), rmdir(c, 's'); end
     mkdir(c);
     unpack(src, c, src);
+    got = dir(fullfile(c, '**', '*'));
+    if ~any(~[got.isdir])                                 % an archive that holds nothing usable
+        error('kbrvar:badArchive', 'the archive %s holds no file.', src);
+    end
     done = {};
     while true                                            % nested archives, recursively
         L = [dir(fullfile(c, '**', '*.tgz')); dir(fullfile(c, '**', '*.tar.gz')); dir(fullfile(c, '**', '*.zip'))];
@@ -991,6 +1003,23 @@ function c = extractCached(pool, rel)
     fid = fopen(marker, 'w');
     fprintf(fid, '%s\n', stamp);
     fclose(fid);
+end
+
+function a = adler32(file)
+%ADLER32  The Adler-32 checksum of a file, read in 64 KiB chunks (exact in
+%   double: per chunk the weighted sum stays below 2^40).
+    fid = fopen(file, 'r');
+    if fid < 0, error('kbrvar:badArchive', 'cannot read the archive %s.', file); end
+    closer = onCleanup(@() fclose(fid));
+    A = 1;  B = 0;  M = 65521;
+    while true
+        x = double(fread(fid, 65536, '*uint8'));
+        n = numel(x);
+        if n == 0, break; end
+        B = mod(B + n * A + sum((n:-1:1).' .* x), M);
+        A = mod(A + sum(x), M);
+    end
+    a = B * 65536 + A;
 end
 
 function unpack(file, target, archive)

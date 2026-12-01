@@ -13578,3 +13578,19 @@ from Debian in the container.
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+**CI round 1 (b569f21, ccc5099): 804/805, the new point failed.** The log named the test,
+not the check, and the run artifact could not be read from the container, so the cause was
+found in the code: the test's step "a member in no archive" built `po.files =` a struct with
+`sca` alone. `withDefaults` kept a non-empty `cfg.files` whole, so `dayFiles` read the missing
+`po.files.gnv` first and raised MATLAB's non-existent-field error instead of `kbrvar:noFile`.
+That is a defect of the template, not only of the test: a partial `cfg.files` or
+`cfg.formats` now keeps the other defaults, as a partial `sigma` already did. Hardened in the
+same round: the cache marker holds the archive's Adler-32 checksum besides its size and
+datenum (an archive rewritten at the same size inside the file system's time resolution was
+reused); an archive that extracts to no file is `kbrvar:badArchive`. The test is stricter:
+every verify names its step and prints what it got; the content-only re-pack puts the old
+time stamp back (`java.io.File.setLastModified`), so only the checksum can tell; the cache
+path is checked below `cache/lsqvce/...` rather than by prefix (a Windows `tempdir` in 8.3
+form and the long form `dir` returns would differ); the corrupt-archive step reports the
+identifier and message it got. No count changes.

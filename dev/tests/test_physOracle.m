@@ -594,9 +594,10 @@ function testKbrReadsTheDayFromThePoolArchives(tc)
 % instrument files spread over two of them and below a folder inside each.
 % The archives are extracted into <pool>/cache/lsqvce/<the archive's path>/,
 % never into the product folder; the cache is reused while the archive is
-% unchanged and re-extracted when it changes; a missing archive, a corrupt
-% archive and a member in no archive are refused by name; cfg.dataDir and a
-% missing pool are refused.
+% unchanged and re-extracted when its content changes (even at the same size
+% and time stamp: the marker holds a checksum); a missing archive, a corrupt
+% archive and a member in no archive are refused by name; a partial cfg.files
+% keeps the other defaults; cfg.dataDir and a missing pool are refused.
     pool = tempname;  mkdir(pool);
     tc.addTeardown(@() rmdir(pool, 's'));
     gf = struct('GM', 3.986004415e14, 'R', 6378136.3, 'C', blkdiag(1, zeros(2)), 'S', zeros(3));
@@ -605,7 +606,7 @@ function testKbrReadsTheDayFromThePoolArchives(tc)
     [~, kit] = kbr_variational(cfg);
     day = '2023-02-25';                                  % MJD 60000
     year = fullfile(pool, 'GRACEFO', 'L1B', 'RL04', '2023');
-    tc.verifyError(@() kit.dayFiles(60000), 'kbrvar:noArchive', 'no archive of the day');
+    tc.verifyError(@() kit.dayFiles(60000), 'kbrvar:noArchive', 'step 1: an empty pool -> kbrvar:noArchive');
 
     % ---- the day: GNV1B, SCA1B, KBR1B in noLRI; ACT1B in ACX
     names = struct('noLRI', {{sprintf('GNV1B_%s_C_04.txt', day), sprintf('GNV1B_%s_D_04.txt', day), ...
@@ -615,56 +616,75 @@ function testKbrReadsTheDayFromThePoolArchives(tc)
     arch = struct();
     for kind = {'noLRI', 'ACX'}
         arch.(kind{1}) = packArchive(year, day, kind{1}, names.(kind{1}), '1');
+        tc.assertTrue(isfile(arch.(kind{1})), sprintf('step 2: tar wrote %s', arch.(kind{1})));
     end
-    before = dir(year);
+    before = sort({dir(year).name});
     f = kit.dayFiles(60000);
-    cache = fullfile(pool, 'cache', 'lsqvce', 'GRACEFO', 'L1B', 'RL04', '2023');
-    tc.verifyTrue(startsWith(f.gnv{1}, cache), 'extracted into the pool''s cache, below the archive''s path');
-    tc.verifyTrue(contains(f.acc{2}, [sprintf('gracefo_1B_%s_RL04.ascii.ACX.tgz', day) filesep]), ...
-                  'ACT1B found in the ACX archive');
+    nameN = sprintf('gracefo_1B_%s_RL04.ascii.noLRI.tgz', day);
+    nameX = sprintf('gracefo_1B_%s_RL04.ascii.ACX.tgz', day);
+    below = fullfile('cache', 'lsqvce', 'GRACEFO', 'L1B', 'RL04', '2023');
+    tc.verifyTrue(contains(f.gnv{1}, fullfile(below, nameN), 'IgnoreCase', ispc), ...
+                  sprintf('step 3: GNV1B C extracted below <pool>/%s/%s; got %s', below, nameN, f.gnv{1}));
+    tc.verifyTrue(contains(f.acc{2}, fullfile(below, nameX), 'IgnoreCase', ispc), ...
+                  sprintf('step 3: ACT1B D found in the ACX archive''s cache; got %s', f.acc{2}));
     [~, n, e] = fileparts(f.kbr);
-    tc.verifyEqual([n e], sprintf('KBR1B_%s_Y_04.txt', day));
-    tc.verifyEqual(sort({dir(year).name}), sort({before.name}), 'nothing written into the product folder');
-    o = kit.readL1B(f.sca{2}, struct('fmt', ['%f %s' repmat(' %f', 1, 6) ' %s'], 't', 1, 'q', 4:7));
-    tc.verifyEqual(o.t, [1; 2], 'the member is read');
-    tc.verifyEqual(o.q(1, 1), 1);
+    tc.verifyEqual([n e], sprintf('KBR1B_%s_Y_04.txt', day), 'step 3: the KBR1B member');
+    tc.verifyEqual(sort({dir(year).name}), before, 'step 3: nothing written into the product folder');
+    fmt = struct('fmt', ['%f %s' repmat(' %f', 1, 6) ' %s'], 't', 1, 'q', 4:7);
+    o = kit.readL1B(f.sca{2}, fmt);
+    tc.verifyEqual(o.t, [1; 2], 'step 3: the member''s two rows are read');
+    tc.verifyEqual(o.q(1, 1), 1, 'step 3: the member''s content (quatangle 1)');
 
     % ---- reuse: an unchanged archive is not extracted again
-    marker = fullfile(cache, sprintf('gracefo_1B_%s_RL04.ascii.noLRI.tgz', day), '.lsqvce_archive');
-    tc.verifyTrue(isfile(marker), 'the cache folder carries the archive''s marker');
+    cacheN = fileparts(fileparts(f.gnv{1}));            % <cache>/<archive>/<inner folder>/file
+    tc.verifyTrue(isfile(fullfile(cacheN, '.lsqvce_archive')), ...
+                  sprintf('step 4: the marker in %s', cacheN));
     probe = fullfile(fileparts(f.gnv{1}), 'probe.txt');
-    fclose(fopen(probe, 'w'));
+    fid = fopen(probe, 'w');  tc.assertGreaterThan(fid, 0, 'step 4: the probe file can be written');  fclose(fid);
     f2 = kit.dayFiles(60000);
-    tc.verifyEqual(f2, f);
-    tc.verifyTrue(isfile(probe), 'cache reused while the archive is unchanged');
-    % ---- a changed archive is extracted again
-    pause(1.1);                                          % a new date stamp on any file system
-    packArchive(year, day, 'noLRI', names.noLRI, '2');
-    f3 = kit.dayFiles(60000);
-    tc.verifyFalse(isfile(probe), 'a changed archive is re-extracted');
-    o = kit.readL1B(f3.sca{2}, struct('fmt', ['%f %s' repmat(' %f', 1, 6) ' %s'], 't', 1, 'q', 4:7));
-    tc.verifyEqual(o.q(1, 1), 2, 'the new content is read');
+    tc.verifyEqual(f2, f, 'step 4: the same files on a second call');
+    tc.verifyTrue(isfile(probe), 'step 4: the cache is reused while the archive is unchanged');
 
-    % ---- refusals, each by name
-    po = cfg;  po.files.sca = 'SCA1B_%s_%s_99.txt';
+    % ---- a changed archive is extracted again: content only (same size), with
+    %      the time stamp put back, so only the marker's checksum can tell
+    info = dir(arch.noLRI);
+    mtime = java.io.File(arch.noLRI).lastModified();
+    packArchive(year, day, 'noLRI', names.noLRI, '2');
+    tc.assertTrue(java.io.File(arch.noLRI).setLastModified(mtime), 'step 5: the time stamp put back');
+    info2 = dir(arch.noLRI);
+    tc.verifyEqual(info2.datenum, info.datenum, 'step 5: the re-packed archive carries the old time stamp');
+    f3 = kit.dayFiles(60000);
+    tc.verifyFalse(isfile(probe), 'step 5: a changed archive is re-extracted (the probe is gone)');
+    o = kit.readL1B(f3.sca{2}, fmt);
+    tc.verifyEqual(o.q(1, 1), 2, 'step 5: the new content is read');
+
+    % ---- a partial cfg.files keeps the other defaults; a member in no archive
+    po = cfg;  po.files = struct('sca', 'SCA1B_%s_%s_99.txt');
     [~, kitX] = kbr_variational(po);
-    tc.verifyError(@() kitX.dayFiles(60000), 'kbrvar:noFile', 'a member in no archive');
+    tc.verifyError(@() kitX.dayFiles(60000), 'kbrvar:noFile', 'step 6: a member in no archive -> kbrvar:noFile');
+
+    % ---- a corrupt archive is refused, naming it
     fid = fopen(arch.ACX, 'w');  fprintf(fid, 'not a tar archive');  fclose(fid);
+    id = '';  msg = '';
     try
         kit.dayFiles(60000);
-        tc.verifyFail('a corrupt archive must be refused');
     catch ME
-        tc.verifyEqual(ME.identifier, 'kbrvar:badArchive');
-        tc.verifySubstring(ME.message, arch.ACX, 'the message names the archive');
+        id = ME.identifier;  msg = ME.message;
     end
-    tc.verifyError(@() kbr_variational(setfield(cfg, 'dataDir', pool)), 'kbrvar:badConfig'); %#ok<SFLD>
-    tc.verifyError(@() kbr_variational(setfield(cfg, 'dataPool', fullfile(pool, 'none'))), 'kbrvar:noPool'); %#ok<SFLD>
+    tc.verifyEqual(id, 'kbrvar:badArchive', sprintf('step 7: a corrupt archive -> kbrvar:badArchive; got "%s": %s', id, msg));
+    tc.verifySubstring(msg, nameX, 'step 7: the message names the archive');
+
+    tc.verifyError(@() kbr_variational(setfield(cfg, 'dataDir', pool)), 'kbrvar:badConfig', ...
+                   'step 8: cfg.dataDir is refused'); %#ok<SFLD>
+    tc.verifyError(@() kbr_variational(setfield(cfg, 'dataPool', fullfile(pool, 'none'))), 'kbrvar:noPool', ...
+                   'step 8: a pool that is not a folder'); %#ok<SFLD>
 end
 
 function file = packArchive(year, day, kind, names, value)
 %PACKARCHIVE  A tiny GRACE-FO L1B archive of the day as downloaded: every file
 %   in names below a folder inside the archive, a YAML header end and two rows
-%   "<t> C 0 <value> 0 0 0 0 F" (an SCA1B row: quatangle = value) -- enough for readL1B.
+%   "<t> C 0 <value> 0 0 0 0 F" (an SCA1B row: quatangle = value) -- enough for
+%   readL1B. value is one character, so two archives differ in content only.
     stage = tempname;  inner = sprintf('gracefo_1B_%s_RL04.ascii.%s', day, kind);
     mkdir(fullfile(stage, inner));
     cleanStage = onCleanup(@() rmdir(stage, 's'));
@@ -676,6 +696,7 @@ function file = packArchive(year, day, kind, names, value)
     end
     if ~isfolder(year), mkdir(year); end
     file = fullfile(year, [inner '.tgz']);
+    if isfile(file), delete(file); end
     tar(file, inner, stage);
     clear cleanStage
 end
