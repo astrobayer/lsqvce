@@ -56,7 +56,17 @@ classdef BlockCofactor
 %     s = systemOf(Q, A)           the system whose locals full-width rows A
 %                                  touch (0: none)
 %     Y = qxxTimes(Q, A)           u x nk, Qxx*A'
-%     d = diagonal(Q)              u x 1, diag(Qxx)
+%     Y = qxxTimes(Q, A, W)        the same from W = halfRows(Q, A) of the
+%                                  same rows: one triangular solve instead of
+%                                  two (no datum; under a datum W is not the
+%                                  parameter cofactor's and is ignored, WP-177)
+%     d = diagonal(Q)              u x 1, diag(Qxx) (the cached copy when
+%                                  withDiagonal filled it)
+%     Q = withDiagonal(Q)          Q with diag(Qxx) computed once and kept:
+%                                  diagonal, maxCorrelation and condLowerBound
+%                                  read it instead of each forming the nc x nc
+%                                  triangular inverse again; downdate drops it
+%                                  (WP-177)
 %     C = block(Q, idx)            Qxx(idx, idx)
 %     [c, ij] = maxCorrelation(Q)  the largest |corr| off the diagonal, its pair
 %     k = condLowerBound(Q)        a LOWER bound on cond(N) (Rayleigh quotients)
@@ -94,6 +104,12 @@ classdef BlockCofactor
 %     (testBlockCofactorMatchesDenseInverse,
 %     testBlockCofactorDowndateMatchesDense,
 %     testBlockCofactorDowndateOfAnIllConditionedLocalBlockIsExact). WP-139.
+%     The cached diagonal (withDiagonal) is the computed one bit for bit, and
+%     qxxTimes from W equals qxxTimes from the rows bit for bit without a
+%     datum (the same triangular solve on the same right-hand side, done
+%     once); under a datum W is ignored. test_vceFunction
+%     (testBlockCofactorCachedDiagonalIsTheComputedOne,
+%     testBlockCofactorQxxTimesFromHalfRowsIsTheSame). WP-177.
 %
 %   ERRORS
 %     lsqvce:BlockCofactor:badBlocks       a block's sizes disagree with Rc
@@ -105,6 +121,11 @@ classdef BlockCofactor
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-177 (numerics review of 7.5.0,
+%   speed at nc 1e4): withDiagonal keeps diag(Qxx) once for the three
+%   readers that each formed the nc x nc triangular inverse; qxxTimes takes
+%   the caller's W = halfRows(Q, A) and skips the solve it repeats. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
 %   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -164,6 +185,7 @@ classdef BlockCofactor
                     % the systems in the order given
         Rm = []     % [] | nc x nc, Rm'*Rm = N_red + Ki'Ki + c^2 Kd'Kd (the datum re-weighted, R7 WP-114/119)
         Dm = []     % nc x k, Dm*Dm' = K'(KK')^-2 K / c^2: Qcc = inv(Rm'Rm) - Dm*Dm'
+        dq = []     % [] | u x 1, diag(Qxx) kept by withDiagonal; downdate empties it (WP-177)
     end
 
     methods
@@ -273,16 +295,32 @@ classdef BlockCofactor
         end
 
         %------------------------------------------------------------------
-        function Y = qxxTimes(Q, A)
+        function Y = qxxTimes(Q, A, W)
         %QXXTIMES  Qxx*A' (u x nk): the shift of x per unit of each row's bias.
-            [Z, Bs] = splitRows(Q, A);
-            F = parFactor(Q);
-            Yc = F \ (F.' \ Z) - Q.Dm * (Q.Dm.' * Z);    % Qcc * z (minimum-constraint under a datum)
+        %   W (optional, u x nk) = halfRows(Q, A) of the SAME rows, which the
+        %   caller already holds: its commons rows are Rc' \ z and its local
+        %   rows H_s*b_s, the first halves of the two products below, so one
+        %   triangular solve with nk right-hand sides is not repeated (WP-177;
+        %   ~20 s of a 210 s fit at nc 1e4). Under a datum the parameter
+        %   cofactor is on Rm, not Rc, and W is ignored.
+            reuse = nargin > 2 && isempty(Q.Rm);
+            if reuse
+                Yc = Q.Rc \ W(1:Q.nc, :);
+            else
+                [Z, Bs] = splitRows(Q, A);
+                F = parFactor(Q);
+                Yc = F \ (F.' \ Z) - Q.Dm * (Q.Dm.' * Z);    % Qcc * z (minimum-constraint under a datum)
+            end
             Y = zeros(Q.u, size(A, 1));
             Y(1:Q.nc, :) = Yc;
             for s = 1:numel(Q.sys)
                 Ys = -Q.sys(s).G * Yc;
-                if ~isempty(Bs{s})
+                if reuse
+                    Hb = W(Q.sys(s).cols, :);                % H_s*b_s, zero for rows off s
+                    if any(Hb(:))
+                        Ys = Ys + Q.sys(s).H.' * Hb;
+                    end
+                elseif ~isempty(Bs{s})
                     Ys = Ys + Q.sys(s).H.' * (Q.sys(s).H * Bs{s});
                 end
                 Y(Q.sys(s).cols, :) = Ys;
@@ -292,13 +330,32 @@ classdef BlockCofactor
         %------------------------------------------------------------------
         function d = diagonal(Q)
         %DIAGONAL  diag(Qxx) (u x 1). One O(nc^3) triangular inverse, then
-        %   O(nl*nc^2) per system; nothing u x u is formed.
+        %   O(nl*nc^2) per system; nothing u x u is formed. The copy kept by
+        %   withDiagonal when there is one (WP-177).
+            if ~isempty(Q.dq)
+                d = Q.dq;
+                return
+            end
             Ri = parFactor(Q) \ eye(Q.nc);              % Qcc = Ri*Ri' - Dm*Dm'
             d = zeros(Q.u, 1);
             d(1:Q.nc) = sum(Ri.^2, 2) - sum(Q.Dm.^2, 2);
             for s = 1:numel(Q.sys)
                 d(Q.sys(s).cols) = sum(Q.sys(s).H.^2, 1).' + sum((Q.sys(s).G * Ri).^2, 2) ...
                                    - sum((Q.sys(s).G * Q.Dm).^2, 2);
+            end
+        end
+
+        %------------------------------------------------------------------
+        function Q = withDiagonal(Q)
+        %WITHDIAGONAL  Q with diag(Qxx) formed once and kept (WP-177). The
+        %   diagnostics read it three times -- the sigmas of the external
+        %   reliability, maxCorrelation and condLowerBound -- and each read
+        %   formed the same nc x nc triangular inverse (23 s of a 210 s fit at
+        %   nc 1e4, numerics review of 7.5.0). downdate drops the copy, so a
+        %   downdated Q computes it afresh. A Q that already holds it is
+        %   returned as it is.
+            if isempty(Q.dq)
+                Q.dq = diagonal(Q);
             end
         end
 
@@ -406,6 +463,7 @@ classdef BlockCofactor
                 Q.Rm = Rm2;
             end
             Q.Rc = Rn;
+            Q.dq = [];                                   % WP-177: the kept diagonal is stale
             if ~isempty(hit)
                 S.Nll = S.Nll - p * (b * b.');
                 nlb = numel(b);

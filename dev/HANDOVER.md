@@ -13594,3 +13594,52 @@ time stamp back (`java.io.File.setLastModified`), so only the checksum can tell;
 path is checked below `cache/lsqvce/...` rather than by prefix (a Windows `tempdir` in 8.3
 form and the long form `dir` returns would differ); the corrupt-archive step reports the
 identifier and message it got. No count changes.
+
+### 12.110 WP-177 — the diagnostics stop repeating two of their solves (2026-12-03, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 177 | `BlockCofactor.withDiagonal`: diag(Qxx) formed once and kept on the cofactor; `diagonal`, `maxCorrelation` and `condLowerBound` read it (each formed the same nc x nc triangular inverse), `downdate` drops it; `verdict.source` fills it, `verdict.diagnose` fills it for a downdated cofactor. `BlockCofactor.qxxTimes(Q, A, W)`: the half rows W = `halfRows(Q, A)` give the first of its two triangular solves (no datum; under a datum W is ignored); `diagnose`'s external reliability passes the W / WG of its redundancy numbers. Two test_vceFunction points, one test_speedBudget point; no version | 176 | **DONE** (2026-12-03, PR #233; no version) |
+
+**The request.** The owner's numerics review of 7.5.0 (2026-12-03, kept outside the tree; it
+was run through `measure.yml` on a scratch branch) profiled one fit at nc = 1e4 commons,
+m = 3e4 rows, on A8: 244 s profiled, 208–233 s plain. The diagnostics (`verdict.diagnose`)
+took 108 s of it, and two of their costs were repeats:
+- diag(Qxx) was formed three times (`verdict.m` diagnose's sigmas, `maxCorrelation`,
+  `condLowerBound`), each time as `parFactor(Q) \ eye(nc)`: 22.8 s together;
+- the external reliability's `qxxTimes(A)` solved `Rc' \ z` for every row, which
+  `redundancyNumbers` had just solved for the same rows in `halfRows`: about 20 s of its
+  64 s (derived from the flop count of its 49 calls: 6 reliability calls with 5000 rows,
+  13 `maxCorrelation` panels, 30 power steps).
+The owner decided in the same review that the diagnostics are mandatory: no solution-only
+option. These two changes keep every diagnostic and every number.
+
+**What changed.** A value-class cofactor cannot fill a cache inside a reader, so the copy
+is filled explicitly: `Q = Q.withDiagonal()` (a no-op when one is kept), where the cofactor
+is built (`source`) and where a cofactor that `snoop` downdated reaches `diagnose`.
+`downdate` empties it, because the downdated diagonal is a different one. In `qxxTimes` the
+W route is taken only without a datum: there the commons rows of W are `Rc' \ z`, exactly
+the first solve of `F \ (F' \ z)` with F = Rc, and the local rows `H_s b_s` the first
+product of `H_s' (H_s b_s)`. Under a datum the parameter cofactor is on Rm (minus the Dm
+term) while `halfRows` stays on Rc (R7 WP-114), so W is ignored; the new test shows that
+the Rc route would be wrong there.
+
+**Tests.** test_vceFunction `testBlockCofactorCachedDiagonalIsTheComputedOne` (precision,
+contract): nothing kept until asked; `diagonal` returns the kept copy itself; it equals
+the computed one to 1e-14; a kept copy is not re-formed; `maxCorrelation` (value and pair)
+and `condLowerBound` unchanged; `downdate` drops the copy and the downdated diagonal equals
+the dense re-inverse. `testBlockCofactorQxxTimesFromHalfRowsIsTheSame` (precision,
+robustness): from W equals from the rows to 1e-13 relative for the rows of every system,
+one system's rows, a correlated G = P A and rows touching every column; under a datum W is
+ignored and the Rc route differs. test_speedBudget `testQxxTimesReusesTheHalfRows`
+(speed, speed tier): from W / from the rows < 0.8 at nc = 1500, nk = 1000 (derived: one
+solve against two, about 0.5). Predicted: fast tier +2 points; DEVELOPMENT.md 842 -> 845.
+
+**Not done here.** The fourth copy of the same inverse, `R1 \ eye(d)` in `QRSystem.solve`
+(7.7 s), stays: its R1 is the accumulator's factor, which equals the cofactor's Rc only
+without a datum and without the robust re-solve; sharing it would tie the solve to the
+verdict. The accumulation itself (`QRSystem.add`, 77 s: a dense QR of the stacked
+[R; batch] per batch) is measured separately, not changed here.
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.
