@@ -21,6 +21,9 @@ function tests = test_speedBudget
 %
 %   See also TIMEPAIR, TEST_INSTRUMENTS, dev/DEVELOPMENT.md (WP-79 table)
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-178: QRSystem's buffered
+%   accumulation against the per-batch QR. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-03 (CET, UTC+01:00), WP-177: qxxTimes from the half
 %   rows against qxxTimes from the rows. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
@@ -203,6 +206,43 @@ function testQRSystemCostsAFewNormalEquations(tc)
                    @() feedSystem(lsqvce.engine.NormalEqSystem(dim), A, l, 40), ...
                    'Repeats', 9, 'Label', 'QRSystem/NormalEqSystem');
     tc.verifyLessThan(rec.ratio, 4, sprintf('QR/normal = %.2f [%.2f %.2f]', rec.ratio, rec.band));
+end
+
+function testQRSystemBuffersShortBatches(tc)
+% categories: speed
+    % WP-178: short batches are held until dim+1 rows are pending, so R is
+    % re-factored once per dim+1 rows instead of once per batch. tol: ratio
+    % < 0.8 at dim = 400, 24 batches of 100 rows (derived from the flop count
+    % 2(dim+B)dim^2 - 2/3 dim^3 per QR: 7.3 dim^2 per row at B = dim/4 against
+    % 3.1 dim^2 at the 500 rows of a flush, expected ~0.45; the accumulation
+    % at dim = 1e4 measured 0.49x with one QR over all rows, numerics review
+    % of 7.5.0)
+    n = 400;  rs = RandStream('mt19937ar', 'Seed', 178);
+    A = randn(rs, 2400, n);  l = randn(rs, 2400, 1);
+    rec = timePair(@() bufferedQR(A, l, 24), @() perBatchQR(A, l, 24), ...
+                   'Repeats', 9, 'Label', 'QRSystem buffered/per-batch QR');
+    tc.verifyLessThan(rec.ratio, 0.8, sprintf('buffered/per batch = %.2f [%.2f %.2f]', rec.ratio, rec.band));
+end
+
+function R = bufferedQR(A, l, nb)
+%BUFFEREDQR  The same batches through lsqvce.engine.QRSystem; the read of R
+%   factors what is still pending, so both sides end with the whole factor.
+    s = lsqvce.engine.QRSystem(size(A, 2));  b = size(A, 1) / nb;
+    for k = 1:nb
+        r = (k - 1) * b + (1:b);
+        s.add(A(r, :), l(r));
+    end
+    R = s.R;
+end
+
+function R = perBatchQR(A, l, nb)
+%PERBATCHQR  The accumulation before WP-178: [R ; batch] re-factored per batch.
+    n = size(A, 2);  R = zeros(0, n + 1);  b = size(A, 1) / nb;
+    for k = 1:nb
+        r = (k - 1) * b + (1:b);
+        R = full(triu(qr([R ; [A(r, :), l(r)]], 0)));
+        R = R(1:min(size(R, 1), n + 1), :);
+    end
 end
 
 function testBlockAccumulatorIsLinearInDays(tc)

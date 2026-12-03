@@ -2,6 +2,9 @@ function tests = test_lsqAccum
 %TEST_LSQACCUM  Unit tests for the lsq accumulation toolbox.
 %   Run:  results = runtests('tests/test_lsqAccum');  disp(table(results))
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-178: QRSystem's buffered
+%   batches against one QR. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: tsvd / ridge dof, a coupled
 %   LocalBlockSize, a prior without redundancy, a rank-0 local block, a
 %   sparse B through snoop (review 3 findings 3, 6 and the lows). With assistance from Claude
@@ -280,6 +283,42 @@ function testCheckPSD(tc)
 end
 
 %% ------------------------------------------- conditioning & regularisation
+function testQRSystemBufferedBatchesEqualOneQR(tc)
+% categories: precision, metamorphic, contract
+% WP-178: add() holds short batches until dim+1 rows are pending, then
+% factors [R ; pending] once. Any read of R factors what is pending, so the
+% factor read mid-stream holds every row added, and the end result equals one
+% QR of all rows (the same Householder QR, other partition).
+    rs = RandStream('mt19937ar', 'Seed', 178);
+    m = 610;  n = 40;
+    A = randn(rs, m, n) * diag(logspace(0, -4, n));
+    l = A * randn(rs, n, 1) + randn(rs, m, 1);
+    one = lsqvce.engine.QRSystem(n);  one.add(A, l);
+    buf = lsqvce.engine.QRSystem(n);
+    buf.add(A(1:20, :), l(1:20));
+    R = buf.R;                                   % 20 rows pending: the read factors them
+    tc.verifyEqual(size(R), [20, n + 1], 'the read factors the pending rows');
+    G = [A(1:20, :), l(1:20)];
+    % tol: one Householder QR of 20 rows vs the Gram matrix; ~10 eps of its scale
+    tc.verifyEqual(R.' * R, G.' * G, 'AbsTol', 1e-12 * max(abs(G(:)))^2 * 20);
+    for k0 = 21:20:m
+        k = k0:min(k0 + 19, m);
+        buf.add(A(k, :), l(k));
+    end
+    tc.verifyEqual(buf.m, m, 'pending rows are counted when added');
+    [x1, C1, s1, d1, v1] = one.solve();
+    [x2, C2, s2, d2, v2] = buf.solve();
+    sd = sqrt(diag(C1));
+    % tol: two Householder orders of one problem (cond(A) ~ 1e4): cond * eps
+    % in formal sd, 1e-9 leaves 3 decades of headroom
+    tc.verifyEqual(x2, x1, 'AbsTol', 1e-9 * min(sd));
+    % tol: as above, relative
+    tc.verifyEqual(C2, C1, 'RelTol', 1e-9);
+    % tol: the residual row, carried through rotations: ~eps * mass
+    tc.verifyEqual(v2, v1, 'RelTol', 1e-10);
+    tc.verifyEqual([s2 d2], [s1 d1], 'RelTol', 1e-10);   % tol: as above
+end
+
 function testQRBeatsNormalWhenIllConditioned(tc)
 % categories: robustness
 % QR avoids squaring the condition number. Measured on the backend in ISOLATION:
