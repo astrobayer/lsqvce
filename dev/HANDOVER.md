@@ -13692,3 +13692,26 @@ and the accuracy against the truth are unchanged to the printed digits. The spee
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+### 12.112 WP-179 — version 7.5.1: the speed work of WP-177 and WP-178 released (2026-12-03, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 179 | Version 7.5.1 (`Contents.m`, README title, RELEASE_NOTES entry for WP-177 and WP-178 with the measured fit times and the buffer's memory); Manual and API reference rebuilt (pandoc 3.1.3, xelatex from Debian in the container); no code change | 178 | **DONE** (2026-12-03, PR #235; v7.5.1) |
+
+**The request.** The owner: "Bump the version and release". WP-177 (#233) and WP-178 (#234)
+were merged without a version; their effect reaches users only with a release, and
+`release.yml` tags and publishes the merge commit of a PR that changes the version in
+`Contents.m`. A patch version: no interface and no estimate changes (every number equal to
+7.5.0 up to rounding); the one behaviour a user can see is the QR backend's extra memory
+while short batches wait (+1.5 GB at 15 000 unknowns), which the release notes state.
+
+**Docs.** `build_manual.py check` on `main` (338e03b) reported both documents fresh with this
+container's pandoc before the bump, so the rebuilt Manual and API reference differ from the
+committed ones by the version only. The two PDFs grew (Manual 344 -> 356 kB, API reference
+245 -> 254 kB): this container's TeX Live embeds DejaVuSerif-Italic, which the 7.5.0 build
+did not (pdffonts; its italics came out upright); 71 pages either way, pages 1 and 20
+rasterised and read.
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.

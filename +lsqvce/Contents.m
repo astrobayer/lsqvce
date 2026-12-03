@@ -1,5 +1,5 @@
 % LSQVCE  Batch least squares: accumulation, variance components, and judgment.
-% Version 7.5.0  01-Dec-2026
+% Version 7.5.1  03-Dec-2026
 %
 % lsqvce -- least-squares adjustment with variance component estimation.
 %
