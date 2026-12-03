@@ -13677,5 +13677,18 @@ row of engine.QRSystem (audit check 16 found it stale). test_speedBudget
 24 batches of 100 rows (derived ~0.45). Predicted: fast tier +1 point; DEVELOPMENT.md
 845 -> 847.
 
+**Measured on A8 with WP-177 and WP-178 together** (the review's fixture: dense randn design,
+m = 3 nc, batches of 5000 rows, `lsqvce.fit` defaults; single timings; before = main 467f0e9):
+
+| nc | fit before | fit after | peak commit before | peak commit after | sigma0, (x - x_true)/sd |
+|----|-----------|-----------|--------------------|-------------------|-------------------------|
+| 10000 | 207.9 s / 233.2 s (two runs) | 152.9 s | -- | -- | 0.995586 both |
+| 15000 | 815.9 s | 513.3 s (0.63x) | 11.18 GB | 12.69 GB | 1.000906 both; rms 1.007, max 4.01 both |
+
+The buffer costs +1.5 GB at nc 1.5e4 (0.9 nc^2 doubles; at most (dim+1)^2 predicted); sigma0
+and the accuracy against the truth are unchanged to the printed digits. The speed tier
+(`ci.yml` tier=speed on 69c8514, which holds WP-177's code too) passed every budget,
+`testQxxTimesReusesTheHalfRows` (WP-177) and `testQRSystemBuffersShortBatches` included.
+
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
