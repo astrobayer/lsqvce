@@ -13,6 +13,9 @@ function tests = test_vceFunction
 %   See also TEST_V3, TEST_V4, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.VERDICT.SOURCE,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-177: BlockCofactor's kept
+%   diagonal and qxxTimes from the caller's half rows. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-129: the downdate of a local
 %   block kept on its QR factor is pinned against a fresh QR of the
 %   survivors. With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -316,6 +319,71 @@ function testBlockCofactorContract(tc)
     tc.verifyEqual(Q.systemOf([A(1, 1:5), zeros(1, Q.u - 5)]), 0, 'a commons-only row');
     flat = lsqvce.engine.BlockCofactor(Rc, []);      % local-free: the commons alone
     tc.verifyEqual(flat.u, size(Rc, 1));
+end
+
+function testBlockCofactorCachedDiagonalIsTheComputedOne(tc)
+% categories: precision, contract | tags: diagnostics
+% WP-177: withDiagonal keeps diag(Qxx) once; diagonal, maxCorrelation and
+% condLowerBound read the kept copy and answer what they answered before; a
+% downdate drops it, so the downdated cofactor's diagonal is its own.
+    [Rc, blocks, N, A] = blockArrow(177);
+    Q = lsqvce.engine.BlockCofactor(Rc, blocks);
+    tc.verifyEmpty(Q.dq, 'nothing is kept until asked');
+    Qk = Q.withDiagonal();
+    d = Q.diagonal();
+    tc.verifyEqual(Qk.dq, Qk.diagonal(), 'diagonal returns the kept copy itself');
+    sc = max(abs(d));
+    % tol: the same triangular inverse formed twice; equal to roundoff (BLAS
+    % order on aligned copies), 1e-14 relative is far above that
+    tc.verifyEqual(Qk.diagonal(), d, 'AbsTol', 1e-14 * sc);
+    Qk2 = Qk.withDiagonal();
+    tc.verifyTrue(isequal(Qk2.dq, Qk.dq), 'a kept copy is returned as it is, not re-formed');
+    [c0, p0] = Q.maxCorrelation();  [c1, p1] = Qk.maxCorrelation();
+    % tol: as above, through sqrt and one division
+    tc.verifyEqual(c1, c0, 'AbsTol', 1e-13);
+    tc.verifyEqual(p1, p0, 'the same pair');
+    k0 = Q.condLowerBound();  k1 = Qk.condLowerBound();
+    % tol: as above, a product of two maxima
+    tc.verifyEqual(k1, k0, 'RelTol', 1e-13);
+    a = A(1, :);  p = 1.3;
+    [Qd, ok] = Qk.downdate(sqrt(1/p) * a, p);
+    tc.assertTrue(ok);
+    tc.verifyEmpty(Qd.dq, 'the downdate drops the kept diagonal');
+    Qdd = inv(N - a.' * a);
+    % tol: rank-one downdate vs a dense re-inverse (testBlockCofactorDowndateMatchesDense)
+    Qd = Qd.withDiagonal();
+    tc.verifyEqual(Qd.diagonal(), diag(Qdd), 'AbsTol', 1e-9 * max(1, max(abs(Qdd(:)))));
+end
+
+function testBlockCofactorQxxTimesFromHalfRowsIsTheSame(tc)
+% categories: precision, robustness | tags: diagnostics
+% WP-177: qxxTimes from the caller's half rows W = halfRows(Q, A) skips the
+% triangular solve that W already holds and equals qxxTimes from the rows --
+% for rows of every system at once, for one system's rows, and for the
+% correlated batch's G = P*A. Under a datum the parameter cofactor is on Rm,
+% not Rc: W must be ignored there, and the Rc route would be wrong.
+    [Rc, blocks, ~, A, sysOf] = blockArrow(178);
+    Q = lsqvce.engine.BlockCofactor(Rc, blocks);
+    rs = RandStream('mt19937ar', 'Seed', 178);
+    one = A(sysOf == 2, :);
+    nk = size(one, 1);
+    P = eye(nk) + 0.4 * diag(ones(nk - 1, 1), 1) + 0.4 * diag(ones(nk - 1, 1), -1);
+    for X = {A, one, P * one, randn(rs, 3, Q.u)}
+        Y = Q.qxxTimes(X{1});
+        % tol: the same solves on the same right-hand sides, the first one taken
+        % from W; equal to roundoff, 1e-13 relative is far above that
+        tc.verifyEqual(Q.qxxTimes(X{1}, Q.halfRows(X{1})), Y, 'AbsTol', 1e-13 * max(1, max(abs(Y(:)))));
+    end
+    nc = size(Rc, 1);
+    datum = struct('Rm', chol(Rc.' * Rc + eye(nc)), 'Dm', 0.3 * randn(rs, nc, 1));
+    Qm = lsqvce.engine.BlockCofactor(Rc, blocks, datum);
+    W = Qm.halfRows(A);
+    Ym = Qm.qxxTimes(A);
+    % tol: W is ignored, the same computation twice; roundoff only
+    tc.verifyEqual(Qm.qxxTimes(A, W), Ym, 'AbsTol', 1e-13 * max(1, max(abs(Ym(:)))));
+    wrong = Rc \ W(1:nc, :);
+    tc.verifyGreaterThan(max(abs(wrong(:) - reshape(Ym(1:nc, :), [], 1))), 1e-3 * max(abs(Ym(:))), ...
+        'under a datum the Rc route differs: the fallback is needed, not cosmetic');
 end
 
 function testDiagnoseReadsTheDataOnce(tc)

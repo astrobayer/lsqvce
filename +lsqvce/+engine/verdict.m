@@ -40,6 +40,12 @@ classdef verdict
 %
 %   See also LSQVCE.RESULTS, LSQVCE.REPORT, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.STAT
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-177: source keeps diag(Qxx) on
+%   the cofactor (BlockCofactor.withDiagonal) and diagnose passes the half
+%   rows of its redundancy numbers to the external reliability's qxxTimes;
+%   two nc x nc triangular inverses and one triangular solve per batch fewer,
+%   every number bitwise unchanged. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
 %   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -365,6 +371,9 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
     % dense QR of every whitened row at full width, 1.5 GB per copy and
     % ~u_full^2/2 flops per row at a GRAVFIRE month).
     Q = lsqvce.engine.BlockCofactor.fromAccumulator(acc);   % same system order, same layout
+    % WP-177: diag(Qxx) once -- condLowerBound below, diagnose's sigmas and
+    % maxCorrelation each formed the same nc x nc triangular inverse
+    Q = Q.withDiagonal();
 
     % ---- the batch index: one batch = one ARC, from the meta calls alone --
     % batchFcn rebuilds an arc's whitened rows from its address on demand
@@ -764,7 +773,9 @@ maxAbsW       = 0;    maxAbsW_idx = 0;
 % A free network enters as a prior on its null space (data.priors), folded
 % into the cofactor like every other prior, so Qxx is the cofactor of the
 % solve actually made and needs no correction here.
-qxxDiag = Q.diagonal();
+% WP-177: kept on Q (source fills it; a cofactor downdated by snoop has
+% dropped it), so maxCorrelation below reads it instead of re-forming it.
+Q = Q.withDiagonal();  qxxDiag = Q.diagonal();
 
 % A parameter that lies almost entirely in the datum null space can come out
 % a few eps negative. Clamp rather than emit a complex sigma.
@@ -975,7 +986,7 @@ for k = 1:nB
     % --- redundancy numbers and the denominator of the test statistic
     %     (r_i: redundancyNumbers, the one formula -- WP-138)
     if isCorr
-        [rk, ~, WG, Gk] = redundancyNumbers(Q, Ak, Pk, true);   % Gk = P A
+        [rk, ~, WG, Gk] = redundancyNumbers(Q, Ak, Pk, true);   % Gk = P A; WG = halfRows(Gk)
         % (P Qvv P)_ii = P(i,i) - g_i' Qxx g_i
         qpp = diag(Pk) - sum(WG.^2, 1).';
         % Pv, the numerator of the generalised statistic
@@ -983,7 +994,7 @@ for k = 1:nB
         % (WP-135: the inv(P) diagonal formed here -- O(nk^3) -- went unused
         % since WP-131's MDB delta0 / sqrt(qpp); removed)
     else
-        [rk, ~, ~, ~, qv] = redundancyNumbers(Q, Ak, pk, false);   % qv = 1/p - a'Qxx a
+        [rk, Wk, ~, ~, qv] = redundancyNumbers(Q, Ak, pk, false);   % qv = 1/p - a'Qxx a; Wk = halfRows(Ak)
         qv(qv < 0 | pk == 0) = 0;      % CLAMP -- see the note below; weight 0: no r (WP-133)
         % For diagonal P the generalised denominator is p_i^2 * qv_i, and the
         % numerator is p_i * v_i, so w reduces to v_i / sqrt(qv_i * ...) exactly
@@ -1057,11 +1068,14 @@ for k = 1:nB
     %     correlated batch the bias enters through the WHOLE column of P, i.e.
     %     through g_i = (P_k A_k)(i,:)', which is exactly Gk' -- so the two
     %     cases differ only in which matrix multiplies Qxx.
+    %     WP-177: the half rows of the redundancy numbers are passed along, so
+    %     qxxTimes does not repeat their triangular solve (bitwise the same x
+    %     shift; ~20 s of a 210 s fit at nc 1e4).
     if isCorr
-        dX = Q.qxxTimes(Gk);           % u x nk : Qxx * g_i  (columns)
+        dX = Q.qxxTimes(Gk, WG);       % u x nk : Qxx * g_i  (columns)
         scal = mdbk.';                 % the p_i factor is already inside g_i
     else
-        dX = Q.qxxTimes(Ak);           % u x nk : Qxx * a_i  (columns)
+        dX = Q.qxxTimes(Ak, Wk);       % u x nk : Qxx * a_i  (columns)
         scal = (pk .* mdbk).';         % 1 x nk
     end
     scal(~isfinite(scal)) = 0;         % uncontrolled -> undefined, skip

@@ -21,6 +21,9 @@ function tests = test_speedBudget
 %
 %   See also TIMEPAIR, TEST_INSTRUMENTS, dev/DEVELOPMENT.md (WP-79 table)
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-177: qxxTimes from the half
+%   rows against qxxTimes from the rows. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-155: a dense law's whitener
 %   solves instead of inverting. With assistance from Claude (Anthropic),
 %   model Claude Opus 5.5.
@@ -135,6 +138,25 @@ function P = denseInverse(Sig)
 %DENSEINVERSE  The inverse through the Cholesky factor (lawInverse's other path).
     X = chol(Sig) \ eye(size(Sig, 1));
     P = X * X.';
+end
+
+function testQxxTimesReusesTheHalfRows(tc)
+% categories: speed
+    % WP-177: the external reliability's qxxTimes takes the half rows W the
+    % redundancy numbers already computed and skips one of its two triangular
+    % solves with nk right-hand sides. tol: ratio < 0.8 at nc = 1500, nk = 1000
+    % (derived: one solve against two, expected ~0.5; the profile of the
+    % numerics review of 7.5.0 at nc 1e4 put the saving at ~20 s of 210 s)
+    nc = 1500;  nk = 1000;
+    rs = RandStream('mt19937ar', 'Seed', 177);
+    M = randn(rs, 2 * nc, nc);
+    Q = lsqvce.engine.BlockCofactor(chol(M.' * M), []);   % commons only: the solves are the cost
+    A = randn(rs, nk, nc);
+    W = Q.halfRows(A);
+    reuse = @() Q.qxxTimes(A, W);
+    twice = @() Q.qxxTimes(A);
+    rec = timePair(reuse, twice, 'Repeats', 9, 'Label', 'qxxTimes from W / from A');
+    tc.verifyLessThan(rec.ratio, 0.8, sprintf('from W / from A = %.3f [%.3f %.3f]', rec.ratio, rec.band));
 end
 
 function testArmaACVIsNearLinearInLags(tc)

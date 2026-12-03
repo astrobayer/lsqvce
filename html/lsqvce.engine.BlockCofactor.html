@@ -99,7 +99,17 @@ METHODS
   s = systemOf(Q, A)           the system whose locals full-width rows A
                                touch (0: none)
   Y = qxxTimes(Q, A)           u x nk, Qxx*A&#x27;
-  d = diagonal(Q)              u x 1, diag(Qxx)
+  Y = qxxTimes(Q, A, W)        the same from W = halfRows(Q, A) of the
+                               same rows: one triangular solve instead of
+                               two (no datum; under a datum W is not the
+                               parameter cofactor&#x27;s and is ignored, WP-177)
+  d = diagonal(Q)              u x 1, diag(Qxx) (the cached copy when
+                               withDiagonal filled it)
+  Q = withDiagonal(Q)          Q with diag(Qxx) computed once and kept:
+                               diagonal, maxCorrelation and condLowerBound
+                               read it instead of each forming the nc x nc
+                               triangular inverse again; downdate drops it
+                               (WP-177)
   C = block(Q, idx)            Qxx(idx, idx)
   [c, ij] = maxCorrelation(Q)  the largest |corr| off the diagonal, its pair
   k = condLowerBound(Q)        a LOWER bound on cond(N) (Rayleigh quotients)
@@ -134,7 +144,13 @@ x match a dense re-solve to 1e-9; a QR-kept local block at cond(B) =
 1.3e8 keeps diag(Qxx) to 1e-6 relative of a fresh QR. test_vceFunction
 (testBlockCofactorMatchesDenseInverse,
 testBlockCofactorDowndateMatchesDense,
-testBlockCofactorDowndateOfAnIllConditionedLocalBlockIsExact). WP-139.</pre>
+testBlockCofactorDowndateOfAnIllConditionedLocalBlockIsExact). WP-139.
+The cached diagonal (withDiagonal) is the computed one bit for bit, and
+qxxTimes from W equals qxxTimes from the rows bit for bit without a
+datum (the same triangular solve on the same right-hand side, done
+once); under a datum W is ignored. test_vceFunction
+(testBlockCofactorCachedDiagonalIsTheComputedOne,
+testBlockCofactorQxxTimesFromHalfRowsIsTheSame). WP-177.</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:BlockCofactor:badBlocks       a block&#x27;s sizes disagree with Rc
   lsqvce:BlockCofactor:multiSystemRow  downdate (or systemOf) of rows that
@@ -145,6 +161,11 @@ testBlockCofactorDowndateOfAnIllConditionedLocalBlockIsExact). WP-139.</pre>
 See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SNOOP,
 LSQVCE.ENGINE.BLOCKACCUMULATOR
 
+Updated 2026-12-03 (CET, UTC+01:00), WP-177 (numerics review of 7.5.0,
+speed at nc 1e4): withDiagonal keeps diag(Qxx) once for the three
+readers that each formed the nc x nc triangular inverse; qxxTimes takes
+the caller&#x27;s W = halfRows(Q, A) and skips the solve it repeats. With
+assistance from Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
 lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
 assistance from Claude (Anthropic), model Claude Opus 5.5.
