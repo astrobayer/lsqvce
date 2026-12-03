@@ -1,5 +1,21 @@
 # lsqvce release notes
 
+## 7.5.1 — 2026-12-03 (WP-177, WP-178: a faster fit with many unknowns)
+
+No estimate changes and no interface changes: every number of a fit is the one 7.5.0 gives,
+up to rounding. A fit with tens of thousands of unknowns is faster: on the reference machine,
+10 000 common unknowns and 30 000 observations take 153 s instead of 208–233 s, 15 000 and
+45 000 take 513 s instead of 816 s.
+
+- The diagnostics form diag(Qxx) once instead of three times (the standard deviations of the
+  external reliability, the largest parameter correlation and the condition bound each
+  formed the same triangular inverse), and the external reliability reuses the triangular
+  solve the redundancy numbers already made (WP-177).
+- The QR backend collects short batches until it holds as many rows as unknowns before it
+  re-factors its triangular factor (WP-178). A batch that large on its own is factored at
+  once, as before. The price is memory: up to one more (n+1) x (n+1) block of doubles while
+  rows are waiting (+1.5 GB at 15 000 unknowns, peak 12.7 GB instead of 11.2 GB).
+
 ## 7.5.0 — 2026-12-01 (WP-176: the KBR template reads the data pool as downloaded)
 
 No estimate changes; the package (`+lsqvce`) is unchanged. Only `template/kbr_variational.m`
