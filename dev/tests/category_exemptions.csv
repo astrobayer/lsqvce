@@ -255,7 +255,6 @@ util.toolboxVersion,robustness,returns unknown when the line is missing (its onl
 util.toolboxVersion,vectorisation,no data
 util.toolboxVersion,speed,one file read
 util.toolboxVersion,metamorphic,none
-engine.QRSystem,metamorphic,batch-partition and row-permutation invariance pinned through lsqvce.fit in test_metamorphic (R7-27: the matrix credits code only; the unit is driven on every block-path solve there but not called by name) -- QR is that accumulator's default backend
 engine.adjustNonlinear,reference,the dense Gauss-Newton fixed point (exponential decay; x to 1e-8) is pinned through lsqvce.fit in test_fit; the driver is reached only through fit (R7-27: no longer credited from the comment that names it)
 Results,reference,R.x / Cxx / sigma0 against dense references are pinned on the Results lsqvce.fit returns (test_fit / test_adjustBlock); Results holds what the drivers compute -- the one method with arithmetic of its own (compare) has an open finding (R7-19 / WP-118) and gets its reference there
 engine.makeLoader,speed,timed inside test_speedBudget testFitAddsLittleToTheBlockDriver (both sides build the loaders through lsqvce.engine.declaration) but not called by name there; a budget of its own would time the same work twice

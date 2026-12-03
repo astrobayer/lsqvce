@@ -29,7 +29,9 @@ classdef QRSystem < handle
 %   datum 39 %.
 %
 %   PROPERTIES (read-only)
-%     R     (dim+1) x (dim+1)  triangular factor of [A l], compressed
+%     R     (dim+1) x (dim+1)  triangular factor of [A l], compressed; a read
+%                              first factors the rows add() still holds
+%                              (flush, WP-178)
 %     m     scalar             number of observations
 %     dim   scalar             number of parameters
 %
@@ -41,8 +43,19 @@ classdef QRSystem < handle
 %     The gap widens as cond(A)^2 approaches 1/eps.
 %
 %   HOW THE TRIANGULAR FACTOR IS KEPT BOUNDED
-%     After each add(), [R ; new rows] is re-triangularised and truncated to
-%     dim+1 rows. Row dim+1 carries the accumulated residual norm: it is what
+%     add() collects its rows until at least dim+1 of them are pending, then
+%     [R ; pending rows] is re-triangularised and truncated to dim+1 rows
+%     (WP-178). Any read of R first factors what is pending, so every reader
+%     sees all rows added. Why a buffer: a QR of [R ; B rows] costs
+%     2(dim+B)dim^2 - 2/3 dim^3 and ignores that R is triangular, so a short
+%     batch pays mostly for re-factoring R -- 4.7 dim^2 per row at B = dim/2
+%     against 3.3 dim^2 at B = dim (measured on the accumulation alone at
+%     dim = 1e4: one QR over all rows 0.49x the per-batch time; LAPACK's
+%     structured dtpqrt only 0.76x; numerics review of 7.5.0). The price is
+%     the pending rows: at most about (dim+1)^2 doubles beside R. The rows
+%     are still factored by Householder QR in the order added, so the
+%     precision is unchanged (all variants within cond*eps of each other at
+%     cond(R) = 1e12). Row dim+1 carries the accumulated residual norm: it is what
 %     makes v'*v available without storing any residuals. Dropping it (or
 %     failing to inject it on merge) makes sigma0 collapse silently -- see the
 %     comment in merge().
@@ -88,6 +101,10 @@ classdef QRSystem < handle
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Updated 2026-12-03 (CET, UTC+01:00), WP-178 (numerics review of 7.5.0):
+%   add() buffers its rows to dim+1 before it re-factors [R ; rows]; R is
+%   read through a getter that factors what is pending. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: discount(k) takes k rows of
 %   weight 0 out of the count m (mExcl keeps them; merge adds them); the
 %   factor is kept full whatever the batch. With assistance from Claude
@@ -117,8 +134,17 @@ classdef QRSystem < handle
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 
+    properties (Dependent, SetAccess = private)
+        R                       % triangular factor of [A l] (pending rows factored first, WP-178)
+    end
+
+    properties (Access = private)
+        Rf                      % the factor as last re-triangularised
+        pending = {}            % 1 x K cell of [A l] blocks added since (WP-178)
+        nPending = 0            % their row count
+    end
+
     properties (SetAccess = private)
-        R                       % triangular factor of [A l]
         m   = 0                 % observation count (weight-0 rows out, WP-133)
         mExcl = 0               % rows of weight 0 discounted from m (WP-133)
         dim                     % parameter count
@@ -137,7 +163,15 @@ classdef QRSystem < handle
             validateattributes(dim, {'numeric'}, {'scalar','integer','positive'}, ...
                                'lsqvce.engine.QRSystem', 'dim', 1);
             o.dim = double(dim);
-            o.R   = zeros(0, o.dim+1);
+            o.Rf  = zeros(0, o.dim+1);
+        end
+
+        function R = get.R(o)
+        %GET.R  The factor, with every pending row factored in first (WP-178).
+            if o.nPending > 0
+                flush(o);
+            end
+            R = o.Rf;
         end
 
         function add(o, A, l)
@@ -157,10 +191,25 @@ classdef QRSystem < handle
             % batch (a sparse B) made it sparse, and with it x, vtv, the local
             % factor (svd, cholupdate take full only); it is (dim+1)^2 and dense
             % after one batch anyway, the batch itself stays sparse for the QR
-            o.R = full(triu(qr([o.R ; [A, l(:)]], 0)));
-            k   = min(size(o.R,1), o.dim+1);
-            o.R = o.R(1:k, :);
+            % (flush). WP-178: the rows wait until dim+1 of them are pending;
+            % then one QR of [R ; pending] (a block that large goes at once)
+            o.pending{end+1} = [A, l(:)];
+            o.nPending = o.nPending + numel(l);
             o.m = o.m + numel(l);
+            if o.nPending >= o.dim + 1
+                flush(o);
+            end
+        end
+
+        function flush(o)
+        %FLUSH  Re-triangularise [R ; pending rows] and truncate to dim+1 rows.
+        %   add() calls it once dim+1 rows are pending, the getter of R before
+        %   any read; with nothing pending it does nothing (WP-178).
+            if o.nPending == 0, return, end
+            Rn = full(triu(qr([o.Rf ; vertcat(o.pending{:})], 0)));
+            o.pending = {};  o.nPending = 0;
+            k   = min(size(Rn,1), o.dim+1);
+            o.Rf = Rn(1:k, :);
         end
 
         function mergeRaw(o, other)
@@ -180,9 +229,9 @@ classdef QRSystem < handle
                       'mergeRaw needs an lsqvce.engine.QRSystem of dimension %d.', o.dim);
             end
             if isempty(other.R), return, end
-            o.R = triu(qr([o.R ; other.R], 0));
-            k   = min(size(o.R,1), o.dim+1);
-            o.R = o.R(1:k, :);
+            Rn = triu(qr([o.R ; other.R], 0));
+            k   = min(size(Rn,1), o.dim+1);
+            o.Rf = Rn(1:k, :);
             o.m = o.m + other.m;
             o.mExcl = o.mExcl + other.mExcl;
         end
@@ -292,9 +341,9 @@ classdef QRSystem < handle
                           'The contribution has %d columns but the system has %d parameters.', ...
                           size(red.Rows, 2) - 1, o.dim);
                 end
-                o.R = triu(qr([o.R ; red.Rows], 0));
-                k   = min(size(o.R,1), o.dim+1);
-                o.R = o.R(1:k, :);
+                Rn = triu(qr([o.R ; red.Rows], 0));
+                k   = min(size(Rn,1), o.dim+1);
+                o.Rf = Rn(1:k, :);
                 o.m = o.m + red.dof;
                 return
             end
@@ -381,9 +430,9 @@ classdef QRSystem < handle
                 blk         = [blk ; resRow];
             end
 
-            o.R = triu(qr([o.R ; blk], 0));
-            k   = min(size(o.R,1), o.dim+1);
-            o.R = o.R(1:k, :);
+            Rn = triu(qr([o.R ; blk], 0));
+            k   = min(size(Rn,1), o.dim+1);
+            o.Rf = Rn(1:k, :);
             o.m = o.m + red.dof;
         end
 

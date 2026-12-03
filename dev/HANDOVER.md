@@ -13643,3 +13643,39 @@ verdict. The accumulation itself (`QRSystem.add`, 77 s: a dense QR of the stacke
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+### 12.111 WP-178 — QRSystem factors its rows a block of dim+1 at a time (2026-12-03, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 178 | `QRSystem.add` holds its rows until dim+1 are pending, then re-triangularises [R ; pending] once (`flush`); `R` becomes a dependent property whose getter flushes, so every reader (`blocks`, `reducedRows`, `merge`, `solve`, `BlockAccumulator`'s `loc.R`, ...) sees every row added; `m` counts rows when added. New test_lsqAccum `testQRSystemBufferedBatchesEqualOneQR`, test_speedBudget `testQRSystemBuffersShortBatches`; the stale metamorphic exemption of engine.QRSystem removed; no version | 177 | **DONE** (2026-12-03, PR #234; no version) |
+
+**The request.** The owner's numerics review of 7.5.0 (2026-12-03) profiled `QRSystem.add` at
+77 s of a 244 s fit at nc = 1e4 (6 batches of 5000 rows, `QRSystem.m` `qr([o.R ; [A, l]], 0)`):
+each batch re-factors the whole stacked [R ; batch], 2(n+b)n^2 - 2/3 n^3 flops, and LAPACK's
+`dgeqrf` does not see that R is triangular. Measured on the accumulation alone (A8, near-
+collinear design, cond(R) ~ 1e12): per batch 70.4 s; two batches per QR 51.1 s; one QR over
+all rows 34.3 s; LAPACK `dtpqrt` (the structured triangular-pentagonal QR, through a MEX built
+on A8) 53.5 s; normal equations 21.8 s but 1.7 formal sd off (chol refused at n 5e3). All QR
+variants agreed within 1.2e-6 sd (cond * eps). The owner chose the buffer: plain MATLAB, no
+compiled code, precision of today.
+
+**What changed.** The rows of each `add` wait in a cell until at least dim+1 are pending; a
+batch that large on its own goes at once, so a problem with batches >= dim+1 rows runs the
+same QR as before, bit for bit. Flops per row: (2(n+B)n^2 - 2/3 n^3)/B, 4.7 n^2 at B = n/2,
+3.3 n^2 at B = n (expected ~1.4x on the accumulation of the review's fixture), at the price of
+up to (dim+1)^2 pending doubles beside R (0.8 GB at dim 1e4). `R` is Dependent; its getter
+flushes, so nothing outside the class needed to change. `merge`, `mergeRaw` and the
+normal-form fold read `o.R` (flushed) and write the private factor.
+
+**Tests.** test_lsqAccum `testQRSystemBufferedBatchesEqualOneQR` (precision, metamorphic,
+contract): 610 rows in batches of 20 into dim 40; R read after the first 20 rows holds them
+(R'R = G'G); m counts pending rows; x, Cxx, vtv, s0sq and dof equal one QR of all rows (x to
+1e-9 sd, the rest to 1e-9 / 1e-10 relative). Its metamorphic category retires the exemption
+row of engine.QRSystem (audit check 16 found it stale). test_speedBudget
+`testQRSystemBuffersShortBatches` (speed tier): buffered / per-batch QR < 0.8 at dim 400 with
+24 batches of 100 rows (derived ~0.45). Predicted: fast tier +1 point; DEVELOPMENT.md
+845 -> 847.
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.

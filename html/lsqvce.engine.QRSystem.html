@@ -70,7 +70,9 @@ rounding, and a free network was refused 61 % / solved with an arbitrary
 datum 39 %.
 
 PROPERTIES (read-only)
-  R     (dim+1) x (dim+1)  triangular factor of [A l], compressed
+  R     (dim+1) x (dim+1)  triangular factor of [A l], compressed; a read
+                           first factors the rows add() still holds
+                           (flush, WP-178)
   m     scalar             number of observations
   dim   scalar             number of parameters
 
@@ -82,8 +84,19 @@ MEASURED ADVANTAGE
   The gap widens as cond(A)^2 approaches 1/eps.
 
 HOW THE TRIANGULAR FACTOR IS KEPT BOUNDED
-  After each add(), [R ; new rows] is re-triangularised and truncated to
-  dim+1 rows. Row dim+1 carries the accumulated residual norm: it is what
+  add() collects its rows until at least dim+1 of them are pending, then
+  [R ; pending rows] is re-triangularised and truncated to dim+1 rows
+  (WP-178). Any read of R first factors what is pending, so every reader
+  sees all rows added. Why a buffer: a QR of [R ; B rows] costs
+  2(dim+B)dim^2 - 2/3 dim^3 and ignores that R is triangular, so a short
+  batch pays mostly for re-factoring R -- 4.7 dim^2 per row at B = dim/2
+  against 3.3 dim^2 at B = dim (measured on the accumulation alone at
+  dim = 1e4: one QR over all rows 0.49x the per-batch time; LAPACK&#x27;s
+  structured dtpqrt only 0.76x; numerics review of 7.5.0). The price is
+  the pending rows: at most about (dim+1)^2 doubles beside R. The rows
+  are still factored by Householder QR in the order added, so the
+  precision is unchanged (all variants within cond*eps of each other at
+  cond(R) = 1e12). Row dim+1 carries the accumulated residual norm: it is what
   makes v&#x27;*v available without storing any residuals. Dropping it (or
   failing to inject it on merge) makes sigma0 collapse silently -- see the
   comment in merge().</pre>
@@ -126,6 +139,10 @@ WARNINGS
 
 See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 
+Updated 2026-12-03 (CET, UTC+01:00), WP-178 (numerics review of 7.5.0):
+add() buffers its rows to dim+1 before it re-factors [R ; rows]; R is
+read through a getter that factors what is pending. With assistance from
+Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-10-13 (CEST, UTC+02:00), WP-133: discount(k) takes k rows of
 weight 0 out of the count m (mExcl keeps them; merge adds them); the
 factor is kept full whatever the batch. With assistance from Claude
