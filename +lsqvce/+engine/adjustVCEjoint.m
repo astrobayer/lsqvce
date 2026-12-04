@@ -179,6 +179,13 @@ function out = adjustVCEjoint(accFcn, opt)
 %              level is estimated); out.sol.truncation carries the ratio to
 %              that solve's v'Pv. Cxx = sigma0^2 Q, without Huber's
 %              asymptotic efficiency factor (1.010 for white noise).
+%              The law update is RELAXED under Huber (step 0.5 from pass 2
+%              on): the plain step two-cycles there -- the clipped set
+%              moves with the shape, maxDev alternated 1.25 / 1.89 for 30
+%              passes on a red stream with blunders -- and a step of 0.5
+%              maps that eigenvalue -1 to 0 with the same fixed point
+%              (converged in 10 passes; the decaying step 2/(2+it) froze
+%              the shape early and moved a clean red level by -10 %).
 %              The RETURNED solution of a rejecting influence is hard: after the loop one
 %              accumulation with the rejected epochs deleted and every
 %              partial factor 1, its sigma0 / Cxx corrected for the rejected
@@ -315,10 +322,14 @@ function out = adjustVCEjoint(accFcn, opt)
 %     (test_ellmer). The levels and laws are statistical estimates: their
 %     measured sampling error and bias are stated with the options above
 %     (R7-12, HANDOVER 12.43). WP-138. Under Robust "huber" (WP-182) the
-%     levels and sigma0^2 are the clean run's within 5 % under 2 % blunders
-%     of 10 sigma, x within one formal sd, and the plain run's within 1 % on
-%     clean data (test_vcePolicy testHuberUnderNoiseIsRobust,
-%     testHuberKeepsTheCleanLevel).
+%     levels carry Huber's own bias under contamination -- DERIVED for 2 %
+%     blunders of 10 sigma at c = 1.345: +5.96 % on a white stream, +12.4 %
+%     on an AR(1) 0.9 stream of known shape (a blunder clips two
+%     innovations); measured +5.98 / -1.6 % (the red shape is co-estimated),
+%     the plain run x 3.0 -- within that bias + 3 Monte-Carlo sd (2.3 %),
+%     sigma0^2 within 5 %, x within one formal sd, and the plain run's
+%     levels within 1 % on clean data (test_vcePolicy
+%     testHuberUnderNoiseIsRobust, testHuberKeepsTheCleanLevel).
 %
 %   ERRORS
 %     lsqvce:adjustVCEjoint:needCfcn  the joint mode needs a cross-covariance
@@ -391,7 +402,9 @@ function out = adjustVCEjoint(accFcn, opt)
 %   N-001): under Huber the sweep winsorises every epoch's w at c with its
 %   deficit in the redundancy (lsqvce.kernel.winsorDeficit), the final solve
 %   keeps Huber's partial factors and sigma0^2 is the winsorised Helmert
-%   pair. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   pair. Review round: the w are whitened under the arc's law (Proposal 2,
+%   scale 1) and the law update is relaxed (0.5). With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
 %   N-008): a rejection point below 3 is warned (tightRejection). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -773,11 +786,14 @@ end
         % Gamma_it = 2/(2+it): full first steps, averaging later. Measured
         % across the mirror grid: min corr rises from -0.66 to ~0.9 with
         % barely any ceiling loss. Default 'none' is bitwise the old path.
-        if strcmpi(o.StepSchedule, 'decay')
-            gammaIt = 2 / (2 + it);
-        else
-            gammaIt = 1;
-        end
+        % WP-182 review round: under Huber the clipped set moves with the
+        % shape and the plain step two-cycles (maxDev 1.25 / 1.89 for 30
+        % passes); a fixed step of 0.5 maps that eigenvalue -1 to 0 and keeps
+        % the fixed point (10 passes). The decaying step froze the shape
+        % early (a clean red level -10 %), so it is not used here.
+        gammaIt = 1;
+        if strcmpi(o.StepSchedule, 'decay'), gammaIt = 2 / (2 + it); end
+        if rob.on && ~isempty(rob.winsor) && it > 1, gammaIt = 0.5; end
         % R5 M3 3d: the law is estimated PER GROUP of streams (Pool), from the
         % arcs of streams whose policy is "law"; "scale" streams get arc
         % factors only (their mean is the Helmert factor); "none" streams are

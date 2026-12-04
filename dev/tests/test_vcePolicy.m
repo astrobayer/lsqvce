@@ -1590,9 +1590,10 @@ function testHuberUnderNoiseIsRobust(tc)
     lvl = [lv(Rh, 'x1|a') / lv(Rc, 'x1|a'), lv(Rh, 'x1|b') / lv(Rc, 'x1|b')] - 1;
     dx = max(abs(Rh.x(1:nc) - Rc.x(1:nc)) ./ sx(1:nc));
     tc.assertGreaterThan(lv(Rp, 'x1|a') / lv(Rc, 'x1|a'), 1.5, 'the fixture bites: the plain level is inflated');
-    % tol: 5 % on each stream's variance -- Huber keeps c / |w| of a
-    % blunder's weight in the solution (the review's bar for H1 was 20 %)
-    tc.verifyLessThan(abs(lvl), 0.05, sprintf('the levels are the clean ones (%s %%)', mat2str(100 * lvl, 3)));
+    % tol: Huber's own bias + 3 Monte-Carlo sd (2.3 %) -- DERIVED for 2 %
+    % blunders of 10 sigma at c = 1.345: +5.96 % white, +12.4 % on AR(1) 0.9
+    % of known shape (a blunder clips two innovations); measured +5.98 / -1.6 %
+    tc.verifyLessThan(abs(lvl), [0.128 0.192], sprintf('the levels are the clean ones (%s %%)', mat2str(100 * lvl, 3)));
     % tol: one formal sd of the clean run
     tc.verifyLessThan(dx, 1, sprintf('x is the clean one (max %.2f sd)', dx));
     % tol: 5 % -- sigma0^2 is the winsorised Helmert pair, not v'Pv of the blunders

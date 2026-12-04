@@ -13809,7 +13809,7 @@ local function (`delta0Of`); `report`'s ceiling is lowered to 525 (the note is s
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 182 | `lsqvce.kernel.winsorDeficit` (new): Huber's winsorisation of an arc (every epoch's Baarda w moved to psi(w) by a pseudo-observation shift) and the deficit it costs the redundancy, per lag and in the whole law's pair, exact in expectation for any law; `adjustVCEjoint` under Huber: the sweep winsorises, the final solve keeps the partial factors, sigma0^2 the winsorised Helmert pair. Mirror `dev/validation/wp182_winsor_mirror.py`; seven test points; no version | 179 | **DONE** (2026-12-04, PR #238; no version) |
+| 182 | `lsqvce.kernel.winsorDeficit` (new): Huber's winsorisation of an arc (every standardised innovation, whitened under the arc's law, moved to psi by a pseudo-observation shift) and the deficit it costs the redundancy, per lag and in the whole law's pair, exact in expectation for any law; `adjustVCEjoint` under Huber: the sweep winsorises in the arc's law units (Proposal 2), the law update is relaxed (0.5), the final solve keeps the partial factors, sigma0^2 the winsorised Helmert pair. Mirror `dev/validation/wp182_winsor_mirror.py`; eight test points; no version | 179 | **DONE** (2026-12-04, PR #238; no version) |
 
 **The number.** Opened as WP-181 (branch `claude/wp-181`); renumbered with the five around it when #236 took WP-180 (§12.114).
 
@@ -13828,7 +13828,8 @@ factor to 1, so x was the plain solution too.
 **The design** (derived and mirrored before the code; the dead ends are on the record):
 - Partial factors as nuggets in the sweep, the weighted Helmert estimator: the level +78 %
   with blunders (w-nuggets), -21 % on AR(0.9) clean (w^2-nuggets). Rejected.
-- WINSORISATION (Huber 1981, sec. 7.8): the sweep moves every epoch's w beyond c (the
+- WINSORISATION (Huber 1981, sec. 7.8; first form, whitened in the review round below):
+  the sweep moves every epoch's w beyond c (the
   stream's scale, level-free, as wSnoop uses it) to +-c by the shift D_i = (psi(w_i) - w_i) s /
   sqrt(R_ii) on the observation -- the residual moves along R e_i only, its v'Pv share becomes
   psi^2, bounded. ~18 % of a clean sample is clipped at c = 1.345, so the deficit must hold
@@ -13851,20 +13852,47 @@ factor to 1, so x was the plain solution too.
   influence.
 - IGG3, bisquare and "none" are untouched (rob.winsor is [] for them).
 
+**Review round (CI, 2026-12-04).** The first CI run (47255289577) failed
+`testHuberUnderNoiseIsRobust`: not converged, levels off. Probes on a scratch branch
+(`claude/probe-wp182`, measure.yml, never merged) found three causes, each fixed:
+- The shift on Baarda's w does not clip a red stream: neighbouring w correlate (-0.5 at
+  phi 0.9), so moving one w to c moves its neighbours; the mirror's red arc kept max |w|
+  at 10-22 c and the level under 2 % blunders at +655 %. The kernel now WHITENS: P = C'C,
+  z = C e, W = I - Q Q' (Q from a pivoted QR of C X, Jacobi-scaled), u = z / sqrt(W_ii) is
+  clipped, the shift is D = C^-1 delta, the deficit's Z = C' W(:, live) / sqrt(W_ii). For
+  white noise it is the old kernel; on the red arc max |u| 1.38 c, max |w| 1.42 c (200 arcs,
+  test bound 1.5 c), level +9.1 % (`testWinsorDeficitClipsARedArc`). Forming
+  C^-T R C^-1 lost 8.3e-7 against the unit-free bound; the QR projector holds 1.8e-12.
+- The scale: a MAD of the w two-cycled with the level. Huber's Proposal 2: the scale is
+  the arc's own estimated level, i.e. 1 in its law units (`robustContext.lawUnits`, wSnoop
+  and the sweep's factors in the same units).
+- The law two-cycled (maxDev 1.25 / 1.89 for 30 passes, also with the factors off): the
+  clipped set moves with the shape. A fixed step of 0.5 from pass 2 maps that eigenvalue -1
+  to 0 with the same fixed point: 10 passes, geometric. The decaying step 2 / (2 + it)
+  stopped in 12 but froze the shape early: a clean red level -10 %
+  (`testHuberKeepsTheCleanLevel` failed) -- not used.
+
+The bars are now DERIVED, not the review's 5 %: Huber is biased under contamination. For 2 %
+blunders of 10 sigma at c = 1.345 the level is E[psi^2] / E[psi'] -- +5.96 % on a white
+stream, +12.4 % on AR(1) 0.9 of known shape (each blunder clips two innovations,
+contamination 3.96 %); Monte Carlo sd 2.3 %. Measured: +5.98 / -1.6 % (the red shape is
+co-estimated), the plain run x 3.0, x 0.31 sd. The test's bar is the bias + 3 sd.
+
 **Tests.** test_precision `testWinsorDeficitMakesEveryLagConsistent` (Monte Carlo, white and
 AR(1) 0.9, 3000 arcs, lags 0..2 and the law pair within 4 se),
 `testWinsorDeficitClipsOneEpochExactly` (w to c to 1e-12, v'Pv by psi^2 - w^2 to 1e-10, the
 others along R e_i, exclusions), `testWinsorDeficitIsScaleEquivariant`,
 `testWinsorDeficitRefusesWhatItCannotUse`, `testWinsorDeficitIsUnitFree` (locals in seconds
 of day against the equilibrated design: the cut runs on the Jacobi-scaled normal matrix as
-WP-184 makes wSnoop's; mirror 4.6e-10, unscaled 1.4e-4); test_vcePolicy `testHuberUnderNoiseIsRobust`
-(redFixture, 2 % blunders of 10 sigma: levels within 5 % of the clean run, x within 1 sd,
+WP-184 makes wSnoop's; mirror 1.8e-12 with the QR projector, unscaled 1.4e-4); test_vcePolicy `testHuberUnderNoiseIsRobust`
+(redFixture, 2 % blunders of 10 sigma: levels within the derived bias + 3 sd, x within 1 sd,
 sigma0 within 5 %, the residual pass agrees) and `testHuberKeepsTheCleanLevel` (clean, 4
 seeds paired with the plain run: levels and sigma0^2 within 1 %); test_fit
-`testContributionsOfANoiseAndARobustRun` also under Huber. DEVELOPMENT.md 852 -> 859 (+7; the
-branch alone counted 847 -> 854 before WP-181 merged). The new kernel's
+`testContributionsOfANoiseAndARobustRun` also under Huber; `testWinsorDeficitClipsARedArc`
+(review round: m = 256, phi 0.9, 6 blunders of 10: max |u|, |w| below 1.5 c, the pointwise
+shift above 5 c). DEVELOPMENT.md 866 -> 874 (+8, after WP-183 .. WP-186 merged). The new kernel's
 vectorisation and speed categories are exempt as truncationDeficit's are (its cost is the
-sweep's O(m^3) per arc). `adjustVCEjoint` keeps its length ceiling (the s0 update is a local
+sweep's O(m^3) per arc). `adjustVCEjoint` lowers its length ceiling 273 -> 271 (the s0 update is a local
 function).
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
