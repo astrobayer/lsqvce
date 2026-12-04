@@ -13784,7 +13784,9 @@ decisions: N-003, N-004, N-005 (High), R-002 and L-003 (Medium).
   QRSystem.relPivots divides by max(the reduced norm, that mass); solveQRWithPrior adds the
   prior rows' mass. Without locals the two are the same, so N-005's commons are unchanged
   (mirror 5.3e-16: refused). testQrRankDecisionIsUnitFree now also refuses an absorbed
-  common offset.
+  common offset. The next CI run (47252387976) failed four rank-deficient local blocks
+  (test_lsqAccum x2, test_reliability x2): the static rankReduced read `loc.colMass`, a
+  variable it does not have; preeliminate now passes the commons' mass in.
 - R-002: reduceDay (WP-158) kept the raw-pivot test WP-151 had removed elsewhere:
   dayContributions refused locals [1 t^2] at t = 2e7 s that the fit solved (probe B2).
   Column-scaled, RankTol as everywhere.

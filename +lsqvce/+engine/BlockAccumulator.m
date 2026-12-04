@@ -1958,7 +1958,7 @@ classdef BlockAccumulator < handle
                 % factor and the block stays there (rankReduced), instead of
                 % the pinv of the squared Nll below
                 [red, keep, dg] = lsqvce.engine.BlockAccumulator.rankReduced(R11, R12, r1, rows, ...
-                                      mObs, Nll_r, Nlc, nl_r, ltl, dg);
+                                      mObs, Nll_r, Nlc, nl_r, ltl, dg, loc.colMass(1:nc));
                 lsqvce.engine.BlockAccumulator.warnPinv(sysID, opt, dg);
                 return
             end
@@ -2104,7 +2104,7 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function [red, keep, dg] = rankReduced(R11, R12, r1, rows, mObs, Nll_r, Nlc, nl_r, ltl, dg)
+        function [red, keep, dg] = rankReduced(R11, R12, r1, rows, mObs, Nll_r, Nlc, nl_r, ltl, dg, mass)
         %RANKREDUCED  WP-130: a local factor whose pivots fail RankTol, reduced
         %   ON the factor. R11 = U S V'; the rank k counts the singular values
         %   above QRSystem.RankTol * max. The locals live on V1 (the minimum-
@@ -2123,8 +2123,7 @@ classdef BlockAccumulator < handle
             kp = sv > lsqvce.engine.QRSystem.RankTol * max(sv);
             Us = U(:, 1:ns);  U2 = [Us(:, ~kp), U(:, ns+1:end)];  U1 = Us(:, kp);
             V1 = V(:, 1:ns);  V1 = dc .* V1(:, kp);  k = nnz(kp);
-            red = lsqvce.engine.ReducedContribution([], [], [], mObs - k, [U2.' * [R12, r1]; rows], [], ...
-                                                    loc.colMass(1:nc));
+            red = lsqvce.engine.ReducedContribution([], [], [], mObs - k, [U2.' * [R12, r1]; rows], [], mass);
             keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, 'ltl', ltl, 'mObs', mObs, ...
                           's0sq_hint', max(red.ltl, 0)/max(mObs - k, 1), ...
                           'Rll', diag(sv(kp)), 'Rlc', U1.' * R12, 'rl', U1.' * r1, 'Vll', V1);
