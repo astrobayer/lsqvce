@@ -221,10 +221,18 @@ function L = makeLoader(buildDay, opt)
 %     acc.addSystem or to adjustBlock's struct form without wrapping it here.
 %
 %   EXAMPLE
-%     cov.pos = struct('type','arma','ar',[1 -1.6 0.9 -0.25],'ma',1,'sigma',0.7);
-%     L = lsqvce.engine.makeLoader(@(d,ot) myBuildDay(d,ot), ...
-%             'ObservationTypes',{'pos'}, 'Covariance',cov, 'Arcs',2, 'SystemId','C', 'NumLocal',4);
+%     % three days of two arcs each, 200 epochs per arc, AR(3) noise; one local
+%     % parameter (a bias of the system) and two common ones
+%     m = 200;  t = (0:m-1).' * 5;  ar = [1 -1.6 0.9 -0.25];
+%     A = randn(m, 2, 6);  e = filter(1, ar, 0.7 * randn(m + 500, 6));  e = e(501:end, :);
+%     l = squeeze(pagemtimes(A, [1; -2])) + 0.5 + e;          % arc k: column k
+%     myBuildDay = @(d, ot) struct('A', {{A(:,:,2*d-1), A(:,:,2*d)}}, ...
+%         'B', {{ones(m, 1), ones(m, 1)}}, 'l', {{l(:,2*d-1), l(:,2*d)}}, 't', {{t, t + m*5}});
+%     cov.pos = struct('type','arma','ar',ar,'ma',1,'sigma',0.7);
+%     L = lsqvce.engine.makeLoader(@(d,ot) myBuildDay(d,ot), 'ObservationTypes',{'pos'}, ...
+%             'Covariance',cov, 'Arcs',2, 'SystemId','C', 'NumLocal',1, 'NumCommon',2);
 %     R = lsqvce.engine.adjustBlock({L}, 1:3);
+%     R.x                                                       % close to [1; -2]
 %
 %   ACCURACY
 %     No arithmetic of its own beyond slicing: the whitening it hands out is
@@ -312,11 +320,8 @@ function L = makeLoader(buildDay, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
-%   E-018, E-026, A-012, B-004, A-019): addSystem takes the parts of L, not L;
-%   badDay lists .excluded; the runtime opt is documented; days and validity
-%   refer to lsqvce.TaskDefinition; stale comments corrected. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
     opt.ObservationTypes = {}

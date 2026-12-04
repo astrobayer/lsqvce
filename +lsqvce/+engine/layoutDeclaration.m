@@ -26,13 +26,20 @@ function lay = layoutDeclaration(data)
 %                                                   0 when that instance does not exist
 %     .colCommon     @(row, day) -> column          the same for A ([] day for 'common' rows)
 %
-%   EXAMPLE  (a Tikhonov prior on local row 7 of system 1, on every day)
+%   EXAMPLE  (a Tikhonov prior on local row 2 of system 1, on every day)
+%     task = lsqvce.TaskDefinition(Days=1:3);
+%     task.addCommon(["a" "b"]);
+%     sys = task.addSystem("line");
+%     sys.addLocal(["bias" "scale"], Scope="day");               % two locals per day
+%     sys.addStream("y", Build=@(day, ctx) [], Noise=lsqvce.Noise.white(0.1));   % not read here
+%     data = task.declaration();
 %     lay = lsqvce.engine.layoutDeclaration(data);
-%     nl  = lay.systems(1).nl;  rows = zeros(0, nl);
+%     nl  = lay.systems(1).nl;  rows = zeros(0, nl);                % nl = 6: 2 locals x 3 days
 %     for d = data.days
-%         c = lay.systems(1).col(7, d, []);  r = zeros(1, nl);  r(c) = 1;  rows(end+1, :) = r;
+%         c = lay.systems(1).col(2, d, []);  r = zeros(1, nl);  r(c) = 1;  rows(end+1, :) = r;
 %     end
-%     data.systems(1).priors = struct('L', rows, 'x0', 0, 'sigma', 0.01, 'name', 'xaccscale', 'estimate', "scale");
+%     data.systems(1).priors = struct('L', rows, 'x0', 0, 'sigma', 0.01, 'name', 'scale', ...
+%                                     'estimate', "scale");
 %
 %   ACCURACY
 %     Not applicable: it counts and indexes columns -- integers from the
@@ -46,9 +53,8 @@ function lay = layoutDeclaration(data)
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5-D8 round 5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the struct layout moved here
-%   from lsqvce.layout, which takes a lsqvce.TaskDefinition only. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     [spec, systems] = lsqvce.engine.declaration(data);
     cp = spec.commonPlan;
     common = struct('row', cell(cp.nc, 1), 'day', cell(cp.nc, 1));

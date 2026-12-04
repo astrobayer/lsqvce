@@ -67,10 +67,10 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %     never isequal.
 %
 %   EXAMPLE
-%     % sum of expensive per-task scalars, exactly like the redundancy pass
-%     f = @(j) struct('r', someCostlyThing(j));
-%     [tot, info] = lsqvce.engine.mapreduce(nArc, f, 'Mode', 'parfor', ...
-%                       'Reduce', @(a, t) a + t.r, 'Init', 0);
+%     % a sum of per-task scalars, reduced in task order like the redundancy pass
+%     f = @(j) struct('r', j^2);                 % task j: any pure computation
+%     [tot, info] = lsqvce.engine.mapreduce(10, f, 'Reduce', @(a, t) a + t.r, 'Init', 0);
+%     tot                                        % = 385, the same under 'Mode', 'parfor'
 %
 %   ACCURACY
 %     No arithmetic of its own: it schedules taskFcn and applies Reduce in
@@ -88,10 +88,8 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-009):
-%   Mode and Threshold name the accumulator options they receive (Parallel,
-%   ParallelThreshold). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     nTask

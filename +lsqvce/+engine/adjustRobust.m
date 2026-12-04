@@ -95,17 +95,20 @@ function R = adjustRobust(systems, days, opt)
 %   every pass it circled.
 %
 %   EXAMPLE
-%     R = lsqvce.engine.adjustRobust(systems, 1:3, 'Influence', "igg3");
-%     R.report;  fac = R.history(end).factor;
+%     A = randn(100, 2);  l = A * [1; -1] + 0.1 * randn(100, 1);
+%     l([7 42]) = l([7 42]) + 5;                        % two gross errors (50 sigma)
+%     L = lsqvce.engine.batchSystem(2, @(k) deal(A, l, 100 * ones(100, 1)), 1);
+%     R = lsqvce.engine.adjustRobust({L}, 1, 'Influence', "igg3");
+%     fac = R.history(end).factor;                      % one factor per observation
+%     fac([7 42]).'                                     % = [0 0]: both gross errors rejected
 %
 %   See also LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.KERNEL.ROBUSTWEIGHTS,
 %            LSQVCE.ENGINE.RESIDUALS, LSQVCE.FIT
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
-%   D-003): the calendar refers to lsqvce.TaskDefinition; the key order is
-%   commented. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     systems

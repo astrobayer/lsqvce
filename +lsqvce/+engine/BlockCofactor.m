@@ -88,11 +88,20 @@ classdef BlockCofactor
 %   the pre-elimination used, so Qxx is the cofactor of the solve actually made.
 %
 %   EXAMPLE
-%       R = lsqvce.fit(task);                          % any fit
-%       Q = R.source.Q;                                % built by diagnoseAccum
-%       A = R.batchFcn(1);                             % unit-weight rows
-%       h = sum(Q.halfRows(A).^2, 1).';                % leverage of batch 1
-%       C = Q.block([1 2]);                            % 2 x 2 cofactor of x(1:2)
+%       % one system: 3 commons, a bias local, one day of white noise (sigma 0.1)
+%       m = 100;  A = randn(m, 3);  B = ones(m, 1);
+%       day = struct('A',{{A}}, 'B',{{B}}, 't',{{(0:m-1).'}}, ...
+%                    'l',{{A*[1; 2; 3] + 0.5 + 0.1*randn(m, 1)}});
+%       law.y = struct('type','diag','sigma',0.1);
+%       L = lsqvce.engine.makeLoader(@(d,ot) day, 'ObservationTypes',{'y'}, ...
+%               'Covariance',law, 'NumLocal',1, 'NumCommon',3);
+%       acc = lsqvce.engine.BlockAccumulator(3, 'Verbose',false);
+%       acc.addSystem(L.sysID, L.nl, L.closure, 1);
+%       sol = acc.solve();
+%       Q = lsqvce.engine.BlockCofactor.fromAccumulator(acc);
+%       h = sum(Q.halfRows([A B] / 0.1).^2, 1).';     % leverage of the (whitened) rows
+%       sum(h)                                        % = 4, the parameter count
+%       C = Q.block([1 2]);                           % 2 x 2 cofactor of x(1:2)
 %
 %   ACCURACY
 %     halfRows, qxxTimes, diagonal and block equal the dense inv(N) of the
@@ -124,11 +133,8 @@ classdef BlockCofactor
 %   Created 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the
 %   block-native cofactor replacing the dense full-width factor of the
 %   diagnostics. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-03 (CET, UTC+01:00), WP-177 (numerics review of 7.5.0,
-%   speed at nc 1e4): withDiagonal keeps diag(Qxx) once for the three
-%   readers that each formed the nc x nc triangular inverse; qxxTimes takes
-%   the caller's W = halfRows(Q, A) and skips the solve it repeats. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Rc          % nc x nc upper triangular, Rc'*Rc = N_red (prior included)

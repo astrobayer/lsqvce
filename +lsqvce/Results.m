@@ -126,10 +126,11 @@ classdef Results < handle
 %   whitened -- the per-pass view reports the worst p-value without naming it.
 %
 %   EXAMPLE
-%     R = lsqvce.fit(task, Estimate="noise");
-%     R.report();
-%     if ~R.converged, lsqvce.util.log.warn('did not converge'); end
-%     x = R.x;   s0 = R.sigma0;
+%     A = [ones(60, 1), (1:60).' / 60];  l = A * [2; 0.5] + 0.1 * randn(60, 1);
+%     R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=100 * ones(60, 1)));
+%     R.report();                            % the verdict, levels 0-4
+%     if ~R.converged, warning('my:fit:notConverged', 'stopped: %s', R.stopReason); end
+%     x = R.x;   s0 = R.sigma0;              % s0 near 1: the weights 1 / 0.1^2 fit the noise
 %
 %   ERRORS
 %     lsqvce:Results:noVPv          compare() on a Results without a finite v'Pv
@@ -173,11 +174,8 @@ classdef Results < handle
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-008,
-%   A-011, E-007, D-010): sigma0 is a std; both R.history shapes, R.noise's two
-%   influence places, the stream keys and their matching, the Student-t bounds and
-%   the noAccumulator reach stated. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         x
@@ -676,14 +674,26 @@ classdef Results < handle
         %   OUTPUT  con  1x1 struct  .group(k).key/.r/.share/.diag/.relSE, .nc
         %
         %   EXAMPLE
+        %     % a Build is a function file of its own; this one is written to the current folder
+        %     writelines(["function out = lineDay(day, ctx)"
+        %                 "t = 86400 * day + 30 * (0:239).';  w = 2 * pi / 3600;"
+        %                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);"
+        %                 "A = [cos(w * t), sin(w * t)];  out = ctx.newDay();"
+        %                 "out.addArc(A, A * [0.8; -0.3] + e, t);"
+        %                 "end"], "lineDay.m");
+        %     task = lsqvce.TaskDefinition(Days=1:4);
+        %     task.addCommon(["cosAmp" "sinAmp"]);
+        %     task.addSystem("gauge").addStream("y", Build=@lineDay, Noise=lsqvce.Noise.white(0.1));
         %     R   = lsqvce.fit(task, Estimate="noise");
         %     con = R.contribution('Level', 2);
-        %     bar(con.group(1).diag);      % per-coefficient share of group 1
+        %     bar(con.group(1).diag);      % per-coefficient share of group 1 (one system: all ~1)
         %
         %   See also LSQVCE.ENGINE.CONTRIBUTION, LSQVCE.ENGINE.STREAMCONTRIBUTION
         %
         %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude
         %   (Anthropic), model Claude Opus 4.8.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+        %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
             obj.requireAccumulator('contribution');
             con = lsqvce.engine.contribution(obj.acc, obj.sol, varargin{:});
         end
@@ -759,6 +769,16 @@ classdef Results < handle
         %                                history (it came from a single solve).
         %
         %   EXAMPLE
+        %     % a Build is a function file of its own; this one is written to the current folder
+        %     writelines(["function out = lineDay(day, ctx)"
+        %                 "t = 86400 * day + 30 * (0:239).';  w = 2 * pi / 3600;"
+        %                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);"
+        %                 "A = [cos(w * t), sin(w * t)];  out = ctx.newDay();"
+        %                 "out.addArc(A, A * [0.8; -0.3] + e, t);"
+        %                 "end"], "lineDay.m");
+        %     task = lsqvce.TaskDefinition(Days=1:4);
+        %     task.addCommon(["cosAmp" "sinAmp"]);
+        %     task.addSystem("gauge").addStream("y", Build=@lineDay, Noise=lsqvce.Noise.white(0.1));
         %     R = lsqvce.fit(task, Estimate="noise");
         %     T = R.convergence('Plot', true);   % table + diagnostic figure
         %     % a stream stuck at minWhitePval < 0.05 for every pass needs a
@@ -773,9 +793,8 @@ classdef Results < handle
         %   LSQVCE.ENGINE.ADJUSTVCEJOINT: it is a POST-RUN READER of R.history and needed
         %   the builder object only to draw one threshold line.
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-007, D-010):
-        %   the threshold is the fixed 0.05 (no WhiteAlpha); the Stream substring rule
-        %   and its reach stated. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+        %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
             % WP-39 c2: typed `arguments` signature (canonical Plot/Stream).
         arguments
             obj
@@ -850,6 +869,16 @@ classdef Results < handle
         %                                history (it came from a single solve).
         %
         %   EXAMPLE
+        %     % a Build is a function file of its own; this one is written to the current folder
+        %     writelines(["function out = lineDay(day, ctx)"
+        %                 "t = 86400 * day + 30 * (0:239).';  w = 2 * pi / 3600;"
+        %                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);"
+        %                 "A = [cos(w * t), sin(w * t)];  out = ctx.newDay();"
+        %                 "out.addArc(A, A * [0.8; -0.3] + e, t);"
+        %                 "end"], "lineDay.m");
+        %     task = lsqvce.TaskDefinition(Days=1:4);
+        %     task.addCommon(["cosAmp" "sinAmp"]);
+        %     task.addSystem("gauge").addStream("y", Build=@lineDay, Noise=lsqvce.Noise.white(0.1));
         %     R = lsqvce.fit(task, Estimate="noise");
         %     T = R.summary();
         %     T(~T.white, :)            % the streams that never whitened
@@ -860,9 +889,8 @@ classdef Results < handle
         %   Created 2026-07-19 (CEST, UTC+02:00) with assistance from Claude
         %   (Anthropic), model Claude Opus 4.8.
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008):
-        %   the stream key in user-tier words. With assistance from Claude (Anthropic),
-        %   model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+        %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
             h = obj.requireHistory('summary');
             streams = string(h.streams(:));
             nS = numel(streams);

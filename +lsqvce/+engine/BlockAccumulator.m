@@ -165,19 +165,30 @@ classdef BlockAccumulator < handle
 %     .nullDir, the combination the data does not constrain.
 %
 %   EXAMPLE
-%     nc = 12;  nl = 6;  days = 1:30;
+%     % two systems (satellites), 3 days of one stream 'y' with AR(1) noise
+%     nc = 3;  nl = 2;  days = 1:3;  m = 200;
+%     xTrue = [1; -2; 0.5];
+%     t = (0:m-1).' * 5;                                 % 5 s sampling
+%     law.y = struct('type','arma','ar',[1 -0.8],'ma',1,'sigma',0.1);
+%     data = cell(2, numel(days));                       % built ONCE: the loader is re-read
+%     for s = 1:2
+%         for d = days
+%             A = randn(m, nc);  B = [ones(m,1) t/t(end)];     % bias and drift locals
+%             e = filter(1, [1 -0.8], 0.1*randn(2*m, 1));  e = e(m+1:end);   % stationary
+%             data{s,d} = struct('A',{{A}}, 'B',{{B}}, 't',{{t}}, ...
+%                                'l',{{A*xTrue + B*[0.3*s; -0.1] + e}});  % one arc a day
+%         end
+%     end
 %
-%     opt = struct('psdMode','ar', 'arOrder',40);
-%     acc = lsqvce.engine.BlockAccumulator(nc, ...
-%             'Backend','qr', 'BatchSize',20000, 'Reg','auto', 'UserOpt',opt);
-%
-%     for s = [1 2]
-%         loader = @(d,ot,a,uo) myLoader(cfg, s, d, ot, a, uo);
-%         acc.addSystem(s, nl, loader, days);
+%     acc = lsqvce.engine.BlockAccumulator(nc, 'Backend','qr', 'Verbose',false);
+%     for s = 1:2
+%         L = lsqvce.engine.makeLoader(@(d,ot) data{s,d}, 'ObservationTypes',{'y'}, ...
+%                 'Covariance',law, 'SystemId',s, 'NumLocal',nl, 'NumCommon',nc);
+%         acc.addSystem(L.sysID, L.nl, L.closure, days);
 %     end
 %
 %     sol = acc.solve();                     % common parameters
-%     y   = acc.backSubstitute(1, sol.x);    % satellite 1 bias / scale
+%     y   = acc.backSubstitute(1, sol.x);    % satellite 1 bias / drift
 %     res = acc.residuals(sol);              % second pass
 %     disp(acc.report())
 %
@@ -263,12 +274,8 @@ classdef BlockAccumulator < handle
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-015, E-017, E-025, D-009, Low):
-%   the loader contract refers to TaskDefinition for days (MJD, GPS time);
-%   badArc and noStore say what fires them (KeepLocal, true is the remedy); the
-%   warnings of the local elimination have plain causes; Parallel /
-%   ParallelThreshold name the MAPREDUCE options they become; validation paths
-%   under dev/. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         nc                          % number of common parameters

@@ -108,8 +108,15 @@ function res = residuals(acc, sol, opt)
 %        most useful plot in the whole toolbox.
 %
 %   EXAMPLE
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
+%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
+%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map(1, randn(2, 1));
+%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);
+%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 1);
+%     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
+%     acc.addSystem(1, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo), 1:2);
 %     sol = acc.solve();
-%     res = acc.residuals(sol);
+%     res = acc.residuals(sol, 'Verbose', false);
 %
 %     w = vertcat(res.sys(1).obs.w);
 %     lsqvce.util.log.msg('std(w) = %.4f (want 1)\n', std(w));
@@ -126,11 +133,8 @@ function res = residuals(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
-%   A-003, A-004, D-006, E-015, E-019): sigma0 named a-posteriori, vtv/dof as v'Pv/r,
-%   w and the sign of v defined, options UpperCamel, noStore's remedy and a
-%   base-MATLAB ACF in the example. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     acc

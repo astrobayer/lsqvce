@@ -70,10 +70,15 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %     between days.
 %
 %   EXAMPLE
-%     opt = struct('Reg','tikhonov', 'RegLambda',0, ...      % 0 -> GCV
-%                  'RegMatrix',[], 'TruncTol',1e-10);
-%     dg  = lsqvce.engine.localDiagnostics(Nll, opt);
-%     [Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, nl, dg, opt, mObs, ltl);
+%     % a local block with two near-collinear columns
+%     t = (1:50).'/50;  B = [ones(50,1), t, t + 1e-5*randn(50,1)];
+%     l = B*[1; 2; 0] + 0.1*randn(50,1);
+%     Nll = B.'*B;  nl = B.'*l;
+%     opt = struct('Reg','tikhonov', 'RegLambda',1e-6, ...   % 0 -> GCV (GCVLAMBDA)
+%                  'RegMatrix',[], 'TruncTol',1e-10, 'CondWarn',1e8, 'CondAbort',1e14);
+%     dg  = lsqvce.engine.localDiagnostics(Nll, opt);         % status 'ill-conditioned'
+%     [Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, nl, dg, opt, 50, l.'*l);
+%     y = Nr \ nr;                                            % the damped locals
 %     lsqvce.util.log.msg('%s, lambda = %.3e\n', dg.regUsed, dg.lambdaUsed);
 %
 %   ACCURACY
@@ -100,10 +105,8 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %
 %   See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013, E-025, E-027):
-%   nl is the right-hand-side vector, not a count; every error id has the plain
-%   cause the code tests. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(6,6);
 
