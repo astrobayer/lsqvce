@@ -512,7 +512,7 @@ end
 
 function testFtestRoundoffGateIsRelative(tc)
 % categories: metamorphic, robustness
-    % WP-180 (numerics review of 7.5.0, S-001): a reduced model that fits
+    % WP-181 (numerics review of 7.5.0, S-001): a reduced model that fits
     % BETTER than the full one is refused (notNested) unless the difference is
     % roundoff. The gate read abs(dvPv) < 1e-8 * max(vPv, 1): its floor of 1
     % made every difference below 1e-8 "roundoff" when v'Pv itself is small

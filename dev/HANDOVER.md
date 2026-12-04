@@ -13716,16 +13716,21 @@ rasterised and read.
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
 
-### 12.113 WP-180 — the critical values hold at every redundancy (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+### 12.114 WP-181 — the critical values hold at every redundancy (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 180 | `stat.tCrit` from the Cornish-Fisher expansion for nu >= 1e4 (`tInv` through it); `stat.delta0(alpha, beta, nu)` for a Student-t statistic, used by `diagnose` under Test "mad"; `stat.fInv` forms 1 - xb as its own inverse; `stat.fCrit`, the upper-tail F critical value, in `verdict.ftest`; `ftest`'s roundoff gate relative to v'Pv; `Results.coefficients` on Student t (sol.dof). Mirror `dev/validation/wp180_tcrit_mirror.py`; five test points; no version | 179 | **DONE** (2026-12-04, PR #237; no version) |
+| 181 | `stat.tCrit` from the Cornish-Fisher expansion for nu >= 1e4 (`tInv` through it); `stat.delta0(alpha, beta, nu)` for a Student-t statistic, used by `diagnose` under Test "mad"; `stat.fInv` forms 1 - xb as its own inverse; `stat.fCrit`, the upper-tail F critical value, in `verdict.ftest`; `ftest`'s roundoff gate relative to v'Pv; `Results.coefficients` on Student t (sol.dof). Mirror `dev/validation/wp181_tcrit_mirror.py`; five test points; no version | 179 | **DONE** (2026-12-04, PR #237; no version) |
+
+**The number.** This WP was opened as WP-180 (branch `claude/wp-180`, PR #237) while #236
+took WP-180 and §12.113 for the data-pool amendment; it and the five that follow were
+renumbered by one (WP-181..186, §12.114..119) when #236 reached `main`. The branches keep
+their names: renaming them would have meant six new PRs.
 
 **The request.** The owner: "Fix all" -- every finding of the numerics review of 7.5.0
 (2026-12-03, kept outside the tree; measured through `measure.yml` on A8). This WP takes the
 statistics: N-009 (High), N-010, N-011, N-014 (Medium) and the suspected S-001. The other
-findings follow in WP-181 .. WP-185.
+findings follow in WP-182 .. WP-186.
 
 **Findings and fixes.**
 - N-009: `tCrit` = sqrt(nu (1 - x)/x), x = betaincinv(alpha, nu/2, 1/2): for large nu x -> 1,

@@ -218,13 +218,13 @@ end
 
 function test_tCrit_holds_at_large_dof(tc)
 % categories: precision, reference
-    % WP-180 (numerics review of 7.5.0, N-009): the beta form
+    % WP-181 (numerics review of 7.5.0, N-009): the beta form
     % betaincinv(alpha, nu/2, 1/2) lost 1 - x to cancellation and was itself
     % inaccurate for large nu: 1.5e-2 relative at nu = 3e7 .. 1e12, 0.22 at
     % alpha 1e-17 -- Pope's tau inherited it. From nu = 1e4 on, tCrit is the
     % Cornish-Fisher expansion in the normal critical value (four terms).
     % Reference: 50-digit mpmath roots of I_x(nu/2, 1/2) = alpha
-    % (dev/validation/wp180_tcrit_mirror.py).
+    % (dev/validation/wp181_tcrit_mirror.py).
     T = [1e-3  1e4   3.2914999659416046741
          1e-10 1e4   6.4738805419911057602
          1e-3  3e7   3.2905270558162792662
@@ -254,12 +254,12 @@ end
 
 function test_delta0_under_student_t(tc)
 % categories: precision, reference, metamorphic
-    % WP-180 (numerics review of 7.5.0, N-011): under Test "mad" the threshold
+    % WP-181 (numerics review of 7.5.0, N-011): under Test "mad" the threshold
     % is Student t (nu = r/2), and delta0 must be the non-centrality at which
     % THAT test has power 1 - beta. The normal value (4.99 at n 30, u 10)
     % made the "80 %" MDB a 15 % one. Reference: the mirror's integral,
     % checked against 2e6 Monte Carlo draws to 0.7 se
-    % (dev/validation/wp180_tcrit_mirror.py).
+    % (dev/validation/wp181_tcrit_mirror.py).
     % tol: 1e-7 absolute -- integral RelTol 1e-10 over a power slope ~0.3
     verifyEqual(tc, lsqvce.kernel.stat.delta0(1e-3/30, 0.20, 10), 8.468213551484805, 'AbsTol', 1e-7);
     verifyEqual(tc, lsqvce.kernel.stat.delta0(0.05, 0.20, 3), 4.255898686515593, 'AbsTol', 1e-7);   % tol: as above
@@ -285,7 +285,7 @@ end
 
 function test_fCrit_and_fInv_on_the_squared_cauchy(tc)
 % categories: precision, reference
-    % WP-180 (numerics review of 7.5.0, N-014): fInv clamped xb at 1 - eps and
+    % WP-181 (numerics review of 7.5.0, N-014): fInv clamped xb at 1 - eps and
     % formed 1 - xb by subtraction; F(1,1) at 1 - 1e-9 came back 99 % off.
     % fCrit takes the upper tail itself (verdict.ftest's critical value), and
     % fInv forms 1 - xb as its own inverse. Oracle: F(1,1) is a squared

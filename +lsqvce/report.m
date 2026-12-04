@@ -86,7 +86,7 @@ function V = report(D, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-180: under Test "mad" the
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181: under Test "mad" the
 %   reliability note says the MDB belongs to the MAD test's threshold
 %   (delta0 is the Student-t one now); it labelled the Baarda value. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -489,7 +489,7 @@ end
 % The level people skip, and the level that actually determines whether the
 % result can be trusted.
 if integrityOK
-    % WP-180 (numerics review of 7.5.0, N-011): under Test "mad" delta0 is the
+    % WP-181 (numerics review of 7.5.0, N-011): under Test "mad" delta0 is the
     % Student-t one (nu = r/2), so the MDB, the envelope and the external
     % reliability belong to the threshold that is applied. WP-135 had labelled
     % them the Baarda (known-sigma) values instead of recomputing them.

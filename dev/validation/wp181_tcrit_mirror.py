@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WP-180 mirror: lsqvce.kernel.stat tCrit, delta0 (Student t) and fCrit.
+"""WP-181 mirror: lsqvce.kernel.stat tCrit, delta0 (Student t) and fCrit.
 
 Three checks, each a port of the MATLAB route against an independent oracle.
 
@@ -21,9 +21,9 @@ Three checks, each a port of the MATLAB route against an independent oracle.
    and fInv(p) with 1 - xb from the 'upper' inverse, against the closed form
    of F(1,1) (a squared Cauchy): x = cot(pi alpha / 2)^2 (N-014).
 
-Run:  python3 dev/validation/wp180_tcrit_mirror.py
+Run:  python3 dev/validation/wp181_tcrit_mirror.py
 Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude (Anthropic),
-model Claude Opus 5.5 -- WP-180.
+model Claude Opus 5.5 -- WP-181.
 """
 import mpmath as mp
 import numpy as np

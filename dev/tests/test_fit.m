@@ -1300,7 +1300,7 @@ function testCoefficientsTable(tc)
     % tol: exact -- the same arithmetic on the same numbers
     tc.verifyEqual(T.estimate, R.x);
     tc.verifyEqual(T.se, sqrt(max(diag(R.sol.Cxx), 0)));
-    % WP-180: the multiplier is Student t on sol.dof (it was the normal z)
+    % WP-181: the multiplier is Student t on sol.dof (it was the normal z)
     k95 = lsqvce.kernel.stat.tCrit(0.05, R.sol.dof);
     % tol: 1e-12 -- the same tCrit on the same dof; tCrit itself is pinned in test_lsqvce
     tc.verifyEqual((T.upper - T.estimate) ./ T.se, k95 * ones(cfg.nc, 1), 'RelTol', 1e-12);
@@ -1324,7 +1324,7 @@ end
 
 function testCoefficientsUseStudentT(tc)
 % categories: precision, reference
-    % WP-180 (numerics review of 7.5.0, N-010): the bounds used the normal z
+    % WP-181 (numerics review of 7.5.0, N-010): the bounds used the normal z
     % on the premise "redundancy in the thousands", which nothing checked. A
     % quadratic through 8 points has dof 5: z = 1.96 gave "95 %" bounds that
     % covered 89 %. Reference: scipy.stats.t.ppf(0.975, 5).
@@ -2267,7 +2267,7 @@ function testSnoopReDiagnosisKeepsTheCallersStorage(tc)
     % Bonferroni / test / thresholds: Store "flagged" came back "all" (five
     % n-sized vectors at the scale "flagged" exists for). And under Test "mad"
     % the report labelled the MDB as the Baarda value (user decision); since
-    % WP-180 delta0 is the Student-t one (nu = r/2) and the note says so.
+    % WP-181 delta0 is the Student-t one (nu = r/2) and the note says so.
     rs = RandStream('mt19937ar', 'Seed', 5);
     pairs = repmat([1 2; 2 3; 3 4; 4 1; 1 3; 2 4], 7, 1);  m = size(pairs, 1);
     A = zeros(m, 4);  A(sub2ind(size(A), (1:m).', pairs(:, 1))) = -1;

@@ -20,7 +20,7 @@ classdef stat
 %     tCrit(alpha,nu)       two-sided Student-t critical value (upper tail)
 %     normCrit(alpha)       two-sided normal critical value
 %     delta0(alpha,beta)    MDB non-centrality parameter (normal statistic)
-%     delta0(alpha,beta,nu) the same for a Student-t statistic (WP-180)
+%     delta0(alpha,beta,nu) the same for a Student-t statistic (WP-181)
 %     fInv(p,d1,d2)         F quantile
 %     fCrit(alpha,d1,d2)    upper-tail F critical value, P(F > x) = alpha
 %
@@ -46,7 +46,7 @@ classdef stat
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-180 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
 %   N-009, N-011, N-014): tCrit from the Cornish-Fisher expansion for
 %   nu >= 1e4 (the beta form was 1.5e-2 off at nu = 3e7), tInv through
 %   tCrit; delta0 for a Student-t statistic; fInv forms 1 - xb as its own
@@ -216,7 +216,7 @@ end
 %% -------------------------------------------------------------- Student t
 function t = tInv(p, nu)
     %TINV  Student-t quantile: the two-sided critical value of the tail mass,
-    %   with the sign of p - 1/2 (WP-180).
+    %   with the sign of p - 1/2 (WP-181).
     %
     %   For p >= 1/2 the upper-tail mass q = 2*(1-p) (exact in floating point
     %   by Sterbenz) gives t = tCrit(q, nu); symmetry handles p < 1/2. One
@@ -251,14 +251,14 @@ function t = tCrit(alpha, nu)
     %   so x = betaincinv(alpha, nu/2, 1/2) -- no 1 - alpha/2, which rounds to
     %   1 below alpha ~ 1.1e-16 (tInv then returned Inf, and Pope's tau NaN).
     %
-    %   From nu >= 1e4 on (WP-180) the Cornish-Fisher expansion in the normal
+    %   From nu >= 1e4 on (WP-181) the Cornish-Fisher expansion in the normal
     %   critical value z = normCrit(alpha) (Abramowitz & Stegun 26.7.5, four
     %   terms) replaces the beta form: x -> 1 there, 1 - x cancels, and
     %   betaincinv(alpha, nu/2, 1/2) itself is inaccurate (review of 7.5.0,
     %   N-009: 1.5e-2 relative at nu = 3e7 and 1e9). The expansion agrees with
     %   50-digit values to 3e-16 relative for nu >= 1e5 and alpha in
     %   [1e-30, 0.5], and to 3.3e-14 at nu = 1e4, alpha = 1e-30
-    %   (dev/validation/wp180_tcrit_mirror.py); the beta form holds the
+    %   (dev/validation/wp181_tcrit_mirror.py); the beta form holds the
     %   claimed 1e-9 below.
     lsqvce.kernel.stat.mustBeProb(alpha, 'tCrit');
     if any(nu(:) <= 0)
@@ -339,7 +339,7 @@ function d = delta0(alpha, beta, nu)
     %
     %   d = delta0(alpha, beta)      normal statistic (Baarda), k = normCrit
     %   d = delta0(alpha, beta, nu)  Student-t statistic with nu degrees of
-    %                                freedom, k = tCrit(alpha, nu) (WP-180)
+    %                                freedom, k = tCrit(alpha, nu) (WP-181)
     %
     %   Solves, for delta:
     %       power = P(|Z + delta| > k S) = 1 - beta,
@@ -355,7 +355,7 @@ function d = delta0(alpha, beta, nu)
     %   time). The power is the integral over y = log(S^2) of the normal
     %   power, self-normalised (tPower), checked against
     %   Monte Carlo (2e6 draws) to 1.2 se for nu = 1 .. 1e6
-    %   (dev/validation/wp180_tcrit_mirror.py).
+    %   (dev/validation/wp181_tcrit_mirror.py).
     %
     %   delta0(0.001, 0.20)            = 4.1321  (the textbook 4.13)
     %   delta0(1e-3/30, 0.20, 10)      = 8.4682
@@ -394,7 +394,7 @@ function d = delta0(alpha, beta, nu)
 end
 
 function p = tPower(dd, k, nu)
-%TPOWER  P(|Z + dd| > k S), Z standard normal, S^2 = chi2_nu / nu (WP-180).
+%TPOWER  P(|Z + dd| > k S), Z standard normal, S^2 = chi2_nu / nu (WP-181).
 %   The power of the two-sided t test at non-centrality dd, integrated over
 %   y = log(S^2): the density of y is exp((nu/2) (y - expm1(y))) up to a
 %   constant, which cancels in the ratio -- smooth, peak 1 at y = 0, no
@@ -417,7 +417,7 @@ end
 %% --------------------------------------------------------------------- F
 function x = fInv(p, d1, d2)
     %FINV  F quantile, P(F <= x) = p, via the inverse incomplete beta.
-    %   x = (d2/d1) xb / (1 - xb), I_xb(d1/2, d2/2) = p. WP-180: 1 - xb is
+    %   x = (d2/d1) xb / (1 - xb), I_xb(d1/2, d2/2) = p. WP-181: 1 - xb is
     %   computed as its own inverse, betaincinv(p, d2/2, d1/2, 'upper')
     %   (I_x(a,b) = 1 - I_{1-x}(b,a)), wherever xb > 1/2; it used to be
     %   formed by subtraction and clamped at eps (F(1,1) at 1 - 1e-9 was 99 %
@@ -435,10 +435,10 @@ function x = fInv(p, d1, d2)
 end
 
 function x = fCrit(alpha, d1, d2)
-    %FCRIT  Upper-tail F critical value, P(F > x) = alpha (WP-180).
+    %FCRIT  Upper-tail F critical value, P(F > x) = alpha (WP-181).
     %   P(F > x) = I_y(d2/2, d1/2), y = d2/(d2 + d1 x), so y comes from the
     %   tail mass itself and x = (d2/d1) (1 - y) / y -- no 1 - alpha, which
-    %   rounds (fInv(1 - 1e-9, 1, 1) was 99 % off before WP-180; it is the
+    %   rounds (fInv(1 - 1e-9, 1, 1) was 99 % off before WP-181; it is the
     %   argument, not the inversion, that cannot be repaired there). 1 - y
     %   is its own inverse wherever y > 1/2, as in fInv. Oracle: F(1,1) is
     %   a squared Cauchy, x = cot(pi alpha / 2)^2.
@@ -502,7 +502,7 @@ methods (Static, Access = private)
 function x = betaInv(p, a, b, upper)
     %BETAINV  The inverse regularised incomplete beta, I_x(a,b) = p (UPPER:
     %   1 - I_x(a,b) = p), from betaincinv and two Newton steps on betainc
-    %   (WP-180): the quantiles' accuracy is then betainc's, which holds its
+    %   (WP-181): the quantiles' accuracy is then betainc's, which holds its
     %   relative digits in both tails, and does not rest on the tolerance at
     %   which betaincinv stops. Every step compares a tail with a target
     %   <= 1/2 -- above the median the other tail against 1 - p, which is

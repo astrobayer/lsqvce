@@ -147,7 +147,7 @@ classdef Results < handle
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
 %            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-180: R.coefficients bounds use
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181: R.coefficients bounds use
 %   the Student-t critical value on sol.dof (they used the normal z). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-30 (CET, UTC+01:00), WP-174: stopReason lists "noiseFloor"
@@ -942,7 +942,7 @@ classdef Results < handle
         %   x +- k * se with se = sqrt(diag(Cxx)) -- Cxx already carries the
         %   a-posteriori sigma0^2 -- and k the two-sided Student-t critical
         %   value on the solve's redundancy sol.dof, lsqvce.kernel.stat.tCrit
-        %   (no Statistics Toolbox). WP-180 (numerics review of 7.5.0, N-010):
+        %   (no Statistics Toolbox). WP-181 (numerics review of 7.5.0, N-010):
         %   it was the normal z on the premise "redundancy in the thousands",
         %   which nothing checked -- at r = 5 the "95 %" bounds covered 89 %.
         %   A Results without sol.dof (or dof <= 0) keeps the normal z.
