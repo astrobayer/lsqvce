@@ -13715,3 +13715,27 @@ rasterised and read.
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+### 12.113 WP-180 — `docs/DATA_POOL.md` sections 1 to 5 as amended on 2026-12-04: ACX2, gracefoReading's download functions (2026-12-04, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 180 | The owner's amendment of the data-pool convention (2026-12-04, HANDOVER O-20 of gracefoReading): `docs/DATA_POOL.md` sections 1 to 5 copied byte for byte (section 3: the GRACE-FO Level-1B sets `<noLRI\|LRI\|ACX\|ACX2>`, Level-1A `<noLRI\|LRI\|ACX2>`; section 4: four toolboxes have a download function, `gracefoReading.downloadL1b` / `gracefoReading.downloadL1a` named); section 6 unchanged; no shipped file touched, so no version (7.5.1 stays) | 179 | **DONE** (2026-12-04, PR #236; no version) |
+
+**The request.** The owner approved an amendment of sections 3 and 4 of the shared
+convention for every repository that carries it: the GRACE-FO sets name `ACX2`, and
+gracefoReading's two download functions join the list of section 4.
+
+**What applied here.** Only the shared text. The repository holds no check of its copy
+(no stored digest, no test or audit reads `docs/DATA_POOL.md`; it stays outside check 26's
+`MD_SCOPE`, §12.105), so sections 1 to 5 were replaced as copied and verified by the
+owner's digest of the new text (SHA-256 of the lines from "## 1. One root" up to "## 6.",
+trailing blank lines dropped, LF-joined: 3beb0742...437e). Section 6 and the template keep
+naming `<noLRI|LRI|ACX>`: those are the archives `template/kbr_variational.m` reads
+(GNV1B, SCA1B, KBR1B in noLRI, ACT1B in ACX), not a restatement of the convention's list.
+The README's one-line summary of the convention names its section titles only and is
+unchanged. Like WP-172 and WP-175, no MATLAB file is touched, so no version.
+
+**Gates.** `audit_tree.py` and `audit_selftest.py` in the container; recorded in the PR
+description. MATLAB was not available in the session: no MATLAB file changed, and the
+MATLAB suite is CI's verdict.
