@@ -14278,7 +14278,7 @@ E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 194 | Five candidates found in WP-187/189 (12.120, 12.122), each confirmed or refuted by reading: ftest refuses a malformed solution by id (`lsqvce:ftest:missingField`, new); applyRegularisation 'lm' refuses a vector RegLambda (`badLambda`) and a negative one; snoop's and diagnose's messages name the options as typed (`Force=true`, `MaxRejectFrac`, `Test="mad"`, `NBatch`); BlockAccumulator's help states what sysID is (numeric scalar or single character). Options `Verbose = 2` through fit: NOT a defect, left as documented (WP-101 decision). Three test points | 192 | **DONE** (2026-12-04, PR #PRNUM; no version) |
+| 194 | Five candidates found in WP-187/189 (12.120, 12.122), each confirmed or refuted by reading: ftest refuses a malformed solution by id (`lsqvce:ftest:missingField`, new); applyRegularisation 'lm' refuses a vector RegLambda (`badLambda`) and a negative one; snoop's and diagnose's messages name the options as typed (`Force=true`, `MaxRejectFrac`, `Test="mad"`, `NBatch`); BlockAccumulator's help states what sysID is (numeric scalar or single character). Options `Verbose = 2` through fit: NOT a defect, left as documented (WP-101 decision). Three test points | 192 | **DONE** (2026-12-04, PR #251; no version) |
 
 **1. ftest without `.rank` — BUG, fixed.** `uF = solFull.rank` (verdict.m, ftest) read the
 field unguarded: a struct without it (an accumulator's `R.sol` has no `.n` or `.rank`, as
