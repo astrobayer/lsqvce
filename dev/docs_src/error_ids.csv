@@ -21,6 +21,7 @@ lsqvce:Results:noPerObservation,Results,error,v6.5.0
 lsqvce:Results:noVPv,Results,error,v4.0
 lsqvce:Results:compareEstimatedWeights,Results,error,v6.28.0
 lsqvce:Results:tableMismatch,Results,error,v4.0
+lsqvce:Results:unknownStream,Results,error,v8.0.1
 lsqvce:BlockAccumulator:dayLocalsRankDeficient,engine.BlockAccumulator,error,v8.0.0
 lsqvce:BlockAccumulator:localsCoupleDays,engine.BlockAccumulator,error,v8.0.0
 lsqvce:BlockAccumulator:noContributionStore,engine.BlockAccumulator,error,v8.0.0

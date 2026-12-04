@@ -92,12 +92,14 @@ OPTIONS (Name/Value)
                             is applied here). The probe COUNT is &#x27;NumProbes&#x27;,
                             as everywhere in the toolbox. Overrides
                             &#x27;NumProbes&#x27; and &#x27;TraceSeed&#x27;; P
-                            is its row count (a handle&#x27;s &#x27;Size&#x27;, if given,
-                            must agree). This is how a caller reuses one probe
+                            is its row count (&#x27;Size&#x27;, if given, and an
+                            explicit M&#x27;s size must agree). This is how a caller reuses one probe
                             set (or a pre-solved U^-1*Zbar) across many traces.
   &#x27;NumProbes&#x27; 1x1 int       Z, number of probes (default 100, Ellmer&#x27;s value).
   &#x27;Size&#x27;      1x1 int       P, required when M is a function handle and no
-                            &#x27;ProbeBlock&#x27; is given (ignored for an explicit M).
+                            &#x27;ProbeBlock&#x27; is given. Optional otherwise; if
+                            given it must equal P (an explicit M&#x27;s size,
+                            or the &#x27;ProbeBlock&#x27; row count) -- a check.
   &#x27;TraceSeed&#x27; 1x1 int|[]    RNG seed for reproducible probes (default []: one
                             draw from the package-private session stream).
                             Either way the global RNG state is untouched
@@ -169,14 +171,15 @@ Ellmer, M. (2018). Contributions to GRACE Gravity Field Recovery.
   lsqvce:traceEstimate:needSize     M is a handle and neither &#x27;Size&#x27; nor
                                     &#x27;ProbeBlock&#x27; gives P
   lsqvce:traceEstimate:notSquare    the explicit matrix M is not square
-  lsqvce:traceEstimate:sizeMismatch &#x27;Size&#x27; disagrees with the &#x27;ProbeBlock&#x27; row
-                                    count (handle M)
+  lsqvce:traceEstimate:sizeMismatch &#x27;Size&#x27; disagrees with P (the &#x27;ProbeBlock&#x27;
+                                    row count, else an explicit M&#x27;s size), or
+                                    an explicit M disagrees with &#x27;ProbeBlock&#x27;
 
 See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.DECORRFACTOR
 
 Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018; 8.0.0).
+Updated 2026-12-04 (CET, UTC+01:00), WP-193 (a Size contradicting an explicit M is refused).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

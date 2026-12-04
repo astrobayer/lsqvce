@@ -2044,7 +2044,9 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
   x<k> for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
   the stream name is the addStream name. R.plot("residuals", Stream=)
   matches the key EXACTLY; R.convergence(Stream=) and R.plot("convergence",
-  Stream=) keep every key that CONTAINS the text.
+  Stream=) keep every key that CONTAINS the text. A Stream that matches no
+  key is refused (lsqvce:Results:unknownStream, or badPlotKind for
+  "residuals"), never widened to every stream.
     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
                                    System, Name, Scope, Day, Arc, Estimate, Std
     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -2082,7 +2084,9 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
                                   kept no per-observation vectors
     lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
-                                  that matches no stream
+                                  that matches no stream ("residuals")
+    lsqvce:Results:unknownStream  convergence() / plot("convergence") with a
+                                  Stream contained in no stream key
     lsqvce:Results:tableMismatch  toTable() with a declaration that is not
                                   the one this Results came from
     lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights
@@ -2425,6 +2429,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:Results:noVPv` | Results | error | v4.0 |
 | `lsqvce:Results:compareEstimatedWeights` | Results | error | v6.28.0 |
 | `lsqvce:Results:tableMismatch` | Results | error | v4.0 |
+| `lsqvce:Results:unknownStream` | Results | error | v8.0.1 |
 | `lsqvce:BlockAccumulator:dayLocalsRankDeficient` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:BlockAccumulator:localsCoupleDays` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:BlockAccumulator:noContributionStore` | engine.BlockAccumulator | error | v8.0.0 |

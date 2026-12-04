@@ -110,7 +110,9 @@ classdef Results < handle
 %   x<k> for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
 %   the stream name is the addStream name. R.plot("residuals", Stream=)
 %   matches the key EXACTLY; R.convergence(Stream=) and R.plot("convergence",
-%   Stream=) keep every key that CONTAINS the text.
+%   Stream=) keep every key that CONTAINS the text. A Stream that matches no
+%   key is refused (lsqvce:Results:unknownStream, or badPlotKind for
+%   "residuals"), never widened to every stream.
 %     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
 %                                    System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
 %     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -148,7 +150,9 @@ classdef Results < handle
 %     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
 %                                   kept no per-observation vectors
 %     lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
-%                                   that matches no stream
+%                                   that matches no stream ("residuals")
+%     lsqvce:Results:unknownStream  convergence() / plot("convergence") with a
+%                                   Stream contained in no stream key (WP-193)
 %     lsqvce:Results:tableMismatch  toTable() with a declaration that is not
 %                                   the one this Results came from
 %     lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights
@@ -302,13 +306,14 @@ classdef Results < handle
         %   OUTPUT  fh 1x1 matlab.ui.Figure
         %   ERRORS  lsqvce:Results:badPlotKind   an unknown kind, or a Stream
         %                                        that matches no stream ("residuals")
+        %           lsqvce:Results:unknownStream "convergence" with a Stream contained
+        %                                        in no stream key
         %           lsqvce:Results:noHistory     "psd"/"convergence" on a single solve
         %           lsqvce:Results:noAccumulator "residuals"/"contribution" on a Results
         %                                        without an accumulator
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, D-010):
-        %   the Stream key and its exact matching stated. With assistance from Claude
-        %   (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (an unmatched convergence Stream is refused).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
         arguments
             obj
             kind (1,1) string
@@ -724,10 +729,11 @@ classdef Results < handle
         %     'Stream' char/string  restrict the PLOTTED streams (the whiteness
         %                           panel; the table always covers every stream)
         %                           to those whose key CONTAINS this text
-        %                           (default '': all; no match draws all) --
-        %                           unlike R.plot's exact match (STREAM KEYS in
-        %                           the class help; R.plot("convergence")
-        %                           matches like this one).
+        %                           (default '': all) -- unlike R.plot's exact
+        %                           match (STREAM KEYS in the class help;
+        %                           R.plot("convergence") matches like this
+        %                           one). A text contained in no key is refused,
+        %                           with or without Plot.
         %
         %   OUTPUT
         %     T   table  one row per iteration, with columns:
@@ -752,6 +758,8 @@ classdef Results < handle
         %   ERRORS
         %     lsqvce:Results:noHistory   this Results carries no iteration
         %                                history (it came from a single solve).
+        %     lsqvce:Results:unknownStream  a Stream contained in no stream key
+        %                                (the message lists the keys).
         %
         %   EXAMPLE
         %     % the Build: one expression (addArc returns the day's DayData)
@@ -777,7 +785,7 @@ classdef Results < handle
         %   LSQVCE.ENGINE.ADJUSTVCEJOINT: it is a POST-RUN READER of R.history and needed
         %   the builder object only to draw one threshold line.
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (an unmatched Stream is refused, not widened).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             % WP-39 c2: typed `arguments` signature (canonical Plot/Stream).
         arguments
@@ -788,6 +796,7 @@ classdef Results < handle
             o = struct('plot', opt.Plot, 'stream', char(opt.Stream));
 
             h = obj.requireHistory('convergence');
+            lsqvce.Results.streamsContaining(h.streams, o.stream);   % WP-193: a typo refused, Plot or not
             nPass = size(h.sigma, 1);
 
             % per-pass variance-factor offset and whiteness summaries
@@ -1134,24 +1143,20 @@ classdef Results < handle
         %   INPUT
         %     h             1x1  struct  the iteration history
         %     streamFilter  1xk  char    show only streams whose key contains
-        %                                this ('' = all; no match falls back to
-        %                                all rather than drawing an empty axes)
+        %                                this ('' = all; no match is refused,
+        %                                lsqvce:Results:unknownStream -- WP-193)
         %   OUTPUT
         %     fh            1x1  figure handle
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-007):
-        %   max|sigma - 1| and the fixed 0.05 level, as plotted. With assistance from
-        %   Claude (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (no match refused, not widened to all).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             nPass = size(h.sigma, 1);
             passes = 1:nPass;
 
-            % choose streams to show
+            % choose streams to show (WP-193: a filter matching none was
+            % silently widened to every stream -- a typo drew all of them)
             streams = h.streams;
-            keep = true(1, numel(streams));
-            if ~isempty(streamFilter)
-                keep = contains(streams, streamFilter);
-                if ~any(keep), keep = true(1, numel(streams)); end
-            end
+            keep = lsqvce.Results.streamsContaining(streams, streamFilter);
 
             fh = figure('Name', 'lsqvce convergence');
             ax1 = subplot(2, 1, 1, 'Parent', fh);
@@ -1185,6 +1190,26 @@ classdef Results < handle
             xlabel(ax2, 'iteration');
             ylabel(ax2, 'Ljung-Box p-value');
             title(ax2, 'Stochastic model (streams whiten when p > 0.05)');
+        end
+
+        function keep = streamsContaining(streams, streamFilter)
+        %STREAMSCONTAINING  The streams whose key contains streamFilter, or refuse.
+        %   keep = streamsContaining(streams, streamFilter): streams 1xn cellstr
+        %   (R.history.streams), streamFilter 1xk char ('' = all). keep 1xn
+        %   logical. A non-empty filter contained in no key raises
+        %   lsqvce:Results:unknownStream naming the keys (WP-193: it fell back to
+        %   every stream, a silent wrong answer for a typo).
+        %
+        %   Created 2026-12-04 (CET, UTC+01:00), WP-193. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
+            keep = true(1, numel(streams));
+            if isempty(streamFilter), return, end
+            keep = contains(streams, streamFilter);
+            if ~any(keep)
+                error('lsqvce:Results:unknownStream', ...
+                      'Stream="%s" is contained in no stream key; the keys are: %s.', ...
+                      streamFilter, strjoin(streams, ', '));
+            end
         end
     end
 end

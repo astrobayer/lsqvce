@@ -110,11 +110,9 @@ lsqvce:systematic:noResiduals,engine.verdict
 lsqvce:systematic:tooFew,engine.verdict
 lsqvce:toeplitzCofactor:badVariance,kernel.toeplitzCofactor
 lsqvce:toeplitzCofactor:empty,kernel.toeplitzCofactor
-lsqvce:traceEstimate:sizeMismatch,engine.traceEstimate
 lsqvce:log:badKey,util.log
 lsqvce:varACV:badA,kernel.varACV
 lsqvce:varWhiten:badStartup,kernel.varWhiten
-lsqvce:vce:badInitialSigma,engine.vce
 lsqvce:vce:groupMismatch,engine.vce
 lsqvce:vce:hutchGroupMismatch,engine.vce
 lsqvce:vce:notConverged,engine.vce

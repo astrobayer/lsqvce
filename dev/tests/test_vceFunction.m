@@ -13,7 +13,7 @@ function tests = test_vceFunction
 %   See also TEST_V3, TEST_V4, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.VERDICT.SOURCE,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-001, A-002; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (a non-positive InitialSigma is refused).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-129: the downdate of a local
 %   block kept on its QR factor is pinned against a fresh QR of the
@@ -82,6 +82,24 @@ function testVceConvergesFast(tc)
                     'InitialSigma', [1 1], 'MinRedundancy', 10, 'Verbose', false);
     tc.verifyTrue(vc.converged);
     tc.verifyLessThanOrEqual(vc.nIter, 5);
+end
+
+function testVceRefusesABadInitialSigma(tc)
+% categories: contract
+% WP-193: InitialSigma was checked for its COUNT only. A zero entry weights its
+% group by 1/0; a negative one survives every update (sig .* upd, upd > 0) and
+% comes out as a negative vc.sigma. With Groups given there is no pass 0, so the
+% first accFcn call is the loop's: the old code reached it with the bad sigma
+% (this accFcn's own error), the fixed code refuses before calling it.
+    reached = @(sigma) error('test_vceFunction:accFcnReached', 'accFcn called with %s', mat2str(sigma));
+    for bad = {[1 -1], [0 1], [NaN 1], [1 Inf]}
+        tc.verifyError(@() lsqvce.engine.vce(reached, 'Groups', {'pos','kbr'}, ...
+            'InitialSigma', bad{1}, 'Verbose', false), 'lsqvce:vce:badInitialSigma', mat2str(bad{1}));
+    end
+    tc.verifyError(@() lsqvce.engine.vce(reached, 'Groups', {'pos','kbr'}, ...
+        'InitialSigma', [1 1 1], 'Verbose', false), 'lsqvce:vce:badInitialSigma', 'one entry per group');
+    tc.verifyError(@() lsqvce.engine.vce(reached, 'Groups', {'pos','kbr'}, ...
+        'InitialSigma', [2 0.5], 'Verbose', false), 'test_vceFunction:accFcnReached', 'a valid sigma reaches accFcn');
 end
 
 %% ============================================= lsqvce.engine.verdict.source (the bridge)

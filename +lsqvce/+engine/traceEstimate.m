@@ -51,12 +51,14 @@ function [t, info] = traceEstimate(M, opt)
 %                               is applied here). The probe COUNT is 'NumProbes',
 %                               as everywhere in the toolbox. Overrides
 %                               'NumProbes' and 'TraceSeed'; P
-%                               is its row count (a handle's 'Size', if given,
-%                               must agree). This is how a caller reuses one probe
+%                               is its row count ('Size', if given, and an
+%                               explicit M's size must agree). This is how a caller reuses one probe
 %                               set (or a pre-solved U^-1*Zbar) across many traces.
 %     'NumProbes' 1x1 int       Z, number of probes (default 100, Ellmer's value).
 %     'Size'      1x1 int       P, required when M is a function handle and no
-%                               'ProbeBlock' is given (ignored for an explicit M).
+%                               'ProbeBlock' is given. Optional otherwise; if
+%                               given it must equal P (an explicit M's size,
+%                               or the 'ProbeBlock' row count) -- a check.
 %     'TraceSeed' 1x1 int|[]    RNG seed for reproducible probes (default []: one
 %                               draw from the package-private session stream).
 %                               Either way the global RNG state is untouched
@@ -132,14 +134,15 @@ function [t, info] = traceEstimate(M, opt)
 %     lsqvce:traceEstimate:needSize     M is a handle and neither 'Size' nor
 %                                       'ProbeBlock' gives P
 %     lsqvce:traceEstimate:notSquare    the explicit matrix M is not square
-%     lsqvce:traceEstimate:sizeMismatch 'Size' disagrees with the 'ProbeBlock' row
-%                                       count (handle M)
+%     lsqvce:traceEstimate:sizeMismatch 'Size' disagrees with P (the 'ProbeBlock'
+%                                       row count, else an explicit M's size), or
+%                                       an explicit M disagrees with 'ProbeBlock'
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.DECORRFACTOR
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (a Size contradicting an explicit M is refused).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
@@ -176,10 +179,16 @@ end
               ['When M is a function handle and no ''ProbeBlock'' is supplied, ' ...
                'give the matrix dimension via ''Size''.']);
     end
-    if isHandle && ~isempty(opt.Size) && opt.Size ~= P
+    % WP-193: an explicit M's Size was ignored unchecked (Size 3 on a 5 x 5 M
+    % returned trace of the 5 x 5) -- every source of P must agree.
+    if ~isHandle && size(M, 1) ~= P
         error('lsqvce:traceEstimate:sizeMismatch', ...
-              '''Size'' (%d) disagrees with the ''ProbeBlock'' row count (%d).', ...
-              opt.Size, P);
+              'M is %d x %d but the ''ProbeBlock'' has %d rows.', size(M, 1), size(M, 2), P);
+    end
+    if ~isempty(opt.Size) && opt.Size ~= P
+        error('lsqvce:traceEstimate:sizeMismatch', ...
+              '''Size'' (%g) disagrees with the matrix dimension P = %d (%s).', ...
+              opt.Size, P, sourceOfP(opt.ProbeBlock));
     end
 
     % ---- build (or accept) the RAW probe block, then normalise -----------
@@ -243,4 +252,10 @@ end
             info.relSE = NaN;
         end
     end
+end
+
+%==========================================================================
+function s = sourceOfP(probeBlock)
+%SOURCEOFP  Where P came from, for the sizeMismatch message (WP-193).
+    if isempty(probeBlock), s = 'the size of M'; else, s = 'the ''ProbeBlock'' row count'; end
 end
