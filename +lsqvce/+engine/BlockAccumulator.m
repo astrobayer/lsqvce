@@ -55,8 +55,10 @@ classdef BlockAccumulator < handle
 %                    Execution strategy for addSystems and for the
 %                    redundancy/VCE data pass (LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE).
 %                    'serial' is the tested reference. See PARALLELISM below.
+%                    Handed to LSQVCE.ENGINE.MAPREDUCE as its 'Mode'.
 %     'ParallelThreshold'  minimum task count before a parallel schedule is
-%                    used (default 8); below it, pool overhead loses.
+%                    used (default 8); below it, pool overhead loses. Handed
+%                    to LSQVCE.ENGINE.MAPREDUCE as its 'Threshold'.
 %     'DistributeDays'  false (default). With true and 'Parallel' active,
 %                    addSystem distributes the accumulation over DAYS: one raw
 %                    partial system per day, merged in day order. This is the
@@ -65,7 +67,7 @@ classdef BlockAccumulator < handle
 %                    addSystems ceiling (= nSys) is useless. The QR backend
 %                    merges compressed triangular factors directly -- no
 %                    normal-form detour, the conditioning advantage survives
-%                    (validation/v5verify.py). addSystems disables it inside
+%                    (dev/validation/v5verify.py). addSystems disables it inside
 %                    its workers: system-level OR day-level, never nested.
 %     'UserOpt'      struct forwarded verbatim to every loader call
 %
@@ -79,7 +81,9 @@ classdef BlockAccumulator < handle
 %     tbl = report()                           per-system diagnostics table
 %
 %   THE LOADER CONTRACT
-%     dataFcn is called with exactly two signatures:
+%     dataFcn is called with exactly two signatures (day: one entry of the
+%     system's dayList; days and validity windows are MJD, GPS time -- see
+%     LSQVCE.TASKDEFINITION):
 %
 %       meta = dataFcn('meta', day, [], opt)
 %         .obsTypes  {1 x nOT} cellstr, e.g. {'pos','kbr'}
@@ -126,7 +130,7 @@ classdef BlockAccumulator < handle
 %   PARALLELISM -- WHERE IT PAYS AND WHERE IT DOES NOT
 %     The block-arrow structure makes the key quantities SUMS of independent
 %     per-arc / per-system contributions -- a clean reduction, no
-%     approximation (proven in validation/v4verify.py). Two places pay:
+%     approximation (proven in dev/validation/v4verify.py). Two places pay:
 %
 %       * The redundancy / VCE data pass (LSQVCE.ENGINE.REDUNDANCY), parallel over
 %         arcs. This is where the hours go at global SH scale: ~4 h/iter at
@@ -139,7 +143,7 @@ classdef BlockAccumulator < handle
 %         axis that actually scales for a 2-satellite mission over months.
 %         Day-partial grouping changes the summation order vs the fused
 %         loop: agreement to ~1e-13 relative, not bit-identical
-%         (measured, v5verify.py tests 2 and 6).
+%         (measured, dev/validation/v5verify.py tests 2 and 6).
 %
 %     Deliberately NOT parallelised:
 %       * batches within an arc: the filter overlap couples them; sequential
@@ -211,7 +215,8 @@ classdef BlockAccumulator < handle
 %                                     scalar
 %
 %     A day returned by YOUR buildDay does not fit the declaration
-%       lsqvce:accum:badArc           an arc index is outside 1..nArc
+%       lsqvce:accum:badArc           the arc struct has no field A or no
+%                                     field B (A, B and l are required)
 %       lsqvce:accum:arcBadNc         the arc's A has the wrong column count
 %       lsqvce:accum:arcBadNl         the arc's B has the wrong column count
 %       lsqvce:accum:arcRowMismatch   A, B and l disagree on their row count
@@ -228,8 +233,10 @@ classdef BlockAccumulator < handle
 %                                     definite
 %
 %     Asked for something the accumulator does not have
-%       lsqvce:accum:noStore          residuals or diagnostics were requested but
-%                                     nothing was retained ('store','none')
+%       lsqvce:accum:noStore          backSubstitute, localCovariance or the
+%                                     residuals were requested, but the local
+%                                     blocks were not kept: construct the
+%                                     accumulator with 'KeepLocal', true
 %       lsqvce:accum:unknownSystem    no system carries the requested sysID
 %       lsqvce:accum:badX             the estimate handed back has the wrong length
 %       lsqvce:accum:badCxx           likewise for the covariance
@@ -241,10 +248,18 @@ classdef BlockAccumulator < handle
 %                                     local normal matrix couples its blocks:
 %                                     the dense Schur complement is used (WP-133)
 %
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:accum:blockSchurFailed              [warning] A local block of system X is singular; falling back to the dense Schu...
-%     lsqvce:accum:localSummarySkipped           [warning] locals[X]
-%     lsqvce:accum:pinvFallback                  [warning] System X
+%     Warnings raised while eliminating or summarising a local block
+%       lsqvce:accum:blockSchurFailed (warning) a block of a LocalBlockSize
+%                                     local block is singular: the dense
+%                                     Schur complement is used instead
+%       lsqvce:accum:pinvFallback     (warning) the local block is still
+%                                     singular after regularisation: the
+%                                     pseudo-inverse is used; the locals are
+%                                     not separately estimable
+%       lsqvce:accum:localSummarySkipped  (warning) Verbose detail only: a
+%                                     system's locals could not be
+%                                     back-substituted, so its summary line
+%                                     is omitted
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
@@ -429,8 +444,12 @@ classdef BlockAccumulator < handle
         %     nl       number of local parameters of this system (0 allowed:
         %              the local block is then empty and pre-elimination is
         %              the identity -- R4 G-07)
-        %     dataFcn  loader callback (see the class help)
+        %     dataFcn  loader callback (see the class help). For a Loader
+        %              struct L from LSQVCE.ENGINE.MAKELOADER pass L.closure
+        %              (with L.sysID, L.nl and L.days); the struct itself is
+        %              refused
         %     dayList  vector of day identifiers, passed straight to the loader
+        %              (MJD, GPS time; see LSQVCE.TASKDEFINITION)
         %
         %   Systems are independent: the order in which they are added changes
         %   only the floating-point rounding, not the result.
@@ -472,7 +491,13 @@ classdef BlockAccumulator < handle
         %               .sysID     numeric identifier
         %               .nl        number of local parameters
         %               .dataFcn   loader callback (see the class help)
-        %               .dayList   vector of day identifiers
+        %               .dayList   vector of day identifiers (MJD, GPS time;
+        %                          see LSQVCE.TASKDEFINITION)
+        %
+        %   NAMES (D-009): LSQVCE.ENGINE.ADJUSTBLOCK's system spec says
+        %   .loader where this says .dataFcn (a Loader's L.closure), and .days
+        %   where this says .dayList; adjustBlock maps them (private
+        %   normalizeSystems) before calling addSystems.
         %
         %   Semantically identical to calling addSystem once per element, in
         %   order. With 'Parallel', 'parfor' the per-system accumulation and
@@ -583,6 +608,13 @@ classdef BlockAccumulator < handle
         %   sol.dof      scalar   redundancy
         %   sol.vtv      scalar   weighted residual square sum
         %   sol.diag     struct   per-system diagnostics
+        %   sol.priorAbsorbed, sol.priorRedundancy  the common prior's share
+        %                         of the dof (0 and NaN without a prior)
+        %   sol.regDefect scalar  dof added back by a ridge on a local block
+        %
+        %   sol has no .n, .rank or .vPv, so it is NOT an input of
+        %   LSQVCE.ENGINE.VERDICT.FTEST; compare two fits with
+        %   F = Rfull.compare(Rred) on their LSQVCE.RESULTS.
         %
         %   SANITY CHECK
         %     sigma0 should be ~1. If not, the covariance model is wrong by
@@ -1474,7 +1506,7 @@ classdef BlockAccumulator < handle
 
             if distrib
                 % -- day-distributed: one RAW partial system per day. Proven:
-                %    validation/v5verify.py (merge == fused), v6verify.py
+                %    dev/validation/v5verify.py (merge == fused), v6verify.py
                 %    test 8 (tree-grouping independence -> spmd is safe).
                 task = @(j) lsqvce.engine.BlockAccumulator.processDay(nc, backend, ...
                                 sysID, nl, dataFcn, dayList(j), uo);
@@ -1679,7 +1711,7 @@ classdef BlockAccumulator < handle
         %------------------------------------------------------------------
         function P = foldDayPart(P, Q)
         %FOLDDAYPART  Associative combine of two day partials (spmd reduce).
-        %   Grouping independence proven: validation/v6verify.py test 8.
+        %   Grouping independence proven: dev/validation/v6verify.py test 8.
             P.loc.mergeRaw(Q.loc);
             P.nArc = P.nArc + Q.nArc;
             P.window = max(lsqvce.util.getfielddef(P, 'window', 0), ...

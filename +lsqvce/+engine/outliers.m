@@ -7,6 +7,12 @@ function out = outliers(acc, sol, opt)
 %
 %       w_i = |v_i| / sqrt(r_i)        with  r_i = 1 - h_ii
 %
+%   Here v_i is the WHITENED residual of LSQVCE.ENGINE.REDUNDANCY, row i of
+%   W*(l - A*x - B*y) (observed minus computed), and w_i is UNSIGNED and assumes
+%   sigma0 = 1 (it is not divided by any sigma0). It is not LSQVCE.ENGINE.VERDICT's
+%   signed D.w, nor the whitened residual res.sys(k).obs(j).w of
+%   LSQVCE.ENGINE.RESIDUALS.
+%
 %   The normalisation by sqrt(r_i) is what makes this correct. A raw residual is
 %   misleading: an observation with high leverage (h_ii near 1) is fitted almost
 %   exactly BY CONSTRUCTION, so its residual is small even when it is badly
@@ -16,28 +22,38 @@ function out = outliers(acc, sol, opt)
 %
 %   INPUT
 %     acc      1x1 lsqvce.engine.BlockAccumulator   after solve
-%     sol      1x1 struct                            its solution (x, Cxx, s0sq)
+%     sol      1x1 struct                            its solution (x, Cxx, s0sq;
+%                                                    sol.sigma0 is not used)
 %     Name, Value                                    the OPTIONS below
 %
 %   OPTIONS
-%     'threshold'  critical value for w_i (default 4.0)
+%     'Threshold'  critical value for w_i (default 4.0)
 %                  3.29 = 99.9% for a single test; 4.0 is a sensible default
 %                  once you account for testing millions of observations.
-%     'groupBy'    as LSQVCE.ENGINE.REDUNDANCY, for the summary (default 'arc')
-%     'minRedundancy'  observations with r_i below this are NOT testable and are
-%                  reported separately (default 0.05)
-%     'verbose'    default true
+%     'GroupBy'    as LSQVCE.ENGINE.REDUNDANCY, for the summary (default 'arc')
+%     'MinRedundancy'  per-OBSERVATION threshold on r_i in [0,1] (default
+%                  0.05): observations with r_i below it are NOT testable and
+%                  are reported separately. Not REDUNDANCY's/VCE's
+%                  'MinRedundancy', which is a per-GROUP threshold on r_g.
+%     'Verbose'    default true
 %
 %   OUTPUT
 %     out.flagged(j).sysID .obsType .day .arc .idx .w .v .r .h
+%                        (.idx the row in its arc; .w the unsigned w_i above;
+%                        .v the signed whitened residual; .r = 1 - .h)
 %     out.nFlagged
 %     out.nUntestable    r_i below MinRedundancy: no local redundancy, so a
 %                        blunder there is INVISIBLE. This is a design weakness
 %                        in the observation geometry, not a data problem.
-%     out.byGroup        count per group
+%     out.byGroup        containers.Map  group key -> flagged count
+%     out.threshold      the Threshold used
+%     out.red            the LSQVCE.ENGINE.REDUNDANCY output the test ran on
 %     out.mask           @(sysID,obsType,day,arc) -> m_arc x 1 logical, true on
 %                        the arc's flagged rows (all false: none flagged; []:
-%                        an arc the redundancy pass did not see)
+%                        an arc the redundancy pass did not see). ARGUMENT
+%                        ORDER (sysID, obsType, DAY, ARC) -- not GroupBy's
+%                        (sysID, obsType, arc, day); day and arc are both
+%                        numeric, so swapping them silently returns [].
 %
 %   THE UNTESTABLE OBSERVATIONS MATTER
 %     If r_i ~ 0 the observation is not checked by any other -- an error in it
@@ -63,7 +79,7 @@ function out = outliers(acc, sol, opt)
 %
 %   EXAMPLE
 %     sol = acc.solve();
-%     out = lsqvce.engine.outliers(acc, sol, 'threshold', 4.0);
+%     out = lsqvce.engine.outliers(acc, sol, 'Threshold', 4.0);
 %
 %     lsqvce.util.log.msg('%d flagged, %d untestable\n', out.nFlagged, out.nUntestable);
 %
@@ -101,6 +117,11 @@ function out = outliers(acc, sol, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-003,
+%   A-004, D-002, D-003, D-006): w and the sign of v defined, MinRedundancy's
+%   per-observation scope and out.mask's argument order stated, options
+%   UpperCamel, out.threshold/out.red listed. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
 arguments
     acc

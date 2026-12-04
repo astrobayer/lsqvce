@@ -64,6 +64,7 @@ function R = fitDeclaration(data, opts, nv)
 %   prior on its null space.
 %   WATCHING A RUN: Options.OnPass fires after every pass with the pass state,
 %   the live accumulator, `data` and every system's processingOptions.
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   INPUT
 %     data   1x1 struct    the compiled declaration (kind A, B or C as above)
@@ -110,8 +111,10 @@ function R = fitDeclaration(data, opts, nv)
 %       lsqvce:fit:badParamColumns data.paramColumns is malformed: not a
 %                                  struct, an unknown field, only one of
 %                                  start / end, or a column the table lacks
-%       lsqvce:fit:missingField    a required system field is absent, or
-%                                  covariance carries no observation type
+%       lsqvce:fit:missingField    a required system field is absent,
+%                                  covariance carries no observation type,
+%                                  kind C lacks batchFcn / numBatches, or the
+%                                  linear form of kind C lacks numUnknowns
 %       lsqvce:fit:noDays          no day list anywhere
 %       lsqvce:fit:badDays         a day list that is not numeric integers
 %                                  (WP-138; it was noDays)
@@ -137,6 +140,17 @@ function R = fitDeclaration(data, opts, nv)
 %       lsqvce:fit:<makeLoader id> a makeLoader construction error, relabelled
 %                                  (e.g. paramType, badArcs, localPlan);
 %                                  the original is attached as the cause
+%       lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
+%                                  or comes without x0 (WP-170)
+%       lsqvce:fit:badPrior        data.priors is malformed (unknown
+%                                  field, L not p x nc, sigma not a positive scalar,
+%                                  x0 of the wrong length)
+%       lsqvce:fit:badEstimate     covariance.<type>.estimate is not
+%                                  "none" | "scale" | "law"
+%       lsqvce:fit:badMatrix       kind B shapes disagree (A m x u, l m x 1,
+%                                  p m x 1)
+%       lsqvce:fit:uCount          kind C carries BOTH x0 and numUnknowns --
+%                                  u is stated once (numel(x0))
 %     Your choice is not available here:
 %       lsqvce:fit:notYet          Robust ~= "none" on a NONLINEAR batch problem
 %                                  (x0): IRLS inside Gauss-Newton is not written;
@@ -144,38 +158,27 @@ function R = fitDeclaration(data, opts, nv)
 %       lsqvce:fit:modelKind       Estimate = "noise" on kinds B / C, which have
 %                                  no streams to estimate a law for -- unless
 %                                  kind C is nonlinear with data.groups (WP-170)
-%       lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
-%                                  or comes without x0 (WP-170)
+%       lsqvce:fit:lawOnFixedStructure  estimate "law" on a stream whose
+%                                  sigma is per-row (a fixed structure: level only)
+%       lsqvce:fit:varUnderNoise   a 'var' law under Estimate = "noise": the
+%                                  joint sweep has no vector-AR path
+%     Warnings (the run goes on):
+%       lsqvce:fit:priorNotActive  a prior with from > 1 in a
+%                                  single-pass run is not applied (a common
+%                                  or a local group, WP-128), or its from lies
+%                                  beyond the passes the joint loop ran
+%                                  (WP-131)
+%       lsqvce:fit:priorScaleHeld  a prior group with estimate
+%                                  "scale" in a run that cannot estimate a
+%                                  prior's sigma (Estimate "none", or the
+%                                  kinds A / B / C) is applied with its
+%                                  declared sigma (WP-150)
+%     Your batchFcn is wrong (raised WHILE READING, kind C):
 %       lsqvce:batchSystem:weightMatrix  a batch returned a weight argument that
 %                                  is neither m x 1 nor an m x m SPD matrix. A
 %                                  full SPD P IS accepted on kind C and whitened
 %                                  by its Cholesky factor -- raised
 %                                  by lsqvce.engine.batchSystem
-%       lsqvce:fit:priorNotActive  (warning) a prior with from > 1 in a
-%                                  single-pass run is not applied (a common
-%                                  or a local group, WP-128), or its from lies
-%                                  beyond the passes the joint loop ran
-%                                  (WP-131)
-%       lsqvce:fit:priorScaleHeld  (warning) a prior group with estimate
-%                                  "scale" in a run that cannot estimate a
-%                                  prior's sigma (Estimate "none", or the
-%                                  kinds A / B / C) is applied with its
-%                                  declared sigma (WP-150)
-%       lsqvce:fit:badPrior        data.priors is malformed (unknown
-%                                  field, L not p x nc, sigma not a positive scalar,
-%                                  x0 of the wrong length)
-%       lsqvce:fit:badEstimate     covariance.<type>.estimate is not
-%                                  "none" | "scale" | "law"
-%       lsqvce:fit:lawOnFixedStructure  estimate "law" on a stream whose
-%                                  sigma is per-row (a fixed structure: level only)
-%       lsqvce:fit:varUnderNoise   a 'var' law under Estimate = "noise": the
-%                                  joint sweep has no vector-AR path
-%       lsqvce:fit:badMatrix       kind B shapes disagree (A m x u, l m x 1,
-%                                  p m x 1)
-%       lsqvce:fit:missingField    kind C lacks batchFcn / numBatches, or the
-%                                  linear form lacks numUnknowns
-%       lsqvce:fit:uCount          kind C carries BOTH x0 and numUnknowns --
-%                                  u is stated once (numel(x0))
 %     Your buildDay is wrong (raised WHILE READING, by the engine, ids
 %     unchanged): lsqvce:makeLoader:badDay / dayShape / badArc / buildDay
 %     (your buildDay threw: the day, the stream and your error as the cause) /

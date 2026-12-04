@@ -23,7 +23,7 @@ function R = adjustRobust(systems, days, opt)
 %
 %   INPUT
 %     systems  1xM cell | struct  as for LSQVCE.ENGINE.ADJUSTBLOCK
-%     days     1xD double          the calendar
+%     days     1xD double          the calendar (MJD, GPS time; see LSQVCE.TASKDEFINITION)
 %   NAME-VALUE
 %     'Backend'    "qr" | "normal"                          default "qr"
 %     'PsdMode'    "toeplitz" | "ar" | "arma" | ""           how a declared 'psd'

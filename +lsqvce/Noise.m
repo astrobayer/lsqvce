@@ -15,23 +15,32 @@ classdef Noise
 %   Options.Estimate="noise" may change about it is a setting of the stream
 %   (LSQVCE.SYSTEMDEFINITION/ADDSTREAM: Estimate, ArcFactors). The accuracy
 %   of each epoch is not part of the law either: Build passes it with each
-%   arc (LSQVCE.DAYDATA/ADDARC, Sigma=). sigma is always a STANDARD
-%   DEVIATION, never a variance. Under the stream's Estimate="law" (the
+%   arc (LSQVCE.DAYDATA/ADDARC, Sigma=). Lower-case sigma is always a
+%   STANDARD DEVIATION in the unit of the observation, never a variance; the
+%   upper-case Sigma of var() is the innovation COVARIANCE (unit^2). Under the stream's Estimate="law" (the
 %   default) only sigma is used, as the starting level, and the shape is
 %   estimated from white noise.
 %
 %   LAWS
 %     white(sigma)        sigma scalar, or a column of per-row sigmas (a fixed
-%                         structure: its level can be estimated, its shape not)
-%     arma(ar, sigma)     ar = [1 a1 ... ap], sigma the innovation standard
-%                         deviation; MA = [1 b1 ... bq] (default 1), roots strictly
-%                         inside the unit circle
+%                         structure: its level can be estimated, its shape not).
+%                         The column has one entry per row of EVERY arc of the
+%                         stream, so all arcs must be equally long (fit refuses
+%                         another length, lsqvce:covModel:sigmaLength); for a
+%                         per-epoch accuracy use DayData.addArc(..., Sigma=)
+%     arma(ar, sigma)     ar = [1 a1 ... ap] (p = 0, ar = 1, is allowed), sigma
+%                         the innovation standard deviation; MA = [1 b1 ... bq]
+%                         (default 1), roots strictly inside the unit circle
 %     psd(f, S)           f (Hz, one-sided, starting at 0) and S (unit^2/Hz),
 %                         columns of one length; prepend f = 0 when the grid
 %                         starts higher ([0; f], [S(1); S])
-%     acf(@rho, sigma)    rho(dt, opt) the correlation at lag dt (seconds)
-%     var(ar, Sigma)      ar d x d x p, Sigma d x d; no per-arc Sigma with it
-%     custom(@covFcn)     C = covFcn(t, opt) the covariance of an arc at epochs t
+%     acf(@rho, sigma)    rho(DT, opt) the correlation at lag DT (seconds), called
+%                         ELEMENTWISE on the m x m matrix of lags t - t.' (it
+%                         returns an m x m matrix; rho(0) = 1)
+%     var(ar, Sigma)      ar d x d x p (p >= 1), Sigma d x d the innovation
+%                         covariance (unit^2); no per-arc Sigma with it
+%     custom(@covFcn)     C = covFcn(t, opt) the m x m covariance of an arc at its
+%                         m x 1 epochs t (seconds)
 %   NAME-VALUE (every law)
 %     MaxDenseArc  positive integer   the longest arc factorised densely
 %                                     (default 20 000 epochs; 3.2 GB of factor)
@@ -65,6 +74,10 @@ classdef Noise
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-007, E-009,
+%   E-027): sigma vs the Sigma of var(), the per-row sigma column, the elementwise
+%   rho and arma's p = 0 stated. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
     properties (SetAccess = private)
         Law (1,1) string = "white"     % "white" | "arma" | "psd" | "acf" | "var" | "custom"
