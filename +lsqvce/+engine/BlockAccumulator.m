@@ -349,10 +349,12 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function addSystem(obj, sysID, nl, dataFcn, dayList)
+        function varargout = addSystem(obj, sysID, nl, dataFcn, dayList)
         %ADDSYSTEM  Accumulate one system, then pre-eliminate its local block.
         %
         %   addSystem(sysID, nl, dataFcn, dayList)
+        %   acc = acc.addSystem(...)   the accumulator back (the same handle), so an
+        %                              accFcn can be one expression (WP-189)
         %
         %     sysID    numeric identifier (satellite number, ...)
         %     nl       number of local parameters of this system (0 allowed:
@@ -367,10 +369,9 @@ classdef BlockAccumulator < handle
         %
         %   Systems are independent: the order in which they are added changes
         %   only the floating-point rounding, not the result.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-018):
-        %   dayList refers to TaskDefinition (MJD, GPS time); a MAKELOADER Loader is
-        %   passed as L.closure. With assistance from Claude (Anthropic), model Claude
-        %   Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the
+        %   accumulator is returned on request. With assistance from Claude (Anthropic),
+        %   model Claude Opus 5.5.
 
             narginchk(5,5);
             % R4 G-07 (user decision 2026-08-31): nl = 0 is VALID -- a system
@@ -397,6 +398,7 @@ classdef BlockAccumulator < handle
             out = lsqvce.engine.BlockAccumulator.processSystem(obj.nc, obj.backend, obj.opt, ...
                                                 sysID, nl, dataFcn, dayList);
             obj.commit(out);
+            if nargout > 0, varargout{1} = obj; end
         end
 
         %------------------------------------------------------------------

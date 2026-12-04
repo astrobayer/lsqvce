@@ -167,12 +167,18 @@ INVARIANTS (tested)
              inf, when &#x27;LocalBbar&#x27;/&#x27;LocalLl&#x27; are given with AtilBar
              (v10review.py T3c: block realisation == joint inverse)</pre>
 <h3>Example</h3>
-<pre class="example">% Sigma = W&#x27;W for this arc; A its design; N = U&#x27;U the accumulated normals.
+<pre class="example">% one arc of 120 epochs: AR(1)-like Sigma = W&#x27;W, a quadratic trend design A
+n = 120;  t = (0:n-1).&#x27;/n;  P = 3;
+W = chol(toeplitz(0.9 .^ (0:n-1)));       % upper factor of Sigma
+A = [ones(n,1) t t.^2];
+l = A*[1; 2; 3] + W&#x27; * randn(n, 1);
+Abar = W&#x27; \ A;   lbar = W&#x27; \ l;          % as the accumulator whitened
+U = chol(Abar.&#x27;*Abar);                     % N = U&#x27;U, the accumulated normals
+ebar = lbar - Abar * (U \ (U.&#x27; \ (Abar.&#x27;*lbar)));   % = W^-T ehat
 Zb  = sign(randn(P, 100))/sqrt(100);
-UiZ = U \ Zb;                       % ONCE for all arcs
-Abar = W&#x27; \ A;   ebar = W&#x27; \ ehat;  % per arc (as the accumulator whitened)
+UiZ = U \ Zb;                              % ONCE for all arcs
 r = lsqvce.kernel.redundancyLags(Abar, W, UiZ, ebar, 60);
-r.s(1)          % s_0</pre>
+r.s(1)          % s_0 = trace(Rbar), a stochastic (100-probe) estimate</pre>
 <h3>Accuracy</h3>
 <pre class="example">Independent dense references on the same arc (test_ellmer): s_n and
 Omega_n to 1e-8 relative (test_redundancyLags_s_matches_dense_trace,
@@ -205,11 +211,8 @@ See also LSQVCE.ENGINE.COVCOMPONENT, LSQVCE.KERNEL.TOEPLITZCOFACTOR, LSQVCE.KERN
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, A-015, B-006, E-025, E-027):
-W is stated as the upper Cholesky factor of Sigma, not the whitener; nMaxLag
-is a count; MEMORY describes the FFT and Levinson/Gohberg-Semencul sums of
-today; every error id has its plain cause. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

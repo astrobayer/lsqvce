@@ -123,19 +123,15 @@ function red = redundancy(acc, sol, opt)
 %     'obsType' or 'day' in that case; the warning fires automatically.
 %
 %   EXAMPLE
-%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
-%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
-%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map(1, randn(2, 1));
-%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);
-%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 1);
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, 'mArc', 100, ...
+%                  'dt', 5, 'seed', 1, 'x_c', randn(4, 1), 'y', containers.Map(1, randn(2, 1)));
+%     cfg.cov = struct('pos', struct('type', 'diag', 'sigma', 1), 'kbr', struct('type', 'diag', 'sigma', 1));
 %     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
 %     acc.addSystem(1, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo), 1:2);
 %     sol = acc.solve();
 %     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', 'arc', 'Verbose', false);
 %     disp(red.check)                             % must be ~0 (rounding)
-%
-%     for k = 1:numel(red.group)
-%         g = red.group(k);
+%     for g = red.group                           % one line per arc
 %         lsqvce.util.log.msg('%-16s r=%8.1f  sigma=%.4f\n', string(g.key), g.r, g.sigma0);
 %     end
 %

@@ -674,16 +674,15 @@ classdef Results < handle
         %   OUTPUT  con  1x1 struct  .group(k).key/.r/.share/.diag/.relSE, .nc
         %
         %   EXAMPLE
-        %     % a Build is a function file of its own; this one is written to the current folder
-        %     writelines(["function out = lineDay(day, ctx)"
-        %                 "t = 86400 * day + 30 * (0:239).';  w = 2 * pi / 3600;"
-        %                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);"
-        %                 "A = [cos(w * t), sin(w * t)];  out = ctx.newDay();"
-        %                 "out.addArc(A, A * [0.8; -0.3] + e, t);"
-        %                 "end"], "lineDay.m");
+        %     % the Build: one expression (addArc returns the day's DayData)
+        %     tOf   = @(day) 86400 * day + 30 * (0:239).';
+        %     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+        %     noise = @(day) 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);   % same rows every read
+        %     obs   = @(day) gauge(tOf(day)) * [0.8; -0.3] + noise(day);
+        %     lineDay = @(day, ctx) ctx.newDay().addArc(gauge(tOf(day)), obs(day), tOf(day));
         %     task = lsqvce.TaskDefinition(Days=1:4);
         %     task.addCommon(["cosAmp" "sinAmp"]);
-        %     task.addSystem("gauge").addStream("y", Build=@lineDay, Noise=lsqvce.Noise.white(0.1));
+        %     task.addSystem("gauge").addStream("y", Build=lineDay, Noise=lsqvce.Noise.white(0.1));
         %     R   = lsqvce.fit(task, Estimate="noise");
         %     con = R.contribution('Level', 2);
         %     bar(con.group(1).diag);      % per-coefficient share of group 1 (one system: all ~1)
@@ -769,16 +768,15 @@ classdef Results < handle
         %                                history (it came from a single solve).
         %
         %   EXAMPLE
-        %     % a Build is a function file of its own; this one is written to the current folder
-        %     writelines(["function out = lineDay(day, ctx)"
-        %                 "t = 86400 * day + 30 * (0:239).';  w = 2 * pi / 3600;"
-        %                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);"
-        %                 "A = [cos(w * t), sin(w * t)];  out = ctx.newDay();"
-        %                 "out.addArc(A, A * [0.8; -0.3] + e, t);"
-        %                 "end"], "lineDay.m");
+        %     % the Build: one expression (addArc returns the day's DayData)
+        %     tOf   = @(day) 86400 * day + 30 * (0:239).';
+        %     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+        %     noise = @(day) 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);   % same rows every read
+        %     obs   = @(day) gauge(tOf(day)) * [0.8; -0.3] + noise(day);
+        %     lineDay = @(day, ctx) ctx.newDay().addArc(gauge(tOf(day)), obs(day), tOf(day));
         %     task = lsqvce.TaskDefinition(Days=1:4);
         %     task.addCommon(["cosAmp" "sinAmp"]);
-        %     task.addSystem("gauge").addStream("y", Build=@lineDay, Noise=lsqvce.Noise.white(0.1));
+        %     task.addSystem("gauge").addStream("y", Build=lineDay, Noise=lsqvce.Noise.white(0.1));
         %     R = lsqvce.fit(task, Estimate="noise");
         %     T = R.convergence('Plot', true);   % table + diagnostic figure
         %     % a stream stuck at minWhitePval < 0.05 for every pass needs a
@@ -869,16 +867,15 @@ classdef Results < handle
         %                                history (it came from a single solve).
         %
         %   EXAMPLE
-        %     % a Build is a function file of its own; this one is written to the current folder
-        %     writelines(["function out = lineDay(day, ctx)"
-        %                 "t = 86400 * day + 30 * (0:239).';  w = 2 * pi / 3600;"
-        %                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);"
-        %                 "A = [cos(w * t), sin(w * t)];  out = ctx.newDay();"
-        %                 "out.addArc(A, A * [0.8; -0.3] + e, t);"
-        %                 "end"], "lineDay.m");
+        %     % the Build: one expression (addArc returns the day's DayData)
+        %     tOf   = @(day) 86400 * day + 30 * (0:239).';
+        %     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+        %     noise = @(day) 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);   % same rows every read
+        %     obs   = @(day) gauge(tOf(day)) * [0.8; -0.3] + noise(day);
+        %     lineDay = @(day, ctx) ctx.newDay().addArc(gauge(tOf(day)), obs(day), tOf(day));
         %     task = lsqvce.TaskDefinition(Days=1:4);
         %     task.addCommon(["cosAmp" "sinAmp"]);
-        %     task.addSystem("gauge").addStream("y", Build=@lineDay, Noise=lsqvce.Noise.white(0.1));
+        %     task.addSystem("gauge").addStream("y", Build=lineDay, Noise=lsqvce.Noise.white(0.1));
         %     R = lsqvce.fit(task, Estimate="noise");
         %     T = R.summary();
         %     T(~T.white, :)            % the streams that never whitened

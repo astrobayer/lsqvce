@@ -204,19 +204,30 @@ REGULARISATION BIASES THE COMMON BLOCK
   inestimable by construction, remove it. LSQVCE.ENGINE.LOCALDIAGNOSTICS returns
   .nullDir, the combination the data does not constrain.</pre>
 <h3>Example</h3>
-<pre class="example">nc = 12;  nl = 6;  days = 1:30;
+<pre class="example">% two systems (satellites), 3 days of one stream &#x27;y&#x27; with AR(1) noise
+nc = 3;  nl = 2;  days = 1:3;  m = 200;
+xTrue = [1; -2; 0.5];
+t = (0:m-1).&#x27; * 5;                                 % 5 s sampling
+law.y = struct(&#x27;type&#x27;,&#x27;arma&#x27;,&#x27;ar&#x27;,[1 -0.8],&#x27;ma&#x27;,1,&#x27;sigma&#x27;,0.1);
+data = cell(2, numel(days));                       % built ONCE: the loader is re-read
+for s = 1:2
+    for d = days
+        A = randn(m, nc);  B = [ones(m,1) t/t(end)];     % bias and drift locals
+        e = filter(1, [1 -0.8], 0.1*randn(2*m, 1));  e = e(m+1:end);   % stationary
+        data{s,d} = struct(&#x27;A&#x27;,{{A}}, &#x27;B&#x27;,{{B}}, &#x27;t&#x27;,{{t}}, ...
+                           &#x27;l&#x27;,{{A*xTrue + B*[0.3*s; -0.1] + e}});  % one arc a day
+    end
+end
 
-opt = struct(&#x27;psdMode&#x27;,&#x27;ar&#x27;, &#x27;arOrder&#x27;,40);
-acc = lsqvce.engine.BlockAccumulator(nc, ...
-        &#x27;Backend&#x27;,&#x27;qr&#x27;, &#x27;BatchSize&#x27;,20000, &#x27;Reg&#x27;,&#x27;auto&#x27;, &#x27;UserOpt&#x27;,opt);
-
-for s = [1 2]
-    loader = @(d,ot,a,uo) myLoader(cfg, s, d, ot, a, uo);
-    acc.addSystem(s, nl, loader, days);
+acc = lsqvce.engine.BlockAccumulator(nc, &#x27;Backend&#x27;,&#x27;qr&#x27;, &#x27;Verbose&#x27;,false);
+for s = 1:2
+    L = lsqvce.engine.makeLoader(@(d,ot) data{s,d}, &#x27;ObservationTypes&#x27;,{&#x27;y&#x27;}, ...
+            &#x27;Covariance&#x27;,law, &#x27;SystemId&#x27;,s, &#x27;NumLocal&#x27;,nl, &#x27;NumCommon&#x27;,nc);
+    acc.addSystem(L.sysID, L.nl, L.closure, days);
 end
 
 sol = acc.solve();                     % common parameters
-y   = acc.backSubstitute(1, sol.x);    % satellite 1 bias / scale
+y   = acc.backSubstitute(1, sol.x);    % satellite 1 bias / drift
 res = acc.residuals(sol);              % second pass
 disp(acc.report())
 
@@ -300,12 +311,8 @@ added, the result does not (the merge is ordered). WP-138.</pre>
 
 See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-015, E-017, E-025, D-009, Low):
-the loader contract refers to TaskDefinition for days (MJD, GPS time);
-badArc and noStore say what fires them (KeepLocal, true is the remedy); the
-warnings of the local elimination have plain causes; Parallel /
-ParallelThreshold name the MAPREDUCE options they become; validation paths
-under dev/. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

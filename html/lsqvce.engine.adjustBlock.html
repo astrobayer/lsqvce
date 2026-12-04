@@ -119,11 +119,23 @@ PLOTTING (R5 M5 5c): the post-solve plot hooks of v4 are retired; plot
                          R.x, R.sigma0, R.report(), R.redundancy, R.acc, ...
                          (see LSQVCE.RESULTS).</pre>
 <h3>Example</h3>
-<pre class="example">cov.pos = struct(&#x27;type&#x27;,&#x27;arma&#x27;,&#x27;ar&#x27;,[1 -1.6 0.9 -0.25],&#x27;ma&#x27;,1,&#x27;sigma&#x27;,0.7);
-cov.kbr = struct(&#x27;type&#x27;,&#x27;diag&#x27;,&#x27;sigma&#x27;,0.2);
-Lc = lsqvce.engine.makeLoader(@(d,ot) buildDayC(d,ot), &#x27;SystemId&#x27;,&#x27;C&#x27;, ...
-         &#x27;NumLocal&#x27;,4, &#x27;NumCommon&#x27;,6, &#x27;ObservationTypes&#x27;,{&#x27;pos&#x27;,&#x27;kbr&#x27;}, ...
-         &#x27;Covariance&#x27;,cov, &#x27;Arcs&#x27;,2);       % buildDayC: 6 common columns
+<pre class="example">% system &#x27;C&#x27;: 3 days of a &#x27;pos&#x27; stream with AR(1) noise, two arcs a day
+nc = 6;  nl = 4;  m = 300;  t = (0:m-1).&#x27; * 5;
+x = randn(nc, 1);  y = randn(nl, 1);               % the truth
+law.pos = struct(&#x27;type&#x27;,&#x27;arma&#x27;,&#x27;ar&#x27;,[1 -0.8],&#x27;ma&#x27;,1,&#x27;sigma&#x27;,0.7);
+data = cell(1, 3);                                 % built ONCE: days are re-read
+for d = 1:3
+    A = {randn(m, nc), randn(m, nc)};  B = {randn(m, nl), randn(m, nl)};
+    l = cell(1, 2);
+    for a = 1:2
+        e = filter(1, [1 -0.8], 0.7*randn(2*m, 1));      % stationary AR(1)
+        l{a} = A{a}*x + B{a}*y + e(m+1:end);
+    end
+    data{d} = struct(&#x27;A&#x27;,{A}, &#x27;B&#x27;,{B}, &#x27;l&#x27;,{l}, &#x27;t&#x27;,{{t, t}});   % cell a = arc a
+end
+Lc = lsqvce.engine.makeLoader(@(d,ot) data{d}, &#x27;SystemId&#x27;,&#x27;C&#x27;, ...
+         &#x27;NumLocal&#x27;,nl, &#x27;NumCommon&#x27;,nc, &#x27;ObservationTypes&#x27;,{&#x27;pos&#x27;}, ...
+         &#x27;Covariance&#x27;,law, &#x27;Arcs&#x27;,2);
 R  = lsqvce.engine.adjustBlock({Lc}, 1:3);
 R.report();          % levels 0-4
 xhat = R.x;          % common-parameter estimate</pre>
@@ -155,11 +167,8 @@ See also LSQVCE.RESULTS, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 
 Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, D-009, Low):
-days refer to TaskDefinition (MJD, GPS time); the example calls MAKELOADER
-with its current option names; the spec names are mapped to the
-accumulator&#x27;s; See also lists LSQVCE.RESULTS once. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

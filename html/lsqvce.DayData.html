@@ -49,6 +49,8 @@ out.addArc(A, l, t)                             one arc, no local parameters
 out.addArc(A, l, t, Local={names, P; ...})      local partials by name
 out.addArc(A, l, t, B=B)                        local partials as one m x nl matrix
 out.addArc(..., Sigma=s, Excluded=e, Arc=id)
+out = out.addArc(...)                           the same DayData back, so a Build can
+                                                be one expression (see EXAMPLE)
 
 Build adds the arcs of its day one by one and returns OUT. Every row is
 RAW: observed minus computed, never whitened or scaled by a weight -- the
@@ -93,7 +95,8 @@ Excluded  m x 1 logical      rows of weight 0, kept for their index; YOU set
                              (default: none)
 Arc       scheduled arc id   place this arc (default: the next scheduled one)</pre>
 <h3>Output</h3>
-<pre class="example">out       1x1 lsqvce.DayData   a handle: addArc adds to it</pre>
+<pre class="example">out       1x1 lsqvce.DayData   a handle: addArc adds to it, and returns it
+                               when asked for an output</pre>
 <h3>Accuracy</h3>
 <pre class="example">  Not applicable: it places given numbers into the engines&#x27; arc cells
   without arithmetic. Local= and the equivalent B= give the bitwise same
@@ -112,18 +115,30 @@ ERRORS  (raised while the day is read; fit passes them unchanged)
   lsqvce:makeLoader:*             the engines&#x27; checks of the day (row counts,
                                   Sigma shapes), with day and stream named</pre>
 <h3>Example</h3>
-<pre class="example">  out = ctx.newDay();
-  out.addArc(A1, l1, t1, Local={[&quot;x0&quot; &quot;y0&quot; &quot;z0&quot;], P1; &quot;kbrBias&quot;, ones(numel(t1), 1)});
-  out.addArc(A2, l2, t2, Local={[&quot;x0&quot; &quot;y0&quot; &quot;z0&quot;], P2; &quot;kbrBias&quot;, ones(numel(t2), 1)}, ...
-             Excluded=flagged2);
+<pre class="example">  % the Build: one expression (addArc returns the day&#x27;s DayData), two arcs a day
+  gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+  tOf   = @(a) 3600 * a + 30 * (0:119).&#x27;;
+  bad   = @(a) (1:120).&#x27; == 7 &amp; a == 2;                  % one flagged epoch on arc 2
+  keep  = @(M, a) M .* ~bad(a);                          % a flagged row is zeroed by you
+  obs   = @(day, a) gauge(tOf(a)) * [0.8; -0.3] + 0.5 * a ...
+                    + 0.1 * randn(RandStream(&#x27;twister&#x27;, &#x27;Seed&#x27;, 10 * day + a), 120, 1);
+  P     = [ones(120, 1), 30 * (0:119).&#x27; / 3600];         % bias and drift partials
+  arc   = @(out, day, a) out.addArc(keep(gauge(tOf(a)), a), keep(obs(day, a), a), tOf(a), ...
+              Local={&#x27;bias&#x27;, keep(P(:, 1), a); &#x27;drift&#x27;, keep(P(:, 2), a)}, Excluded=bad(a));
+  buildArcs = @(day, ctx) arc(arc(ctx.newDay(), day, 1), day, 2);
+  task = lsqvce.TaskDefinition(Days=1:2);
+  task.addCommon([&quot;cosAmp&quot; &quot;sinAmp&quot;]);
+  sys = task.addSystem(&quot;gauge&quot;, Arcs=2);
+  sys.addLocal([&quot;bias&quot; &quot;drift&quot;], Scope=&quot;arc&quot;);
+  sys.addStream(&quot;y&quot;, Build=buildArcs, Noise=lsqvce.Noise.white(0.1));
+  R = lsqvce.fit(task);
 
 See also LSQVCE.DAYCONTEXT, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
-E-027): t, Sigma and Excluded state their unit, frame and duty. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

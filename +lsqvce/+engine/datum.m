@@ -62,7 +62,7 @@ function [B, info] = datum(N, opt)
 %       % eigenvalue threshold finds the same B, but as a guess, and warns
 %       % (lsqvce:datum:autoDetected).
 %       [B, info] = lsqvce.engine.datum(A'*A, 'DatumB', ones(u, 1), 'Verbose', false);
-%       % info.defect -> 1        B -> ones(u,1)/sqrt(u), the constant shift
+%       % info.defect -> 1        B -> +-ones(u,1)/sqrt(u), the constant shift
 %
 %       % The datum is a DECLARED prior on the null space (exact minimum
 %       % constraints for any weight, because range(A) and null(N) are orthogonal)

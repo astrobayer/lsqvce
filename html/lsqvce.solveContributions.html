@@ -87,7 +87,16 @@ out.locals  struct array, with &#x27;Locals&#x27; true, one per system and drawn
             day: .sysID (the system Id), .day, .multiplicity, .localIdx (the system&#x27;s
             local indices), .y, .Cyy; [] otherwise</pre>
 <h3>Example</h3>
-<pre class="example">R = lsqvce.fit(task, opts);
+<pre class="example">% the Build: one expression (addArc returns the day&#x27;s DayData)
+tOf   = @(day) 86400 * day + 30 * (0:239).&#x27;;
+gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+noise = @(day) 0.1 * randn(RandStream(&#x27;twister&#x27;, &#x27;Seed&#x27;, day), 240, 1);   % same rows every read
+obs   = @(day) gauge(tOf(day)) * [0.8; -0.3] + noise(day);
+lineDay = @(day, ctx) ctx.newDay().addArc(gauge(tOf(day)), obs(day), tOf(day));
+task = lsqvce.TaskDefinition(Days=1:4);
+task.addCommon([&quot;cosAmp&quot; &quot;sinAmp&quot;]);
+task.addSystem(&quot;gauge&quot;).addStream(&quot;y&quot;, Build=lineDay, Noise=lsqvce.Noise.white(0.1));
+R = lsqvce.fit(task);
 C = R.contributions();                       % one data pass
 D = numel(C.days);  B = 100;  X = zeros(numel(R.x), B);
 for b = 1:B
@@ -122,9 +131,8 @@ See also LSQVCE.FIT, LSQVCE.RESULTS
 
 Created 2026-10-19 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- WP-158 (issue #183).
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001): tau
-divides s0sq (sigma0 by sqrt(tau)); sigma0 is the a-posteriori std. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

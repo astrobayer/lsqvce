@@ -76,9 +76,12 @@ METHODS (static)
       confidence ellipse of a parameter pair
 Each method&#x27;s own help: help lsqvce.engine.verdict.&lt;method&gt;.</pre>
 <h3>Example</h3>
-<pre class="example">    R = lsqvce.fit(task, Verbose=false);          % R.diag is the verdict
+<pre class="example">    n = 300;  A = [ones(n, 1), randn(n, 2)];
+    l = A * [1; 2; -1] + randn(n, 1);             % unit-weight noise
+    l([40 150]) = l([40 150]) + [10; -12];        % two blunders
+    R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);   % R.diag is the verdict
     [D, dsol, src, nB] = lsqvce.engine.verdict.fromAccumulator(R.acc, R.sol, &#x27;Test&#x27;, &quot;mad&quot;);
-    S = lsqvce.engine.verdict.systematic(D);      % what R.systematic() runs
+    S = lsqvce.engine.verdict.systematic(D, &#x27;Verbose&#x27;, false);   % what R.systematic() runs
 
 See also LSQVCE.RESULTS, LSQVCE.REPORT, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.STAT
 
@@ -87,10 +90,8 @@ the full absorption): diagnoseAccum, diagnose, snoop, systematic, ftest
 and ellipse are this class&#x27;s static methods, their bodies unchanged but
 for the renamed references; stat moved to lsqvce.kernel.stat. With
 assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, B-005,
-E-010): the method list names diagnose&#x27;s w without the retired tau; the
-helper banners name their callers. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

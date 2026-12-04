@@ -286,8 +286,20 @@ OPTIONS (Name/Value)
                         factors &lt; 0.5 / == 0), .robustFrozen (the pass a
                         cycling set was frozen at, 0 none)</pre>
 <h3>Example</h3>
-<pre class="example">accFcn = @(model) buildAccumulatorWithModel(cfg, model);
-r = lsqvce.engine.adjustVCEjoint(accFcn, &#x27;NumLags&#x27;, 60, &#x27;MaxIter&#x27;, 8);
+<pre class="example">% one system, two common parameters, four arcs of AR(1) noise on one day
+m = 100;  t = (0:m-1).&#x27; * 5;
+e = filter(1, [1 -0.8], randn(m + 200, 4));  e = e(201:end, :);
+A = arrayfun(@(a) randn(m, 2), 1:4, &#x27;UniformOutput&#x27;, false);
+l = arrayfun(@(a) A{a} * [1; -1] + e(:, a), 1:4, &#x27;UniformOutput&#x27;, false);
+bd = @(d, ot) struct(&#x27;A&#x27;, {A}, &#x27;B&#x27;, {repmat({zeros(m, 0)}, 1, 4)}, &#x27;l&#x27;, {l}, ...
+                     &#x27;t&#x27;, {repmat({t}, 1, 4)});
+L = lsqvce.engine.makeLoader(bd, &#x27;ObservationTypes&#x27;, {&#x27;pos&#x27;}, &#x27;NumCommon&#x27;, 2, ...
+        &#x27;NumLocal&#x27;, 0, &#x27;Days&#x27;, 1, &#x27;Covariance&#x27;, struct(&#x27;pos&#x27;, struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1)));
+% accFcn adds the system to a NEW accumulator under each model (addSystem returns it)
+newAcc = @(uo) lsqvce.engine.BlockAccumulator(2, &#x27;KeepLocal&#x27;, true, &#x27;Verbose&#x27;, false, &#x27;UserOpt&#x27;, uo);
+filled = @(acc) acc.addSystem(L.sysID, L.nl, L.closure, L.days);
+accFcn = @(model) filled(newAcc(lsqvce.engine.jointModelOpt(model, {&#x27;x1|pos&#x27;})));
+r = lsqvce.engine.adjustVCEjoint(accFcn, &#x27;NumLags&#x27;, 20, &#x27;MaxIter&#x27;, 8);
 semilogy(r.S);             % the estimated noise spectrum (the bins)
 plot(r.sigma2);            % the arc-wise weights</pre>
 <h3>Accuracy</h3>
@@ -393,11 +405,8 @@ See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
-A-016, B-002, B-008, D-007, E-017, E-024, E-025, E-026): model and history
-fields, Smooth and FreezeRedundancy documented; ERRORS and WARNINGS in their
-sections; stale comments and engine messages corrected. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

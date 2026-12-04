@@ -110,17 +110,15 @@ classdef TaskDefinition < handle
 %                                            (Scope, Estimate, Days, ...)
 %
 %   EXAMPLE
-%     % Build is a function file of your own; this one is written to the current folder.
-%     % It returns the same rows for the same day on every call (its noise is seeded).
-%     writelines(["function out = buildLine(day, ctx)"
-%                 "t = (0:99).' + 100 * day;   out = ctx.newDay();"
-%                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 100, 1);"
-%                 "out.addArc([ones(100, 1), t / 1e3], 2 + 3e-3 * t + e, t);"
-%                 "end"], "buildLine.m");
+%     % the Build: one expression (addArc returns the day's DayData); it returns the
+%     % same rows for the same day on every read (its noise is seeded by the day)
+%     tOf = @(day) (0:99).' + 100 * day;
+%     obs = @(day) 2 + 3e-3 * tOf(day) + 0.1 * randn(RandStream('twister', 'Seed', day), 100, 1);
+%     buildLine = @(day, ctx) ctx.newDay().addArc([ones(100, 1), tOf(day) / 1e3], obs(day), tOf(day));
 %     task = lsqvce.TaskDefinition(Days=1:3);
 %     task.addCommon(["a" "b"]);
 %     sys = task.addSystem("line");
-%     sys.addStream("y", Build=@buildLine, Noise=lsqvce.Noise.white(0.1));
+%     sys.addStream("y", Build=buildLine, Noise=lsqvce.Noise.white(0.1));
 %     R = lsqvce.fit(task);
 %
 %   See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,

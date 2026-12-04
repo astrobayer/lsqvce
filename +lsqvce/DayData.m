@@ -6,6 +6,8 @@ classdef DayData < handle
 %   out.addArc(A, l, t, Local={names, P; ...})      local partials by name
 %   out.addArc(A, l, t, B=B)                        local partials as one m x nl matrix
 %   out.addArc(..., Sigma=s, Excluded=e, Arc=id)
+%   out = out.addArc(...)                           the same DayData back, so a Build can
+%                                                   be one expression (see EXAMPLE)
 %
 %   Build adds the arcs of its day one by one and returns OUT. Every row is
 %   RAW: observed minus computed, never whitened or scaled by a weight -- the
@@ -50,7 +52,8 @@ classdef DayData < handle
 %                                  (default: none)
 %     Arc       scheduled arc id   place this arc (default: the next scheduled one)
 %   OUTPUT
-%     out       1x1 lsqvce.DayData   a handle: addArc adds to it
+%     out       1x1 lsqvce.DayData   a handle: addArc adds to it, and returns it
+%                                    when asked for an output
 %
 %   ACCURACY
 %     Not applicable: it places given numbers into the engines' arc cells
@@ -71,22 +74,22 @@ classdef DayData < handle
 %                                     Sigma shapes), with day and stream named
 %
 %   EXAMPLE
-%     % a Build is a function file of its own; this one is written to the current folder
-%     writelines(["function out = buildArcs(day, ctx)"
-%                 "out = ctx.newDay();  rs = RandStream('twister', 'Seed', day);"
-%                 "for a = ctx.ArcIds"
-%                 "    t = 3600 * a + 30 * (0:119).';  A = [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];"
-%                 "    l = A * [0.8; -0.3] + 0.5 * a + 0.1 * randn(rs, 120, 1);"
-%                 "    bad = false(120, 1);  bad(7) = a == 2;   % one flagged epoch on arc 2"
-%                 "    A(bad, :) = 0;  l(bad) = 0;  P = [ones(120, 1), (t - t(1)) / 3600] .* ~bad;"
-%                 "    out.addArc(A, l, t, Local={'bias', P(:, 1); 'drift', P(:, 2)}, Excluded=bad);"
-%                 "end"
-%                 "end"], "buildArcs.m");
+%     % the Build: one expression (addArc returns the day's DayData), two arcs a day
+%     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+%     tOf   = @(a) 3600 * a + 30 * (0:119).';
+%     bad   = @(a) (1:120).' == 7 & a == 2;                  % one flagged epoch on arc 2
+%     keep  = @(M, a) M .* ~bad(a);                          % a flagged row is zeroed by you
+%     obs   = @(day, a) gauge(tOf(a)) * [0.8; -0.3] + 0.5 * a ...
+%                       + 0.1 * randn(RandStream('twister', 'Seed', 10 * day + a), 120, 1);
+%     P     = [ones(120, 1), 30 * (0:119).' / 3600];         % bias and drift partials
+%     arc   = @(out, day, a) out.addArc(keep(gauge(tOf(a)), a), keep(obs(day, a), a), tOf(a), ...
+%                 Local={'bias', keep(P(:, 1), a); 'drift', keep(P(:, 2), a)}, Excluded=bad(a));
+%     buildArcs = @(day, ctx) arc(arc(ctx.newDay(), day, 1), day, 2);
 %     task = lsqvce.TaskDefinition(Days=1:2);
 %     task.addCommon(["cosAmp" "sinAmp"]);
 %     sys = task.addSystem("gauge", Arcs=2);
 %     sys.addLocal(["bias" "drift"], Scope="arc");
-%     sys.addStream("y", Build=@buildArcs, Noise=lsqvce.Noise.white(0.1));
+%     sys.addStream("y", Build=buildArcs, Noise=lsqvce.Noise.white(0.1));
 %     R = lsqvce.fit(task);
 %
 %   See also LSQVCE.DAYCONTEXT, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE
@@ -118,7 +121,7 @@ classdef DayData < handle
     end
 
     methods
-        function addArc(obj, A, l, t, opts)
+        function varargout = addArc(obj, A, l, t, opts)
             arguments
                 obj (1,1) lsqvce.DayData
                 A (:,:) {mustBeNumeric}
@@ -151,6 +154,9 @@ classdef DayData < handle
             end
             obj.Arcs(end + 1) = struct('Pos', pos, 'A', A, 'B', B, 'l', l, 't', t, ...
                                        'Sigma', opts.Sigma, 'Excluded', opts.Excluded);
+            % WP-189: the DayData back on request, so a Build can be one expression,
+            % @(day, ctx) ctx.newDay().addArc(...); a statement call returns nothing.
+            if nargout > 0, varargout{1} = obj; end
         end
     end
 

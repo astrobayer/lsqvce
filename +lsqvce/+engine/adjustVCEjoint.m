@@ -257,18 +257,13 @@ function out = adjustVCEjoint(accFcn, opt)
 %                          't', {repmat({t}, 1, 4)});
 %     L = lsqvce.engine.makeLoader(bd, 'ObservationTypes', {'pos'}, 'NumCommon', 2, ...
 %             'NumLocal', 0, 'Days', 1, 'Covariance', struct('pos', struct('type', 'diag', 'sigma', 1)));
-%     accFcn = @(model) buildAcc(L, lsqvce.engine.jointModelOpt(model, {'x1|pos'}));
+%     % accFcn adds the system to a NEW accumulator under each model (addSystem returns it)
+%     newAcc = @(uo) lsqvce.engine.BlockAccumulator(2, 'KeepLocal', true, 'Verbose', false, 'UserOpt', uo);
+%     filled = @(acc) acc.addSystem(L.sysID, L.nl, L.closure, L.days);
+%     accFcn = @(model) filled(newAcc(lsqvce.engine.jointModelOpt(model, {'x1|pos'})));
 %     r = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 20, 'MaxIter', 8);
 %     semilogy(r.S);             % the estimated noise spectrum (the bins)
 %     plot(r.sigma2);            % the arc-wise weights
-%
-%     % accFcn adds the system to a NEW accumulator under each model, which
-%     % takes a function (save the example as a script; it ends with this one)
-%     function acc = buildAcc(L, uo)
-%         acc = lsqvce.engine.BlockAccumulator(2, 'KeepLocal', true, 'Verbose', false, ...
-%                                              'UserOpt', uo);
-%         acc.addSystem(L.sysID, L.nl, L.closure, L.days);
-%     end
 %
 %   ACCURACY
 %     The update is Ellmer's PSD-VCE law (HANDOVER 6.1.4, the Ellmer (2018)

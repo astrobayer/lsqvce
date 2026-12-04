@@ -77,6 +77,11 @@ Sigma to 1e-9 relative, and an order-4 fit leaves norm(A_3) + norm(A_4)
 below 1e-7 of norm(A_1) (test_parallel (testWhittleRecoversGenerator)).
 The Python mirror dev/validation/v6verify.py (tests 3-4) asserts 1e-9
 on A, 1e-10 on Sigma and 1e-8 on the extra matrices. WP-139.</pre>
+<h3>Example</h3>
+<pre class="example">A1 = [0.4 0.1; -0.2 0.5];  Sigma = [1 0.3; 0.3 0.73];   % VAR(1), d = 2
+G = lsqvce.kernel.varACV(A1, Sigma, 4);   % its exact cross-ACV
+[Ah, Sh] = lsqvce.kernel.whittle(G, 1);
+norm(Ah - A1), norm(Sh - Sigma)           % ~ 1e-15: the generator comes back</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:whittle:badG    the cross-ACV G is not d x d x (&gt;= p+1)
   lsqvce:whittle:notPD   the fitted innovation covariance is not positive
@@ -84,10 +89,8 @@ on A, 1e-10 on Sigma and 1e-8 on the extra matrices. WP-139.</pre>
 
 See also LSQVCE.KERNEL.VARACV, LSQVCE.KERNEL.VARWHITEN, LSQVCE.KERNEL.LEVINSONDURBIN
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-027, Low):
-badG names the cross-ACV G, not a periodogram; the mirror&#x27;s path is
-dev/validation. With assistance from Claude (Anthropic), model Claude Opus
-5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

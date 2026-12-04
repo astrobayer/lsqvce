@@ -1212,15 +1212,16 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
                                            (Scope, Estimate, Days, ...)
 
   EXAMPLE
+    % the Build: one expression (addArc returns the day's DayData); it returns the
+    % same rows for the same day on every read (its noise is seeded by the day)
+    tOf = @(day) (0:99).' + 100 * day;
+    obs = @(day) 2 + 3e-3 * tOf(day) + 0.1 * randn(RandStream('twister', 'Seed', day), 100, 1);
+    buildLine = @(day, ctx) ctx.newDay().addArc([ones(100, 1), tOf(day) / 1e3], obs(day), tOf(day));
     task = lsqvce.TaskDefinition(Days=1:3);
     task.addCommon(["a" "b"]);
     sys = task.addSystem("line");
-    sys.addStream("y", Build=@buildLine, Noise=lsqvce.Noise.white(0.1));
+    sys.addStream("y", Build=buildLine, Noise=lsqvce.Noise.white(0.1));
     R = lsqvce.fit(task);
-    % with  function out = buildLine(day, ctx)
-    %           t = (0:99).' + 100 * day;   out = ctx.newDay();
-    %           out.addArc([ones(100, 1), t / 1e3], 2 + 3e-3 * t + 0.1 * randn(100, 1), t);
-    %       end
 
   See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
            LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
@@ -1475,14 +1476,19 @@ LSQVCE.DAYCONTEXT  What Prepare and Build know about the day they serve (read-on
                                     LSQVCE.DAYDATA of ctx.newDay()
 
   EXAMPLE
-    function out = buildKbr(day, ctx)
-        P = ctx.Prepared;                         % what Prepare returned today
-        out = ctx.newDay();
-        for a = 1:numel(P.arc)
-            out.addArc(P.arc(a).A, P.arc(a).omc, P.arc(a).t, ...
-                       Local={"kbrBias", ones(numel(P.arc(a).t), 1)});
-        end
-    end
+    % the Build: one expression (addArc returns the day's DayData). ctx.Prepared is what
+    % Prepare returned today; the two addArc calls fill the day's two scheduled arcs
+    gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+    obs   = @(t, s) gauge(t) * [0.8; -0.3] + 0.5 + 0.1 * randn(RandStream('twister', 'Seed', s), numel(t), 1);
+    arc   = @(out, t, s) out.addArc(gauge(t), obs(t, s), t, Local={'bias', ones(numel(t), 1)});
+    buildGauge = @(day, ctx) arc(arc(ctx.newDay(), ctx.Prepared + 3600, 10 * day + 1), ...
+                                 ctx.Prepared + 7200, 10 * day + 2);
+    task = lsqvce.TaskDefinition(Days=1:2);
+    task.addCommon(["cosAmp" "sinAmp"]);
+    sys = task.addSystem("gauge", Prepare=@(day, ctx) 86400 * day + 30 * (0:119).', Arcs=2);
+    sys.addLocal("bias", Scope="arc");
+    sys.addStream("y", Build=buildGauge, Noise=lsqvce.Noise.white(0.1));
+    R = lsqvce.fit(task);
 
   See also LSQVCE.DAYDATA, LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION
 ```
@@ -1500,6 +1506,8 @@ LSQVCE.DAYDATA  The arcs one Build returns for one stream and one day.
   out.addArc(A, l, t, Local={names, P; ...})      local partials by name
   out.addArc(A, l, t, B=B)                        local partials as one m x nl matrix
   out.addArc(..., Sigma=s, Excluded=e, Arc=id)
+  out = out.addArc(...)                           the same DayData back, so a Build can
+                                                  be one expression (see EXAMPLE)
 
   Build adds the arcs of its day one by one and returns OUT. Every row is
   RAW: observed minus computed, never whitened or scaled by a weight -- the
@@ -1544,7 +1552,8 @@ LSQVCE.DAYDATA  The arcs one Build returns for one stream and one day.
                                  (default: none)
     Arc       scheduled arc id   place this arc (default: the next scheduled one)
   OUTPUT
-    out       1x1 lsqvce.DayData   a handle: addArc adds to it
+    out       1x1 lsqvce.DayData   a handle: addArc adds to it, and returns it
+                                   when asked for an output
 
   ACCURACY
     Not applicable: it places given numbers into the engines' arc cells
@@ -1565,10 +1574,23 @@ LSQVCE.DAYDATA  The arcs one Build returns for one stream and one day.
                                     Sigma shapes), with day and stream named
 
   EXAMPLE
-    out = ctx.newDay();
-    out.addArc(A1, l1, t1, Local={["x0" "y0" "z0"], P1; "kbrBias", ones(numel(t1), 1)});
-    out.addArc(A2, l2, t2, Local={["x0" "y0" "z0"], P2; "kbrBias", ones(numel(t2), 1)}, ...
-               Excluded=flagged2);
+    % the Build: one expression (addArc returns the day's DayData), two arcs a day
+    gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+    tOf   = @(a) 3600 * a + 30 * (0:119).';
+    bad   = @(a) (1:120).' == 7 & a == 2;                  % one flagged epoch on arc 2
+    keep  = @(M, a) M .* ~bad(a);                          % a flagged row is zeroed by you
+    obs   = @(day, a) gauge(tOf(a)) * [0.8; -0.3] + 0.5 * a ...
+                      + 0.1 * randn(RandStream('twister', 'Seed', 10 * day + a), 120, 1);
+    P     = [ones(120, 1), 30 * (0:119).' / 3600];         % bias and drift partials
+    arc   = @(out, day, a) out.addArc(keep(gauge(tOf(a)), a), keep(obs(day, a), a), tOf(a), ...
+                Local={'bias', keep(P(:, 1), a); 'drift', keep(P(:, 2), a)}, Excluded=bad(a));
+    buildArcs = @(day, ctx) arc(arc(ctx.newDay(), day, 1), day, 2);
+    task = lsqvce.TaskDefinition(Days=1:2);
+    task.addCommon(["cosAmp" "sinAmp"]);
+    sys = task.addSystem("gauge", Arcs=2);
+    sys.addLocal(["bias" "drift"], Scope="arc");
+    sys.addStream("y", Build=buildArcs, Noise=lsqvce.Noise.white(0.1));
+    R = lsqvce.fit(task);
 
   See also LSQVCE.DAYCONTEXT, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE
 ```
@@ -1869,10 +1891,11 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
   EXAMPLE
     opts = lsqvce.Options(Estimate="noise", Pool="obsType");
     opts.Noise.Grid = 2160;  opts.Parallel.Mode = "parfor";
-    R = lsqvce.fit(task, opts);
     % Robust ~= "none" together with Estimate = "noise" runs the robust pass
     % inside the joint loop:
     opts.Robust = "huber";
+    disp(opts)                   % the run policy, engine defaults marked *
+    % R = lsqvce.fit(task, opts) then runs a task (LSQVCE.TASKDEFINITION) under it
 
   See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 ```
@@ -2010,10 +2033,11 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
   whitened -- the per-pass view reports the worst p-value without naming it.
 
   EXAMPLE
-    R = lsqvce.fit(task, Estimate="noise");
-    R.report();
-    if ~R.converged, lsqvce.util.log.warn('did not converge'); end
-    x = R.x;   s0 = R.sigma0;
+    A = [ones(60, 1), (1:60).' / 60];  l = A * [2; 0.5] + 0.1 * randn(60, 1);
+    R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=100 * ones(60, 1)));
+    R.report();                            % the verdict, levels 0-4
+    if ~R.converged, warning('my:fit:notConverged', 'stopped: %s', R.stopReason); end
+    x = R.x;   s0 = R.sigma0;              % s0 near 1: the weights 1 / 0.1^2 fit the noise
 
   ERRORS
     lsqvce:Results:noVPv          compare() on a Results without a finite v'Pv
@@ -2124,7 +2148,9 @@ LSQVCE.REPORT  Judge a least-squares adjustment and say so in words.
               they shape D, through lsqvce.Options' Diagnostics group.
 
   EXAMPLE
-      task = lsqvce.TaskDefinition.fromBatches(src, NumBatches=4, NumUnknowns=u);
+      A = [ones(200, 1), (1:200).' / 200];  l = A * [2; 0.5] + 0.1 * randn(200, 1);
+      src = @(k) deal(A(k:4:end, :), l(k:4:end), 100 * ones(50, 1));   % batch k: [A, l, p]
+      task = lsqvce.TaskDefinition.fromBatches(src, NumBatches=4, NumUnknowns=2);
       R = lsqvce.fit(task, Verbose=false);
       V = lsqvce.report(R.diag);         % prints the five levels (= R.report)
 
@@ -2134,7 +2160,8 @@ LSQVCE.REPORT  Judge a least-squares adjustment and say so in words.
       % Drive a pipeline off the codes rather than the text:
       codes = cellfun(@(f) f.code, V.findings, 'UniformOutput', false);
       if ismember('SNOOP_CONTAMINATED', codes)
-          error('Pope is blind here -- re-run with Diagnostics.Test = "mad".');
+          error('my:pipeline:contaminated', ...
+                'Pope is blind here -- re-run with Diagnostics.Test = "mad".');
       end
 
   ACCURACY
@@ -2191,6 +2218,12 @@ LSQVCE.LAYOUT  The column layout fit will use -- so you can declare priors in it
   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 
   EXAMPLE  (the mean of a "day" common over the calendar is zero)
+    task = lsqvce.TaskDefinition(Days=1:3);
+    task.addCommon("trend");
+    task.addCommon("offset", Scope="day");          % one column per day
+    sys = task.addSystem("gauge");
+    sys.addStream("y", Build=@(day, ctx) ctx.newDay(), Noise=lsqvce.Noise.white(0.1));
+    % (layout reads no data, so a Build that adds no arc serves here)
     lay = lsqvce.layout(task);
     c   = find([lay.common.name] == "offset");
     L   = zeros(1, lay.nc);  L(c) = 1 / numel(c);
@@ -2271,7 +2304,16 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
                 local indices), .y, .Cyy; [] otherwise
 
   EXAMPLE
-    R = lsqvce.fit(task, opts);
+    % the Build: one expression (addArc returns the day's DayData)
+    tOf   = @(day) 86400 * day + 30 * (0:239).';
+    gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+    noise = @(day) 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);   % same rows every read
+    obs   = @(day) gauge(tOf(day)) * [0.8; -0.3] + noise(day);
+    lineDay = @(day, ctx) ctx.newDay().addArc(gauge(tOf(day)), obs(day), tOf(day));
+    task = lsqvce.TaskDefinition(Days=1:4);
+    task.addCommon(["cosAmp" "sinAmp"]);
+    task.addSystem("gauge").addStream("y", Build=lineDay, Noise=lsqvce.Noise.white(0.1));
+    R = lsqvce.fit(task);
     C = R.contributions();                       % one data pass
     D = numel(C.days);  B = 100;  X = zeros(numel(R.x), B);
     for b = 1:B

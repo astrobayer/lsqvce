@@ -160,12 +160,15 @@ CHOOSING THE GROUP
   its relative precision is sqrt(2/r_g). At r_g = 50 that is 20%. Pool to
   &#x27;obsType&#x27; or &#x27;day&#x27; in that case; the warning fires automatically.</pre>
 <h3>Example</h3>
-<pre class="example">sol = acc.solve();
-red = lsqvce.engine.redundancy(acc, sol, &#x27;GroupBy&#x27;, &#x27;arc&#x27;);
-disp(red.check)                             % must be ~1e-9
-
-for k = 1:numel(red.group)
-    g = red.group(k);
+<pre class="example">cfg = struct(&#x27;nc&#x27;, 4, &#x27;nl&#x27;, 2, &#x27;obsTypes&#x27;, {{&#x27;pos&#x27;, &#x27;kbr&#x27;}}, &#x27;arcsPerDay&#x27;, 2, &#x27;mArc&#x27;, 100, ...
+             &#x27;dt&#x27;, 5, &#x27;seed&#x27;, 1, &#x27;x_c&#x27;, randn(4, 1), &#x27;y&#x27;, containers.Map(1, randn(2, 1)));
+cfg.cov = struct(&#x27;pos&#x27;, struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1), &#x27;kbr&#x27;, struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1));
+acc = lsqvce.engine.BlockAccumulator(4, &#x27;Verbose&#x27;, false);   % KeepLocal true by default
+acc.addSystem(1, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo), 1:2);
+sol = acc.solve();
+red = lsqvce.engine.redundancy(acc, sol, &#x27;GroupBy&#x27;, &#x27;arc&#x27;, &#x27;Verbose&#x27;, false);
+disp(red.check)                             % must be ~0 (rounding)
+for g = red.group                           % one line per arc
     lsqvce.util.log.msg(&#x27;%-16s r=%8.1f  sigma=%.4f\n&#x27;, string(g.key), g.r, g.sigma0);
 end</pre>
 <h3>Accuracy</h3>
@@ -192,11 +195,8 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 
 See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
-A-004, A-018, D-001, D-002, E-015, E-019, E-025): per-group sigma0, v&#x27;Pv, the
-sign of v, MinRedundancy&#x27;s scope, the Hutchinson path and the remedy stated;
-the IDENTIFIERS lines are plain causes. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

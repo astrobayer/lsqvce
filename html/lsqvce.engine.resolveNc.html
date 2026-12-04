@@ -79,16 +79,18 @@ exactly, no floating-point result (test_errorDoctrine
 lsqvce:resolveNc:missing      a system declares no nc at all
 lsqvce:resolveNc:conflict     systems disagree</pre>
 <h3>Example</h3>
-<pre class="example">  L  = lsqvce.engine.makeLoader(bd, &#x27;commonParams&#x27;, tbl, &#x27;localParams&#x27;, loc, ...);
-  nc = lsqvce.engine.resolveNc({L});          % = size(tbl,1), never restated
+<pre class="example">  tbl = {&#x27;common&#x27;, &#x27;gm&#x27;; &#x27;common&#x27;, &#x27;c20&#x27;};      % one row per common parameter
+  bd  = @(day, obsType) [];                     % the day builder; not read here
+  L   = lsqvce.engine.makeLoader(bd, &#x27;ObservationTypes&#x27;, {&#x27;obs&#x27;}, &#x27;CommonParams&#x27;, tbl, ...
+            &#x27;Covariance&#x27;, struct(&#x27;obs&#x27;, struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1)));
+  nc  = lsqvce.engine.resolveNc({L})            % = 2 = size(tbl, 1), never restated
 
 See also LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-accuracy, &quot;Not applicable&quot; with its reason. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

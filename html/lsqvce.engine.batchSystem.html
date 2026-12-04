@@ -106,18 +106,19 @@ is exact too.
 A row of weight p = 0 keeps its index but is NOT an observation (WP-133):
 it leaves the degrees of freedom and the verdict calls it &#x27;rejected&#x27;.</pre>
 <h3>Example</h3>
-<pre class="example">  L = lsqvce.engine.batchSystem(3, @(k) deal(A, l, p), 1);
+<pre class="example">  A = randn(50, 3);  l = A * [1; 2; 3] + 0.1 * randn(50, 1);
+  p = 100 * ones(50, 1);                      % weights 1 / sigma^2, sigma = 0.1
+  L = lsqvce.engine.batchSystem(3, @(k) deal(A, l, p), 1);
   R = lsqvce.engine.adjustBlock({L}, 1);
+  R.x                                         % close to [1; 2; 3]
 
 See also LSQVCE.FIT, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTNONLINEAR
 
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c&#x27;
 (moved out of lsqvce.fit so the engine drivers can build the same system).
-Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): &#x27;NumGroups&#x27; --
-observation groups as arcs, a variance factor per group from
-xState(&#x27;factors&#x27;). With assistance from Claude (Anthropic), model Claude
-Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

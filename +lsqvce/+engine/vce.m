@@ -122,11 +122,8 @@ function vc = vce(accFcn, opt)
 %     loader = @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo);
 %
 %     % accFcn(sig): a FRESH accumulator whose loader weights each stream by sig
-%     % (UserOpt.covOverride). addSystem returns nothing, so the anonymous
-%     % function runs it through lsqvce.util.callUser and returns the accumulator.
-%     second = @(a, b) b;
-%     filled = @(acc) second(lsqvce.util.callUser(@() acc.addSystem(1, 2, loader, 1:2), 0, 0, ...
-%                                                 'addSystem'), acc);
+%     % (UserOpt.covOverride); addSystem returns the accumulator it filled
+%     filled = @(acc) acc.addSystem(1, 2, loader, 1:2);
 %     accFcn = @(sig) filled(lsqvce.engine.BlockAccumulator(4, 'Verbose', false, 'UserOpt', ...
 %                  struct('covOverride', struct('pos', struct('sigma', sig(1)), ...
 %                                               'kbr', struct('sigma', sig(2))))));

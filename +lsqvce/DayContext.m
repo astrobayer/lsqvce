@@ -65,21 +65,18 @@ classdef DayContext
 %                                     LSQVCE.DAYDATA of ctx.newDay()
 %
 %   EXAMPLE
-%     % a Build is a function file of its own; this one is written to the current folder
-%     writelines(["function out = buildGauge(day, ctx)"
-%                 "t0 = ctx.Prepared;                     % what Prepare returned today"
-%                 "out = ctx.newDay();"
-%                 "for a = ctx.ArcIds                     % this day's scheduled arcs"
-%                 "    t = t0 + 3600 * a;  A = [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];"
-%                 "    e = 0.1 * randn(RandStream('twister', 'Seed', 10 * day + a), numel(t), 1);"
-%                 "    out.addArc(A, A * [0.8; -0.3] + 0.5 + e, t, Local={'bias', ones(numel(t), 1)});"
-%                 "end"
-%                 "end"], "buildGauge.m");
+%     % the Build: one expression (addArc returns the day's DayData). ctx.Prepared is what
+%     % Prepare returned today; the two addArc calls fill the day's two scheduled arcs
+%     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+%     obs   = @(t, s) gauge(t) * [0.8; -0.3] + 0.5 + 0.1 * randn(RandStream('twister', 'Seed', s), numel(t), 1);
+%     arc   = @(out, t, s) out.addArc(gauge(t), obs(t, s), t, Local={'bias', ones(numel(t), 1)});
+%     buildGauge = @(day, ctx) arc(arc(ctx.newDay(), ctx.Prepared + 3600, 10 * day + 1), ...
+%                                  ctx.Prepared + 7200, 10 * day + 2);
 %     task = lsqvce.TaskDefinition(Days=1:2);
 %     task.addCommon(["cosAmp" "sinAmp"]);
 %     sys = task.addSystem("gauge", Prepare=@(day, ctx) 86400 * day + 30 * (0:119).', Arcs=2);
 %     sys.addLocal("bias", Scope="arc");
-%     sys.addStream("y", Build=@buildGauge, Noise=lsqvce.Noise.white(0.1));
+%     sys.addStream("y", Build=buildGauge, Noise=lsqvce.Noise.white(0.1));
 %     R = lsqvce.fit(task);
 %
 %   See also LSQVCE.DAYDATA, LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION
