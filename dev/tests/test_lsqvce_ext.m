@@ -11,7 +11,7 @@ function tests = test_lsqvce_ext
 %   implementation against dense formulae, brute-force simulation, or sampling
 %   theory. They are measurements, not guesses.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (snoop's messages name the options as typed).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (third review, finding 19 and
 %   lane 1): the contamination ladder's n-dependent band, 'indeterminate',
@@ -696,6 +696,29 @@ function test_snoop_refuses_when_too_contaminated(tc)
     % dataset.
     verifyError(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false), ...
         'lsqvce:snoop:tooContaminated');
+end
+
+function test_snoop_refusal_names_options_as_typed(tc)
+% categories: contract
+    % WP-194: the refusal named its remedy in the retired lowercase spelling
+    % ('force',true); the user types the option Force (R.snoop, Results.m).
+    rs = RandStream('mt19937ar','Seed', 2200);
+    n = 300; u = 8;
+    A = randn(rs, n, u);  xt = randn(rs, u, 1);
+    l = A*xt + randn(rs, n, 1);
+    idx = randperm(rs, n, round(0.30*n));
+    l(idx) = l(idx) + 20 * sign(randn(rs, numel(idx), 1));
+    B = chop(A, l, ones(n,1), 4);
+    src = srcOf(B);
+    [sol, D] = flatAdjust(u, src, 4, 'verbose', false);
+    try
+        lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false);
+        tc.verifyFail('snoop ran on 30 % contamination');
+    catch err
+        tc.verifyEqual(err.identifier, 'lsqvce:snoop:tooContaminated');
+        tc.verifyTrue(contains(err.message, "Force=true"), err.message);
+        tc.verifyFalse(contains(err.message, "'force'"), err.message);
+    end
 end
 
 function test_snoop_force_overrides_refusal(tc)

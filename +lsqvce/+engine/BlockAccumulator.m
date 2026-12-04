@@ -357,7 +357,9 @@ classdef BlockAccumulator < handle
         %   acc = acc.addSystem(...)   the accumulator back (the same handle), so an
         %                              accFcn can be one expression (WP-189)
         %
-        %     sysID    numeric identifier (satellite number, ...)
+        %     sysID    system identifier: a numeric scalar (satellite number,
+        %              ...) or a single character ('C'); every system of one
+        %              accumulator of ONE kind (lsqvce:BlockAccumulator:mixedIdTypes)
         %     nl       number of local parameters of this system (0 allowed:
         %              the local block is then empty and pre-elimination is
         %              the identity -- R4 G-07)
@@ -370,9 +372,8 @@ classdef BlockAccumulator < handle
         %
         %   Systems are independent: the order in which they are added changes
         %   only the floating-point rounding, not the result.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the
-        %   accumulator is returned on request. With assistance from Claude (Anthropic),
-        %   model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (sysID: numeric scalar or single character).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             narginchk(5,5);
             % R4 G-07 (user decision 2026-08-31): nl = 0 is VALID -- a system
@@ -409,7 +410,8 @@ classdef BlockAccumulator < handle
         %   addSystems(specs)
         %
         %     specs   struct array, one element per system, with fields
-        %               .sysID     numeric identifier
+        %               .sysID     numeric scalar or single character, as
+        %                          addSystem's sysID (one kind for all)
         %               .nl        number of local parameters
         %               .dataFcn   loader callback (see the class help)
         %               .dayList   vector of day identifiers (MJD, GPS time;
@@ -441,7 +443,7 @@ classdef BlockAccumulator < handle
         %
         %   'spmd' is not meaningful across a handful of systems and is run
         %   as 'parfor'.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009; 8.0.0).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (sysID: numeric scalar or single character).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             narginchk(2,2);

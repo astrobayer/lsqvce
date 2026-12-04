@@ -14273,3 +14273,68 @@ unit.
 
 **Closes the readability review of 7.5.1** (scratchpad report, 2026-12-04): T in WP-187,
 E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.
+
+### 12.127 WP-194 — validation and messages: ftest, applyRegularisation, Verbose, snoop, sysID (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 194 | Five candidates found in WP-187/189 (12.120, 12.122), each confirmed or refuted by reading: ftest refuses a malformed solution by id (`lsqvce:ftest:missingField`, new); applyRegularisation 'lm' refuses a vector RegLambda (`badLambda`) and a negative one; snoop's and diagnose's messages name the options as typed (`Force=true`, `MaxRejectFrac`, `Test="mad"`, `NBatch`); BlockAccumulator's help states what sysID is (numeric scalar or single character). Options `Verbose = 2` through fit: NOT a defect, left as documented (WP-101 decision). Three test points | 192 | **DONE** (2026-12-04, PR #PRNUM; no version) |
+
+**1. ftest without `.rank` — BUG, fixed.** `uF = solFull.rank` (verdict.m, ftest) read the
+field unguarded: a struct without it (an accumulator's `R.sol` has no `.n` or `.rank`, as
+ftest's own help said: "refused by MATLAB") stopped with `MATLAB:nonExistentField`. The
+inputs are two solutions in the diagnosed form (`R.source`; Results.compare builds them
+from `R.diag`), needing `.vPv`, `.n`, `.rank` and `.u` where `.rank` is `[]`. The local
+`checkFtestInput` refuses a non-struct, a non-scalar struct or a missing field with
+`lsqvce:ftest:missingField`, the message naming the argument (`solFull`/`solRed`) and the
+first missing field. Test `test_errorDoctrine/testFtestRefusesAMalformedSolution`: old code
+MATLAB:nonExistentField (and for `42`, a dot-index error), new code the lsqvce id with
+`solRed` and `'n'` in the message; a well-formed pair with `.rank = []` still gives df1 = 1.
+
+**2. applyRegularisation 'lm' with a vector RegLambda — BUG, fixed.** `isempty(lam) ||
+lam == 0` with `lam = [0.5 0.5]` evaluates `[0 0]` as an operand of `||`, which MATLAB
+refuses ("must be convertible to logical scalar values"). A vector has no documented
+meaning there (help: `Nr = Nll + lambda*diag(Nll)`, `dg.lambdaUsed` a scalar), and none
+derivable that is not 'tikhonov' already: `Nll + diag(lam_i Nll_ii)` is Tikhonov with a
+vector RegLambda and `L = diag(sqrt(Nll_ii))`. So a scalar only: a vector is refused with
+the existing `lsqvce:applyRegularisation:badLambda` (its ERRORS entry extended), and the
+scalar now passes the same validateattributes as 'tikhonov' (a negative lambda gave
+`Nll - |lam| diag(Nll)`, indefinite for |lam| >= 1). The accumulator's own option was
+already `(1,1) double {mustBeNonnegative}`, so only a direct caller reached either.
+Test `test_reliability/testLmTakesOneScalarLambda`: vector -> old MATLAB's `||` error, new
+badLambda; -1 -> old `Nr = 0` returned, new `MATLAB:applyRegularisation:expectedNonnegative`;
+0.5 on `diag([4 9])` -> `diag([6 13.5])` exactly (sums of representable numbers).
+`unfired_ids_baseline.csv` loses badLambda, `category_exemptions.csv` its
+applyRegularisation/precision row (both by the audit's ratchet).
+
+**3. Options Verbose = 2 through fit — NOT A DEFECT against the documentation; nothing
+changed.** Options' help states it ("2 behaves as 1: the DETAIL level is not reachable
+through fit"), as does util.verbosity's; that is the user's decision of 2026-09-08 (WP-101,
+§12: "`Verbose` is documented as the 0/1 surface it actually is"). The level is lost twice,
+not once: `Options.engineArgs` wraps it in `logical()` at four hand-offs, and the four
+drivers it feeds (adjustBlock, adjustRobust, adjustNonlinear, adjustVCEjoint) declare
+`opt.Verbose (1,1) logical`, which converts 2 to true on entry. Only BlockAccumulator (and
+residuals) resolves levels and prints detail. Making level 2 reach it means the four
+driver signatures and their hand-offs to the accumulator — a feature, outside this WP's
+files, and against a standing decision: for the owner.
+
+**4. snoop's messages — BUG (text), fixed; ids unchanged.** The user types the options as
+Results.snoop documents them (`Force`, `MaxRejectFrac`, `Test`); five snoop messages said
+`'force'`, `'force',true`, `'maxRejectFrac'`, `'test','mad'` (forcedOverCap,
+rejectFraction, forcedBreakdown, forcedContaminated, tooContaminated, contaminated), and
+diagnose's `nBatch` refusal said `'nBatch'` (option `NBatch`). Now `Force`, `Force=true`,
+`MaxRejectFrac`, `Test="mad"`, `NBatch`. No test matched the old texts. Test
+`test_lsqvce_ext/test_snoop_refusal_names_options_as_typed` (the 30 %-contamination fixture of
+test_snoop_refuses_when_too_contaminated): old message contains `'force',true`, new
+contains `Force=true` and no `'force'`.
+
+**5. BlockAccumulator's sysID — help was wrong, fixed (help only).** addSystem's and
+addSystems' help said "numeric identifier"; the code (checkSpec -> private idDayRules)
+accepts numeric or character ids, one kind per accumulator (`mixedIdTypes`), and the
+`duplicateSystem` text and `declaration` (`data.systems(k).id must be a finite numeric
+scalar or a single character`) fix the form. The help now says that. Left: a multi-char
+char id or a numeric vector is not refused at this door (`[obj.diag.sysID] == sysID` then
+compares concatenated ids); the declaration door refuses both.
+
+**Gates.** Audit: only [docdrift] applyRegularisation's page, [manual] and [readme] counts
+(29 files / 882 points), for the lead. ci_gate on CI.

@@ -57,7 +57,8 @@ METHODS (opt.Reg)
               metric; x and v&#x27;Pv do not depend on it). The Nr returned here is
               Nll floored at TruncTol*lambda_max -- an invertible
               placeholder no reader inverts (dg.lambdaUsed is the floor)
-  &#x27;lm&#x27;        Nr = Nll + lambda*diag(Nll)   Levenberg-Marquardt scaling
+  &#x27;lm&#x27;        Nr = Nll + lambda*diag(Nll)   Levenberg-Marquardt scaling;
+              lambda a SCALAR (1e-8 if RegLambda is 0 or empty)
   &#x27;auto&#x27;      dispatch on dg.status:
                  &#x27;ok&#x27;              -&gt; none
                  &#x27;ill-conditioned&#x27; -&gt; tikhonov
@@ -130,9 +131,11 @@ testAutoRegDispatchesOnStatus)). The GCV lambda is
 LSQVCE.ENGINE.GCVLAMBDA&#x27;s (see its ACCURACY). WP-139.</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:applyRegularisation:badLambda     &#x27;tikhonov&#x27; with a VECTOR RegLambda whose
-                                           length is not the row count of RegMatrix
-                                           (a negative or non-finite scalar is
-                                           refused by validateattributes)
+                                           length is not the row count of RegMatrix,
+                                           or &#x27;lm&#x27; with a vector RegLambda (&#x27;lm&#x27;
+                                           takes one scalar); a negative or
+                                           non-finite scalar is refused by
+                                           validateattributes (both methods)
   lsqvce:applyRegularisation:badRegMatrix  RegMatrix&#x27;s column count is not k
   lsqvce:applyRegularisation:notPD         &#x27;tsvd&#x27;: the local block has no positive
                                            eigenvalue, so there is nothing to keep
@@ -142,7 +145,7 @@ LSQVCE.ENGINE.GCVLAMBDA&#x27;s (see its ACCURACY). WP-139.</pre>
 
 See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+Updated 2026-12-04 (CET, UTC+01:00), WP-194 (&#x27;lm&#x27; refuses a vector RegLambda by id).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

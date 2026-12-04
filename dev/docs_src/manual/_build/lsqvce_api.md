@@ -2596,6 +2596,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:fit:mixedIdTypes` | engine.declaration | error | v6.24.0 |
 | `lsqvce:ftest:differentData` | engine.verdict | error | v4.0 |
 | `lsqvce:ftest:invalidPremise` | engine.verdict | warning | v4.0 |
+| `lsqvce:ftest:missingField` | engine.verdict | error | v8.0.1 |
 | `lsqvce:ftest:noRedundancy` | engine.verdict | error | v4.0 |
 | `lsqvce:ftest:notNested` | engine.verdict | error | v4.0 |
 | `lsqvce:ftest:zeroVariance` | engine.verdict | error | v4.0 |

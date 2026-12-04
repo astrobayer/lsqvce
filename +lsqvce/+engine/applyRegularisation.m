@@ -14,7 +14,8 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
 %                 metric; x and v'Pv do not depend on it). The Nr returned here is
 %                 Nll floored at TruncTol*lambda_max -- an invertible
 %                 placeholder no reader inverts (dg.lambdaUsed is the floor)
-%     'lm'        Nr = Nll + lambda*diag(Nll)   Levenberg-Marquardt scaling
+%     'lm'        Nr = Nll + lambda*diag(Nll)   Levenberg-Marquardt scaling;
+%                 lambda a SCALAR (1e-8 if RegLambda is 0 or empty)
 %     'auto'      dispatch on dg.status:
 %                    'ok'              -> none
 %                    'ill-conditioned' -> tikhonov
@@ -92,9 +93,11 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
 %
 %   ERRORS
 %     lsqvce:applyRegularisation:badLambda     'tikhonov' with a VECTOR RegLambda whose
-%                                              length is not the row count of RegMatrix
-%                                              (a negative or non-finite scalar is
-%                                              refused by validateattributes)
+%                                              length is not the row count of RegMatrix,
+%                                              or 'lm' with a vector RegLambda ('lm'
+%                                              takes one scalar); a negative or
+%                                              non-finite scalar is refused by
+%                                              validateattributes (both methods)
 %     lsqvce:applyRegularisation:badRegMatrix  RegMatrix's column count is not k
 %     lsqvce:applyRegularisation:notPD         'tsvd': the local block has no positive
 %                                              eigenvalue, so there is nothing to keep
@@ -104,7 +107,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
 %
 %   See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-194 ('lm' refuses a vector RegLambda by id).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(6,6);
@@ -164,7 +167,18 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
 
     case 'lm'
         lam = lsqvce.util.getfielddef(opt, 'RegLambda', 0);
+        % WP-194: ONE damping factor -- `lam == 0` inside `||` stopped a vector
+        % with MATLAB's own error, and lam*diag(diag(Nll)) has no per-parameter
+        % meaning (that is 'tikhonov' with a vector RegLambda and its RegMatrix)
+        if ~isempty(lam) && ~isscalar(lam)
+            error('lsqvce:applyRegularisation:badLambda', ...
+                ['''lm'' damps with ONE scalar RegLambda (Nll + lambda*diag(Nll)), got %d ' ...
+                 'entries. A per-parameter damping is ''tikhonov'' with a vector ' ...
+                 'RegLambda.'], numel(lam));
+        end
         if isempty(lam) || lam == 0, lam = 1e-8; end
+        validateattributes(lam, {'double'}, {'scalar','finite','nonnegative'}, ...
+                           mfilename, 'RegLambda');
         Nr            = Nll + lam*diag(diag(Nll));
         dg.regUsed    = 'lm';
         dg.lambdaUsed = lam;

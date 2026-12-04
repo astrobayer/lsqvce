@@ -567,7 +567,7 @@ if isempty(nB)
         nB = sol.nBatch;
     else
         error('lsqvce:diagnose:nBatch', ...
-              'Cannot infer the batch count; pass ''nBatch''.');
+              'Cannot infer the batch count; pass NBatch.');
     end
 end
 
@@ -1119,7 +1119,7 @@ for it = 1:(maxRej + 1)
         if opt.Force
             lsqvce.util.log.warn('lsqvce:snoop:forcedOverCap', ...
                 ['snoop: rejected %d of %d observations (%.0f%%), past the ' ...
-                 '%.0f%% ceiling, continuing only because ''force'' is set.'], ...
+                 '%.0f%% ceiling, continuing only because Force is set.'], ...
                  numel(REJ.idx), n0, 100*numel(REJ.idx)/n0, 100*maxRejFrac);
         else
             lsqvce.util.log.warn('lsqvce:snoop:rejectFraction', ...
@@ -1131,7 +1131,7 @@ for it = 1:(maxRej + 1)
                  'plausible-looking result, and the surviving parameters would ' ...
                  'be confidently wrong.\n' ...
                  'Run R.systematic() to find the structure you have not ' ...
-                 'modelled. Raise ''maxRejectFrac'' only if you can justify it.'], ...
+                 'modelled. Raise MaxRejectFrac only if you can justify it.'], ...
                  numel(REJ.idx), n0, 100*numel(REJ.idx)/n0, 100*maxRejFrac, nFlag);
             REJ.stoppedOnFraction = true;
             break;
@@ -1484,7 +1484,7 @@ function F = ftest(solFull, solRed, opt)
 %                          .rank (the field must exist; [] falls back to .u);
 %                          OPTIONAL .u and .r (the redundancy; n - rank
 %                          without it). An accumulator's sol (R.sol) has no
-%                          .n or .rank and is refused by MATLAB.
+%                          .n or .rank and is refused (lsqvce:ftest:missingField).
 %     solRed   1x1 struct  solution of the nested REDUCED model, same fields.
 %
 %   NAME-VALUE
@@ -1536,13 +1536,15 @@ function F = ftest(solFull, solRed, opt)
 %     lsqvce:ftest:differentData    they were not fitted to the same observations
 %     lsqvce:ftest:noRedundancy     the fuller model has no degrees of freedom left
 %     lsqvce:ftest:zeroVariance     the residual sum of squares is zero
+%     lsqvce:ftest:missingField     solFull or solRed is not a 1x1 struct with .vPv,
+%                                  .n and .rank (.u where .rank is empty)
 %
 %   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 %     lsqvce:ftest:invalidPremise                [warning] CheckD shows contamination or a systematic error
 %
 %   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (a malformed solution refused by id).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
@@ -1555,6 +1557,11 @@ arguments
     opt.Verbose (1,1) logical = true
     opt.CheckD = []
 end
+
+% WP-194: a malformed solution is refused by name -- a struct without .rank
+% (an accumulator's R.sol) stopped with MATLAB:nonExistentField
+checkFtestInput(solFull, 'solFull');
+checkFtestInput(solRed, 'solRed');
 
 uF = solFull.rank;   if isempty(uF), uF = solFull.u; end
 uR = solRed.rank;    if isempty(uR), uR = solRed.u;  end
@@ -2645,7 +2652,7 @@ function guardContamination(D, opt, useRobust, nObs0)
         case 'breakdown'
             if opt.Force
                 lsqvce.util.log.warn('lsqvce:snoop:forcedBreakdown', ...
-                    ['snoop: proceeding under ''force'' despite total breakdown ' ...
+                    ['snoop: proceeding under Force=true despite total breakdown ' ...
                      'of the outlier machinery. The rejections below are very ' ...
                      'likely to be GOOD observations.']);
             else
@@ -2681,7 +2688,7 @@ function guardContamination(D, opt, useRobust, nObs0)
         case 'refuse'
             if opt.Force
                 lsqvce.util.log.warn('lsqvce:snoop:forcedContaminated', ...
-                    ['snoop: proceeding under ''force'' with an estimated %.0f%% ' ...
+                    ['snoop: proceeding under Force=true with an estimated %.0f%% ' ...
                      'contamination. The surviving parameters will be confidently ' ...
                      'wrong.'], 100 * D.fhat);
             else
@@ -2692,7 +2699,7 @@ function guardContamination(D, opt, useRobust, nObs0)
                  'Rejecting them launders a MODEL error into a plausible-looking ' ...
                  'result. Run R.systematic() and fix the functional model.\n' ...
                  'If you have a specific reason to proceed anyway, pass ' ...
-                 '''force'',true -- but understand that the surviving parameters ' ...
+                 'Force=true -- but understand that the surviving parameters ' ...
                  'will be confidently wrong.'], 100 * D.fhat, D.fhat);
             end
 
@@ -2705,7 +2712,7 @@ function guardContamination(D, opt, useRobust, nObs0)
                      'threshold. Iterating will NOT rescue this -- if nothing trips ' ...
                      'the threshold on pass one, this loop exits immediately and ' ...
                      'returns a "clean" result that is entirely spurious.\n' ...
-                     'Re-run with ''test'',''mad''. Proceeding, but treat an empty ' ...
+                     'Re-run with Test="mad". Proceeding, but treat an empty ' ...
                      'rejection list as MEANINGLESS.'], 100 * D.fhat);
             end
         end
@@ -3325,6 +3332,27 @@ function F = checkPremise(F, opt)
                  'parameter enters a model and stays there. Fix the model first.'], ...
                  bad);
         end
+    end
+end
+
+function checkFtestInput(sol, argName)
+%CHECKFTESTINPUT  ftest's input in the diagnosed form (WP-194): a 1x1 struct
+%   with .vPv, .n and .rank (and .u where .rank is empty); refused with
+%   lsqvce:ftest:missingField naming the argument and the first missing field.
+%   INPUT  sol (ftest's solFull or solRed), argName 1xN char (its name)
+    if ~(isstruct(sol) && isscalar(sol))
+        error('lsqvce:ftest:missingField', ...
+            ['%s must be a 1x1 struct in the diagnosed form (R.source) with fields ' ...
+             'vPv, n and rank.'], argName);
+    end
+    need = {'vPv', 'n', 'rank'};
+    if isfield(sol, 'rank') && isempty(sol.rank), need{end+1} = 'u'; end
+    missing = need(~isfield(sol, need));
+    if ~isempty(missing)
+        error('lsqvce:ftest:missingField', ...
+            ['%s has no field ''%s''. ftest takes a solution in the diagnosed form ' ...
+             '(R.source, or Results.compare); an accumulator''s R.sol carries no .n or ' ...
+             '.rank.'], argName, missing{1});
     end
 end
 
