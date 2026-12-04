@@ -147,6 +147,9 @@ classdef Results < handle
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
 %            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181: R.coefficients bounds use
+%   the Student-t critical value on sol.dof (they used the normal z). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-30 (CET, UTC+01:00), WP-174: stopReason lists "noiseFloor"
 %   (Gauss-Newton since WP-166, IRLS since WP-174). With assistance from
 %   Claude (Anthropic), model Claude Opus 5.5.
@@ -936,11 +939,13 @@ classdef Results < handle
         %
         %   The fitlm pair Coefficients (table) + coefCI (matrix) folded into ONE
         %   method (rule: one way to do each thing). The bounds are
-        %   x +- z * se with se = sqrt(diag(Cxx)) -- Cxx already carries the
-        %   a-posteriori sigma0^2 -- and z = norminv(1 - Alpha/2), computed as
-        %   sqrt(2)*erfcinv(Alpha) so the Statistics Toolbox is not needed.
-        %   Normal, not Student t: the redundancy of a streamed adjustment is in
-        %   the thousands, where the two agree to < 1e-3 in z.
+        %   x +- k * se with se = sqrt(diag(Cxx)) -- Cxx already carries the
+        %   a-posteriori sigma0^2 -- and k the two-sided Student-t critical
+        %   value on the solve's redundancy sol.dof, lsqvce.kernel.stat.tCrit
+        %   (no Statistics Toolbox). WP-181 (numerics review of 7.5.0, N-010):
+        %   it was the normal z on the premise "redundancy in the thousands",
+        %   which nothing checked -- at r = 5 the "95 %" bounds covered 89 %.
+        %   A Results without sol.dof (or dof <= 0) keeps the normal z.
         %
         %   INPUT
         %     Alpha   1x1 double  two-sided significance level, 0 < Alpha < 1
@@ -949,8 +954,10 @@ classdef Results < handle
         %     T   table, nc rows  index (double) | estimate | se | lower | upper
         %
         %   ACCURACY
-        %     z(0.05) = 1.959963984540054 (closed form, 16 digits); the table is
-        %     arithmetic on x and diag(Cxx), no further approximation.
+        %     k = t(0.975, 5) = 2.570581835636316 to 1e-12 relative (scipy;
+        %     test_fit testCoefficientsUseStudentT), tCrit's claim at every
+        %     dof; the table is arithmetic on x and diag(Cxx), no further
+        %     approximation.
         %
         %   ERRORS
         %     lsqvce:Results:noCovariance   sol carries no Cxx
@@ -964,9 +971,15 @@ classdef Results < handle
             end
             se = sqrt(max(diag(obj.sol.Cxx), 0));
             se = se(:);
-            z  = sqrt(2) * erfcinv(opt.Alpha);         % norminv(1 - Alpha/2)
+            dof = lsqvce.util.getfielddef(obj.sol, 'dof', Inf);
+            if isempty(dof) || ~(dof > 0), dof = Inf; end
+            if isfinite(dof)
+                k = lsqvce.kernel.stat.tCrit(opt.Alpha, dof);
+            else
+                k = lsqvce.kernel.stat.normCrit(opt.Alpha);
+            end
             x  = obj.x(:);
-            T  = table((1:numel(x)).', x, se, x - z*se, x + z*se, ...
+            T  = table((1:numel(x)).', x, se, x - k*se, x + k*se, ...
                        'VariableNames', {'index', 'estimate', 'se', 'lower', 'upper'});
         end
 

@@ -13740,6 +13740,215 @@ unchanged. Like WP-172 and WP-175, no MATLAB file is touched, so no version.
 description. MATLAB was not available in the session: no MATLAB file changed, and the
 MATLAB suite is CI's verdict.
 
+### 12.114 WP-181 — the critical values hold at every redundancy (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 181 | `stat.tCrit` from the Cornish-Fisher expansion for nu >= 1e4 (`tInv` through it); `stat.delta0(alpha, beta, nu)` for a Student-t statistic, used by `diagnose` under Test "mad"; `stat.fInv` forms 1 - xb as its own inverse; `stat.fCrit`, the upper-tail F critical value, in `verdict.ftest`; `ftest`'s roundoff gate relative to v'Pv; `Results.coefficients` on Student t (sol.dof). Mirror `dev/validation/wp181_tcrit_mirror.py`; five test points; no version | 179 | **DONE** (2026-12-04, PR #237; no version) |
+
+**The number.** This WP was opened as WP-180 (branch `claude/wp-180`, PR #237) while #236
+took WP-180 and §12.113 for the data-pool amendment; it and the five that follow were
+renumbered by one (WP-181..186, §12.114..119) when #236 reached `main`. The branches keep
+their names: renaming them would have meant six new PRs.
+
+**The request.** The owner: "Fix all" -- every finding of the numerics review of 7.5.0
+(2026-12-03, kept outside the tree; measured through `measure.yml` on A8). This WP takes the
+statistics: N-009 (High), N-010, N-011, N-014 (Medium) and the suspected S-001. The other
+findings follow in WP-182 .. WP-186.
+
+**Findings and fixes.**
+- N-009: `tCrit` = sqrt(nu (1 - x)/x), x = betaincinv(alpha, nu/2, 1/2): for large nu x -> 1,
+  and betaincinv itself is inaccurate there. Measured: <= 9.8e-10 relative up to nu = 1e7, then
+  1.5e-2 from nu = 3e7 (0.22 at alpha 1e-17); Pope's tau one-to-one. The owner's typical
+  redundancy is 1e6 .. 1e7, so the jump lay less than one order above it. From nu = 1e4 on the
+  four-term Cornish-Fisher expansion in z = normCrit(alpha) (Abramowitz & Stegun 26.7.5)
+  replaces it: against 50-digit mpmath roots, 3.3e-14 at nu = 1e4 (alpha 1e-30) and <= 3e-16
+  from nu = 1e5, alpha in [1e-30, 0.5]. Below 1e4 the beta form stays (6e-11 measured at 1e6).
+- N-011: under Test "mad" the threshold is Student t with nu = r/2 (WP-128), but delta0 was
+  the normal one: n 30, u 10 gave 4.99 where the t test needs 8.47, so the "80 %" MDB was
+  found 15 % of the time. `delta0(alpha, beta, nu)` solves P(|Z + d| > k S) = 1 - beta with
+  k = tCrit(alpha, nu), S^2 = chi2_nu/nu, the power integrated over y = log S^2 with the
+  density's constant cancelled (`stat.tPower`); Monte Carlo (2e6 draws) agrees within 1.2 se
+  for nu = 1 .. 1e6. **This reverses the WP-135 user decision** (2026-10-14: "the MDB under the
+  MAD test is labelled the Baarda (known-sigma) value in the report, not recomputed"): the
+  owner's "Fix all" covers N-011, whose fix is the recomputation. The REL_HEAD note now says
+  the MDB belongs to the MAD threshold. Pope and Baarda keep Baarda's delta0.
+- N-014: `fInv` clamped xb at 1 - eps and formed 1 - xb by subtraction; `ftest` called
+  fInv(1 - alpha), so the argument had lost the digits before the inversion (F(1,1): 1.5e-7
+  at alpha 1e-5, 0.989 at 1e-9). `fCrit(alpha)` inverts the upper tail itself,
+  y = I^-1(alpha; d2/2, d1/2), x = (d2/d1)(1 - y)/y; `fInv` takes 1 - xb from
+  betaincinv(p, d2/2, d1/2, 'upper') where xb > 1/2. `ftest` uses fCrit.
+  Both polish betaincinv by two Newton steps on betainc (the private `stat.betaInv`), each
+  step comparing a tail with a target <= 1/2 (above the median the other tail against 1 - p,
+  exact by Sterbenz), so the quantiles carry betainc's digits, not betaincinv's stopping
+  tolerance. CI's first run failed `test_fCrit_and_fInv_on_the_squared_cauchy` on its own
+  ORACLE: tan(pi p / 2)^2 at p = 1 - 2^-30 sits 1.5e-9 from the pole and loses 1.2e-8 to
+  the rounding of pi p / 2 (mpmath); the oracle is cot(pi (1 - p) / 2)^2 above the median
+  now (4e-17). The polish was mirrored in scipy: every point of the test to <= 6e-16.
+- N-010: `Results.coefficients` used the normal z on the premise "redundancy in the
+  thousands", which nothing checked: dof 5 gave "95 %" bounds that covered 89 %. It is
+  tCrit(Alpha, sol.dof) now; a Results without a positive dof keeps z.
+- S-001 (suspected, not probed in the review): `ftest`'s gate on a negative dvPv was
+  abs(dvPv) < 1e-8 max(vPv, 1); the floor of 1 waved a reduced model 1 % better through as
+  "roundoff" whenever v'Pv < 1e-6 (small units, unit weights). It is relative to v'Pv now;
+  the new test is the probe.
+
+**Tests.** test_lsqvce `test_tCrit_holds_at_large_dof` (precision, reference: eight mpmath
+values to 1e-13, nu = 9999 on the beta form to 1e-9, tInv's sign, tau at r = 1e9 + 1),
+`test_delta0_under_student_t` (precision, reference, metamorphic: four mirror values, nu ->
+Inf is the normal law, above it at every finite nu, nu <= 0 refused -- its metamorphic
+category retires the stale `kernel.stat,metamorphic` exemption),
+`test_fCrit_and_fInv_on_the_squared_cauchy` (precision, reference: cot / tan closed forms to
+1e-10 down to alpha 1e-15); test_fit `testCoefficientsUseStudentT` (t(0.975, 5) =
+2.570581835636316 to 1e-12) and the updated `testCoefficientsTable` and REL_HEAD test;
+test_errorDoctrine `testFtestRoundoffGateIsRelative` (metamorphic, robustness).
+DEVELOPMENT.md 847 -> 852. `diagnose` keeps its length ceiling: the choice of delta0 is a
+local function (`delta0Of`); `report`'s ceiling is lowered to 525 (the note is shorter).
+
+### 12.116 WP-183 — guards that see the conditioning, rank decisions without units (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 183 | Normal backend: the cancellation guard adds n'x's own error eps \|\| \|R\| \|x\| \|\|^2 (NormalEqSystem, the prior-folded solve); QR: the regularised fold's guard against the l'Pl before the local elimination with 8 digits; the rank decisions of QRSystem.solve, solveQRWithPrior and reduceDay on column-scaled pivots; the rotation guard pinned. Four test points (the review probes B1-B4 and L-003); no version | 179 | **DONE** (2026-12-04, PR #239; no version) |
+
+**The number.** Opened as WP-182 (branch `claude/wp-182`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** "Fix all" (§12.114). This WP takes the backends' guards and rank
+decisions: N-003, N-004, N-005 (High), R-002 and L-003 (Medium).
+
+**Findings and fixes.**
+- N-003: vtv = l'Pl - n'x on the normal backend, and the guard counted the digits against
+  l'Pl alone. n'x carries Cholesky's own error: with (N + E) x = n, |E| <= c eps |R'||R|, the
+  error of n'x is x'E x <= c eps || |R| |x| ||^2, which a signal in N's weak directions
+  amplifies by up to cond(N). Measured (probe B4): cond(A) 3e6, vtv +18.6 %, sigma0 1.0735
+  against 0.9856, no warning. The guard's mass is now max(l'Pl, l'Pl before the local
+  elimination, || |R| |x| ||^2) -- invariant to column scaling, O(dim^2) -- so 3e6 is
+  refused (NaN, the residual pass supersedes it) and a benign cond 1e2 passes to 1e-6.
+  The review's alternative (condest) would cost an LU of N.
+- N-004: a regularised local block is folded in normal form (rho^2 = ltl_red - |rhs|^2), and
+  ltl_red = l'l - z'z was itself a subtraction. The guard measured against ltl_red with
+  15 digits: a local signal of S sigma under a ridge cost 8.6e-5 of vtv at 1e6, 4 % at 1e7,
+  77 % at 1e8, unguarded (probe B3). It measures against ltlMass now, with the normal
+  backend's 8 digits: the fold is normal-form arithmetic, and the error is eps ltlMass /
+  rho^2. The comment's 15 was calibrated in 2026-08 on folds that WP-112 has since moved to
+  square-root rows; only a regularised block takes this route.
+- N-005: QRSystem.solve's rank test compared raw pivots, so units decided it: commons
+  [1 t t^2 t^3] in seconds over a day (pivot ratio < 2.2e-13) were refused as "not
+  determined by the data"; the normal backend solved them to 8e-12 sd (probe B1). Each pivot
+  is now relative to its column's norm -- the sine of the column's angle to the ones before
+  it, WP-151's test for the locals. Householder QR is columnwise backward stable, so a
+  dependent column's pivot is eps times ITS norm and a free network is still refused.
+  solveQRWithPrior's test the same.
+  CI (run 47247236202) then failed test_fit testDemoPriorsIsTheWorkedLayoutExample: the
+  datum of demo_priors -- a common column the per-day local offsets absorb whole -- was no
+  longer refused. After the local elimination such a column is rounding noise, and
+  measured against its own REDUCED norm its pivot reads O(1) (mirror: 1.0 against 2.7e-16
+  raw). The norm is now the column's as ADDED: QRSystem.colMass sums each column's
+  squares in add/mergeRaw/merge, ReducedContribution carries the common columns' mass
+  before the reduction (colMass, from the local system's colMass or diag(Ncc)), and
+  QRSystem.relPivots divides by max(the reduced norm, that mass); solveQRWithPrior adds the
+  prior rows' mass. Without locals the two are the same, so N-005's commons are unchanged
+  (mirror 5.3e-16: refused). testQrRankDecisionIsUnitFree now also refuses an absorbed
+  common offset. The next CI run (47252387976) failed four rank-deficient local blocks
+  (test_lsqAccum x2, test_reliability x2): the static rankReduced read `loc.colMass`, a
+  variable it does not have; preeliminate now passes the commons' mass in.
+- R-002: reduceDay (WP-158) kept the raw-pivot test WP-151 had removed elsewhere:
+  dayContributions refused locals [1 t^2] at t = 2e7 s that the fit solved (probe B2).
+  Column-scaled, RankTol as everywhere.
+- L-003: the QR solve's rotation guard (24 digits) was reached by no test (fault injection
+  24 -> 240 undetected). A signal 1e13 x the noise (~27 digits) is refused, 1e9 x (~19
+  digits) passes.
+
+**Tests.** test_precision `testNormalGuardSeesTheConditioning`,
+`testQrRidgeFoldGuardSeesTheLocalMass`, `testQrRankDecisionIsUnitFree` (both backends
+against the column-equilibrated dense solve to 1e-6 formal sd; dayContributions at 2e4 and
+2e7 s), `testQrRotationGuardFiresAtItsThreshold`. They cover engine.batchSystem's precision
+and reference categories, so those two exemptions are retired. DEVELOPMENT.md 852 -> 856
+(+4 on WP-181's count).
+
+### 12.117 WP-184 — wSnoop and the truncation deficit without units; a tight rejection point warned (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 184 | wSnoop (axisW) and truncationDeficit Jacobi-scale the normal matrix before the eigenvalue cut and map back with T = (G .* dc') U S^-1/2; the deficit's claim restricted to a rejection point k >= 3, a tighter one warns lsqvce:adjustVCEjoint:tightRejection; wSnoop's excluded-rows path and raw-unit locals under test. Three test points (the review probes A1, A1b, M1 and the L-001 oracle); no version | 179 | **DONE** (2026-12-04, PR #240; no version) |
+
+**The number.** Opened as WP-183 (branch `claude/wp-183`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** "Fix all" (§12.114). This WP takes the robust pass's kernels: N-006, N-008
+(High), N-007 (Medium) and L-001 (High, test gap).
+
+**Findings and fixes.**
+- N-006: wSnoop's deletion projection took an eig-based pseudo-inverse of the unequilibrated
+  [G(u,:); X'G], and the relative cut (1e3 eps of the largest eigenvalue) dropped live
+  directions when the columns' scales differ: locals [1 t t^2] with t in seconds of day gave
+  max |w - w_oracle| = 9.95 (probe A1), so false snoops follow. N is now Jacobi-scaled
+  (dc = 1/sqrt(diag N), 1 where the diagonal is not positive) before the cut and the factor
+  is mapped back, T = (G .* dc') (U ./ sqrt(s)'). The Python mirror: 9e-9 at t0 = 43200 (raw
+  cut 9.4), 2e-14 at t0 = 0, against the dense deleted-epoch oracle.
+- N-007: truncationDeficit had the same cut: du 3.8e-5 relative between the raw and the
+  equilibrated design against its 1e-12 claim (probe A1b). The same scaling.
+- N-008: the help said the first-order deficit is consistent "for ANY law"; on a red stream
+  it is biased for a rejection point k < 3 (probe M1, AR(1) 0.9: k 2.5 lag 0 +1.83 %, k 2
+  +9.52 %, k 3 +0.12 % +- 0.22). The claim is restricted to k >= 3, and robustState warns
+  lsqvce:adjustVCEjoint:tightRejection when a law's rejection point is tighter (registered
+  in error_ids.csv, listed in the help). A warning, not a refusal: the bias is a few percent
+  and documented, the run stays usable.
+- L-001: no test reached wSnoop's partly-excluded rows or raw-unit locals (fault injection
+  0/2). Both are now under a dense oracle.
+
+**Tests.** test_precision `testWSnoopMatchesTheDenseOracleWithExclusions` (rows excluded on
+one axis, 1e-9 against the dense statistic), `testWSnoopAndTheDeficitAreUnitFree` (A1 at
+t0 = 0 and 43200 against the deleted-epoch oracle, the review's 1e-6; A1b du/dt raw against
+equilibrated, 1e-8); test_vcePolicy `testTightRejectionPointIsWarned`. DEVELOPMENT.md
+856 -> 859 (+3 on WP-183's count).
+
+### 12.118 WP-185 — the spectral kernels: armaACV's scale, hatACV's envelope, crossCorr's band per lag (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 185 | armaACV refuses an unnormalised a or b (lsqvce:armaACV:notNormalised) and states its measured accuracy near the unit root; hatACV's envelope as 2 sin^2(w d/2); crossCorr's band per lag z/sqrt(nE - tau), c.band a column; psd2acv's small-x series and psdVCE's end-bin weight under test. Six test points (the review probes A2, A3, A5, C_armaACVAR1 and the L-004/L-005 fault injections); no version | 179 | **DONE** (2026-12-04, PR #241; no version) |
+
+**The number.** Opened as WP-184 (branch `claude/wp-184`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** "Fix all" (§12.114). This WP takes the spectral and diagnostic kernels:
+N-013 (High by rule: a refuted claim), N-012, L-004, L-005, R-001 (Medium), N-015 (Low).
+
+**Findings and fixes.**
+- N-012: armaACV normalised a and b apart (a/a1, b/b1), which changes the process by
+  (b1/a1)^2: [2 -1.8] gave r(0) 4x the literal process, b = [2 1] 1/4 (probe A3). The help
+  already required a(1) = b(1) = 1, and every caller passes normalised polynomials
+  (levinsonDurbin, ar2arma, covModel's 'arma' through cm.ar/cm.ma). Rather than choose a
+  scale convention the neighbours do not share, an unnormalised polynomial is refused by
+  name, with the remedy in the message. zeroLeadingAR stays for a(1) = 0.
+- N-013: "r(0) to a few eps" was refuted near the unit root (63 eps at 0.999, 2757 eps =
+  6.1e-13 at 0.99997, the FFT's roundoff on ~1e5 terms). ACCURACY states 1e-13 to 0.999 and
+  2e-12 to the 2^20 decay; a test pins both against 1/((1-phi)(1+phi)).
+- N-015: hatACV's envelope (1 - cos(w d))/(d w^2) cancels as d -> 0 (lag 1: 3.2e-11 at L 2160,
+  4.1e-9 at L 20000). 2 sin^2(w d/2) has no cancellation; tested against the series
+  2 d (1/2 - y^2/24 + y^4/720) at L 20000 to 1e-14.
+- R-001: crossCorr's band z/sqrt(nE) for every lag ignored that lag tau averages nE - tau
+  products, and maxLag reaches nE - 2: white noise, d = 3, read non-ok in 54.5 % of
+  20-epoch series and 1.8 % of 30-epoch series (probe A2; mirror 52 %, 1.5 %). The band is
+  per lag; the mirror reads 0 of 4000 at 10, 20, 30, 50 and 100 epochs. The review's
+  alternatives (cap maxLag at nE/4, refuse nE < 30) were not needed for the rate and would
+  have taken lags from a caller who asked for them. c.diagT and c.crossT stay the raw
+  maxima; the verdict compares each lag with its own band. On 4000-epoch series the band is
+  unchanged to 0.25 % (lag 20).
+- L-004: psdVCE's end-bin weight c([1 L]) = 1 was reached by no test. A hand case with
+  both ends free and two inner bins held: abar = 10/3 (3.5 with ends weighted 2).
+- L-005: psd2acv's small-x series x/3 - x^3/30 was untested below x = 1e-2. A fine grid
+  (L 1001, lags 0..7, every x < 1.1e-2) against hatACV's closed form of the same law, 1e-12
+  of r(0): the mirror reads 3.4e-16, a dropped cubic 1.4e-10. hatACV shares no formula with
+  psd2acv, and with N-015 fixed it is itself exact there.
+
+**Tests.** test_reliability `testArmaAcvRefusesAnUnnormalisedPolynomial`; test_precision
+`testArmaAcvNearTheUnitRootMeetsItsClaim`, `testPsd2acvSmallArgumentSeriesMeetsItsClaim`,
+`testHatAcvEnvelopeHasNoCancellation`; test_vceMath `testCrossCorrWhiteShortSeriesIsOK`
+(200 series of 20 epochs, at most 2 non-ok, and c.band per lag); test_ellmer
+`test_psdVCE_end_bins_weigh_as_r0_does`. The kernel.crossCorr precision exemption and the
+crossCorr:shortSeries row of the unfired baseline are retired (the audit). DEVELOPMENT.md
+859 -> 865 (+6 on WP-184's count).
+
 ### 12.119 WP-186 — a Gauss-Newton stop is confirmed by the undamped step (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
@@ -13778,7 +13987,7 @@ fit at 1e-9): passes, reasons and optima are unchanged.
 
 **Tests.** test_fit `testGaussNewtonConvergedMeansAtTheOptimum`: at the defaults a run that
 calls itself converged is within 0.1 sd of the optimum (scipy LM, tol 1e-15); with 100
-passes it is converged and within 0.1 sd. DEVELOPMENT.md 847 -> 848 (this branch alone).
+passes it is converged and within 0.1 sd. DEVELOPMENT.md 865 -> 866 (+1 on WP-185's count).
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.

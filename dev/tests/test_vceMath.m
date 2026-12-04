@@ -505,6 +505,26 @@ function testCrossCorrWhiteIsOK(tc)
     tc.verifyEqual(c.verdict, 'ok');
 end
 
+function testCrossCorrWhiteShortSeriesIsOK(tc)
+% categories: precision, contract | tags: diagnostics
+% WP-185 (review of 7.5.0, R-001, probe A2): lag tau is a mean of nE - tau
+% products, so its band is z/sqrt(nE - tau); one band z/sqrt(nE) for every
+% lag read white noise as non-ok in 52 % of 20-epoch series (d = 3, the
+% default MaxLag 20 capped at nE - 2). The mirror: 0 of 4000 per lag.
+    muteWarn(tc, 'lsqvce:crossCorr:shortSeries');
+    rs = RandStream('mt19937ar', 'Seed', 184);
+    nE = 20;  d = 3;  bad = 0;
+    for k = 1:200
+        c = lsqvce.kernel.crossCorr(randn(rs, nE * d, 1), d);
+        bad = bad + ~strcmp(c.verdict, 'ok');
+    end
+    % tol: 2 of 200 -- the review's bar of 1 %; the mirror reads 0 of 4000
+    tc.verifyLessThanOrEqual(bad, 2, 'white noise is white on a short series');
+    z = sqrt(2) * erfinv(0.95);
+    % tol: 1e-15 relative -- the same expression
+    tc.verifyEqual(c.band, z ./ sqrt(nE - (0:nE-2).'), 'RelTol', 1e-15, 'one band per lag');
+end
+
 function testCrossCorrVerdictIsScaleFree(tc)
 % categories: metamorphic, contract | tags: diagnostics
 % WP-131: the verdict tested the covariance R(tau) against z/sqrt(nE), the
