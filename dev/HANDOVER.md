@@ -13745,7 +13745,7 @@ N-013 (High by rule: a refuted claim), N-012, L-004, L-005, R-001 (Medium), N-01
   alternatives (cap maxLag at nE/4, refuse nE < 30) were not needed for the rate and would
   have taken lags from a caller who asked for them. c.diagT and c.crossT stay the raw
   maxima; the verdict compares each lag with its own band. On 4000-epoch series the band is
-  unchanged to 0.2 %.
+  unchanged to 0.25 % (lag 20).
 - L-004: psdVCE's end-bin weight c([1 L]) = 1 was reached by no test. A hand case with
   both ends free and two inner bins held: abar = 10/3 (3.5 with ends weighted 2).
 - L-005: psd2acv's small-x series x/3 - x^3/30 was untested below x = 1e-2. A fine grid
