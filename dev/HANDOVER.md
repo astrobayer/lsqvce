@@ -13716,13 +13716,13 @@ rasterised and read.
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
 
-### 12.115 WP-182 — guards that see the conditioning, rank decisions without units (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+### 12.116 WP-183 — guards that see the conditioning, rank decisions without units (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 182 | Normal backend: the cancellation guard adds n'x's own error eps \|\| \|R\| \|x\| \|\|^2 (NormalEqSystem, the prior-folded solve); QR: the regularised fold's guard against the l'Pl before the local elimination with 8 digits; the rank decisions of QRSystem.solve, solveQRWithPrior and reduceDay on column-scaled pivots; the rotation guard pinned. Four test points (the review probes B1-B4 and L-003); no version | 179 | **DONE** (2026-12-04, PR #239; no version) |
+| 183 | Normal backend: the cancellation guard adds n'x's own error eps \|\| \|R\| \|x\| \|\|^2 (NormalEqSystem, the prior-folded solve); QR: the regularised fold's guard against the l'Pl before the local elimination with 8 digits; the rank decisions of QRSystem.solve, solveQRWithPrior and reduceDay on column-scaled pivots; the rotation guard pinned. Four test points (the review probes B1-B4 and L-003); no version | 179 | **DONE** (2026-12-04, PR #239; no version) |
 
-**The request.** "Fix all" (§12.113). This WP takes the backends' guards and rank
+**The request.** "Fix all" (§12.114). This WP takes the backends' guards and rank
 decisions: N-003, N-004, N-005 (High), R-002 and L-003 (Medium).
 
 **Findings and fixes.**

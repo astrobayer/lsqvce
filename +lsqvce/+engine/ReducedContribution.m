@@ -24,7 +24,7 @@ classdef ReducedContribution
 %                    are then derived from them, for the normal backend and
 %                    the diagnostics.
 %     colMass nc x 1 | []  each common column's sum of squares BEFORE the
-%                    reduction (WP-182): the scale of QRSystem's rank
+%                    reduction (WP-183): the scale of QRSystem's rank
 %                    decision. A common column the locals absorb whole (a
 %                    datum) is rounding noise after the reduction, and its
 %                    pivot measured against that noise reads O(1). [] when the
@@ -63,7 +63,7 @@ classdef ReducedContribution
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
 %   N-005): property colMass, the common columns' mass before the reduction,
 %   for QRSystem's unit-free rank decision. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
@@ -93,7 +93,7 @@ classdef ReducedContribution
         dof     % degrees of freedom contributed
         Rows = []  % the square-root form, or [] (R7 WP-112)
         ltlMass    % l'l before the reduction (WP-151): the cancellation guard's scale
-        colMass = []  % each common column's sum of squares before the reduction (WP-182),
+        colMass = []  % each common column's sum of squares before the reduction (WP-183),
                       % the QR rank decision's scale; [] = unknown
     end
 

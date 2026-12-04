@@ -22,7 +22,7 @@ classdef QRSystem < handle
 %
 %   THE RANK DECISION (R7-16) is this class's own: a pivot of the final
 %   factor relative to its column's norm (|R(k,k)| / |R(:,k)|, the sine of
-%   the column's angle to the ones before it -- unit-free since WP-182) at
+%   the column's angle to the ones before it -- unit-free since WP-183) at
 %   or below RankTol times the largest such ratio is refused. The norm is
 %   the column's as ADDED (colMass, carried through every local
 %   elimination): a common column the locals absorb whole is rounding noise
@@ -101,10 +101,10 @@ classdef QRSystem < handle
 %     residual row, so this holds through merge() too; only a contribution
 %     whose local block was REGULARISED is still folded in normal form and
 %     recovers rho2 by subtraction (the WP-50 guard: NaN, never a wrong
-%     plausible number; since WP-182 counted against the l'Pl before the
+%     plausible number; since WP-183 counted against the l'Pl before the
 %     local elimination: a ridge solve 4 % off at a 1e7-sigma local signal is
 %     refused, test_precision testQrRidgeFoldGuardSeesTheLocalMass). The
-%     rank decision is unit-free (WP-182): commons [1 t t^2 t^3], t in
+%     rank decision is unit-free (WP-183): commons [1 t t^2 t^3], t in
 %     seconds of a day, solve to 1e-6 formal sd of the equilibrated solve
 %     (testQrRankDecisionIsUnitFree).
 %     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
@@ -112,7 +112,7 @@ classdef QRSystem < handle
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
 %   N-004, N-005): the rank decision is on column-scaled pivots (unit-free;
 %   the column as added, colMass);
 %   the regularised fold counts the digits lost against the l'Pl before the
@@ -166,7 +166,7 @@ classdef QRSystem < handle
         mExcl = 0               % rows of weight 0 discounted from m (WP-133)
         dim                     % parameter count
         colMass                 % dim x 1  sum of squares of each column as ADDED, before any
-                                % local elimination (WP-182): the scale of the rank decision
+                                % local elimination (WP-183): the scale of the rank decision
         vtvPoisoned = false     % WP-50: a merge() fold destroyed the residual
                                 % mass by cancellation; solve() returns
                                 % vtv/s0sq = NaN, never a plausible number
@@ -178,7 +178,7 @@ classdef QRSystem < handle
 
     methods (Static)
         function p = relPivots(R, mass)
-        %RELPIVOTS  |diag R| relative to each column's norm (WP-182): the
+        %RELPIVOTS  |diag R| relative to each column's norm (WP-183): the
         %   larger of the column norm of R and sqrt(mass), the column's sum
         %   of squares before any local elimination; a zero column keeps its
         %   raw pivot. INPUT R k x n upper triangular, mass n x 1 (or []);
@@ -447,7 +447,7 @@ classdef QRSystem < handle
                 % rho2 = 0 legitimately -- nothing was there to lose; only a
                 % nonzero mass that came out <= 0 or 15 digits smaller was
                 % destroyed.
-                % WP-182 (N-004): against the mass BEFORE the local
+                % WP-183 (N-004): against the mass BEFORE the local
                 % elimination, as WP-151 did on the normal backend, and with
                 % its 8 digits: this fold is normal-form arithmetic (ltl_red =
                 % ltl - z'z was formed upstream), and against ltl_red a local
@@ -499,7 +499,7 @@ classdef QRSystem < handle
             R1 = o.R(1:d, 1:d);
             r  = o.R(1:d, end);
 
-            % WP-182 (N-005): each pivot relative to its COLUMN's norm -- the
+            % WP-183 (N-005): each pivot relative to its COLUMN's norm -- the
             % sine of the column's angle to the ones before it, which no
             % choice of units moves (WP-151's test for the locals). Raw
             % pivots refused commons [1 t t^2 t^3], t in seconds over a day,
@@ -601,7 +601,7 @@ end
 function c = massOf(red, fallback)
 %MASSOF  A contribution's column mass before its local elimination
 %   (ReducedContribution.colMass), else the mass of its own rows -- a lower
-%   bound that leaves the rank decision as it was before WP-182.
+%   bound that leaves the rank decision as it was before WP-183.
     c = red.colMass(:);
     if isempty(c), c = full(fallback(:)); end
 end

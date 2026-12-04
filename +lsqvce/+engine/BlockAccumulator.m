@@ -248,7 +248,7 @@ classdef BlockAccumulator < handle
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
 %   N-003, N-005, R-002): the prior-folded normal solve's guard adds n'x's
 %   own error; the QR prior solve and dayContributions decide rank on
 %   column-scaled pivots. With assistance from Claude (Anthropic), model
@@ -647,7 +647,7 @@ classdef BlockAccumulator < handle
                 % > 8 digits lost against the total quadratic mass -> NaN;
                 % lsqvce.engine.residuals() supersedes it from a second pass.
                 % WP-151 (S2): against the l'Pl before the local elimination
-                % WP-182 (N-003): + n'x's own error, eps || |Lc'| |x| ||^2 (NormalEqSystem)
+                % WP-183 (N-003): + n'x's own error, eps || |Lc'| |x| ||^2 (NormalEqSystem)
                 lPlTot = max([ltl, obj.sys.ltlMass, norm(abs(Lc.') * abs(x))^2]) + ...
                          obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2;
                 poisoned = vtv < 0 || (lPlTot > 0 && ...
@@ -1367,7 +1367,7 @@ classdef BlockAccumulator < handle
             if strcmp(backend, 'qr')
                 act = find(any(loc.R(:, nc + (1:nl)) ~= 0, 1));
                 [rows, R11, R12, r1] = loc.reducedRowsOf(nc + act, ic);
-                % WP-182 (R-002): the column-scaled pivots (WP-151) -- raw
+                % WP-183 (R-002): the column-scaled pivots (WP-151) -- raw
                 % pivots refused locals [1 t^2] at t = 2e7 s that the fit solved
                 pv = abs(diag(R11)) .* lsqvce.engine.BlockAccumulator.columnScale(R11);
                 if numel(pv) < numel(act) || any(pv <= lsqvce.engine.QRSystem.RankTol * max([pv; 0]))
@@ -1702,7 +1702,7 @@ classdef BlockAccumulator < handle
             G  = triu(qr([obj.sys.R; Kw, obj.prior.x0 * w], 0));
             G  = G(1:min(size(G, 1), nc + 1), :);
             Gc = G(1:min(nc, size(G, 1)), 1:nc);
-            % WP-182 (N-005): pivots relative to each column's mass as added (data + prior)
+            % WP-183 (N-005): pivots relative to each column's mass as added (data + prior)
             dR = lsqvce.engine.QRSystem.relPivots(Gc, obj.sys.colMass + sum(Kw.^2, 1).');
             if numel(dR) < nc || min(dR) <= lsqvce.engine.QRSystem.RankTol * max(dR)
                 error('lsqvce:accum:priorNotPD', ...
@@ -2085,7 +2085,7 @@ classdef BlockAccumulator < handle
             Ncc_red = (Ncc_red + Ncc_red.')/2;
 
             red = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
-                                                    [], ltl, diag(Ncc));   % WP-151 (S2), WP-182: the masses
+                                                    [], ltl, diag(Ncc));   % WP-151 (S2), WP-183: the masses
 
             keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
                           'ltl', ltl, 'mObs', mObs, ...

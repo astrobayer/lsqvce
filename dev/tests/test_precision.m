@@ -937,10 +937,10 @@ function testSchurCancellationIsGuarded(tc)
     tc.verifyEqual(solQ.vtv, vtvTrue, 'RelTol', 1e-6);
 end
 
-%% ================================================== WP-182: guards and rank decisions, unit-free
+%% ================================================== WP-183: guards and rank decisions, unit-free
 function testNormalGuardSeesTheConditioning(tc)
 % categories: precision, robustness | tags: diagnostics
-% WP-182 (numerics review of 7.5.0, N-003): vtv = l'Pl - n'x on the normal
+% WP-183 (numerics review of 7.5.0, N-003): vtv = l'Pl - n'x on the normal
 % backend; n'x carries Cholesky's error eps || |R| |x| ||^2, amplified by
 % cond(N) when the signal lies in N's weak directions. At cond(A) 3e6 vtv
 % was 18.6 % off (sigma0 1.0735 against 0.9856) and l'Pl showed nothing:
@@ -968,7 +968,7 @@ end
 
 function testQrRidgeFoldGuardSeesTheLocalMass(tc)
 % categories: precision, robustness | tags: diagnostics
-% WP-182 (N-004): a regularised local block is folded in normal form, rho^2 =
+% WP-183 (N-004): a regularised local block is folded in normal form, rho^2 =
 % ltl_red - |rhs|^2, and ltl_red = l'l - z'z was itself formed by
 % subtraction upstream. The guard measured the digits against ltl_red: a
 % local signal of S sigma under a ridge cost 8.6e-5 of vtv at S = 1e6, 4 %
@@ -1004,7 +1004,7 @@ end
 
 function testQrRankDecisionIsUnitFree(tc)
 % categories: precision, reference, robustness
-% WP-182 (N-005, R-002): QR's rank decisions were on RAW pivots, so units
+% WP-183 (N-005, R-002): QR's rank decisions were on RAW pivots, so units
 % decided them. Commons [1 t t^2 t^3], t in seconds over one day (pivot
 % ratio < 2.2e-13), were refused as "not determined by the data" -- the
 % normal backend solved them to 8e-12 sd; and dayContributions refused
@@ -1051,7 +1051,7 @@ end
 
 function testQrRotationGuardFiresAtItsThreshold(tc)
 % categories: contract, robustness | tags: diagnostics
-% WP-182 (L-003): the QR solve's rotation guard (vtv refused once the
+% WP-183 (L-003): the QR solve's rotation guard (vtv refused once the
 % quadratic mass exceeds it by 24 digits) was reached by no test -- disabling
 % it went unseen. A signal 1e13 x the noise puts the mass ~27 digits above
 % vtv: refused; 1e9 x (~19 digits) passes, as the rotation route is exact far
