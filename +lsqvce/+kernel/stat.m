@@ -524,4 +524,3 @@ function x = betaInv(p, a, b, upper)
 end
 end
 end
-end
