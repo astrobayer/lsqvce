@@ -23,10 +23,18 @@ classdef ReducedContribution
 %                    them and never touches N (R7 WP-112, R7-03); N, n, ltl
 %                    are then derived from them, for the normal backend and
 %                    the diagnostics.
+%     colMass nc x 1 | []  each common column's sum of squares BEFORE the
+%                    reduction (WP-183): the scale of QRSystem's rank
+%                    decision. A common column the locals absorb whole (a
+%                    datum) is rounding noise after the reduction, and its
+%                    pivot measured against that noise reads O(1). [] when the
+%                    producer does not know it (QRSystem then uses the rows'
+%                    own mass)
 %
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof)
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof, [], ltlMass)
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], dof, Rows)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(..., Rows, ltlMass, colMass)
 %
 %   ltl IS NOT OPTIONAL
 %     It carries the residual sum of squares of the pre-eliminated system. Both
@@ -55,6 +63,10 @@ classdef ReducedContribution
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   N-005): property colMass, the common columns' mass before the reduction,
+%   for QRSystem's unit-free rank decision. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-151 (review 12.84, S2): property
 %   ltlMass, the unreduced l'l, for the normal backend's cancellation guard.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -81,11 +93,13 @@ classdef ReducedContribution
         dof     % degrees of freedom contributed
         Rows = []  % the square-root form, or [] (R7 WP-112)
         ltlMass    % l'l before the reduction (WP-151): the cancellation guard's scale
+        colMass = []  % each common column's sum of squares before the reduction (WP-183),
+                      % the QR rank decision's scale; [] = unknown
     end
 
     methods
-        function o = ReducedContribution(N, n, ltl, dof, Rows, ltlMass)
-            narginchk(4,6);
+        function o = ReducedContribution(N, n, ltl, dof, Rows, ltlMass, colMass)
+            narginchk(4,7);
             if nargin >= 5 && ~isempty(Rows)
                 o.Rows = Rows;
                 Rc  = Rows(:, 1:end-1);  rv = Rows(:, end);
@@ -105,7 +119,8 @@ classdef ReducedContribution
             o.ltl = ltl;
             o.dof = dof;
             o.ltlMass = ltl;
-            if nargin == 6, o.ltlMass = max(ltlMass, ltl); end
+            if nargin >= 6 && ~isempty(ltlMass), o.ltlMass = max(ltlMass, ltl); end
+            if nargin >= 7, o.colMass = colMass(:); end
         end
     end
 end

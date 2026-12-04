@@ -937,6 +937,142 @@ function testSchurCancellationIsGuarded(tc)
     tc.verifyEqual(solQ.vtv, vtvTrue, 'RelTol', 1e-6);
 end
 
+%% ================================================== WP-183: guards and rank decisions, unit-free
+function testNormalGuardSeesTheConditioning(tc)
+% categories: precision, robustness | tags: diagnostics
+% WP-183 (numerics review of 7.5.0, N-003): vtv = l'Pl - n'x on the normal
+% backend; n'x carries Cholesky's error eps || |R| |x| ||^2, amplified by
+% cond(N) when the signal lies in N's weak directions. At cond(A) 3e6 vtv
+% was 18.6 % off (sigma0 1.0735 against 0.9856) and l'Pl showed nothing:
+% the guard counted digits against l'Pl alone. The oracle is the QR
+% residual sum.
+    rs = RandStream('mt19937ar', 'Seed', 5);  m = 2000;  n = 6;
+    [U, ~] = qr(randn(rs, m, n), 0);  [V, ~] = qr(randn(rs, n, n));
+    for kap = [1e2 3e6 1e7]
+        sv = logspace(0, -log10(kap), n);  A = U * diag(sv) * V.';
+        l = A * (V(:, end) * 1e3 / sv(end)) + randn(rs, m, 1);
+        vref = sum((l - A * (A \ l)).^2);
+        L = lsqvce.engine.batchSystem(n, @(k) deal(A, l), 1);
+        acc = lsqvce.engine.BlockAccumulator(n, 'Backend', 'normal', 'Verbose', false);
+        acc.addSystem(L.sysID, 0, L.closure, 1);
+        if kap == 1e2
+            so = tc.verifyWarningFree(@() acc.solve(), 'a benign condition is not refused');
+            % tol: 1e-6 relative -- the guard's promise for a value it lets through
+            tc.verifyEqual(so.vtv, vref, 'RelTol', 1e-6);
+        else
+            so = tc.verifyWarning(@() acc.solve(), 'lsqvce:normalEq:cancellation');
+            tc.verifyTrue(isnan(so.vtv), sprintf('cond(A) %.0e: refused, not a plausible wrong vtv', kap));
+        end
+    end
+end
+
+function testQrRidgeFoldGuardSeesTheLocalMass(tc)
+% categories: precision, robustness | tags: diagnostics
+% WP-183 (N-004): a regularised local block is folded in normal form, rho^2 =
+% ltl_red - |rhs|^2, and ltl_red = l'l - z'z was itself formed by
+% subtraction upstream. The guard measured the digits against ltl_red: a
+% local signal of S sigma under a ridge cost 8.6e-5 of vtv at S = 1e6, 4 %
+% at 1e7, 77 % at 1e8, unguarded. Against the l'Pl before the elimination
+% (8 digits, the normal backend's rule) S >= 1e6 is refused; S = 1e3 passes
+% to 1e-6. The oracle is the residual sum of the back-substituted locals.
+    m = 2000;  rs = RandStream('mt19937ar', 'Seed', 7);
+    A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
+    t = linspace(0, 1, m).';  B = [ones(m, 1) t];
+    for S = [1e3 1e6 1e7 1e8]
+        l = A * [1; -2; 0.5; 3] + B * [S; S/3] + e;
+        L = lsqvce.engine.batchSystem(4, @(k) deal([A B], l), 1, 'LocalColumns', 5:6);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Reg', 'tikhonov', ...
+                                             'RegLambda', 1e-3 / S^2, 'Verbose', false);
+        run = @() addThenSolve(acc, L);
+        if S == 1e3
+            s = tc.verifyWarningFree(run, 'a modest local signal is not refused');
+            y = acc.backSubstitute(L.sysID, s.x);  v = l - A * s.x - B * y;
+            % tol: 1e-6 relative -- the guard's promise for a value it lets through
+            tc.verifyEqual(s.vtv, v.' * v, 'RelTol', 1e-6);
+        else
+            s = tc.verifyWarning(run, 'lsqvce:qr:cancellation');
+            tc.verifyTrue(isnan(s.vtv), sprintf('S %.0e: refused, not a plausible wrong vtv', S));
+        end
+    end
+end
+
+function s = addThenSolve(acc, L)
+%ADDTHENSOLVE  One system added, then solved (the fold warns while merging).
+    acc.addSystem(L.sysID, 2, L.closure, 1);
+    s = acc.solve();
+end
+
+function testQrRankDecisionIsUnitFree(tc)
+% categories: precision, reference, robustness
+% WP-183 (N-005, R-002): QR's rank decisions were on RAW pivots, so units
+% decided them. Commons [1 t t^2 t^3], t in seconds over one day (pivot
+% ratio < 2.2e-13), were refused as "not determined by the data" -- the
+% normal backend solved them to 8e-12 sd; and dayContributions refused
+% locals [1 t^2] at t = 2e7 s that the fit itself solved. The pivots are
+% relative to their column's norm now (WP-151's test for the locals). The
+% oracle is the column-equilibrated dense least squares.
+    t = (0:10:86390).';  m = numel(t);  A = [ones(m, 1) t t.^2 t.^3];
+    rs = RandStream('mt19937ar', 'Seed', 3);  l = A * [1; 1e-4; 1e-9; 1e-14] + randn(rs, m, 1);
+    c = sqrt(sum(A.^2));  ref = ((A ./ c) \ l) ./ c.';
+    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % the normal backend may refuse vtv here; x is what is read
+    for be = ["qr", "normal"]
+        L = lsqvce.engine.batchSystem(4, @(k) deal(A, l), 1);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', be, 'Verbose', false);
+        acc.addSystem(L.sysID, 0, L.closure, 1);
+        s = acc.solve();
+        % tol: 1e-6 formal sd -- both against the equilibrated solve (measured
+        % 8e-12 on the normal backend)
+        tc.verifyLessThan(max(abs(s.x - ref) ./ sqrt(diag(s.Cxx))), 1e-6, sprintf('%s: the commons are solved', be));
+    end
+    m = 2000;  rs = RandStream('mt19937ar', 'Seed', 11);  A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
+    for tmax = [2e4 2e7]
+        t = linspace(0, tmax, m).';  B = [ones(m, 1) t.^2];
+        l = A * [1; -2; 0.5; 3] + B * [3; 4 / tmax^2] + e;
+        L = lsqvce.engine.batchSystem(4, @(k) deal([A B], l), 1, 'LocalColumns', 5:6);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Verbose', false);
+        acc.addSystem(L.sysID, 2, L.closure, 1);
+        s = acc.solve();
+        M = [A B];  c = sqrt(sum(M.^2));  ref = ((M ./ c) \ l) ./ c.';
+        % tol: 1e-6 formal sd, as above
+        tc.verifyLessThan(max(abs(s.x - ref(1:4)) ./ sqrt(diag(s.Cxx))), 1e-6, sprintf('t %g: the fit solves', tmax));
+        tc.verifyWarningFree(@() acc.dayContributions(), sprintf('t %g: its days are not refused', tmax));
+    end
+    % a common column the locals absorb whole (a common offset under one local
+    % offset per day: a datum) is rounding noise after the elimination, and
+    % against its own reduced norm its pivot read O(1) -- solved, not refused
+    % (demo_priors). Each pivot is measured against the column as ADDED.
+    rs = RandStream('mt19937ar', 'Seed', 17);  T = rand(rs, 50, 3);  Y = randn(rs, 50, 3);
+    L = lsqvce.engine.batchSystem(2, @(k) deal([0.37 * ones(50, 1), 1.3 * T(:, k), ones(50, 1)], Y(:, k)), 3, ...
+                                  'LocalColumns', 3);
+    acc = lsqvce.engine.BlockAccumulator(2, 'Backend', 'qr', 'Verbose', false);
+    acc.addSystem(L.sysID, 1, L.closure, 1:3);
+    tc.verifyError(@() acc.solve(), 'lsqvce:qr:singularR', 'the absorbed common column is refused');
+end
+
+function testQrRotationGuardFiresAtItsThreshold(tc)
+% categories: contract, robustness | tags: diagnostics
+% WP-183 (L-003): the QR solve's rotation guard (vtv refused once the
+% quadratic mass exceeds it by 24 digits) was reached by no test -- disabling
+% it went unseen. A signal 1e13 x the noise puts the mass ~27 digits above
+% vtv: refused; 1e9 x (~19 digits) passes, as the rotation route is exact far
+% beyond the normal backend's 8.
+    m = 2000;  rs = RandStream('mt19937ar', 'Seed', 13);
+    A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
+    for S = [1e9 1e13]
+        l = A * (S * [1; -2; 0.5; 3]) + e;
+        L = lsqvce.engine.batchSystem(4, @(k) deal(A, l), 1);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Verbose', false);
+        acc.addSystem(L.sysID, 0, L.closure, 1);
+        if S == 1e9
+            s = tc.verifyWarningFree(@() acc.solve());
+            tc.verifyTrue(isfinite(s.vtv) && s.vtv > 0, '19 digits: the rotation route keeps vtv');
+        else
+            s = tc.verifyWarning(@() acc.solve(), 'lsqvce:qr:cancellation');
+            tc.verifyTrue(isnan(s.vtv), '27 digits: refused');
+        end
+    end
+end
+
 %% ================================================== WP-50: honest vtv, QR
 function testQrMergeFoldKeepsTheResidualMass(tc)
 % categories: contract, robustness | tags: diagnostics
