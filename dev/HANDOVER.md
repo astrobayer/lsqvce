@@ -14323,6 +14323,14 @@ the first accFcn call is the loop's; old: the accFcn is reached with [1 -1], [0 
 **Gates.** Audit: only [docdrift] (Results, traceEstimate, vce html), [manual] and the
 [readme] count (879 -> 882 points), all the lead's. ci_gate on CI.
 
+**CI correction (2026-12-04).** The first gate run on the PR was red at 842/843:
+testVceRefusesABadInitialSigma's stand-in accFcn was the anonymous
+`@(sigma) error(...)`, and vce calls `acc = accFcn(sig)` with one output, so the
+valid case stopped with MATLAB:maxlhs instead of the test's own id. A probe on the
+runner showed vce itself right (all five bad inputs refused with badInitialSigma).
+The stand-in is now the local function `accFcnReached` with one output; the probe
+then passed it 1/1.
+
 ### 12.128 WP-195 — dead code and help that is wrong (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
 
 | WP | title | depends on | status |

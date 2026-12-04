@@ -91,7 +91,7 @@ function testVceRefusesABadInitialSigma(tc)
 % comes out as a negative vc.sigma. With Groups given there is no pass 0, so the
 % first accFcn call is the loop's: the old code reached it with the bad sigma
 % (this accFcn's own error), the fixed code refuses before calling it.
-    reached = @(sigma) error('test_vceFunction:accFcnReached', 'accFcn called with %s', mat2str(sigma));
+    reached = @accFcnReached;                    % vce calls acc = accFcn(sig): one output
     for bad = {[1 -1], [0 1], [NaN 1], [1 Inf]}
         tc.verifyError(@() lsqvce.engine.vce(reached, 'Groups', {'pos','kbr'}, ...
             'InitialSigma', bad{1}, 'Verbose', false), 'lsqvce:vce:badInitialSigma', mat2str(bad{1}));
@@ -540,4 +540,11 @@ function [A, l, p] = countedBatch(bf, k, cnt)
 %COUNTEDBATCH  bf(k), counting the reads in the handle cnt (WP-121).
     cnt('n') = cnt('n') + 1;
     [A, l, p] = bf(k);
+end
+
+function acc = accFcnReached(sigma) %#ok<STOUT> never returns: it marks that vce called accFcn
+% A stand-in accFcn for testVceRefusesABadInitialSigma. It has an output
+% because vce calls acc = accFcn(sig); an anonymous @(s) error(...) would stop
+% with MATLAB:maxlhs before its own error id fires.
+    error('test_vceFunction:accFcnReached', 'accFcn called with %s', mat2str(sigma));
 end
