@@ -369,6 +369,7 @@ lsqvce:TaskDefinition:priorTarget,TaskDefinition,error,v7.0.0
 lsqvce:TaskDefinition:badGroups,TaskDefinition,error,v7.2
 lsqvce:TaskDefinition:wrongKind,TaskDefinition,error,v7.0.0
 lsqvce:TaskDefinition:badArcs,SystemDefinition,error,v7.0.0
+lsqvce:TaskDefinition:badId,SystemDefinition,error,v7.5.2
 lsqvce:TaskDefinition:incomplete,SystemDefinition;TaskDefinition,error,v7.0.0
 lsqvce:DayContext:unknownName,DayContext,error,v7.0.0
 lsqvce:DayContext:arcRequired,DayContext,error,v7.0.0

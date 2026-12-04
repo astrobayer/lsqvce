@@ -29,10 +29,8 @@ function [spec, systems] = declaration(data, cacheDays)
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5-D8 round 4 (lifted from fit.m,
 %   where these functions lived since R4 Level L2).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
-%   E-017, B-004): OUTPUT names spec.commonPlan.nc (there is no spec.nc); days
-%   refer to lsqvce.TaskDefinition. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-005).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     if nargin < 2, cacheDays = 1; end
     spec = validateData(data);
     systems = buildSystems(spec, cacheDays);
@@ -54,6 +52,39 @@ function spec = validateData(data)
     % ---- the common unknowns: the SCOPED table is the declaration (v4).
     % Column 1 = scope token 'common' | 'day'; rows are TEMPLATES ('day' rows
     % expand over the global day calendar); nc is DERIVED by the common plan.
+    checkCommonParams(data);
+
+    % ---- days
+    days = [];
+    if isfield(data, 'days') && ~isempty(data.days)
+        days = dayListOf(data.days, 'data.days');
+    end
+
+    % ---- systems
+    sysRequired = {'buildDay', 'covariance'};
+    sysAllowed  = [sysRequired, {'localParams', 'arcs', 'days', ...
+                   'id', 'name', 'processingOptions', 'priors', ...  % priors: R5-D8 round 5;
+                   'prepareDay'}];                   % WP-141; epochCovariance retired R6 WP-90
+    rejectUnknown(fieldnames(sys), sysAllowed, 'data.systems');
+    ids = cell(1, numel(sys));
+    for k = 1:numel(sys)
+        ids{k} = checkSystem(sys(k), k, sysRequired, days);
+    end
+    if numel(unique(ids)) < numel(ids)
+        error('lsqvce:fit:duplicateSystem', ...
+            'system ids must be unique across data.systems (explicit ids and index defaults share one namespace).');
+    end
+    oneIdKind(ids, arrayfun(@(t) isfield(t, 'id') && ~isempty(t.id), sys));
+    spec = struct('commonParams', {data.commonParams}, 'days', days, ...
+                  'systems', sys, 'ids', {ids});
+    spec.validityColumns = [];
+    spec.nameColumn = 2;                                   % R5-D8 round 6: where the names are
+    spec = parseParamColumns(spec, data);
+    spec.commonPlan = buildCommonPlan(spec);
+end
+
+function checkCommonParams(data)
+%CHECKCOMMONPARAMS  data.commonParams is an R x C cell with a scope token in column 1; errors otherwise.
     if ~isfield(data, 'commonParams') || isempty(data.commonParams) || ...
             ~iscell(data.commonParams) || ~ismatrix(data.commonParams)
         error('lsqvce:fit:noCommon', ...
@@ -71,76 +102,60 @@ function spec = validateData(data)
                  'localParams).'], r);
         end
     end
+end
 
-    % ---- days
-    days = [];
-    if isfield(data, 'days') && ~isempty(data.days)
-        days = dayListOf(data.days, 'data.days');
-    end
-
-    % ---- systems
-    sysRequired = {'buildDay', 'covariance'};
-    sysAllowed  = [sysRequired, {'localParams', 'arcs', 'days', ...
-                   'id', 'name', 'processingOptions', 'priors', ...  % priors: R5-D8 round 5;
-                   'prepareDay'}];                   % WP-141; epochCovariance retired R6 WP-90
-    rejectUnknown(fieldnames(sys), sysAllowed, 'data.systems');
-    ids = cell(1, numel(sys));
-    for k = 1:numel(sys)
-        s = sys(k);
-        for f = sysRequired
-            if ~isfield(s, f{1}) || isempty(s.(f{1}))
-                error('lsqvce:fit:missingField', ...
-                    'data.systems(%d) needs the field ''%s''.', k, f{1});
-            end
-        end
-        if ~isa(s.buildDay, 'function_handle')
-            error('lsqvce:fit:builderKind', ...
-                'data.systems(%d): buildDay must be a function handle.', k);
-        end
-        if isfield(s, 'prepareDay') && ~isempty(s.prepareDay) && ~isa(s.prepareDay, 'function_handle')
-            error('lsqvce:fit:builderKind', ...                          % WP-141
-                'data.systems(%d): prepareDay must be a function handle.', k);
-        end
-        if ~isstruct(s.covariance) || ~isscalar(s.covariance) || isempty(fieldnames(s.covariance))
+function idk = checkSystem(s, k, sysRequired, days)
+%CHECKSYSTEM  Validate data.systems(k) (fields, handles, covariance, arcs, id, days).
+%   Returns idk, the system's resolved id as a char (its index when no id is given).
+    for f = sysRequired
+        if ~isfield(s, f{1}) || isempty(s.(f{1}))
             error('lsqvce:fit:missingField', ...
-                ['data.systems(%d).covariance must be a scalar struct with one field per ' ...
-                 'observation type (the fieldnames ARE the observation types).'], k);
-        end
-        if isfield(s, 'arcs') && (ischar(s.arcs) || isstring(s.arcs))
-            error('lsqvce:fit:badArcs', ...
-                ['data.systems(%d).arcs = ''%s'': the string form is retired (v6). Omit ' ...
-                 'arcs -- the cells buildDay returns are the arcs of the day -- or declare ' ...
-                 'a count, an id vector, a per-stream struct or a resolver @(day,obsType).'], ...
-                k, char(s.arcs));
-        end
-        if isfield(s, 'id') && ~isempty(s.id)
-            id = s.id;
-            if ~((isnumeric(id) && isscalar(id) && isreal(id) && isfinite(id)) || ...
-                 (ischar(id) && isscalar(id)) || ...
-                 (isstring(id) && isscalar(id) && strlength(id) == 1))
-                error('lsqvce:fit:badId', ...
-                    'data.systems(%d).id must be a finite numeric scalar or a single character.', k);
-            end
-            ids{k} = char(string(id));
-        else
-            ids{k} = char(string(k));               % the index default
-        end
-        if isfield(s, 'days') && ~isempty(s.days)
-            dayListOf(s.days, sprintf('data.systems(%d).days', k));
-        elseif isempty(days)
-            error('lsqvce:fit:noDays', ...
-                'no day list: set data.days or data.systems(%d).days.', k);
+                'data.systems(%d) needs the field ''%s''.', k, f{1});
         end
     end
-    if numel(unique(ids)) < numel(ids)
-        error('lsqvce:fit:duplicateSystem', ...
-            'system ids must be unique across data.systems (explicit ids and index defaults share one namespace).');
+    if ~isa(s.buildDay, 'function_handle')
+        error('lsqvce:fit:builderKind', ...
+            'data.systems(%d): buildDay must be a function handle.', k);
     end
-    oneIdKind(ids, arrayfun(@(t) isfield(t, 'id') && ~isempty(t.id), sys));
-    spec = struct('commonParams', {data.commonParams}, 'days', days, ...
-                  'systems', sys, 'ids', {ids});
-    spec.validityColumns = [];
-    spec.nameColumn = 2;                                   % R5-D8 round 6: where the names are
+    if isfield(s, 'prepareDay') && ~isempty(s.prepareDay) && ~isa(s.prepareDay, 'function_handle')
+        error('lsqvce:fit:builderKind', ...                          % WP-141
+            'data.systems(%d): prepareDay must be a function handle.', k);
+    end
+    if ~isstruct(s.covariance) || ~isscalar(s.covariance) || isempty(fieldnames(s.covariance))
+        error('lsqvce:fit:missingField', ...
+            ['data.systems(%d).covariance must be a scalar struct with one field per ' ...
+             'observation type (the fieldnames ARE the observation types).'], k);
+    end
+    if isfield(s, 'arcs') && (ischar(s.arcs) || isstring(s.arcs))
+        error('lsqvce:fit:badArcs', ...
+            ['data.systems(%d).arcs = ''%s'': the string form is retired (v6). Omit ' ...
+             'arcs -- the cells buildDay returns are the arcs of the day -- or declare ' ...
+             'a count, an id vector, a per-stream struct or a resolver @(day,obsType).'], ...
+            k, char(s.arcs));
+    end
+    if isfield(s, 'id') && ~isempty(s.id)
+        id = s.id;
+        if ~((isnumeric(id) && isscalar(id) && isreal(id) && isfinite(id)) || ...
+             (ischar(id) && isscalar(id)) || ...
+             (isstring(id) && isscalar(id) && strlength(id) == 1))
+            error('lsqvce:fit:badId', ...
+                'data.systems(%d).id must be a finite numeric scalar or a single character.', k);
+        end
+        idk = char(string(id));
+    else
+        idk = char(string(k));                  % the index default
+    end
+    if isfield(s, 'days') && ~isempty(s.days)
+        dayListOf(s.days, sprintf('data.systems(%d).days', k));
+    elseif isempty(days)
+        error('lsqvce:fit:noDays', ...
+            'no day list: set data.days or data.systems(%d).days.', k);
+    end
+end
+
+function spec = parseParamColumns(spec, data)
+%PARSEPARAMCOLUMNS  Apply data.paramColumns to spec.validityColumns / spec.nameColumn.
+%   Returns spec with those two fields set (unchanged when paramColumns is absent).
     if isfield(data, 'paramColumns') && ~isempty(data.paramColumns)
         pc = data.paramColumns;
         if ~isstruct(pc)
@@ -159,7 +174,6 @@ function spec = validateData(data)
         end
         if isfield(pc, 'name') && ~isempty(pc.name), spec.nameColumn = double(pc.name); end
     end
-    spec.commonPlan = buildCommonPlan(spec);
 end
 
 function plan = buildCommonPlan(spec)

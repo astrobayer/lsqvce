@@ -3,7 +3,7 @@
 # gain them; a file with long lines needs a row. 74 at the start (the 569-character struct literal of
 # makeLoader was wrapped in the same round).
 # file,count
-+lsqvce/+engine/BlockAccumulator.m,5
++lsqvce/+engine/BlockAccumulator.m,1
 +lsqvce/+engine/adjustNonlinear.m,1
 +lsqvce/+engine/adjustRobust.m,2
 +lsqvce/+engine/adjustVCEjoint.m,1
@@ -12,6 +12,6 @@
 +lsqvce/+engine/mapreduce.m,2
 +lsqvce/+util/log.m,1
 +lsqvce/Options.m,7
-+lsqvce/Results.m,3
-+lsqvce/+engine/fitDeclaration.m,5
++lsqvce/Results.m,2
++lsqvce/+engine/fitDeclaration.m,4
 

@@ -174,8 +174,8 @@ classdef Results < handle
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-006).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         x
@@ -1054,32 +1054,7 @@ classdef Results < handle
                 Tl = lsqvce.util.getfielddef(data.systems(k), 'localParams', {});   % WP-131: optional
                 if isempty(Tl), L{k} = cell(0, W);  ml{k} = struct('row', {}, 'day', {}, 'arc', {});  continue, end
                 s = res.sys(k);                                 % the accumulator's system order = data.systems order
-                y = s.y(:);  sy = sqrt(max(real(diag(s.Cyy)), 0));
-                Wl = max([size(Tl, 2), opt.Estimate, opt.Std]);
-                Lt = cell(plan.nl, Wl);  m = struct('row', cell(plan.nl, 1), 'day', cell(plan.nl, 1), 'arc', cell(plan.nl, 1));
-                for i = 1:numel(plan.days)
-                    d = plan.days(i);
-                    arcRows = plan.rows.arc;  dayRows = plan.rows.day;
-                    if isfield(plan, 'arcRowsOf'), arcRows = plan.arcRowsOf{i};  dayRows = plan.dayRowsOf{i}; end
-                    for a = 1:numel(plan.arcId{i})
-                        for q = 1:numel(arcRows)
-                            j = plan.offset{i}(a) + q;  r = arcRows(q);
-                            Lt(j, 1:size(Tl, 2)) = Tl(r, :);  Lt{j, opt.Estimate} = y(j);  Lt{j, opt.Std} = sy(j);
-                            m(j).row = r;  m(j).day = d;  m(j).arc = plan.arcId{i}(a);
-                        end
-                    end
-                    for q = 1:plan.dayCount(i)
-                        j = plan.dayOffset(i) + q;  r = dayRows(q);
-                        Lt(j, 1:size(Tl, 2)) = Tl(r, :);  Lt{j, opt.Estimate} = y(j);  Lt{j, opt.Std} = sy(j);
-                        m(j).row = r;  m(j).day = d;  m(j).arc = [];
-                    end
-                end
-                for q = 1:plan.sysCount
-                    j = plan.sysOffset + q;  r = plan.rows.system(q);
-                    Lt(j, 1:size(Tl, 2)) = Tl(r, :);  Lt{j, opt.Estimate} = y(j);  Lt{j, opt.Std} = sy(j);
-                    m(j).row = r;  m(j).day = [];  m(j).arc = [];
-                end
-                L{k} = Lt;  ml{k} = m;
+                [L{k}, ml{k}] = localTable(plan, Tl, s, opt);
             end
             map = struct('common', mc, 'local', {ml});
         end
@@ -1205,6 +1180,39 @@ classdef Results < handle
             ylabel(ax2, 'Ljung-Box p-value');
             title(ax2, 'Stochastic model (streams whiten when p > 0.05)');
         end
+    end
+end
+
+function [Lt, m] = localTable(plan, Tl, s, opt)
+%LOCALTABLE  One system's expanded local table for Results.declarationTables.
+%   plan the system's local plan, Tl its localParams template, s its entry of
+%   R.residuals (.y, .Cyy), opt the Estimate/Std columns. Returns Lt (nl x Wl
+%   cell, the template rows with estimate and std written) and m (nl x 1 struct:
+%   row, day, arc -- the instance of each line).
+    y = s.y(:);  sy = sqrt(max(real(diag(s.Cyy)), 0));
+    Wl = max([size(Tl, 2), opt.Estimate, opt.Std]);
+    Lt = cell(plan.nl, Wl);  m = struct('row', cell(plan.nl, 1), 'day', cell(plan.nl, 1), 'arc', cell(plan.nl, 1));
+    for i = 1:numel(plan.days)
+        d = plan.days(i);
+        arcRows = plan.rows.arc;  dayRows = plan.rows.day;
+        if isfield(plan, 'arcRowsOf'), arcRows = plan.arcRowsOf{i};  dayRows = plan.dayRowsOf{i}; end
+        for a = 1:numel(plan.arcId{i})
+            for q = 1:numel(arcRows)
+                j = plan.offset{i}(a) + q;  r = arcRows(q);
+                Lt(j, 1:size(Tl, 2)) = Tl(r, :);  Lt{j, opt.Estimate} = y(j);  Lt{j, opt.Std} = sy(j);
+                m(j).row = r;  m(j).day = d;  m(j).arc = plan.arcId{i}(a);
+            end
+        end
+        for q = 1:plan.dayCount(i)
+            j = plan.dayOffset(i) + q;  r = dayRows(q);
+            Lt(j, 1:size(Tl, 2)) = Tl(r, :);  Lt{j, opt.Estimate} = y(j);  Lt{j, opt.Std} = sy(j);
+            m(j).row = r;  m(j).day = d;  m(j).arc = [];
+        end
+    end
+    for q = 1:plan.sysCount
+        j = plan.sysOffset + q;  r = plan.rows.system(q);
+        Lt(j, 1:size(Tl, 2)) = Tl(r, :);  Lt{j, opt.Estimate} = y(j);  Lt{j, opt.Std} = sy(j);
+        m(j).row = r;  m(j).day = [];  m(j).arc = [];
     end
 end
 

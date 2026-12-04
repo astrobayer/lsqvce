@@ -48,8 +48,8 @@ classdef verdict
 %   and ellipse are this class's static methods, their bodies unchanged but
 %   for the renamed references; stat moved to lsqvce.kernel.stat. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-001, C-006, C-007, C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 methods (Static)
 
@@ -542,8 +542,8 @@ function D = diagnose(sol, batchFcn, opt)
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-001).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -643,46 +643,50 @@ vacuityShare = kCrit^2 / max(rdf, 1);
 snoopVacuous = strcmp(testName, 'pope') && (rdf <= 1 || vacuityShare >= 0.9);
 
 % ---------------------------------------------------------- allocate output
+% WP-191 (C-001): the running state of the main pass is ONE struct, `state`, that
+% diagnoseBatch takes and returns batch by batch; the values fixed before the
+% pass are the struct `setup` (packed below), which assembleDiagnostics reads too.
 storeAll = strcmpi(opt.Store, 'all');   % 'none' stores what 'flagged' does
 if storeAll
-    v_all  = zeros(n, 1);
-    r_all  = zeros(n, 1);
-    w_all  = zeros(n, 1);
-    qv_all = zeros(n, 1);
-    mdb_all = zeros(n, 1);
+    state.v_all  = zeros(n, 1);
+    state.r_all  = zeros(n, 1);
+    state.w_all  = zeros(n, 1);
+    state.qv_all = zeros(n, 1);
+    state.mdb_all = zeros(n, 1);
 else
-    v_all = []; r_all = []; w_all = []; qv_all = []; mdb_all = [];
+    state.v_all = []; state.r_all = []; state.w_all = []; state.qv_all = []; state.mdb_all = [];
 end
 
 % Running scalars -- these are the honest recomputations.
-vPv_direct = 0;      % sum(p .* v.^2)   -- NOT l'Pl - b'x
-sumR       = 0;      % must equal n - u
-nSeen      = 0;
+state.vPv_direct = 0;      % sum(p .* v.^2)   -- NOT l'Pl - b'x
+state.sumR       = 0;      % must equal n - u
+state.nSeen      = 0;
 
 % Streaming collectors that never grow with n
-flagIdx = [];  flagW = [];  flagR = [];  flagV = [];  flagMDB = [];  exclIdx = zeros(0, 1);
-locIdx = zeros(0, 1);                          % WP-135: the local prior groups' datum rows
-priIdx = zeros(0, 1);                          % WP-135: every prior row (systematic leaves them out)
+state.flagIdx = [];  state.flagW = [];  state.flagR = [];  state.flagV = [];  state.flagMDB = [];
+state.exclIdx = zeros(0, 1);
+state.locIdx = zeros(0, 1);                          % WP-135: the local prior groups' datum rows
+state.priIdx = zeros(0, 1);                          % WP-135: every prior row (systematic leaves them out)
 priBatches = priorBatchesOf(sol);              % WP-138: one list with snoop's
-worstW  = -inf(min(opt.NWorst, n), 1);
-worstI  = zeros(numel(worstW), 1);
+state.worstW  = -inf(min(opt.NWorst, n), 1);
+state.worstI  = zeros(numel(state.worstW), 1);
 
-nUncontrolled = 0;   idxUncontrolled = [];
+state.nUncontrolled = 0;   state.idxUncontrolled = [];
 
 % (w, r) quadrant counters and the bounded MDB reservoir.
-nQ_cleanOut = 0;  nQ_ambiguous = 0;  nQ_verified = 0;  nQ_untested = 0;
-mdbCap   = 5000;          % reservoir size: quantiles to ~1% with 5000 samples
+state.nQ_cleanOut = 0;  state.nQ_ambiguous = 0;  state.nQ_verified = 0;  state.nQ_untested = 0;
+state.mdbCap   = 5000;          % reservoir size: quantiles to ~1% with 5000 samples
 % R7-36: the reservoir draws from its OWN fixed-seed stream. randi on the
 % global stream advanced the user's RNG on every fit with n > 5000 (against
 % WP-36: the global RNG is never touched) and made the reported MDB
 % quantiles differ run to run on identical input.
-mdbRng   = RandStream('mt19937ar', 'Seed', 0);
-mdbPool  = zeros(0, 1);
-nMdbSeen = 0;
-nMdbInf  = 0;
-nWeak         = 0;
-rmin_seen     = inf;  rmin_idx = 0;
-maxAbsW       = 0;    maxAbsW_idx = 0;
+state.mdbRng   = RandStream('mt19937ar', 'Seed', 0);
+state.mdbPool  = zeros(0, 1);
+state.nMdbSeen = 0;
+state.nMdbInf  = 0;
+state.nWeak         = 0;
+state.rmin_seen     = inf;  state.rmin_idx = 0;
+state.maxAbsW       = 0;    state.maxAbsW_idx = 0;
 
 % External-reliability accumulator: the worst effect on any parameter, in
 % units of that parameter's own sigma. Needs diag(Qxx), which the block
@@ -701,7 +705,7 @@ Q = Q.withDiagonal();  qxxDiag = Q.diagonal();
 % a few eps negative. Clamp rather than emit a complex sigma.
 qxxDiag(qxxDiag < 0) = 0;
 sigX    = sqrt(max(qxxDiag, 0));
-extMax  = 0;  extMax_idx = 0;  extMax_par = 0;
+state.extMax  = 0;  state.extMax_idx = 0;  state.extMax_par = 0;
 
 s0sq = sol.s0sq;
 if ~isfinite(s0sq) || s0sq <= 0
@@ -762,58 +766,9 @@ nScored = 0;
 % bitwise those of the separate sweep. Only 'mad' needs the robust scale before
 % it can classify, and keeps its own first sweep.
 fuseRobust = opt.RobustCheck && ~strcmp(testName, 'mad');
-if fuseRobust, rawAll = zeros(n, 1); end
+if fuseRobust, state.rawAll = zeros(n, 1); end
 if strcmp(testName, 'mad')
-    rawAll = zeros(n, 1);
-    pos = 0;
-    for k = 1:nB
-        [Ak, lk, pk] = batchFcn(k);
-        lk = lk(:);
-        nk = size(Ak, 1);
-        if nk == 0, continue; end
-
-        isCorrK = ~isempty(pk) && ~isvector(pk);
-        if isempty(pk), pk = ones(nk, 1); end
-
-        vk = Ak * x - lk;
-
-        % The raw score is the test statistic WITHOUT the scale factor:
-        %       raw_i = (P v)_i / sqrt( (P Qvv P)_ii )
-        % which is exactly what the MAD then rescales. It is defined for a
-        % correlated batch just as it is for a diagonal one -- Baarda's
-        % generalised form covers both -- so the robust check no longer has to
-        % bail out on correlated data.
-        % (redundancyNumbers forms the cofactor products, WP-138)
-        if isCorrK
-            Pk  = (pk + pk') / 2;
-            [~, ~, WGk] = redundancyNumbers(Q, Ak, Pk, true);
-            qpk = diag(Pk) - sum(WGk.^2, 1).';
-            Pvk = Pk * vk;
-        else
-            pk  = pk(:);
-            [~, ~, ~, ~, qvk] = redundancyNumbers(Q, Ak, pk, false);
-            qvk(qvk < 0 | pk == 0) = 0;              % WP-133: a weight-0 row is no score
-            qpk = pk.^2 .* qvk;
-            Pvk = pk .* vk;
-        end
-        qpk = max(qpk, 0);
-
-        % WP-130: a datum row (r = 0, qpk ~ +-eps) is no score -- as in the
-        % fused path (WP-127), or its near-zero raw value pulls the MAD down
-        good = qpk > 0 & ~ismember(pos + (1:nk).', exIdx);
-        if isKey(locDatum, k), good = good & ~locDatum(k); end   % WP-135
-        rk_ = zeros(nk, 1);
-        rk_(good) = Pvk(good) ./ sqrt(qpk(good));
-        rawAll(pos + (1:nk)) = rk_;
-        pos = pos + nk;
-    end
-
-    if pos ~= n          % WP-135: a replay that differs is batchMismatch, not noRobustScale
-        error('lsqvce:diagnose:batchMismatch', ...
-            ['The second pass replayed %d observations but the accumulator saw ' ...
-             '%d. batchFcn must reproduce the SAME batches in the SAME order.'], pos, n);
-    end
-    [robustScale, madAvailable, fhat, nScored] = robustScaleOf(rawAll, true);
+    [robustScale, madAvailable, fhat, nScored] = madPrepass(batchFcn, nB, Q, x, n, exIdx, locDatum);
 end
 
 if strcmp(testName, 'mad')
@@ -831,527 +786,33 @@ end
 % ================================================================== 2nd pass
 % Progress reporting. Two passes over 1e8 observations backed by disk I/O is a
 % long silence otherwise, and a user cannot tell a slow run from a hung one.
-tProg = tic;
-lastProg = 0;
+state.tProg = tic;
+state.lastProg = 0;
+
+% The values fixed before the pass (WP-191, C-001), read by diagnoseBatch and
+% assembleDiagnostics under the same names.
+setup.n = n;  setup.u = u;  setup.rdf = rdf;  setup.nB = nB;  setup.x = x;  setup.Q = Q;
+setup.sigX = sigX;  setup.qxxDiag = qxxDiag;  setup.exIdx = exIdx;  setup.locDatum = locDatum;
+setup.priBatches = priBatches;  setup.nTest = nTest;  setup.alphaEff = alphaEff;
+setup.testName = testName;  setup.kCrit = kCrit;  setup.delta0 = delta0;  setup.tauBound = tauBound;
+setup.vacuityShare = vacuityShare;  setup.snoopVacuous = snoopVacuous;  setup.storeAll = storeAll;
+setup.fuseRobust = fuseRobust;  setup.s0sq_use = s0sq_use;  setup.s0Fallback = s0Fallback;
 
 for k = 1:nB
-    [Ak, lk, pk] = batchFcn(k);
-    lk = lk(:);
-    nk = size(Ak, 1);
-    if nk == 0, continue; end
-
-    % =====================================================================
-    % CORRELATED BATCHES
-    % =====================================================================
-    % P is block-diagonal with the BATCHES as its blocks: correlation within a
-    % batch, independence between batches. That is the structure of most real
-    % geodetic data (per-arc, per-pass, per-session noise models), and it is
-    % exactly what makes the general case tractable.
-    %
-    % The diagnostics do NOT need whitening, and the flags do NOT degrade into
-    % statements about "linear combinations". Baarda's GENERALISED data snooping
-    % works directly on the physical observations:
-    %
-    %       r_i = (Qvv P)_ii
-    %       w_i = (e_i' P v) / sqrt( (P Qvv P)_ii )
-    %
-    % and with  Qvv = P^-1 - A Qxx A'  these expand to
-    %
-    %       G_k          = P_k A_k                       (nk x u)
-    %       (Qvv P)_ii   = 1 - (A_k Qxx G_k')_ii
-    %       (P Qvv P)_ii = P_k(i,i) - g_i' Qxx g_i
-    %
-    % Every term needs only P_k, A_k and Qxx. Cost is O((nc^2 + nl*nc) nk) per batch --
-    % IDENTICAL to the diagonal path -- and nothing of size n is ever formed.
-    % Verified exact to 2e-15 against a dense reference.
-    %
-    % When P_k is diagonal this reduces ALGEBRAICALLY to the familiar
-    %       r_i = 1 - p_i a_i' Qxx a_i,     w_i = v_i / sigma_vi   (v = A x - l)
-    % (verified: the two agree to 4.4e-16), so there is one code path, not two.
-    isCorr = ~isempty(pk) && ~isvector(pk);
-
-    if isempty(pk), pk = ones(nk, 1); end
-
-    if isCorr
-        if ~isequal(size(pk), [nk nk])
-            error('lsqvce:diagnose:badPmatrix', ...
-                ['Batch %d supplied a %dx%d weight matrix for %d observations. ' ...
-                 'A correlated batch needs an nk x nk SPD weight matrix.'], ...
-                 k, size(pk,1), size(pk,2), nk);
-        end
-        Pk = (pk + pk') / 2;               % symmetrise; the caller may be sloppy
-    else
-        pk = pk(:);
-    end
-
-    if nSeen + nk > n
-        error('lsqvce:diagnose:batchMismatch', ...
-            ['batchFcn is producing more observations (%d so far) than the ' ...
-             'accumulator saw (%d). The second pass MUST replay exactly the ' ...
-             'same batches in the same order, or every diagnostic below is ' ...
-             'attributed to the wrong observation.'], nSeen + nk, n);
-    end
-
-    % --- residuals
-    vk = Ak * x - lk;
-    ex = ismember(nSeen + (1:nk).', exIdx);   % the prior's datum rows (WP-127)
-    if ismember(k, priBatches), priIdx = [priIdx; nSeen + (1:nk).']; end   %#ok<AGROW> prior rows
-    if isKey(locDatum, k)                      % a local prior group's datum rows (WP-135)
-        ex = ex | locDatum(k);
-        locIdx = [locIdx; nSeen + find(locDatum(k))];   %#ok<AGROW> a handful of rows
-    end
-    rej = false(nk, 1);  if ~isCorr, rej = pk == 0; end   % WP-133: the rows of weight 0
-    exclIdx = [exclIdx; nSeen + find(rej)];  ex = ex | rej;   %#ok<AGROW> neither is tested or counted
-
-    % --- redundancy numbers and the denominator of the test statistic
-    %     (r_i: redundancyNumbers, the one formula -- WP-138)
-    if isCorr
-        [rk, ~, WG, Gk] = redundancyNumbers(Q, Ak, Pk, true);   % Gk = P A; WG = halfRows(Gk)
-        % (P Qvv P)_ii = P(i,i) - g_i' Qxx g_i
-        qpp = diag(Pk) - sum(WG.^2, 1).';
-        % Pv, the numerator of the generalised statistic
-        Pvk = Pk * vk;
-        % (WP-135: the inv(P) diagonal formed here -- O(nk^3) -- went unused
-        % since WP-131's MDB delta0 / sqrt(qpp); removed)
-    else
-        [rk, Wk, ~, ~, qv] = redundancyNumbers(Q, Ak, pk, false);   % qv = 1/p - a'Qxx a; Wk = halfRows(Ak)
-        qv(qv < 0 | pk == 0) = 0;      % CLAMP -- see the note below; weight 0: no r (WP-133)
-        % For diagonal P the generalised denominator is p_i^2 * qv_i, and the
-        % numerator is p_i * v_i, so w reduces to v_i / sqrt(qv_i * ...) exactly
-        % as before. Keep the cheap forms.
-        qpp = pk.^2 .* qv;
-        Pvk = pk .* vk;
-        sig_i = 1 ./ sqrt(pk);
-    end
-
-    % --- CLAMP.
-    % r_i is a difference of two positive numbers that become equal as an
-    % observation approaches zero redundancy. Roundoff routinely drives it a
-    % few eps NEGATIVE for observations that the network does not control at
-    % all (verified: a parameter seen by exactly one observation yields
-    % qv = -2.2e-16). Taking sqrt of that gives a complex number; dividing
-    % v/0 gives NaN. Neither must be allowed to reach the user as a "result".
-    %
-    % THE UPPER BOUND IS DIFFERENT FOR CORRELATED OBSERVATIONS.
-    % For a DIAGONAL P, r_i = 1 - p_i a_i' Qxx a_i is a leverage complement and
-    % is genuinely bounded in [0,1]. For a CORRELATED block that bound does NOT
-    % hold: r_i = (Qvv P)_ii can legitimately exceed 1, because the projector is
-    % no longer orthogonal in the Euclidean metric. Measured on an AR(1) block:
-    % r_i = 1.0001476, a real value, not roundoff.
-    %
-    % Clipping it to 1 would silently destroy the integrity identity
-    % sum(r_i) = n - u -- and that is not hypothetical: it is exactly how this
-    % bug was caught. The identity check earns its keep.
-    rk = max(rk, 0);
-    if ~isCorr
-        rk = min(rk, 1);               % leverage complement: valid only here
-    end
-    qpp = max(qpp, 0);
-    if fuseRobust                      % the robust check's raw score (WP-121)
-        rawK = zeros(nk, 1);  okq = qpp > 0 & ~ex;
-        rawK(okq) = Pvk(okq) ./ sqrt(qpp(okq));
-        rawAll(nSeen + (1:nk)) = rawK;
-    end
-
-    % --- normalised / studentised residual, Baarda's generalised form
-    %       w_i = (P v)_i / ( scale * sqrt( (P Qvv P)_ii ) )
-    %   pope   : scale = the ESTIMATED s0     (contaminable -- see above)
-    %   baarda : scale = the A PRIORI sigma0  (needs a trustworthy sigma0)
-    %   mad    : scale = a ROBUST scale       (high breakdown point)
-    switch testName
-        case 'pope'
-            scl = sqrt(s0sq_use);
-        case 'mad'
-            scl = robustScale;
-        otherwise   % baarda
-            scl = sol.sigma0;
-    end
-    denom = scl * sqrt(qpp);
-
-    wk = zeros(nk, 1);
-    ctrl = rk > opt.RMin & qpp > 0 & ~ex;  % controlled observations only
-    wk(ctrl) = Pvk(ctrl) ./ denom(ctrl);
-    % Uncontrolled: w is 0/0. Report 0, and record the index -- an uncontrolled
-    % observation is not "fine", it is UNTESTABLE, which is a different and
-    % more dangerous thing.
-    wk(~ctrl) = 0;
-
-    % --- MDB.
-    mdbk  = inf(nk, 1);
-    % WP-131: the w-test's noncentrality under a bias nabla_i is nabla_i sqrt((P Qvv P)_ii),
-    % so MDB_i = delta0 / sqrt(qpp_i); sigma_i delta0 / sqrt(r_i) is that only for diagonal P
-    if isCorr, mdbk(ctrl) = delta0 ./ sqrt(qpp(ctrl)); else, mdbk(ctrl) = sig_i(ctrl) .* delta0 ./ sqrt(rk(ctrl)); end
-
-    % --- external reliability: an undetected bias mdb_i in obs i shifts x by
-    %       dx = Qxx * (P e_i) * mdb_i
-    %     For diagonal P this is Qxx a_i p_i mdb_i, the familiar form. For a
-    %     correlated batch the bias enters through the WHOLE column of P, i.e.
-    %     through g_i = (P_k A_k)(i,:)', which is exactly Gk' -- so the two
-    %     cases differ only in which matrix multiplies Qxx.
-    %     WP-177: the half rows of the redundancy numbers are passed along, so
-    %     qxxTimes does not repeat their triangular solve (bitwise the same x
-    %     shift; ~20 s of a 210 s fit at nc 1e4).
-    if isCorr
-        dX = Q.qxxTimes(Gk, WG);       % u x nk : Qxx * g_i  (columns)
-        scal = mdbk.';                 % the p_i factor is already inside g_i
-    else
-        dX = Q.qxxTimes(Ak, Wk);       % u x nk : Qxx * a_i  (columns)
-        scal = (pk .* mdbk).';         % 1 x nk
-    end
-    scal(~isfinite(scal)) = 0;         % uncontrolled -> undefined, skip
-    dXs = abs(dX .* scal) ./ max(sigX, realmin);   % u x nk, in sigma units
-    [extCol, parCol] = max(dXs, [], 1);            % worst parameter per obs
-    [extB, iB] = max(extCol);
-    if extB > extMax
-        extMax     = extB;
-        extMax_idx = nSeen + iB;
-        extMax_par = parCol(iB);
-    end
-
-    % --- running scalars
-    %   vPv = v' P v. For a correlated batch this is the full quadratic form,
-    %   not sum(p .* v.^2). Getting this wrong would silently corrupt the
-    %   variance factor and every test that depends on it.
-    if isCorr
-        vPv_direct = vPv_direct + vk.' * (Pk * vk);
-    else
-        vPv_direct = vPv_direct + sum(pk .* vk.^2);
-    end
-    sumR       = sumR + sum(rk);
-
-    % --- flags
-    isFlag = ctrl & (abs(wk) > kCrit);
-    isWeak = ctrl & (rk < opt.RWeak);
-    nWeak  = nWeak + sum(isWeak);
-
-    % ---- JOINT (w, r) QUADRANTS -------------------------------------
-    % |w| and r_i mean nothing in isolation. The residual only reveals the
-    % FRACTION r_i of any error present:  E[dv_i] = -r_i * b_i  (verified
-    % exactly). So a small |w| on a low-r observation is not evidence of
-    % health -- it is evidence that the test had no power.
-    %
-    % Measured on a levelling net with a dangling spur: a 40-sigma blunder on
-    % a spur observation (r = 0) produced |w| = 0.000. A w-only report shows a
-    % beautiful small residual on an observation carrying a gross error.
-    %
-    % The four quadrants call for four different actions:
-    %   |w| hi, r hi -> CLEAN OUTLIER   reject with confidence
-    %   |w| hi, r lo -> AMBIGUOUS       the network barely constrains this
-    %                                   observation, so the residual may be
-    %                                   absorbed error from a NEIGHBOUR.
-    %                                   Rejecting is a coin flip; re-measure.
-    %   |w| lo, r hi -> VERIFIED        well tested, and it passed
-    %   |w| lo, r lo -> UNTESTED        NOT "fine". The silent quadrant.
-    hiW = ctrl & (abs(wk) > kCrit);
-    loR = rk < opt.RWeak;                       % includes uncontrolled
-    nQ_cleanOut  = nQ_cleanOut  + sum(hiW & ~loR);
-    nQ_ambiguous = nQ_ambiguous + sum(hiW &  loR);
-    nQ_verified  = nQ_verified  + sum(~hiW & ~loR & ~ex);
-    nQ_untested  = nQ_untested  + sum(~hiW &  loR & ~ex);
-
-    % ---- MDB distribution. Quoting only the worst case is misleading in both
-    % directions: it hides that most of the network is fine, AND (because the
-    % truly dangerous observations have MDB = Inf and drop out of any
-    % percentile) a finite-only summary can look reassuring while the real
-    % hazard is infinite. Track both the finite quantiles and the Inf count.
-    %
-    % The pool is BOUNDED by reservoir sampling: this toolbox's whole premise
-    % is that nothing of size n is ever stored, and a percentile does not need
-    % every value -- a few thousand uniform samples give quantiles to well
-    % within the accuracy anyone acts on.
-    mfin = isfinite(mdbk);
-    nMdbInf = nMdbInf + sum(~mfin & ~ex);
-    mv = mdbk(mfin);
-    for q = 1:numel(mv)
-        nMdbSeen = nMdbSeen + 1;
-        if numel(mdbPool) < mdbCap
-            mdbPool(end+1, 1) = mv(q); %#ok<AGROW>
-        else
-            j = randi(mdbRng, nMdbSeen);
-            if j <= mdbCap
-                mdbPool(j) = mv(q);
-            end
-        end
-    end
-
-    nUnc = sum(~ctrl & ~ex);
-    if nUnc > 0
-        nUncontrolled = nUncontrolled + nUnc;
-        if numel(idxUncontrolled) < 1000
-            idxUncontrolled = [idxUncontrolled; nSeen + find(~ctrl & ~ex)]; %#ok<AGROW>
-        end
-    end
-
-    rkT = rk;  rkT(ex) = inf;  [rlo, ilo] = min(rkT);   % a datum row's r = 0 is not a finding
-    if rlo < rmin_seen
-        rmin_seen = rlo;  rmin_idx = nSeen + ilo;
-    end
-    [whi, ihi] = max(abs(wk));
-    if whi > maxAbsW
-        maxAbsW = whi;  maxAbsW_idx = nSeen + ihi;
-    end
-
-    if any(isFlag)
-        fi = nSeen + find(isFlag);
-        flagIdx = [flagIdx; fi];              %#ok<AGROW>
-        flagW   = [flagW;   wk(isFlag)];      %#ok<AGROW>
-        flagR   = [flagR;   rk(isFlag)];      %#ok<AGROW>
-        flagV   = [flagV;   vk(isFlag)];      %#ok<AGROW>
-        flagMDB = [flagMDB; mdbk(isFlag)];    %#ok<AGROW>
-    end
-
-    % top-N worst |w|, maintained without sorting the whole vector
-    if ~isempty(worstW)
-        [cw, ci] = sort(abs(wk), 'descend');
-        take = min(numel(cw), numel(worstW));
-        cand   = [worstW;      cw(1:take)];
-        candI  = [worstI; nSeen + ci(1:take)];
-        [sw, si] = sort(cand, 'descend');
-        worstW = sw(1:numel(worstW));
-        worstI = candI(si(1:numel(worstW)));
-    end
-
-    if storeAll
-        sl = nSeen + (1:nk);
-        v_all(sl)   = vk;
-        r_all(sl)   = rk;
-        w_all(sl)   = wk;
-        % Store the GENERALISED denominator (P Qvv P)_ii rather than qv. For
-        % diagonal P these differ only by a factor p_i^2, and the generalised
-        % one is the quantity the test actually uses -- so it is what the user
-        % needs if they want to reproduce w by hand.
-        qv_all(sl)  = qpp;
-        mdb_all(sl) = mdbk;
-    end
-
-    nSeen = nSeen + nk;
-
-    % ---- progress
-    if opt.Progress
-        el = toc(tProg);
-        if el - lastProg > 2 || k == nB
-            lastProg = el;
-            frac = nSeen / max(n, 1);
-            if frac > 0
-                eta = el * (1 - frac) / frac;
-            else
-                eta = NaN;
-            end
-            lsqvce.util.log.msg(['  diagnose: batch %d/%d  (%5.1f%% of %d obs)  ' ...
-                     'elapsed %6.1fs  ETA %6.1fs\n'], ...
-                     k, nB, 100 * frac, n, el, eta);
-        end
-    end
+    state = diagnoseBatch(state, setup, k, batchFcn, sol, opt, robustScale);
 end
 
-if nSeen ~= n
+if state.nSeen ~= n
     error('lsqvce:diagnose:batchMismatch', ...
         ['The second pass replayed %d observations but the accumulator saw ' ...
          '%d. batchFcn must reproduce the SAME batches in the SAME order.'], ...
-         nSeen, n);
+         state.nSeen, n);
 end
 if fuseRobust
-    [robustScale, madAvailable, fhat, nScored] = robustScaleOf(rawAll, true);
+    [robustScale, madAvailable, fhat, nScored] = robustScaleOf(state.rawAll, true);
 end
 
-% ============================================================ integrity check
-s0sq_direct = vPv_direct / max(rdf, 1);
-sumR_expect = rdf;
-sumR_err    = abs(sumR - sumR_expect) / max(sumR_expect, 1);
-
-vPvRel = abs(vPv_direct - sol.vPv) / max(abs(vPv_direct), realmin);
-
-D = struct();
-D.n        = n;
-D.u        = u;
-D.r        = rdf;
-D.nBatch   = nB;
-
-D.x        = x;
-D.sigX     = sigX;
-D.qxxDiag  = qxxDiag;
-D.Q        = Q;                       % the cofactor, as blocks (WP-86 part 2)
-
-D.vPv          = vPv_direct;          % the trustworthy one
-D.vPvAccum     = sol.vPv;             % what the accumulator reported
-D.vPvSource    = sol.vPvSource;
-D.vPvRelDiff   = vPvRel;
-% WP-135 (review 3, lane 4): a joint robust run's hard solution corrects its
-% s0^2 for the truncation of the rejected epochs (sol.truncation = tau,
-% adjustVCEjoint>hardSolution; WP-133 gave it to residuals) -- the report's
-% s0, its chi^2 test and the scaled PAR_TABLE column read R.sigma0 / sqrt(tau)
-D.truncation   = lsqvce.util.getfielddef(sol, 'truncation', 1);
-D.s0sq         = s0sq_direct / D.truncation;
-D.s0           = sqrt(max(D.s0sq, 0));
-D.sigma0       = sol.sigma0;           % the A-PRIORI sigma0 of the input rows (1 from source)
-D.varRatio     = D.s0sq / sol.sigma0^2;
-D.s0Fallback   = s0Fallback;
-
-% --- robust scale and the contamination symptom
-%   On clean data s0 and the MAD scale both estimate sigma0 and agree.
-%   Blunders inflate s0 but barely move the MAD, so their RATIO is a direct,
-%   quantitative symptom of contamination -- and it is available even when the
-%   user ran the (contaminable) Pope test, which is exactly when they need it.
-D.robustScale   = robustScale;
-D.madAvailable  = madAvailable;
-D.scaleRatio = NaN;
-if madAvailable && isfinite(D.s0) && robustScale > 0, D.scaleRatio = D.s0 / robustScale; end
-% Expected spread of the ratio under a CLEAN model. sd(s0) ~ 1/sqrt(2r) and
-% sd(MAD) ~ 0.085 at n=200 (measured); combine conservatively. Anything beyond
-% ~1.3 is not sampling noise, it is contamination.
-D.scaleRatioTol = 1 + 3 * sqrt(1 / max(2 * rdf, 1) + 0.085^2);
-
-% =========================================================================
-% CONTAMINATION ASSESSMENT -- three indicators, because one is not enough
-% =========================================================================
-% The s0/MAD ratio fires early but is TREACHEROUS on its own. Measured, as
-% contamination rises from 0 to 60%:
-%
-%     contamination :   0%    5%   10%   20%   30%   40%   50%   60%
-%     s0/MAD        : 1.02  3.47  4.26  4.13  3.58  2.96  0.95  0.61
-%     fhat          : 0.02  0.06  0.11  0.20  0.30  0.39  0.00  0.00
-%     s0/sigma0     : 1.00  4.58  6.40  9.01 10.99 12.67 14.13 15.52
-%
-% The ratio PEAKS at 10% and then FALLS -- at 50% it sits at 0.95, BELOW its
-% clean-data value. An alarm that switches itself off at total breakdown is
-% worse than no alarm. The same happens to fhat, and to kurtosis, and for the
-% same reason: past ~40% the MAD adopts the BLUNDERS as its reference
-% population and the good data become "the outliers".
-%
-% So we report three things:
-%
-%   1. fhat            THE GAUGE. Accurate to +/-0.015 for f <= 30%, which is
-%                      the range where the answer still matters. Tells the user
-%                      HOW MUCH of the data is bad, which is the number that
-%                      determines what to do about it.
-%
-%   2. s0/sigma0       THE BACKSTOP. Monotone all the way to 60% and unbounded,
-%                      because sigma0 is A PRIORI and contamination cannot
-%                      touch it. It is the one indicator that cannot be turned
-%                      off. Caveat: it is only as trustworthy as the user's
-%                      sigma0 -- if that is wrong by 2x, so is this.
-%
-%   3. contamLevel     The escalation, driven by whichever indicator is still
-%                      credible. Above ~25% the correct response is not a
-%                      better estimator, it is REFUSAL: if a quarter of your
-%                      observations are "outliers", they are not outliers, and
-%                      rejecting them launders a model error into a plausible
-%                      result.
-D.fhat = fhat;
-if isfinite(D.s0) && sol.sigma0 > 0
-    D.backstop = D.s0 / sol.sigma0;
-else
-    D.backstop = NaN;
-end
-
-% The backstop's clean-data band. s0/sigma0 has sd ~ 1/sqrt(2r) under a correct
-% model, so 3 sigma is a fair "this is not sampling noise" line.
-D.backstopTol = 1 + 3 / sqrt(max(2 * rdf, 1));
-
-% ---- fhat's null law and the escalation (WP-135; private contaminationOf, its
-%      own file since WP-138)
-D = contaminationOf(D, fhat, nScored, madAvailable);
-
-D.sumR       = sumR;
-D.sumRExpect = sumR_expect;
-D.sumRRelErr = sumR_err;
-
-D.test        = testName;  D.store = char(opt.Store);   % store: what R.reliability can read
-D.nWorst      = opt.NWorst;  D.robustCheck = opt.RobustCheck;   % WP-135: snoop's re-diagnosis keeps them
-D.alpha       = opt.Alpha;
-D.alphaEff    = alphaEff;
-D.bonferroni  = opt.Bonferroni;
-D.beta        = opt.Beta;
-D.kCrit       = kCrit;
-D.delta0      = delta0;
-D.tauBound    = tauBound;
-D.vacuityShare = vacuityShare;     % WP-135: the share of v'Pv a residual must carry
-D.snoopVacuous = snoopVacuous;
-
-D.flagIdx = flagIdx;
-D.flagW   = flagW;
-D.flagR   = flagR;
-D.flagV   = flagV;
-D.flagMDB = flagMDB;
-D.nFlag   = numel(flagIdx);
-D.nExpectedFalse = alphaEff * nTest;  % how many flags are chance alone
-% WP-127: n less the prior's datum rows, which are not tested; WP-133: the
-% rows of weight 0 (snoop's own D.rejectedIdx are its deletions)
-D.nTests = nTest;  D.datumRows = sort([exIdx(:); locIdx]);  D.excludedIdx = exclIdx;
-D.priorRows = priIdx;                          % WP-135: pseudo-observations, not data
-
-D.rMin        = opt.RMin;
-D.rWeak       = opt.RWeak;
-D.rMinSeen    = rmin_seen;
-D.rMinIdx     = rmin_idx;
-D.nUncontrolled   = nUncontrolled;
-D.idxUncontrolled = idxUncontrolled;
-D.nWeak       = nWeak;
-
-D.maxAbsW     = maxAbsW;
-D.maxAbsWIdx  = maxAbsW_idx;
-D.worstW      = worstW;
-D.worstIdx    = worstI;
-
-% ---- joint (w, r) quadrants and the hidden-blunder envelope
-D.quad = struct( ...
-    'cleanOutlier', nQ_cleanOut, ...   % |w| high, r high -> reject confidently
-    'ambiguous',    nQ_ambiguous, ...  % |w| high, r low  -> coin flip, re-measure
-    'verified',     nQ_verified, ...   % |w| low,  r high -> tested, and passed
-    'untested',     nQ_untested, ...   % |w| low,  r low  -> the SILENT quadrant
-    'rejected',     numel(exclIdx));   % weight 0: not an observation (WP-133)
-
-D.mdbInf = nMdbInf;                    % MDB = Inf: cannot be tested at all
-if ~isempty(mdbPool)
-    D.mdbQuantiles = struct( ...
-        'p50',  median(mdbPool), ...
-        'p90',  prctileLocal(mdbPool, 90), ...
-        'p99',  prctileLocal(mdbPool, 99), ...
-        'max',  max(mdbPool));
-else
-    D.mdbQuantiles = struct('p50', NaN, 'p90', NaN, 'p99', NaN, 'max', NaN);
-end
-
-% External reliability, and its CALIBRATION. extMax scales like 1/sqrt(n)
-% (measured: extMax ~ 4.0*delta0/sqrt(n) on clean data), so the raw number
-% cannot be compared against a fixed threshold. extRatio says whether this
-% network is worse than a healthy one OF ITS OWN SIZE.
-D.extMax      = extMax;
-D.extExpect   = 4.0 * delta0 / sqrt(max(n,1));
-D.extRatio    = extMax / max(D.extExpect, realmin);
-D.extMaxIdx   = extMax_idx;
-D.extMaxPar   = extMax_par;
-
-D.condR       = sol.condR;
-D.condN       = sol.condN;
-% Propagate the caveat: for sparse or large R the condition number is a LOWER
-% BOUND (extreme-diagonal ratio), not an svd. The report must say so, or a
-% sparse run looks better conditioned than it is.
-if isfield(sol, 'condIsBound')
-    D.condIsBound = sol.condIsBound;
-else
-    D.condIsBound = false;
-end
-
-% --- datum / free-network reporting: a datum is a prior inside Q (above)
-D.defect  = 0;
-D.rank    = lsqvce.util.getfielddef(sol, 'rank', u);   % WP-130: < u when a local block is rank-deficient
-D.datumB  = zeros(u, 0);
-
-if storeAll
-    D.v   = v_all;
-    D.rNum = r_all;
-    D.w   = w_all;
-    D.qpp = qv_all;      % (P Qvv P)_ii -- the denominator of the test statistic
-    D.qv  = qv_all;      % backwards-compatible alias
-    D.mdb = mdb_all;
-end
-
-% The strongest parameter correlation, from column panels of Qxx: the u x u
-% correlation matrix is never held (it was 1.5 GB at u = 13 729).
-[cmax, cpair] = Q.maxCorrelation();
-D.corrMax    = cmax;
-D.corrMaxPar = cpair;
+D = assembleDiagnostics(state, setup, sol, opt, robustScale, madAvailable, fhat, nScored);
 
 end
 
@@ -1527,8 +988,8 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-006, C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -1616,6 +1077,10 @@ guardContamination(D, opt, useRobust, nObs0);   % WP-137: lifted out of snoop
 maxRejFrac = opt.MaxRejectFrac;
 hardCap = floor(maxRejFrac * nObs0);
 
+% What every scan reads unchanged (WP-191, C-006: one struct for scanWorst)
+scope.batchFcn = batchFcn;  scope.nB = nB;  scope.useRobust = useRobust;
+scope.priorBatches = priorBatches;  scope.dRows = dRowsAll;  scope.rMin = rMinCand;
+
 for it = 1:(maxRej + 1)
 
     % ---- find the worst CURRENTLY-flagged observation, using the current R.
@@ -1634,7 +1099,7 @@ for it = 1:(maxRej + 1)
     kCrit = snoopCrit(useRobust, alphaEff, rdf);   % WP-128: madCrit for 'mad', tau otherwise
 
     [bestW, bestI, bestR, bestV, bestP, vPvCur, nFlag, bestA, sizes, sysOf] = ...
-        scanWorst(batchFcn, nB, Q, sol.x, rejected, rdf, kCrit, useRobust, priorBatches, dRowsAll, rMinCand);
+        scanWorst(scope, Q, sol.x, rejected, rdf, kCrit);
 
     s0cur = sqrt(max(vPvCur / max(rdf, 1), 0));
     REJ.history(end+1, :) = [nFlag, bestW, s0cur^2, kCrit]; %#ok<AGROW> (kCrit: WP-130)
@@ -1757,31 +1222,7 @@ if ~isempty(REJ.idx), [sol, D] = afterRejection(sol, D, REJ.idx, rejected, vPvCu
 % roundoff, and it gives a clean, fully consistent D for the surviving data --
 % which is what the user will actually report.
 if opt.Reaccumulate && ~isempty(REJ.idx)
-    if lsqvce.util.verbosity.progress(opt.Verbose)
-        lsqvce.util.log.msg(['\n  Re-accumulating from scratch over the %d surviving ' ...
-                 'observations\n  (purges downdate roundoff; the reported ' ...
-                 'result is a clean solve, not a\n  sequence of subtractions).\n'], ...
-                 n0 - numel(REJ.idx));
-    end
-    [acc, obsIdx, order] = blockResolveAccumulator(sol, Q, batchFcn, nB, rejected, sizes, sysOf);
-    solB = acc.solve();
-    [dsol, bf, nBd] = lsqvce.engine.verdict.source(acc, solB);
-    % WP-135: the re-solve's batches are the kept originals in a new order; the
-    % local prior groups' batches keep their role there
-    dsol.localPriorBatches = find(ismember(order, lsqvce.util.getfielddef(sol, 'localPriorBatches', [])));
-    % R7-35: the re-diagnosis classifies with the SAME thresholds as the D it
-    % was handed (rMin / rWeak / beta), not diagnose's defaults -- before, R.diag
-    % and snoop's D could call one observation controlled and uncontrolled.
-    % WP-135: and with its Store / NWorst / RobustCheck (Store "flagged" came
-    % back "all": five n-sized vectors at the scale it was chosen to avoid)
-    nvR = rediagnoseNV(D, opt);
-    D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'nBatch', nBd, nvR{:});
-    D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = REJ.idx;   % WP-128: the original indices
-    % the returned sol keeps the caller's fields and carries the clean solve
-    sol.x = dsol.x(:);  sol.s0sq = solB.s0sq;  sol.sigma0 = solB.sigma0;   % commons + locals
-    if isfield(solB, 'Cxx'), sol.Cxx = solB.Cxx; end
-    sol.n = dsol.n;  sol.dof = solB.dof;  sol.Q = dsol.Q;  sol.r = dsol.r;  sol.vPv = dsol.vPv;
-    sol.datumRows = dsol.datumRows;                    % WP-130: r, vPv, datum rows follow too
+    [sol, D] = resolveSurvivors(sol, D, REJ, Q, batchFcn, nB, rejected, sizes, sysOf, n0, opt);
 end
 
 if lsqvce.util.verbosity.progress(opt.Verbose)
@@ -1917,8 +1358,8 @@ function S = systematic(D, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.FTEST.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -1976,126 +1417,13 @@ if nc < 20
 end
 
 %% ------------------------------------------------------------- (a) runs test
-sg = sign(wc);
-sg = sg(sg ~= 0);
-ns = numel(sg);
-npos = sum(sg > 0);
-nneg = ns - npos;
-
-if npos == 0 || nneg == 0 || ns < 3
-    S.runs = struct('z', NaN, 'p', NaN, 'nRuns', NaN, 'expected', NaN);
-else
-    nRuns = 1 + sum(sg(2:end) ~= sg(1:end-1));
-    muR   = 2 * npos * nneg / ns + 1;
-    varR  = 2*npos*nneg * (2*npos*nneg - ns) / (ns^2 * (ns - 1));
-    if varR <= 0
-        S.runs = struct('z', NaN, 'p', NaN, 'nRuns', nRuns, 'expected', muR);
-    else
-        z = (nRuns - muR) / sqrt(varR);
-        p = 2 * (1 - lsqvce.kernel.stat.normCdf(abs(z)));
-        S.runs = struct('z', z, 'p', p, 'nRuns', nRuns, 'expected', muR);
-    end
-end
+S.runs = runsTest(wc);
 
 %% -------------------------------------------------------------- (b) Ljung-Box
-h = min(opt.Lags, floor(nc / 5));
-if h < 1
-    S.ljungBox = struct('Q', NaN, 'p', NaN, 'h', 0, 'reliable', false);
-else
-    wz = wc - mean(wc);
-    c0 = (wz' * wz) / nc;
-    if c0 <= 0
-        S.ljungBox = struct('Q', NaN, 'p', NaN, 'h', h, 'reliable', false);
-    else
-        Q = 0;
-        for k = 1:h
-            ck = (wz(1:end-k)' * wz(k+1:end)) / nc;
-            rk = ck / c0;
-            Q  = Q + rk^2 / (nc - k);
-        end
-        Q = nc * (nc + 2) * Q;
-        p = 1 - lsqvce.kernel.stat.chi2Cdf(Q, h);
-
-        % Reliability flags, both established by Monte Carlo:
-        %   * residual correlation makes LB anti-conservative as u/n grows;
-        %   * the asymptotic chi2(h) needs n >> h (at n=100, h=20 the variance
-        %     of Q was 52 against a nominal 40).
-        ratio    = u / nc;
-        reliable = (ratio <= 0.05) && (nc >= 20 * h);
-
-        S.ljungBox = struct('Q', Q, 'p', p, 'h', h, 'reliable', reliable, ...
-                            'uOverN', ratio);
-        if ~reliable
-            lsqvce.util.log.warn('lsqvce:systematic:lbUnreliable', ...
-                ['Ljung-Box is anti-conservative here (u/n = %.3f, n = %d, ' ...
-                 'h = %d). Least-squares residuals are correlated by ' ...
-                 'construction -- cov(v) = s0^2*Qvv is not diagonal -- and the ' ...
-                 'over-rejection grows with u/n. Treat its p-value as a screen, ' ...
-                 'not a verdict, and lead with the binned test.'], ...
-                 ratio, nc, h);
-        end
-    end
-end
+S.ljungBox = ljungBoxTest(wc, nc, u, opt);
 
 %% ----------------------------------------------------------- (c) binned means
-names = fieldnames(opt.Covariates);
-bins = struct('name', {}, 'z', {}, 'p', {}, 'worstBin', {}, 'worstZ', {}, ...
-              'edges', {}, 'counts', {}, 'means', {});
-
-for ii = 1:numel(names)
-    cv = opt.Covariates.(names{ii});
-    cv = cv(:);
-    if numel(cv) == sum(isData) && sum(isData) < n   % WP-135: over the DATA rows
-        cvAll = nan(n, 1);  cvAll(isData) = cv;  cv = cvAll;
-    end
-    if numel(cv) ~= n
-        error('lsqvce:systematic:badCovariate', ...
-            ['Covariate ''%s'' has %d elements but there are %d ' ...
-             'observations (%d without the priors'' rows). It must be aligned ' ...
-             'with the observation order the batch function produced.'], ...
-             names{ii}, numel(cv), n, sum(isData));
-    end
-    cvc = cv(ctrl);
-    good = isfinite(cvc);
-    if sum(good) < 2 * opt.NBins
-        continue;
-    end
-
-    % Quantile edges: equal-count bins, so every bin has power. Equal-WIDTH
-    % bins would leave the tails nearly empty and waste the Bonferroni budget
-    % on bins that cannot reject anything.
-    q  = linspace(0, 1, opt.NBins + 1);
-    ed = quantile(cvc(good), q);
-    ed = unique(ed);
-    nb = numel(ed) - 1;
-    if nb < 2, continue; end
-    ed(end) = ed(end) + eps(ed(end)) * 10;
-
-    zb = zeros(nb, 1);  cnt = zeros(nb, 1);  mu = zeros(nb, 1);
-    for b = 1:nb
-        if b < nb
-            m = good & cvc >= ed(b) & cvc < ed(b+1);
-        else
-            m = good & cvc >= ed(b) & cvc <= ed(b+1);
-        end
-        cnt(b) = sum(m);
-        if cnt(b) < 2
-            zb(b) = 0;  mu(b) = 0;
-            continue;
-        end
-        mu(b) = mean(wc(m));
-        % Under H0, w ~ N(0,1) so the bin mean has sd 1/sqrt(n_b).
-        zb(b) = mu(b) * sqrt(cnt(b));
-    end
-
-    [~, ib] = max(abs(zb));
-    praw = 2 * (1 - lsqvce.kernel.stat.normCdf(abs(zb(ib))));
-    padj = min(1, praw * nb);          % Bonferroni over the bins
-
-    bins(end+1) = struct('name', names{ii}, 'z', zb, 'p', padj, ...
-                         'worstBin', ib, 'worstZ', zb(ib), 'edges', ed, ...
-                         'counts', cnt, 'means', mu); %#ok<AGROW>
-end
+bins = binnedTests(wc, ctrl, isData, n, opt);
 S.bins = bins;
 
 %% ------------------------------------------------------------------ verdict
@@ -2119,58 +1447,7 @@ end
 %% ------------------------------------------------------------------- print
 if ~opt.Verbose, return; end
 
-lsqvce.util.log.msg('\n--- SYSTEMATIC ERROR TESTS  (alpha = %.3g)\n', opt.Alpha);
-
-if isfinite(S.runs.p)
-    lsqvce.util.log.msg('  runs test  : z = %+7.3f   p = %.3e   (%d runs, expected %.1f)%s\n', ...
-        S.runs.z, S.runs.p, S.runs.nRuns, S.runs.expected, mark(S.runs.p, opt.Alpha));
-end
-if isfinite(S.ljungBox.p)
-    rel = '';
-    if ~S.ljungBox.reliable
-        rel = '   [anti-conservative here: treat as a screen]';
-    end
-    lsqvce.util.log.msg('  Ljung-Box  : Q = %8.2f   p = %.3e   (h = %d)%s%s\n', ...
-        S.ljungBox.Q, S.ljungBox.p, S.ljungBox.h, ...
-        mark(S.ljungBox.p, opt.Alpha), rel);
-end
-
-if isempty(bins)
-    lsqvce.util.log.msg(['  binned     : no covariates supplied.\n' ...
-             '               This is the most powerful test and you have not\n' ...
-             '               given it anything to work with. Pass every ordering\n' ...
-             '               variable you have:\n' ...
-             '                 ''covariates'', struct(''time'',t,''elev'',e,''azim'',az)\n']);
-else
-    for ii = 1:numel(bins)
-        b = bins(ii);
-        lsqvce.util.log.msg('  bins:%-8s: worst bin %d/%d, mean w = %+.4f (n=%d), z = %+.3f, p = %.3e%s\n', ...
-            b.name, b.worstBin, numel(b.z), b.means(b.worstBin), ...
-            b.counts(b.worstBin), b.worstZ, b.p, mark(b.p, opt.Alpha));
-    end
-end
-
-lsqvce.util.log.msg('\n');
-if S.detected
-    lsqvce.util.log.msg(['  ==> SYSTEMATIC ERROR DETECTED (%s, p = %.2e).\n' ...
-             '      The residuals carry structure that the model does not.\n' ...
-             '      This is NOT an outlier problem and rejecting observations\n' ...
-             '      will not fix it -- it will only hide it. Find the missing\n' ...
-             '      parameter.\n'], S.worst, S.pMin);
-    if ~isempty(bins)
-        [~, iw] = min([bins.p]);
-        b = bins(iw);
-        lsqvce.util.log.msg(['      The signal is strongest against ''%s''. Plot w against\n' ...
-                 '      it and look at the shape -- that shape IS the missing\n' ...
-                 '      term.\n'], b.name);
-    end
-else
-    lsqvce.util.log.msg(['  ==> No systematic structure detected at alpha = %.3g.\n' ...
-             '      Note this is only as good as the covariates you supplied:\n' ...
-             '      a systematic in a variable you did not pass is invisible\n' ...
-             '      to every test here.\n'], opt.Alpha);
-end
-lsqvce.util.log.msg('\n');
+logSystematic(S, bins, opt);
 end
 
 function F = ftest(solFull, solRed, opt)
@@ -2268,8 +1545,8 @@ function F = ftest(solFull, solRed, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2354,31 +1631,7 @@ F = struct('F', Fstat, 'p', pval, 'df1', df1, 'df2', df2, ...
 % the ratio of two things that are both wrong. It will happily declare a
 % parameter "significant" because it soaks up part of an unmodelled signal --
 % which is precisely how a spurious parameter gets into a model and stays there.
-F.valid = true;
-F.validityWarning = '';
-if ~isempty(opt.CheckD) && isstruct(opt.CheckD)
-    bad = '';
-    if isfield(opt.CheckD, 'contamLevel') && ...
-       any(strcmp(opt.CheckD.contamLevel, {'moderate','severe','refuse','breakdown'}))
-        bad = sprintf('contamination (level "%s")', opt.CheckD.contamLevel);
-    elseif isfield(opt.CheckD, 'detected') && opt.CheckD.detected
-        bad = 'an unmodelled systematic error';
-    end
-    if ~isempty(bad)
-        F.valid = false;
-        F.validityWarning = bad;
-        lsqvce.util.log.warn('lsqvce:ftest:invalidPremise', ...
-            ['ftest: the residuals show %s, so this F-test is NOT valid.\n' ...
-             'The F-statistic divides the improvement in fit by the full ' ...
-             'model''s residual variance, which is only meaningful when that ' ...
-             'variance is NOISE. Here it is measuring the model error itself, ' ...
-             'so the test compares two wrong things.\n' ...
-             'A parameter can come out "significant" simply because it soaks up ' ...
-             'part of an unmodelled signal -- which is exactly how a spurious ' ...
-             'parameter enters a model and stays there. Fix the model first.'], ...
-             bad);
-    end
-end
+F = checkPremise(F, opt);
 
 if lsqvce.util.verbosity.progress(opt.Verbose)
     lsqvce.util.log.msg('\n--- F-TEST: are the %d extra parameter(s) justified?\n', df1);
@@ -2710,8 +1963,7 @@ function [A, l, p] = arcRows(src, iSys, day, obsType, arcId)
 %   iterator keeps every row once and in order, so the arc's mask is the
 %   replay's (a whitener is causal: whitened row i is observation i's).
     st = src.stores{iSys};
-    uo = st.uo;  uo.obsType = obsType;  uo.day = day;  uo.arc = arcId;
-    arc = st.dataFcn(day, obsType, arcId, uo);
+    [arc, uo] = loadArc(st, day, obsType, arcId, st.uo);
     A = zeros(0, src.uFull);  l = zeros(0, 1);  p = zeros(0, 1);
     if isempty(arc) || ~isfield(arc, 'l') || isempty(arc.l)
         return
@@ -2747,13 +1999,9 @@ function index = enumerateArcs(stores)
     index = cell(0, 4);
     for iSys = 1:numel(stores)
         st = stores{iSys};
-        for day = st.dayList(:).'
-            meta = st.dataFcn('meta', day, [], st.uo);
-            for iType = 1:numel(meta.obsTypes)
-                for arcId = meta.arcs{iType}(:).'
-                    index(end+1, :) = {iSys, day, meta.obsTypes{iType}, arcId};   %#ok<AGROW> addresses only
-                end
-            end
+        addr = arcAddresses(st, st.dayList, st.uo);
+        for j = 1:numel(addr)
+            index(end+1, :) = {iSys, addr(j).day, addr(j).obsType, addr(j).arc};   %#ok<AGROW> addresses only
         end
     end
 end
@@ -2780,6 +2028,604 @@ function q = prctileLocal(x, pct)
         f  = pos - lo;
         q  = (1 - f) * x(lo) + f * x(lo + 1);
     end
+end
+
+% ---------------------------------------------- local helpers of diagnose (WP-191, C-001):
+% madPrepass, diagnoseBatch, reservoirAdd, assembleDiagnostics
+
+function [robustScale, madAvailable, fhat, nScored] = madPrepass(batchFcn, nB, Q, x, n, exIdx, locDatum)
+%MADPREPASS  diagnose's first sweep under Test 'mad': the raw score of every
+%   observation, then its MAD scale (robustScaleOf) -- the test needs that scale
+%   before the main pass can classify. Raises lsqvce:diagnose:batchMismatch when
+%   the replay sees a different observation count.
+%   INPUT  batchFcn, nB, Q (the cofactor), x, n, exIdx (the prior's datum rows),
+%          locDatum (the local groups' datum rows, localDatumOf)
+%   OUTPUT robustScale, madAvailable, fhat, nScored (robustScaleOf)
+    rawAll = zeros(n, 1);
+    pos = 0;
+    for k = 1:nB
+        [Ak, lk, pk] = batchFcn(k);
+        lk = lk(:);
+        nk = size(Ak, 1);
+        if nk == 0, continue; end
+
+        isCorrK = ~isempty(pk) && ~isvector(pk);
+        if isempty(pk), pk = ones(nk, 1); end
+
+        vk = Ak * x - lk;
+
+        % The raw score is the test statistic WITHOUT the scale factor:
+        %       raw_i = (P v)_i / sqrt( (P Qvv P)_ii )
+        % which is exactly what the MAD then rescales. It is defined for a
+        % correlated batch just as it is for a diagonal one -- Baarda's
+        % generalised form covers both -- so the robust check no longer has to
+        % bail out on correlated data.
+        % (redundancyNumbers forms the cofactor products, WP-138)
+        if isCorrK
+            Pk  = (pk + pk') / 2;
+            [~, ~, WGk] = redundancyNumbers(Q, Ak, Pk, true);
+            qpk = diag(Pk) - sum(WGk.^2, 1).';
+            Pvk = Pk * vk;
+        else
+            pk  = pk(:);
+            [~, ~, ~, ~, qvk] = redundancyNumbers(Q, Ak, pk, false);
+            qvk(qvk < 0 | pk == 0) = 0;              % WP-133: a weight-0 row is no score
+            qpk = pk.^2 .* qvk;
+            Pvk = pk .* vk;
+        end
+        qpk = max(qpk, 0);
+
+        % WP-130: a datum row (r = 0, qpk ~ +-eps) is no score -- as in the
+        % fused path (WP-127), or its near-zero raw value pulls the MAD down
+        good = qpk > 0 & ~ismember(pos + (1:nk).', exIdx);
+        if isKey(locDatum, k), good = good & ~locDatum(k); end   % WP-135
+        rk_ = zeros(nk, 1);
+        rk_(good) = Pvk(good) ./ sqrt(qpk(good));
+        rawAll(pos + (1:nk)) = rk_;
+        pos = pos + nk;
+end
+
+if pos ~= n          % WP-135: a replay that differs is batchMismatch, not noRobustScale
+    error('lsqvce:diagnose:batchMismatch', ...
+        ['The second pass replayed %d observations but the accumulator saw ' ...
+         '%d. batchFcn must reproduce the SAME batches in the SAME order.'], pos, n);
+end
+[robustScale, madAvailable, fhat, nScored] = robustScaleOf(rawAll, true);
+end
+
+function state = diagnoseBatch(state, setup, k, batchFcn, sol, opt, robustScale)
+%DIAGNOSEBATCH  diagnose's main pass over batch k: its residuals, redundancy numbers,
+%   w, MDB and external reliability, folded into the running STATE (the stored
+%   vectors, sums, collectors, quadrant counters, MDB reservoir and progress).
+%   SETUP holds the values fixed before the pass; robustScale is the MAD scale of
+%   Test 'mad' (madPrepass). Raises lsqvce:diagnose:badPmatrix and
+%   lsqvce:diagnose:batchMismatch. An empty batch returns STATE unchanged.
+%   OUTPUT state  the running state after batch k
+    [Ak, lk, pk] = batchFcn(k);
+    lk = lk(:);
+    nk = size(Ak, 1);
+    if nk == 0, return; end
+
+    % =====================================================================
+    % CORRELATED BATCHES
+    % =====================================================================
+    % P is block-diagonal with the BATCHES as its blocks: correlation within a
+    % batch, independence between batches. That is the structure of most real
+    % geodetic data (per-arc, per-pass, per-session noise models), and it is
+    % exactly what makes the general case tractable.
+    %
+    % The diagnostics do NOT need whitening, and the flags do NOT degrade into
+    % statements about "linear combinations". Baarda's GENERALISED data snooping
+    % works directly on the physical observations:
+    %
+    %       r_i = (Qvv P)_ii
+    %       w_i = (e_i' P v) / sqrt( (P Qvv P)_ii )
+    %
+    % and with  Qvv = P^-1 - A Qxx A'  these expand to
+    %
+    %       G_k          = P_k A_k                       (nk x u)
+    %       (Qvv P)_ii   = 1 - (A_k Qxx G_k')_ii
+    %       (P Qvv P)_ii = P_k(i,i) - g_i' Qxx g_i
+    %
+    % Every term needs only P_k, A_k and Qxx. Cost is O((nc^2 + nl*nc) nk) per batch --
+    % IDENTICAL to the diagonal path -- and nothing of size n is ever formed.
+    % Verified exact to 2e-15 against a dense reference.
+    %
+    % When P_k is diagonal this reduces ALGEBRAICALLY to the familiar
+    %       r_i = 1 - p_i a_i' Qxx a_i,     w_i = v_i / sigma_vi   (v = A x - l)
+    % (verified: the two agree to 4.4e-16), so there is one code path, not two.
+    isCorr = ~isempty(pk) && ~isvector(pk);
+
+    if isempty(pk), pk = ones(nk, 1); end
+
+    if isCorr
+        if ~isequal(size(pk), [nk nk])
+            error('lsqvce:diagnose:badPmatrix', ...
+                ['Batch %d supplied a %dx%d weight matrix for %d observations. ' ...
+                 'A correlated batch needs an nk x nk SPD weight matrix.'], ...
+                 k, size(pk,1), size(pk,2), nk);
+        end
+        Pk = (pk + pk') / 2;               % symmetrise; the caller may be sloppy
+    else
+        pk = pk(:);
+    end
+
+    if state.nSeen + nk > setup.n
+        error('lsqvce:diagnose:batchMismatch', ...
+            ['batchFcn is producing more observations (%d so far) than the ' ...
+             'accumulator saw (%d). The second pass MUST replay exactly the ' ...
+             'same batches in the same order, or every diagnostic below is ' ...
+             'attributed to the wrong observation.'], state.nSeen + nk, setup.n);
+    end
+
+    % --- residuals
+    vk = Ak * setup.x - lk;
+    ex = ismember(state.nSeen + (1:nk).', setup.exIdx);   % the prior's datum rows (WP-127)
+    if ismember(k, setup.priBatches)   % prior rows
+        state.priIdx = [state.priIdx; state.nSeen + (1:nk).'];   %#ok<AGROW>
+    end
+    if isKey(setup.locDatum, k)                      % a local prior group's datum rows (WP-135)
+        ex = ex | setup.locDatum(k);
+        state.locIdx = [state.locIdx; state.nSeen + find(setup.locDatum(k))];   %#ok<AGROW> a handful of rows
+    end
+    rej = false(nk, 1);  if ~isCorr, rej = pk == 0; end   % WP-133: the rows of weight 0
+    state.exclIdx = [state.exclIdx; state.nSeen + find(rej)];  ex = ex | rej;   %#ok<AGROW> neither is tested or counted
+
+    % --- redundancy numbers and the denominator of the test statistic
+    %     (r_i: redundancyNumbers, the one formula -- WP-138)
+    if isCorr
+        [rk, ~, WG, Gk] = redundancyNumbers(setup.Q, Ak, Pk, true);   % Gk = P A; WG = halfRows(Gk)
+        % (P Qvv P)_ii = P(i,i) - g_i' Qxx g_i
+        qpp = diag(Pk) - sum(WG.^2, 1).';
+        % Pv, the numerator of the generalised statistic
+        Pvk = Pk * vk;
+        % (WP-135: the inv(P) diagonal formed here -- O(nk^3) -- went unused
+        % since WP-131's MDB delta0 / sqrt(qpp); removed)
+    else
+        [rk, Wk, ~, ~, qv] = redundancyNumbers(setup.Q, Ak, pk, false);   % qv = 1/p - a'Qxx a; Wk = halfRows(Ak)
+        qv(qv < 0 | pk == 0) = 0;      % CLAMP -- see the note below; weight 0: no r (WP-133)
+        % For diagonal P the generalised denominator is p_i^2 * qv_i, and the
+        % numerator is p_i * v_i, so w reduces to v_i / sqrt(qv_i * ...) exactly
+        % as before. Keep the cheap forms.
+        qpp = pk.^2 .* qv;
+        Pvk = pk .* vk;
+        sig_i = 1 ./ sqrt(pk);
+    end
+
+    % --- CLAMP.
+    % r_i is a difference of two positive numbers that become equal as an
+    % observation approaches zero redundancy. Roundoff routinely drives it a
+    % few eps NEGATIVE for observations that the network does not control at
+    % all (verified: a parameter seen by exactly one observation yields
+    % qv = -2.2e-16). Taking sqrt of that gives a complex number; dividing
+    % v/0 gives NaN. Neither must be allowed to reach the user as a "result".
+    %
+    % THE UPPER BOUND IS DIFFERENT FOR CORRELATED OBSERVATIONS.
+    % For a DIAGONAL P, r_i = 1 - p_i a_i' Qxx a_i is a leverage complement and
+    % is genuinely bounded in [0,1]. For a CORRELATED block that bound does NOT
+    % hold: r_i = (Qvv P)_ii can legitimately exceed 1, because the projector is
+    % no longer orthogonal in the Euclidean metric. Measured on an AR(1) block:
+    % r_i = 1.0001476, a real value, not roundoff.
+    %
+    % Clipping it to 1 would silently destroy the integrity identity
+    % sum(r_i) = n - u -- and that is not hypothetical: it is exactly how this
+    % bug was caught. The identity check earns its keep.
+    rk = max(rk, 0);
+    if ~isCorr
+        rk = min(rk, 1);               % leverage complement: valid only here
+    end
+    qpp = max(qpp, 0);
+    if setup.fuseRobust                      % the robust check's raw score (WP-121)
+        rawK = zeros(nk, 1);  okq = qpp > 0 & ~ex;
+        rawK(okq) = Pvk(okq) ./ sqrt(qpp(okq));
+        state.rawAll(state.nSeen + (1:nk)) = rawK;
+    end
+
+    % --- normalised / studentised residual, Baarda's generalised form
+    %       w_i = (P v)_i / ( scale * sqrt( (P Qvv P)_ii ) )
+    %   pope   : scale = the ESTIMATED s0     (contaminable -- see above)
+    %   baarda : scale = the A PRIORI sigma0  (needs a trustworthy sigma0)
+    %   mad    : scale = a ROBUST scale       (high breakdown point)
+    switch setup.testName
+        case 'pope'
+            scl = sqrt(setup.s0sq_use);
+        case 'mad'
+            scl = robustScale;
+        otherwise   % baarda
+            scl = sol.sigma0;
+    end
+    denom = scl * sqrt(qpp);
+
+    wk = zeros(nk, 1);
+    ctrl = rk > opt.RMin & qpp > 0 & ~ex;  % controlled observations only
+    wk(ctrl) = Pvk(ctrl) ./ denom(ctrl);
+    % Uncontrolled: w is 0/0. Report 0, and record the index -- an uncontrolled
+    % observation is not "fine", it is UNTESTABLE, which is a different and
+    % more dangerous thing.
+    wk(~ctrl) = 0;
+
+    % --- MDB.
+    mdbk  = inf(nk, 1);
+    % WP-131: the w-test's noncentrality under a bias nabla_i is nabla_i sqrt((P Qvv P)_ii),
+    % so MDB_i = delta0 / sqrt(qpp_i); sigma_i delta0 / sqrt(r_i) is that only for diagonal P
+    if isCorr, mdbk(ctrl) = setup.delta0 ./ sqrt(qpp(ctrl));
+    else, mdbk(ctrl) = sig_i(ctrl) .* setup.delta0 ./ sqrt(rk(ctrl)); end
+
+    % --- external reliability: an undetected bias mdb_i in obs i shifts x by
+    %       dx = Qxx * (P e_i) * mdb_i
+    %     For diagonal P this is Qxx a_i p_i mdb_i, the familiar form. For a
+    %     correlated batch the bias enters through the WHOLE column of P, i.e.
+    %     through g_i = (P_k A_k)(i,:)', which is exactly Gk' -- so the two
+    %     cases differ only in which matrix multiplies Qxx.
+    %     WP-177: the half rows of the redundancy numbers are passed along, so
+    %     qxxTimes does not repeat their triangular solve (bitwise the same x
+    %     shift; ~20 s of a 210 s fit at nc 1e4).
+    if isCorr
+        dX = setup.Q.qxxTimes(Gk, WG);       % u x nk : Qxx * g_i  (columns)
+        scal = mdbk.';                 % the p_i factor is already inside g_i
+    else
+        dX = setup.Q.qxxTimes(Ak, Wk);       % u x nk : Qxx * a_i  (columns)
+        scal = (pk .* mdbk).';         % 1 x nk
+    end
+    scal(~isfinite(scal)) = 0;         % uncontrolled -> undefined, skip
+    dXs = abs(dX .* scal) ./ max(setup.sigX, realmin);   % u x nk, in sigma units
+    [extCol, parCol] = max(dXs, [], 1);            % worst parameter per obs
+    [extB, iB] = max(extCol);
+    if extB > state.extMax
+        state.extMax     = extB;
+        state.extMax_idx = state.nSeen + iB;
+        state.extMax_par = parCol(iB);
+    end
+
+    % --- running scalars
+    %   vPv = v' P v. For a correlated batch this is the full quadratic form,
+    %   not sum(p .* v.^2). Getting this wrong would silently corrupt the
+    %   variance factor and every test that depends on it.
+    if isCorr
+        state.vPv_direct = state.vPv_direct + vk.' * (Pk * vk);
+    else
+        state.vPv_direct = state.vPv_direct + sum(pk .* vk.^2);
+    end
+    state.sumR       = state.sumR + sum(rk);
+
+    % --- flags
+    isFlag = ctrl & (abs(wk) > setup.kCrit);
+    isWeak = ctrl & (rk < opt.RWeak);
+    state.nWeak  = state.nWeak + sum(isWeak);
+
+    % ---- JOINT (w, r) QUADRANTS -------------------------------------
+    % |w| and r_i mean nothing in isolation. The residual only reveals the
+    % FRACTION r_i of any error present:  E[dv_i] = -r_i * b_i  (verified
+    % exactly). So a small |w| on a low-r observation is not evidence of
+    % health -- it is evidence that the test had no power.
+    %
+    % Measured on a levelling net with a dangling spur: a 40-sigma blunder on
+    % a spur observation (r = 0) produced |w| = 0.000. A w-only report shows a
+    % beautiful small residual on an observation carrying a gross error.
+    %
+    % The four quadrants call for four different actions:
+    %   |w| hi, r hi -> CLEAN OUTLIER   reject with confidence
+    %   |w| hi, r lo -> AMBIGUOUS       the network barely constrains this
+    %                                   observation, so the residual may be
+    %                                   absorbed error from a NEIGHBOUR.
+    %                                   Rejecting is a coin flip; re-measure.
+    %   |w| lo, r hi -> VERIFIED        well tested, and it passed
+    %   |w| lo, r lo -> UNTESTED        NOT "fine". The silent quadrant.
+    hiW = ctrl & (abs(wk) > setup.kCrit);
+    loR = rk < opt.RWeak;                       % includes uncontrolled
+    state.nQ_cleanOut  = state.nQ_cleanOut  + sum(hiW & ~loR);
+    state.nQ_ambiguous = state.nQ_ambiguous + sum(hiW &  loR);
+    state.nQ_verified  = state.nQ_verified  + sum(~hiW & ~loR & ~ex);
+    state.nQ_untested  = state.nQ_untested  + sum(~hiW &  loR & ~ex);
+
+    % ---- MDB distribution. Quoting only the worst case is misleading in both
+    % directions: it hides that most of the network is fine, AND (because the
+    % truly dangerous observations have MDB = Inf and drop out of any
+    % percentile) a finite-only summary can look reassuring while the real
+    % hazard is infinite. Track both the finite quantiles and the Inf count.
+    %
+    % The pool is BOUNDED by reservoir sampling: this toolbox's whole premise
+    % is that nothing of size n is ever stored, and a percentile does not need
+    % every value -- a few thousand uniform samples give quantiles to well
+    % within the accuracy anyone acts on.
+    mfin = isfinite(mdbk);
+    state.nMdbInf = state.nMdbInf + sum(~mfin & ~ex);
+    mv = mdbk(mfin);
+    [state.mdbPool, state.nMdbSeen] = ...
+        reservoirAdd(state.mdbPool, state.nMdbSeen, mv, state.mdbCap, state.mdbRng);
+
+    nUnc = sum(~ctrl & ~ex);
+    if nUnc > 0
+        state.nUncontrolled = state.nUncontrolled + nUnc;
+        if numel(state.idxUncontrolled) < 1000
+            state.idxUncontrolled = [state.idxUncontrolled; state.nSeen + find(~ctrl & ~ex)]; %#ok<AGROW>
+        end
+    end
+
+    rkT = rk;  rkT(ex) = inf;  [rlo, ilo] = min(rkT);   % a datum row's r = 0 is not a finding
+    if rlo < state.rmin_seen
+        state.rmin_seen = rlo;  state.rmin_idx = state.nSeen + ilo;
+    end
+    [whi, ihi] = max(abs(wk));
+    if whi > state.maxAbsW
+        state.maxAbsW = whi;  state.maxAbsW_idx = state.nSeen + ihi;
+    end
+
+    if any(isFlag)
+        fi = state.nSeen + find(isFlag);
+        state.flagIdx = [state.flagIdx; fi];              %#ok<AGROW>
+        state.flagW   = [state.flagW;   wk(isFlag)];      %#ok<AGROW>
+        state.flagR   = [state.flagR;   rk(isFlag)];      %#ok<AGROW>
+        state.flagV   = [state.flagV;   vk(isFlag)];      %#ok<AGROW>
+        state.flagMDB = [state.flagMDB; mdbk(isFlag)];    %#ok<AGROW>
+    end
+
+    % top-N worst |w|, maintained without sorting the whole vector
+    if ~isempty(state.worstW)
+        [cw, ci] = sort(abs(wk), 'descend');
+        take = min(numel(cw), numel(state.worstW));
+        cand   = [state.worstW;      cw(1:take)];
+        candI  = [state.worstI; state.nSeen + ci(1:take)];
+        [sw, si] = sort(cand, 'descend');
+        state.worstW = sw(1:numel(state.worstW));
+        state.worstI = candI(si(1:numel(state.worstW)));
+    end
+
+    if setup.storeAll
+        sl = state.nSeen + (1:nk);
+        state.v_all(sl)   = vk;
+        state.r_all(sl)   = rk;
+        state.w_all(sl)   = wk;
+        % Store the GENERALISED denominator (P Qvv P)_ii rather than qv. For
+        % diagonal P these differ only by a factor p_i^2, and the generalised
+        % one is the quantity the test actually uses -- so it is what the user
+        % needs if they want to reproduce w by hand.
+        state.qv_all(sl)  = qpp;
+        state.mdb_all(sl) = mdbk;
+    end
+
+    state.nSeen = state.nSeen + nk;
+
+    % ---- progress
+    if opt.Progress
+        el = toc(state.tProg);
+        if el - state.lastProg > 2 || k == setup.nB
+            state.lastProg = el;
+            frac = state.nSeen / max(setup.n, 1);
+            if frac > 0
+                eta = el * (1 - frac) / frac;
+            else
+                eta = NaN;
+            end
+            lsqvce.util.log.msg(['  diagnose: batch %d/%d  (%5.1f%% of %d obs)  ' ...
+                     'elapsed %6.1fs  ETA %6.1fs\n'], ...
+                     k, setup.nB, 100 * frac, setup.n, el, eta);
+        end
+    end
+end
+
+function [mdbPool, nMdbSeen] = reservoirAdd(mdbPool, nMdbSeen, mv, mdbCap, mdbRng)
+%RESERVOIRADD  The finite MDBs mv of one batch into diagnose's bounded reservoir
+%   (uniform reservoir sampling, at most mdbCap values). mdbRng is the
+%   reservoir's own fixed-seed RandStream (a handle: its draws advance in place).
+%   OUTPUT mdbPool  the reservoir;  nMdbSeen  the finite MDBs seen so far
+    for q = 1:numel(mv)
+        nMdbSeen = nMdbSeen + 1;
+        if numel(mdbPool) < mdbCap
+            mdbPool(end+1, 1) = mv(q); %#ok<AGROW>
+        else
+            j = randi(mdbRng, nMdbSeen);
+            if j <= mdbCap
+                mdbPool(j) = mv(q);
+            end
+        end
+    end
+end
+
+function D = assembleDiagnostics(state, setup, sol, opt, robustScale, madAvailable, fhat, nScored)
+%ASSEMBLEDIAGNOSTICS  diagnose's output D from the running STATE of the main pass,
+%   the SETUP fixed before it and the robust scale (robustScaleOf): the integrity
+%   check, the variance factor, the contamination gauge, the flags, the quadrants,
+%   the MDB quantiles, external reliability, conditioning and correlation.
+%   OUTPUT D  1x1 struct, the fields diagnose documents
+    % ============================================================ integrity check
+    s0sq_direct = state.vPv_direct / max(setup.rdf, 1);
+    sumR_expect = setup.rdf;
+    sumR_err    = abs(state.sumR - sumR_expect) / max(sumR_expect, 1);
+
+    vPvRel = abs(state.vPv_direct - sol.vPv) / max(abs(state.vPv_direct), realmin);
+
+    D = struct();
+    D.n        = setup.n;
+    D.u        = setup.u;
+    D.r        = setup.rdf;
+    D.nBatch   = setup.nB;
+
+    D.x        = setup.x;
+    D.sigX     = setup.sigX;
+    D.qxxDiag  = setup.qxxDiag;
+    D.Q        = setup.Q;                       % the cofactor, as blocks (WP-86 part 2)
+
+    D.vPv          = state.vPv_direct;          % the trustworthy one
+    D.vPvAccum     = sol.vPv;             % what the accumulator reported
+    D.vPvSource    = sol.vPvSource;
+    D.vPvRelDiff   = vPvRel;
+    % WP-135 (review 3, lane 4): a joint robust run's hard solution corrects its
+    % s0^2 for the truncation of the rejected epochs (sol.truncation = tau,
+    % adjustVCEjoint>hardSolution; WP-133 gave it to residuals) -- the report's
+    % s0, its chi^2 test and the scaled PAR_TABLE column read R.sigma0 / sqrt(tau)
+    D.truncation   = lsqvce.util.getfielddef(sol, 'truncation', 1);
+    D.s0sq         = s0sq_direct / D.truncation;
+    D.s0           = sqrt(max(D.s0sq, 0));
+    D.sigma0       = sol.sigma0;           % the A-PRIORI sigma0 of the input rows (1 from source)
+    D.varRatio     = D.s0sq / sol.sigma0^2;
+    D.s0Fallback   = setup.s0Fallback;
+
+    % --- robust scale and the contamination symptom
+    %   On clean data s0 and the MAD scale both estimate sigma0 and agree.
+    %   Blunders inflate s0 but barely move the MAD, so their RATIO is a direct,
+    %   quantitative symptom of contamination -- and it is available even when the
+    %   user ran the (contaminable) Pope test, which is exactly when they need it.
+    D.robustScale   = robustScale;
+    D.madAvailable  = madAvailable;
+    D.scaleRatio = NaN;
+    if madAvailable && isfinite(D.s0) && robustScale > 0, D.scaleRatio = D.s0 / robustScale; end
+    % Expected spread of the ratio under a CLEAN model. sd(s0) ~ 1/sqrt(2r) and
+    % sd(MAD) ~ 0.085 at n=200 (measured); combine conservatively. Anything beyond
+    % ~1.3 is not sampling noise, it is contamination.
+    D.scaleRatioTol = 1 + 3 * sqrt(1 / max(2 * setup.rdf, 1) + 0.085^2);
+
+    % =========================================================================
+    % CONTAMINATION ASSESSMENT -- three indicators, because one is not enough
+    % =========================================================================
+    % The s0/MAD ratio fires early but is TREACHEROUS on its own. Measured, as
+    % contamination rises from 0 to 60%:
+    %
+    %     contamination :   0%    5%   10%   20%   30%   40%   50%   60%
+    %     s0/MAD        : 1.02  3.47  4.26  4.13  3.58  2.96  0.95  0.61
+    %     fhat          : 0.02  0.06  0.11  0.20  0.30  0.39  0.00  0.00
+    %     s0/sigma0     : 1.00  4.58  6.40  9.01 10.99 12.67 14.13 15.52
+    %
+    % The ratio PEAKS at 10% and then FALLS -- at 50% it sits at 0.95, BELOW its
+    % clean-data value. An alarm that switches itself off at total breakdown is
+    % worse than no alarm. The same happens to fhat, and to kurtosis, and for the
+    % same reason: past ~40% the MAD adopts the BLUNDERS as its reference
+    % population and the good data become "the outliers".
+    %
+    % So we report three things:
+    %
+    %   1. fhat            THE GAUGE. Accurate to +/-0.015 for f <= 30%, which is
+    %                      the range where the answer still matters. Tells the user
+    %                      HOW MUCH of the data is bad, which is the number that
+    %                      determines what to do about it.
+    %
+    %   2. s0/sigma0       THE BACKSTOP. Monotone all the way to 60% and unbounded,
+    %                      because sigma0 is A PRIORI and contamination cannot
+    %                      touch it. It is the one indicator that cannot be turned
+    %                      off. Caveat: it is only as trustworthy as the user's
+    %                      sigma0 -- if that is wrong by 2x, so is this.
+    %
+    %   3. contamLevel     The escalation, driven by whichever indicator is still
+    %                      credible. Above ~25% the correct response is not a
+    %                      better estimator, it is REFUSAL: if a quarter of your
+    %                      observations are "outliers", they are not outliers, and
+    %                      rejecting them launders a model error into a plausible
+    %                      result.
+    D.fhat = fhat;
+    if isfinite(D.s0) && sol.sigma0 > 0
+        D.backstop = D.s0 / sol.sigma0;
+    else
+        D.backstop = NaN;
+    end
+
+    % The backstop's clean-data band. s0/sigma0 has sd ~ 1/sqrt(2r) under a correct
+    % model, so 3 sigma is a fair "this is not sampling noise" line.
+    D.backstopTol = 1 + 3 / sqrt(max(2 * setup.rdf, 1));
+
+    % ---- fhat's null law and the escalation (WP-135; private contaminationOf, its
+    %      own file since WP-138)
+    D = contaminationOf(D, fhat, nScored, madAvailable);
+
+    D.sumR       = state.sumR;
+    D.sumRExpect = sumR_expect;
+    D.sumRRelErr = sumR_err;
+
+    D.test        = setup.testName;  D.store = char(opt.Store);   % store: what R.reliability can read
+    D.nWorst      = opt.NWorst;  D.robustCheck = opt.RobustCheck;   % WP-135: snoop's re-diagnosis keeps them
+    D.alpha       = opt.Alpha;
+    D.alphaEff    = setup.alphaEff;
+    D.bonferroni  = opt.Bonferroni;
+    D.beta        = opt.Beta;
+    D.kCrit       = setup.kCrit;
+    D.delta0      = setup.delta0;
+    D.tauBound    = setup.tauBound;
+    D.vacuityShare = setup.vacuityShare;     % WP-135: the share of v'Pv a residual must carry
+    D.snoopVacuous = setup.snoopVacuous;
+
+    D.flagIdx = state.flagIdx;
+    D.flagW   = state.flagW;
+    D.flagR   = state.flagR;
+    D.flagV   = state.flagV;
+    D.flagMDB = state.flagMDB;
+    D.nFlag   = numel(state.flagIdx);
+    D.nExpectedFalse = setup.alphaEff * setup.nTest;  % how many flags are chance alone
+    % WP-127: n less the prior's datum rows, which are not tested; WP-133: the
+    % rows of weight 0 (snoop's own D.rejectedIdx are its deletions)
+    D.nTests = setup.nTest;  D.datumRows = sort([setup.exIdx(:); state.locIdx]);  D.excludedIdx = state.exclIdx;
+    D.priorRows = state.priIdx;                          % WP-135: pseudo-observations, not data
+
+    D.rMin        = opt.RMin;
+    D.rWeak       = opt.RWeak;
+    D.rMinSeen    = state.rmin_seen;
+    D.rMinIdx     = state.rmin_idx;
+    D.nUncontrolled   = state.nUncontrolled;
+    D.idxUncontrolled = state.idxUncontrolled;
+    D.nWeak       = state.nWeak;
+
+    D.maxAbsW     = state.maxAbsW;
+    D.maxAbsWIdx  = state.maxAbsW_idx;
+    D.worstW      = state.worstW;
+    D.worstIdx    = state.worstI;
+
+    % ---- joint (w, r) quadrants and the hidden-blunder envelope
+    D.quad = struct( ...
+        'cleanOutlier', state.nQ_cleanOut, ...   % |w| high, r high -> reject confidently
+        'ambiguous',    state.nQ_ambiguous, ...  % |w| high, r low  -> coin flip, re-measure
+        'verified',     state.nQ_verified, ...   % |w| low,  r high -> tested, and passed
+        'untested',     state.nQ_untested, ...   % |w| low,  r low  -> the SILENT quadrant
+        'rejected',     numel(state.exclIdx));   % weight 0: not an observation (WP-133)
+
+    D.mdbInf = state.nMdbInf;                    % MDB = Inf: cannot be tested at all
+    if ~isempty(state.mdbPool)
+        D.mdbQuantiles = struct( ...
+            'p50',  median(state.mdbPool), ...
+            'p90',  prctileLocal(state.mdbPool, 90), ...
+            'p99',  prctileLocal(state.mdbPool, 99), ...
+            'max',  max(state.mdbPool));
+    else
+        D.mdbQuantiles = struct('p50', NaN, 'p90', NaN, 'p99', NaN, 'max', NaN);
+    end
+
+    % External reliability, and its CALIBRATION. extMax scales like 1/sqrt(n)
+    % (measured: extMax ~ 4.0*delta0/sqrt(n) on clean data), so the raw number
+    % cannot be compared against a fixed threshold. extRatio says whether this
+    % network is worse than a healthy one OF ITS OWN SIZE.
+    D.extMax      = state.extMax;
+    D.extExpect   = 4.0 * setup.delta0 / sqrt(max(setup.n,1));
+    D.extRatio    = state.extMax / max(D.extExpect, realmin);
+    D.extMaxIdx   = state.extMax_idx;
+    D.extMaxPar   = state.extMax_par;
+
+    D.condR       = sol.condR;
+    D.condN       = sol.condN;
+    % Propagate the caveat: for sparse or large R the condition number is a LOWER
+    % BOUND (extreme-diagonal ratio), not an svd. The report must say so, or a
+    % sparse run looks better conditioned than it is.
+    if isfield(sol, 'condIsBound')
+        D.condIsBound = sol.condIsBound;
+    else
+        D.condIsBound = false;
+    end
+
+    % --- datum / free-network reporting: a datum is a prior inside Q (above)
+    D.defect  = 0;
+    D.rank    = lsqvce.util.getfielddef(sol, 'rank', setup.u);   % WP-130: < u when a local block is rank-deficient
+    D.datumB  = zeros(setup.u, 0);
+
+    if setup.storeAll
+        D.v   = state.v_all;
+        D.rNum = state.r_all;
+        D.w   = state.w_all;
+        D.qpp = state.qv_all;      % (P Qvv P)_ii -- the denominator of the test statistic
+        D.qv  = state.qv_all;      % backwards-compatible alias
+        D.mdb = state.mdb_all;
+    end
+
+    % The strongest parameter correlation, from column panels of Qxx: the u x u
+    % correlation matrix is never held (it was 1.5 GB at u = 13 729).
+    [cmax, cpair] = setup.Q.maxCorrelation();
+    D.corrMax    = cmax;
+    D.corrMaxPar = cpair;
 end
 
 % ---------------------------------------------- local helpers of snoop (robustScaleOf also
@@ -2927,26 +2773,28 @@ function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batc
 end
 
 function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = ...
-        scanWorst(batchFcn, nB, Q, x, rejected, rdf, kCrit, useRobust, priorBatches, dRows, rMin)
+        scanWorst(scope, Q, x, rejected, rdf, kCrit)
 %SCANWORST  One streaming pass over all batches to find the single worst
 %   (largest |w|) surviving observation and accumulate vPv honestly.
 %   INPUT
-%     batchFcn  1x1 fh      [A,l,p] = batchFcn(k), k = 1..nB
-%     nB        1x1 double  number of batches
+%     scope     1x1 struct  what every scan of one snoop reads unchanged (WP-191,
+%                           C-006; built once in snoop):
+%       .batchFcn     1x1 fh      [A,l,p] = batchFcn(k), k = 1..nB
+%       .nB           1x1 double  number of batches
+%       .useRobust    1x1 log     use a robust (MAD) scale for w
+%       .priorBatches p x 1       the batches of the common and the local priors
+%                                 (never a candidate; WP-128, WP-135)
+%       .dRows        k x 1       the datum rows (global index; no robust score, WP-130)
+%       .rMin         1x1         diagnose's controlled threshold: a row at r <= rMin
+%                                 is no candidate (WP-135: r > 1e-6 made an
+%                                 uncontrolled row the worst one, refused, and the
+%                                 snooping stopped)
 %     Q         1x1         lsqvce.engine.BlockCofactor of the current system
 %                           (the leverage a' Qxx a, WP-86 part 2)
 %     x         u x 1       current parameter estimate
 %     rejected  m x 1 log   mask of already-rejected observations (global index)
 %     rdf       1x1 double  residual degrees of freedom (for s0)
 %     kCrit     1x1 double  critical value for flagging (|w| threshold)
-%     useRobust 1x1 log     use a robust (MAD) scale for w
-%     priorBatches p x 1    the batches of the common and the local priors
-%                           (never a candidate; WP-128, WP-135)
-%     dRows     k x 1       the datum rows (global index; no robust score, WP-130)
-%     rMin      1x1         diagnose's controlled threshold: a row at r <= rMin
-%                           is no candidate (WP-135: r > 1e-6 made an
-%                           uncontrolled row the worst one, refused, and the
-%                           snooping stopped)
 %   OUTPUT
 %     bestW  1x1  the largest |w| found among surviving observations
 %     bestI  1x1  its global observation index (0 if none)
@@ -2960,8 +2808,8 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
 %     sysOf  nBx1 the system whose locals each batch touches (0: none) --
 %                 the clean re-solve rebuilds the systems from it
     rawPool = [];
-    sizes = zeros(nB, 1);
-    sysOf = zeros(nB, 1);
+    sizes = zeros(scope.nB, 1);
+    sysOf = zeros(scope.nB, 1);
     bestA = [];
 % One streaming pass: find the worst |w| among surviving observations, and
 % accumulate vPv honestly along the way.
@@ -2975,8 +2823,8 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
     cand = struct('w', {}, 'i', {}, 'r', {}, 'v', {}, 'p', {});
 
     % --- pass A: vPv
-    for k = 1:nB
-        [Ak, lk, pk] = batchFcn(k);
+    for k = 1:scope.nB
+        [Ak, lk, pk] = scope.batchFcn(k);
         lk = lk(:); nk = size(Ak,1);
         sizes(k) = nk;
         if nk == 0, continue; end
@@ -3024,11 +2872,10 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
 
             % Collect the raw standardised score for the robust scale.
             % Scale-free, so it can be pooled across batches.
-            if useRobust
-                Wa = Q.halfRows(Aa);
-                qva = 1 ./ pk(alive) - sum(Wa.^2, 1).';
+            if scope.useRobust
+                [~, ~, ~, ~, qva] = redundancyNumbers(Q, Aa, pk(alive), false);   % WP-191: the one formula
                 qva(qva < 0) = 0;
-                gd = qva > 0 & ~ismember(idx(alive).', dRows);   % WP-130: no datum score
+                gd = qva > 0 & ~ismember(idx(alive).', scope.dRows);   % WP-130: no datum score
                 tmp = vk(gd) ./ sqrt(qva(gd));
                 rawPool = [rawPool; tmp]; %#ok<AGROW>
             end
@@ -3041,9 +2888,8 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
     % Choose the denominator. The robust (MAD) scale has a high breakdown
     % point; s0 does not, and under contamination the blunders inflate s0 and
     % divide themselves back down below the threshold.
-    if useRobust && numel(rawPool) >= 3
-        med  = median(rawPool);
-        sMad = 1.4826 * median(abs(rawPool - med));
+    if scope.useRobust && numel(rawPool) >= 3
+        sMad = madOf(rawPool);
         if isfinite(sMad) && sMad > 0
             s0sq = sMad^2;
         end
@@ -3051,8 +2897,8 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
 
     % --- pass B: w and the worst candidate
     nSeen = 0;
-    for k = 1:nB
-        [Ak, lk, pk] = batchFcn(k);
+    for k = 1:scope.nB
+        [Ak, lk, pk] = scope.batchFcn(k);
         lk = lk(:); nk = size(Ak,1);
         if nk == 0, continue; end
         if isempty(pk), pk = ones(nk,1); end
@@ -3061,8 +2907,8 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
         alive = ~rejected(idx) & pk > 0;            % WP-133: a weight-0 row is no candidate
         if ~any(alive), nSeen = nSeen + nk; continue; end
 
-        if ismember(k, priorBatches), nSeen = nSeen + nk; continue; end   % WP-128 / WP-135: a prior
-                                                                           % row is a declaration
+        if ismember(k, scope.priorBatches), nSeen = nSeen + nk; continue; end   % WP-128 / WP-135: a prior
+                                                                                 % row is a declaration
         Aa = Ak(alive,:); la = lk(alive); pa = pk(alive);
         ia = idx(alive);
 
@@ -3072,7 +2918,7 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
         rk = min(max(rk, 0), 1);
 
         wk = zeros(numel(la), 1);
-        ok = rk > rMin;
+        ok = rk > scope.rMin;
         wk(ok) = vk(ok) ./ sqrt(s0sq * qv(ok));
 
         fl = ok & (abs(wk) > kCrit);
@@ -3107,9 +2953,7 @@ if ~isempty(rawAll) && complete
     nz = rawAll(isfinite(rawAll) & rawAll ~= 0);
     nScored = numel(nz);
     if numel(nz) >= 3
-        med = median(nz);
-        % 1.4826 makes the MAD consistent for the normal distribution.
-        robustScale = 1.4826 * median(abs(nz - med));
+        robustScale = madOf(nz);
         if isfinite(robustScale) && robustScale > 0
             madAvailable = true;
 
@@ -3137,6 +2981,14 @@ if ~isempty(rawAll) && complete
         end
     end
 end
+end
+
+function s = madOf(x)
+%MADOF  The MAD scale of x, 1.4826 * median(|x - median(x)|): 1.4826 makes the
+%   MAD consistent for the normal distribution. ONE expression for scanWorst's
+%   robust scale and robustScaleOf (WP-191, C-006).
+%   INPUT  x k x 1 double;  OUTPUT s 1x1 double
+    s = 1.4826 * median(abs(x - median(x)));
 end
 
 %==========================================================================
@@ -3207,6 +3059,40 @@ function [acc, obsIdx, order] = blockResolveAccumulator(sol, Q, batchFcn, nB, re
     end
 end
 
+function [sol, D] = resolveSurvivors(sol, D, REJ, Q, batchFcn, nB, rejected, sizes, sysOf, n0, opt)
+%RESOLVESURVIVORS  snoop's final solution (Reaccumulate, at least one rejection): the
+%   surviving rows re-accumulated from scratch on the block-arrow structure
+%   (blockResolveAccumulator), solved and re-diagnosed with the thresholds of the D
+%   it was handed, in the original indices (WP-191, C-016: lifted out of snoop).
+%   OUTPUT sol  the caller's fields with the clean solve (x, s0sq, sigma0, Cxx, n,
+%               dof, Q, r, vPv, datumRows);  D  the re-diagnosis, D.rejectedIdx = REJ.idx
+    if lsqvce.util.verbosity.progress(opt.Verbose)
+        lsqvce.util.log.msg(['\n  Re-accumulating from scratch over the %d surviving ' ...
+                 'observations\n  (purges downdate roundoff; the reported ' ...
+                 'result is a clean solve, not a\n  sequence of subtractions).\n'], ...
+                 n0 - numel(REJ.idx));
+    end
+    [acc, obsIdx, order] = blockResolveAccumulator(sol, Q, batchFcn, nB, rejected, sizes, sysOf);
+    solB = acc.solve();
+    [dsol, bf, nBd] = lsqvce.engine.verdict.source(acc, solB);
+    % WP-135: the re-solve's batches are the kept originals in a new order; the
+    % local prior groups' batches keep their role there
+    dsol.localPriorBatches = find(ismember(order, lsqvce.util.getfielddef(sol, 'localPriorBatches', [])));
+    % R7-35: the re-diagnosis classifies with the SAME thresholds as the D it
+    % was handed (rMin / rWeak / beta), not diagnose's defaults -- before, R.diag
+    % and snoop's D could call one observation controlled and uncontrolled.
+    % WP-135: and with its Store / NWorst / RobustCheck (Store "flagged" came
+    % back "all": five n-sized vectors at the scale it was chosen to avoid)
+    nvR = rediagnoseNV(D, opt);
+    D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'nBatch', nBd, nvR{:});
+    D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = REJ.idx;   % WP-128: the original indices
+    % the returned sol keeps the caller's fields and carries the clean solve
+    sol.x = dsol.x(:);  sol.s0sq = solB.s0sq;  sol.sigma0 = solB.sigma0;   % commons + locals
+    if isfield(solB, 'Cxx'), sol.Cxx = solB.Cxx; end
+    sol.n = dsol.n;  sol.dof = solB.dof;  sol.Q = dsol.Q;  sol.r = dsol.r;  sol.vPv = dsol.vPv;
+    sol.datumRows = dsol.datumRows;                    % WP-130: r, vPv, datum rows follow too
+end
+
 function [A, l, p] = maskedBatch(batchFcn, k, rejected, edges)
 %MASKEDBATCH  Batch k with the rejected observations removed; edges(k) is the
 %   row offset of batch k, so only batch k is read.
@@ -3218,7 +3104,233 @@ function [A, l, p] = maskedBatch(batchFcn, k, rejected, edges)
     p = p(:);
 end
 
-% ---------------------------------------------- local helper of ftest
+% ---------------------------------------------- local helpers of systematic (WP-191, C-016):
+% runsTest, ljungBoxTest, binnedTests, logSystematic
+
+function runs = runsTest(wc)
+%RUNSTEST  systematic's test (a): the runs test on sign(w) of the controlled data
+%   rows wc. OUTPUT runs struct(z, p, nRuns, expected), NaN where undefined
+    sg = sign(wc);
+    sg = sg(sg ~= 0);
+    ns = numel(sg);
+    npos = sum(sg > 0);
+    nneg = ns - npos;
+
+    if npos == 0 || nneg == 0 || ns < 3
+        runs = struct('z', NaN, 'p', NaN, 'nRuns', NaN, 'expected', NaN);
+    else
+        nRuns = 1 + sum(sg(2:end) ~= sg(1:end-1));
+        muR   = 2 * npos * nneg / ns + 1;
+        varR  = 2*npos*nneg * (2*npos*nneg - ns) / (ns^2 * (ns - 1));
+        if varR <= 0
+            runs = struct('z', NaN, 'p', NaN, 'nRuns', nRuns, 'expected', muR);
+        else
+            z = (nRuns - muR) / sqrt(varR);
+            p = 2 * (1 - lsqvce.kernel.stat.normCdf(abs(z)));
+            runs = struct('z', z, 'p', p, 'nRuns', nRuns, 'expected', muR);
+        end
+    end
+end
+
+function ljungBox = ljungBoxTest(wc, nc, u, opt)
+%LJUNGBOXTEST  systematic's test (b): Ljung-Box on the nc controlled data rows wc,
+%   lags 1..min(opt.Lags, nc/5); warns lsqvce:systematic:lbUnreliable when u/n or
+%   n/h make it anti-conservative. OUTPUT ljungBox struct(Q, p, h, reliable, uOverN)
+    h = min(opt.Lags, floor(nc / 5));
+    if h < 1
+        ljungBox = struct('Q', NaN, 'p', NaN, 'h', 0, 'reliable', false);
+    else
+        wz = wc - mean(wc);
+        c0 = (wz' * wz) / nc;
+        if c0 <= 0
+            ljungBox = struct('Q', NaN, 'p', NaN, 'h', h, 'reliable', false);
+        else
+            Q = 0;
+            for k = 1:h
+                ck = (wz(1:end-k)' * wz(k+1:end)) / nc;
+                rk = ck / c0;
+                Q  = Q + rk^2 / (nc - k);
+            end
+            Q = nc * (nc + 2) * Q;
+            p = 1 - lsqvce.kernel.stat.chi2Cdf(Q, h);
+
+            % Reliability flags, both established by Monte Carlo:
+            %   * residual correlation makes LB anti-conservative as u/n grows;
+            %   * the asymptotic chi2(h) needs n >> h (at n=100, h=20 the variance
+            %     of Q was 52 against a nominal 40).
+            ratio    = u / nc;
+            reliable = (ratio <= 0.05) && (nc >= 20 * h);
+
+            ljungBox = struct('Q', Q, 'p', p, 'h', h, 'reliable', reliable, ...
+                              'uOverN', ratio);
+            if ~reliable
+                lsqvce.util.log.warn('lsqvce:systematic:lbUnreliable', ...
+                    ['Ljung-Box is anti-conservative here (u/n = %.3f, n = %d, ' ...
+                     'h = %d). Least-squares residuals are correlated by ' ...
+                     'construction -- cov(v) = s0^2*Qvv is not diagonal -- and the ' ...
+                     'over-rejection grows with u/n. Treat its p-value as a screen, ' ...
+                     'not a verdict, and lead with the binned test.'], ...
+                     ratio, nc, h);
+            end
+        end
+    end
+end
+
+function bins = binnedTests(wc, ctrl, isData, n, opt)
+%BINNEDTESTS  systematic's test (c): the binned means of w against every covariate
+%   of opt.Covariates (n rows, or one per data row isData), over the controlled
+%   rows ctrl; raises lsqvce:systematic:badCovariate. OUTPUT bins struct array
+%   (name, z, p, worstBin, worstZ, edges, counts, means), one per covariate tested
+    names = fieldnames(opt.Covariates);
+    bins = struct('name', {}, 'z', {}, 'p', {}, 'worstBin', {}, 'worstZ', {}, ...
+                  'edges', {}, 'counts', {}, 'means', {});
+
+    for ii = 1:numel(names)
+        cv = opt.Covariates.(names{ii});
+        cv = cv(:);
+        if numel(cv) == sum(isData) && sum(isData) < n   % WP-135: over the DATA rows
+            cvAll = nan(n, 1);  cvAll(isData) = cv;  cv = cvAll;
+        end
+        if numel(cv) ~= n
+            error('lsqvce:systematic:badCovariate', ...
+                ['Covariate ''%s'' has %d elements but there are %d ' ...
+                 'observations (%d without the priors'' rows). It must be aligned ' ...
+                 'with the observation order the batch function produced.'], ...
+                 names{ii}, numel(cv), n, sum(isData));
+        end
+        cvc = cv(ctrl);
+        good = isfinite(cvc);
+        if sum(good) < 2 * opt.NBins
+            continue;
+        end
+
+        % Quantile edges: equal-count bins, so every bin has power. Equal-WIDTH
+        % bins would leave the tails nearly empty and waste the Bonferroni budget
+        % on bins that cannot reject anything.
+        q  = linspace(0, 1, opt.NBins + 1);
+        ed = quantile(cvc(good), q);
+        ed = unique(ed);
+        nb = numel(ed) - 1;
+        if nb < 2, continue; end
+        ed(end) = ed(end) + eps(ed(end)) * 10;
+
+        zb = zeros(nb, 1);  cnt = zeros(nb, 1);  mu = zeros(nb, 1);
+        for b = 1:nb
+            if b < nb
+                m = good & cvc >= ed(b) & cvc < ed(b+1);
+            else
+                m = good & cvc >= ed(b) & cvc <= ed(b+1);
+            end
+            cnt(b) = sum(m);
+            if cnt(b) < 2
+                zb(b) = 0;  mu(b) = 0;
+                continue;
+            end
+            mu(b) = mean(wc(m));
+            % Under H0, w ~ N(0,1) so the bin mean has sd 1/sqrt(n_b).
+            zb(b) = mu(b) * sqrt(cnt(b));
+        end
+
+        [~, ib] = max(abs(zb));
+        praw = 2 * (1 - lsqvce.kernel.stat.normCdf(abs(zb(ib))));
+        padj = min(1, praw * nb);          % Bonferroni over the bins
+
+        bins(end+1) = struct('name', names{ii}, 'z', zb, 'p', padj, ...
+                             'worstBin', ib, 'worstZ', zb(ib), 'edges', ed, ...
+                             'counts', cnt, 'means', mu); %#ok<AGROW>
+    end
+end
+
+function logSystematic(S, bins, opt)
+%LOGSYSTEMATIC  systematic's printed summary of S (Verbose): each test, then the verdict.
+    lsqvce.util.log.msg('\n--- SYSTEMATIC ERROR TESTS  (alpha = %.3g)\n', opt.Alpha);
+
+    if isfinite(S.runs.p)
+        lsqvce.util.log.msg('  runs test  : z = %+7.3f   p = %.3e   (%d runs, expected %.1f)%s\n', ...
+            S.runs.z, S.runs.p, S.runs.nRuns, S.runs.expected, mark(S.runs.p, opt.Alpha));
+    end
+    if isfinite(S.ljungBox.p)
+        rel = '';
+        if ~S.ljungBox.reliable
+            rel = '   [anti-conservative here: treat as a screen]';
+        end
+        lsqvce.util.log.msg('  Ljung-Box  : Q = %8.2f   p = %.3e   (h = %d)%s%s\n', ...
+            S.ljungBox.Q, S.ljungBox.p, S.ljungBox.h, ...
+            mark(S.ljungBox.p, opt.Alpha), rel);
+    end
+
+    if isempty(bins)
+        lsqvce.util.log.msg(['  binned     : no covariates supplied.\n' ...
+                 '               This is the most powerful test and you have not\n' ...
+                 '               given it anything to work with. Pass every ordering\n' ...
+                 '               variable you have:\n' ...
+                 '                 ''covariates'', struct(''time'',t,''elev'',e,''azim'',az)\n']);
+    else
+        for ii = 1:numel(bins)
+            b = bins(ii);
+            lsqvce.util.log.msg('  bins:%-8s: worst bin %d/%d, mean w = %+.4f (n=%d), z = %+.3f, p = %.3e%s\n', ...
+                b.name, b.worstBin, numel(b.z), b.means(b.worstBin), ...
+                b.counts(b.worstBin), b.worstZ, b.p, mark(b.p, opt.Alpha));
+        end
+    end
+
+    lsqvce.util.log.msg('\n');
+    if S.detected
+        lsqvce.util.log.msg(['  ==> SYSTEMATIC ERROR DETECTED (%s, p = %.2e).\n' ...
+                 '      The residuals carry structure that the model does not.\n' ...
+                 '      This is NOT an outlier problem and rejecting observations\n' ...
+                 '      will not fix it -- it will only hide it. Find the missing\n' ...
+                 '      parameter.\n'], S.worst, S.pMin);
+        if ~isempty(bins)
+            [~, iw] = min([bins.p]);
+            b = bins(iw);
+            lsqvce.util.log.msg(['      The signal is strongest against ''%s''. Plot w against\n' ...
+                     '      it and look at the shape -- that shape IS the missing\n' ...
+                     '      term.\n'], b.name);
+        end
+    else
+        lsqvce.util.log.msg(['  ==> No systematic structure detected at alpha = %.3g.\n' ...
+                 '      Note this is only as good as the covariates you supplied:\n' ...
+                 '      a systematic in a variable you did not pass is invisible\n' ...
+                 '      to every test here.\n'], opt.Alpha);
+    end
+    lsqvce.util.log.msg('\n');
+end
+
+% ---------------------------------------------- local helpers of ftest (checkPremise) and of
+% systematic (mark)
+
+function F = checkPremise(F, opt)
+%CHECKPREMISE  ftest's validity guard (WP-191, C-016: lifted out of ftest): a
+%   contamination level 'moderate' or worse, or a detected systematic, in
+%   opt.CheckD makes the test invalid and warns lsqvce:ftest:invalidPremise.
+%   OUTPUT F  with .valid and .validityWarning set
+    F.valid = true;
+    F.validityWarning = '';
+    if ~isempty(opt.CheckD) && isstruct(opt.CheckD)
+        bad = '';
+        if isfield(opt.CheckD, 'contamLevel') && ...
+           any(strcmp(opt.CheckD.contamLevel, {'moderate','severe','refuse','breakdown'}))
+            bad = sprintf('contamination (level "%s")', opt.CheckD.contamLevel);
+        elseif isfield(opt.CheckD, 'detected') && opt.CheckD.detected
+            bad = 'an unmodelled systematic error';
+        end
+        if ~isempty(bad)
+            F.valid = false;
+            F.validityWarning = bad;
+            lsqvce.util.log.warn('lsqvce:ftest:invalidPremise', ...
+                ['ftest: the residuals show %s, so this F-test is NOT valid.\n' ...
+                 'The F-statistic divides the improvement in fit by the full ' ...
+                 'model''s residual variance, which is only meaningful when that ' ...
+                 'variance is NOISE. Here it is measuring the model error itself, ' ...
+                 'so the test compares two wrong things.\n' ...
+                 'A parameter can come out "significant" simply because it soaks up ' ...
+                 'part of an unmodelled signal -- which is exactly how a spurious ' ...
+                 'parameter enters a model and stays there. Fix the model first.'], ...
+                 bad);
+        end
+    end
+end
 
 function s = mark(p, a)
 %MARK  Return a '<<< REJECT' tag when a p-value falls below the level a, else ''.

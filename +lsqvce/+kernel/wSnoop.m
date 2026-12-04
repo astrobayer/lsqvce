@@ -82,8 +82,8 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %
 %   Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     [m, d] = size(E);
     if ~isequal(size(P), [m m]) || ~isequal(size(excl), [m d]) || numel(X) ~= d
@@ -109,18 +109,6 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
     end
     s = sign(sum(E(del, :) .* ~excl(del, :), 2));  s(s == 0) = 1;
     z(del) = s * Inf;
-end
-
-function PD = deleteRows(P, gone)
-%DELETEROWS  The epochs GONE out of the inverse law, exactly (the inverse of
-%   the law restricted to the others: P - P_:g P_gg^-1 P_g:), their rows and
-%   columns zero -- one block update.
-    PD = P;
-    g = find(gone);
-    if isempty(g), return, end
-    Pg = P(:, g);
-    PD = P - Pg * (P(g, g) \ Pg.');
-    PD(:, g) = 0;  PD(g, :) = 0;
 end
 
 function W = axisW(PD, PE, PX, E, X, excl, del)

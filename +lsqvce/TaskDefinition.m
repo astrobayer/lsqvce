@@ -9,10 +9,12 @@ classdef TaskDefinition < handle
 %   task = lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, X0=x0)
 %
 %   A TaskDefinition is a handle object you fill with flat add-calls. Every
-%   call checks its arguments at once and names the one at fault -- except a
-%   system's Id and Arcs, which fit checks when it compiles the task
-%   (lsqvce:fit:*); nothing is read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
-%   declared: parameter templates per scope, systems, streams and priors.
+%   call checks its arguments at once and names the one at fault (a system's
+%   Arcs when the first stream that reads them is added); what spans systems
+%   or streams -- unique Ids of one kind, a schedule on every stream or none --
+%   is checked when the task compiles. Nothing is read until
+%   LSQVCE.FIT(task, ...) runs. disp(task) prints what was declared: parameter
+%   templates per scope, systems, streams and priors.
 %
 %   WHERE THE DAILY WORK GOES. A system's Prepare function (addSystem) runs
 %   once per system and day, before its streams; each stream's Build function
@@ -101,8 +103,13 @@ classdef TaskDefinition < handle
 %                                            on an in-memory task
 %     lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
 %                                            empty or repeated (fromBatches)
-%     lsqvce:TaskDefinition:badArcs          a system mixes scheduled and
-%                                            unscheduled streams
+%     lsqvce:TaskDefinition:badArcs          an Arcs that is no count, no vector of
+%                                            distinct positive integer ids and no
+%                                            function handle (raised by the addStream
+%                                            that reads it); a system mixes scheduled
+%                                            and unscheduled streams
+%     lsqvce:TaskDefinition:badId            a system's Id is neither a finite real
+%                                            number nor a single character
 %     lsqvce:TaskDefinition:incomplete       declaration() of a task without a
 %                                            common parameter, a system, a stream
 %                                            per system, or a calendar
@@ -126,8 +133,8 @@ classdef TaskDefinition < handle
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Kind (1,1) string = "streaming"   % "streaming" (the constructor) | "matrices"

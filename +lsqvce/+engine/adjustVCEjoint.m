@@ -370,8 +370,8 @@ function out = adjustVCEjoint(accFcn, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-002, C-007).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (a): typed `arguments` signature (rule 5) replaces
     % inputParser. Names were already UpperCamelCase here; NV name
@@ -571,108 +571,7 @@ end
         end
 
         % ---- step 9: co-update the PSD AND the arc factors ----------------
-        % WP-40 r2 (F-15): the alternation is a stochastic approximation --
-        % the plain step (Gamma = 1 every pass) re-amplifies per-bin
-        % estimation noise and is BISTABLE for short arcs (corr collapse to
-        % negative values on unlucky seeds; wp33_loop_mirror.py grid in the
-        % round note). 'StepSchedule','decay' uses the Robbins-Monro step
-        % Gamma_it = 2/(2+it): full first steps, averaging later. Measured
-        % across the mirror grid: min corr rises from -0.66 to ~0.9 with
-        % barely any ceiling loss. Default 'none' is bitwise the old path.
-        % WP-182 review round: under Huber the clipped set moves with the
-        % shape and the plain step two-cycles (maxDev 1.25 / 1.89 for 30
-        % passes); a fixed step of 0.5 maps that eigenvalue -1 to 0 and keeps
-        % the fixed point (10 passes). The decaying step froze the shape
-        % early (a clean red level -10 %), so it is not used here.
-        gammaIt = 1;
-        if strcmpi(o.StepSchedule, 'decay'), gammaIt = 2 / (2 + it); end
-        if rob.on && ~isempty(rob.winsor) && it > 1, gammaIt = 0.5; end
-        % R5 M3 3d: the law is estimated PER GROUP of streams (Pool), from the
-        % arcs of streams whose policy is "law"; "scale" streams get arc
-        % factors only (their mean is the Helmert factor); "none" streams are
-        % untouched. out.S stays the 'all'-group S (the first group's otherwise).
-        streamOf = streamOf(:);
-        polOf    = cellfun(@(sk) policyOf(o.Estimate, sk), streamOf, 'UniformOutput', false);
-        grpOf    = cellfun(@(sk) groupKeyOf(o.Pool, sk), streamOf, 'UniformOutput', false);
-        lawCols  = strcmp(polOf, 'law');
-        groups   = unique(grpOf(lawCols));
-        % R7 WP-111 part 3: the bin statistics are exact for EVERY arc of the
-        % group (all lags, the arc's own variance); the update is Helmert's
-        % ratio per bin and the new law is rescaled to r(0) = 1 -- the level
-        % change it carried moves into the factors through alpha2 below.
-        % WP-147: binMax and blocking -- the bins' stop test (binsAgainstBound)
-        pvMax = 0;  binMax = 0;  blocking = cell(0, 6);
-        for g = 1:numel(groups)
-            cols = lawCols & strcmp(grpOf, groups{g});
-            Sg = S;  if isKey(Smap, groups{g}), Sg = Smap(groups{g}); end
-            pvg = lsqvce.engine.psdVCE(Qb(:, cols), Tb(:, cols), Sg, 'Gamma', gammaIt, ...
-                                       'Smooth', o.Smooth, 'FreezeRedundancy', o.FreezeRedundancy);
-            Smap(groups{g}) = pvg.Shat / (Kc(1, :) * pvg.Shat);
-            Cmap(groups{g}) = Kc * Smap(groups{g});
-            pvMax = max(pvMax, pvg.maxDev);
-            [binMax, blocking] = binsAgainstBound(pvg, o.Tol, groups{g}, binMax, blocking);
-        end
-        if ~isempty(groups)
-            if isKey(Smap, 'all'), S = Smap('all'); else, S = Smap(groups{1}); end
-            C = Kc * S;
-        end
-        pv = struct('maxDev', pvMax, 'binRatio', binMax);
-        s2Cols = cellfun(@(k) s2Map(k), keys(:));    % survived, keyed lookup
-        % THE RULE: eq. 6.5.28 multiplies alpha2_m by the factor the WEIGHTING
-        % used (R6 WP-98, finding F-01). Multiplying by any other factor makes
-        % the update a geometric recursion with no fixed point, because
-        % alpha2_m cancels its own arc's factor exactly (the arc's numerator and
-        % denominator both carry it): MEASURED growth of 8.4x per pass over four
-        % decades. (In WP-98 only the per-STREAM level reached the weighting,
-        % so the stream level multiplied for every arc; R7-13 changed what
-        % the weighting uses, not the rule:)
-        % R7-13 (WP-116 part 2): an arc-factor stream's factors now REACH the
-        % weighting (arcFactorMap -> jointModelOpt byArc -> the loader), so for
-        % its arcs the factor the weighting used IS the per-arc factor, and that
-        % is what multiplies here -- the same rule, with nothing left to cancel.
-        % A stream without arc factors is weighted by its mean, as before.
-        s2Applied = s2Cols;
-        for sk = unique(streamOf(:)).'
-            if arcFactorsOf(o.ArcFactors, sk{1}), continue, end
-            cols = strcmp(streamOf, sk{1});
-            s2Applied(cols) = mean(s2Cols(cols));
-        end
-        % R7-09 / WP-116 part 2: an arc-factor stream's factor is the arc's
-        % ABSOLUTE Helmert factor gamma2_m = alpha2_m * sigma2_m (eq. 6.5.28),
-        % the same number a stream without arc factors averages into its level
-        % (fStream below). Ellmer's normalisation by gamma-bar (eqs. 6.5.29-30)
-        % exists because there the PSD carries the level; here the law is a
-        % SHAPE (normalised to r(0) = 1 above), so the level must
-        % stay in the factors. Two wrong turns are on the record. gamma-bar over
-        % EVERY column tied a stream's factors to UNRELATED streams' levels
-        % (R7-09: 1.01 / 0.79 / 1.15 as only another stream changed). And the
-        % 6.1.5 form (gamma2_m / gamma-bar_s^2) * mean(gamma2_s) counted the
-        % level twice as soon as a stream's arcs differ: one arc 10x in sigma
-        % among nine came back 1176 / 11.65 against 100 / 1, and the stream's
-        % level 8x too high against the other streams. MEASURED (16 seeds,
-        % mirrors/wp116/perarc_weighting.py): absolute factors 100.0 / 1.00.
-        % gamma-bar keeps one job: the scale of the clamp floor (ClampEps), with
-        % the kernel's default robust mean -- the 'MeanType' option that chose it
-        % is retired (WP-118 part 2, user decision 2026-10-10).
-        av = struct('gamma2', nan(nArc, 1), 'sigma2', nan(nArc, 1), 'gammaBar', []);
-        lvl = containers.Map('KeyType', 'char', 'ValueType', 'double');   % pooled level per stream
-        dispMap = containers.Map('KeyType', 'char', 'ValueType', 'any');      % WP-154 (M3)
-        for sk = unique(streamOf(:)).'
-            cols = strcmp(streamOf, sk{1});
-            % R7 WP-111 part 3: the arc's component is its WHOLE covariance T, so
-            % alpha2_m = etilde' T etilde / trace(Rbar T) (qa / ta from sweepArcs:
-            % redundancyLags .omegaLaw / .sLaw, WP-132)
-            avk = lsqvce.engine.arcVarianceFactors(qa(cols), ta(cols), s2Applied(cols));   % 1 x M rows
-            % WP-156 (design F): the sweep deleted the REJECTED epochs and took
-            % the truncation of the kept ones into the redundancy, lag by lag and
-            % in the whole law's pair (lsqvce.kernel.truncationDeficit) -- the
-            % level is no longer divided by tau (R7 WP-115 part 3b did, which is
-            % exact for the total only: a red stream's variance read +2.4 %)
-            [g2, s2, lvl(sk{1})] = arcLevels(avk, s2Applied(cols));   % WP-125/126: lvl pooled
-            dispMap(sk{1}) = levelDispersion(avk, ta(cols));          % WP-154 (M3)
-            av.gamma2(cols) = g2;  av.sigma2(cols) = s2;
-            av.gammaBar(end+1) = avk.gammaBar;
-        end
+        [S, C, pv, blocking, streamOf, polOf] = updateLaws(Qb, Tb, S, C, Smap, Cmap, Kc, streamOf, rob, it, o);
         % WP-40 r2 (F-15): Polyak tail averaging of the RETURNED spectrum
         % (log domain, last AvgTail passes). The loop keeps iterating on the
         % raw S; only the final S/C are averaged -- measured to add ~0.02
@@ -682,52 +581,8 @@ end
             shatTail{end+1} = log(max(S, realmin));          %#ok<AGROW>
             gTail{end+1} = logLaws(Smap);                    %#ok<AGROW>  WP-134: every group
         end
-        % R5 M4 4b: a stream WITHOUT arc factors still needs its LEVEL estimated
-        % (the PSD shape is normalised; the level rode on the arc factors).
-        % The level is the Helmert factor of the stream: the mean over its arcs
-        % of gamma2_m = alpha2_m * sigma2_m (eq. 6.5.28, the arc's NEW absolute
-        % factor) WITHOUT the unit-mean normalisation of the ellmer mode (that
-        % normalisation exists because the PSD carries the level there; here
-        % the shape is normalised, so the level must be absolute). One common
-        % factor per stream. Found by the gravity demo: planted 1 / 2 / 0.5
-        % came back 1 / 1 / 1 without it.
-        % WP-125 (user decision 2026-10-12): the level is the POOLED Helmert
-        % factor of the stream, sigma2 * sum_m q_m / sum_m t_m (arcVarianceFactors'
-        % .pooled since WP-126, where it is unit-tested) -- the Helmert
-        % estimator of ONE component over all its arcs -- not the mean of the
-        % arcs' ratios, which weights a 30-epoch arc like a 3000-epoch one and,
-        % with probe redundancies, is biased by E[1/t] > 1/E[t]. MEASURED
-        % (dev/validation/wp125_level_mirror.py, 20 arcs, 6 locals each): on
-        % mixed arcs (10 x 30, 10 x 2000) sd 0.047 -> 0.010; with 10 % probe
-        % noise on t the bias +0.0105 -> +0.0011. Equal arcs: no change.
-        fStream = containers.Map('KeyType', 'char', 'ValueType', 'double');
-        for sk = unique(streamOf(:)).'
-            cols = strcmp(streamOf, sk{1}) & ~strcmp(polOf, 'none') & ~arcFactorsOf(o.ArcFactors, sk{1});
-            if ~any(cols), continue, end
-            if isfinite(lvl(sk{1})) && lvl(sk{1}) > 0, fStream(sk{1}) = lvl(sk{1}); end   % .pooled
-        end
-        for kk = 1:nArc
-            if strcmp(polOf{kk}, 'none'), continue, end
-            if arcFactorsOf(o.ArcFactors, streamOf{kk})
-                s2Map(keys{kk}) = av.sigma2(kk);     % keyed write-back, per arc
-            elseif isKey(fStream, streamOf{kk})
-                s2Map(keys{kk}) = fStream(streamOf{kk});    % one level per stream
-            end
-        end
-        sigma2 = cellfun(@(k) s2Map(k), pinnedKeys(:));   % pinned order
-
-        % R6 WP-97 (finding F-01): record the SPREAD of every arc-factor
-        % stream, pass by pass. An arc factor is a RELATIVE weight inside its
-        % stream, so its spread must settle; one that keeps growing is not an
-        % estimate. arcSpreadGuard reads this after the loop.
-        for sk = unique(streamOf(:)).'
-            if ~arcFactorsOf(o.ArcFactors, sk{1}), continue, end
-            f = sigma2(strcmp(pinnedStream, sk{1}));
-            f = f(isfinite(f) & f > 0);
-            if numel(f) < 2, continue, end
-            if isKey(spreadHist, sk{1}), r0 = spreadHist(sk{1}); else, r0 = []; end
-            spreadHist(sk{1}) = [r0; max(f)/min(f)];
-        end
+        [sigma2, s2Applied, av, dispMap] = updateArcFactors(s2Map, keys, streamOf, polOf, qa, ta, nArc, ...
+                                                            pinnedKeys, pinnedStream, spreadHist, o);
 
         % ---- step 9c (R6 WP-105): the robust pass -- next pass's factors ----
         % WP-156 (design F): THIS pass's sweep formed Baarda's w per epoch and
@@ -849,6 +704,173 @@ end
                                   'streams', {rstreams}, 'factor', fac, 'keys', {rkeys}, ...      % R6 WP-105
                                   'truncation', tauRow(tauMap, rstreams), ...                    % R7 WP-115
                                   'frozen', rob.frozen));                                        % WP-156
+end
+
+function [S, C, pv, blocking, streamOf, polOf] = updateLaws(Qb, Tb, S, C, Smap, Cmap, Kc, streamOf, rob, it, o)
+%UPDATELAWS  Step 9, first half: this pass's step and the PSD update of every pool
+%   group's law from the bin statistics Qb / Tb (psdVCE). Smap / Cmap (handles)
+%   are updated in place. Returns S / C (the 'all' group's law, else the first
+%   group's; unchanged without a "law" group), pv (.maxDev, .binRatio), blocking
+%   (the bins against their bound, binsAgainstBound), streamOf as a column and
+%   polOf, each arc's policy (policyOf).
+    % WP-40 r2 (F-15): the alternation is a stochastic approximation --
+    % the plain step (Gamma = 1 every pass) re-amplifies per-bin
+    % estimation noise and is BISTABLE for short arcs (corr collapse to
+    % negative values on unlucky seeds; wp33_loop_mirror.py grid in the
+    % round note). 'StepSchedule','decay' uses the Robbins-Monro step
+    % Gamma_it = 2/(2+it): full first steps, averaging later. Measured
+    % across the mirror grid: min corr rises from -0.66 to ~0.9 with
+    % barely any ceiling loss. Default 'none' is bitwise the old path.
+    % WP-182 review round: under Huber the clipped set moves with the
+    % shape and the plain step two-cycles (maxDev 1.25 / 1.89 for 30
+    % passes); a fixed step of 0.5 maps that eigenvalue -1 to 0 and keeps
+    % the fixed point (10 passes). The decaying step froze the shape
+    % early (a clean red level -10 %), so it is not used here.
+    gammaIt = 1;
+    if strcmpi(o.StepSchedule, 'decay'), gammaIt = 2 / (2 + it); end
+    if rob.on && ~isempty(rob.winsor) && it > 1, gammaIt = 0.5; end
+    % R5 M3 3d: the law is estimated PER GROUP of streams (Pool), from the
+    % arcs of streams whose policy is "law"; "scale" streams get arc
+    % factors only (their mean is the Helmert factor); "none" streams are
+    % untouched. out.S stays the 'all'-group S (the first group's otherwise).
+    streamOf = streamOf(:);
+    polOf    = cellfun(@(sk) policyOf(o.Estimate, sk), streamOf, 'UniformOutput', false);
+    grpOf    = cellfun(@(sk) groupKeyOf(o.Pool, sk), streamOf, 'UniformOutput', false);
+    lawCols  = strcmp(polOf, 'law');
+    groups   = unique(grpOf(lawCols));
+    % R7 WP-111 part 3: the bin statistics are exact for EVERY arc of the
+    % group (all lags, the arc's own variance); the update is Helmert's
+    % ratio per bin and the new law is rescaled to r(0) = 1 -- the level
+    % change it carried moves into the factors through alpha2 (updateArcFactors).
+    % WP-147: binMax and blocking -- the bins' stop test (binsAgainstBound)
+    pvMax = 0;  binMax = 0;  blocking = cell(0, 6);
+    for g = 1:numel(groups)
+        cols = lawCols & strcmp(grpOf, groups{g});
+        Sg = S;  if isKey(Smap, groups{g}), Sg = Smap(groups{g}); end
+        pvg = lsqvce.engine.psdVCE(Qb(:, cols), Tb(:, cols), Sg, 'Gamma', gammaIt, ...
+                                   'Smooth', o.Smooth, 'FreezeRedundancy', o.FreezeRedundancy);
+        Smap(groups{g}) = pvg.Shat / (Kc(1, :) * pvg.Shat);
+        Cmap(groups{g}) = Kc * Smap(groups{g});
+        pvMax = max(pvMax, pvg.maxDev);
+        [binMax, blocking] = binsAgainstBound(pvg, o.Tol, groups{g}, binMax, blocking);
+    end
+    if ~isempty(groups)
+        if isKey(Smap, 'all'), S = Smap('all'); else, S = Smap(groups{1}); end
+        C = Kc * S;
+    end
+    pv = struct('maxDev', pvMax, 'binRatio', binMax);
+end
+
+function [sigma2, s2Applied, av, dispMap] = updateArcFactors(s2Map, keys, streamOf, polOf, qa, ta, nArc, ...
+                                                             pinnedKeys, pinnedStream, spreadHist, o)
+%UPDATEARCFACTORS  Step 9, second half: the arc factors and stream levels from
+%   the Helmert pairs qa / ta (arcVarianceFactors), written back into s2Map
+%   (keyed, a handle, updated in place); every arc-factor stream's spread is
+%   appended to spreadHist (a handle). Returns sigma2 (pinned order), s2Applied
+%   (the factor each arc was weighted with), av (.gamma2, .sigma2, .gammaBar)
+%   and dispMap (stream -> levelDispersion).
+    s2Cols = cellfun(@(k) s2Map(k), keys(:));    % survived, keyed lookup
+    % THE RULE: eq. 6.5.28 multiplies alpha2_m by the factor the WEIGHTING
+    % used (R6 WP-98, finding F-01). Multiplying by any other factor makes
+    % the update a geometric recursion with no fixed point, because
+    % alpha2_m cancels its own arc's factor exactly (the arc's numerator and
+    % denominator both carry it): MEASURED growth of 8.4x per pass over four
+    % decades. (In WP-98 only the per-STREAM level reached the weighting,
+    % so the stream level multiplied for every arc; R7-13 changed what
+    % the weighting uses, not the rule:)
+    % R7-13 (WP-116 part 2): an arc-factor stream's factors now REACH the
+    % weighting (arcFactorMap -> jointModelOpt byArc -> the loader), so for
+    % its arcs the factor the weighting used IS the per-arc factor, and that
+    % is what multiplies here -- the same rule, with nothing left to cancel.
+    % A stream without arc factors is weighted by its mean, as before.
+    s2Applied = s2Cols;
+    for sk = unique(streamOf(:)).'
+        if arcFactorsOf(o.ArcFactors, sk{1}), continue, end
+        cols = strcmp(streamOf, sk{1});
+        s2Applied(cols) = mean(s2Cols(cols));
+    end
+    % R7-09 / WP-116 part 2: an arc-factor stream's factor is the arc's
+    % ABSOLUTE Helmert factor gamma2_m = alpha2_m * sigma2_m (eq. 6.5.28),
+    % the same number a stream without arc factors averages into its level
+    % (fStream below). Ellmer's normalisation by gamma-bar (eqs. 6.5.29-30)
+    % exists because there the PSD carries the level; here the law is a
+    % SHAPE (normalised to r(0) = 1 in updateLaws), so the level must
+    % stay in the factors. Two wrong turns are on the record. gamma-bar over
+    % EVERY column tied a stream's factors to UNRELATED streams' levels
+    % (R7-09: 1.01 / 0.79 / 1.15 as only another stream changed). And the
+    % 6.1.5 form (gamma2_m / gamma-bar_s^2) * mean(gamma2_s) counted the
+    % level twice as soon as a stream's arcs differ: one arc 10x in sigma
+    % among nine came back 1176 / 11.65 against 100 / 1, and the stream's
+    % level 8x too high against the other streams. MEASURED (16 seeds,
+    % mirrors/wp116/perarc_weighting.py): absolute factors 100.0 / 1.00.
+    % gamma-bar keeps one job: the scale of the clamp floor (ClampEps), with
+    % the kernel's default robust mean -- the 'MeanType' option that chose it
+    % is retired (WP-118 part 2, user decision 2026-10-10).
+    av = struct('gamma2', nan(nArc, 1), 'sigma2', nan(nArc, 1), 'gammaBar', []);
+    lvl = containers.Map('KeyType', 'char', 'ValueType', 'double');   % pooled level per stream
+    dispMap = containers.Map('KeyType', 'char', 'ValueType', 'any');      % WP-154 (M3)
+    for sk = unique(streamOf(:)).'
+        cols = strcmp(streamOf, sk{1});
+        % R7 WP-111 part 3: the arc's component is its WHOLE covariance T, so
+        % alpha2_m = etilde' T etilde / trace(Rbar T) (qa / ta from sweepArcs:
+        % redundancyLags .omegaLaw / .sLaw, WP-132)
+        avk = lsqvce.engine.arcVarianceFactors(qa(cols), ta(cols), s2Applied(cols));   % 1 x M rows
+        % WP-156 (design F): the sweep deleted the REJECTED epochs and took
+        % the truncation of the kept ones into the redundancy, lag by lag and
+        % in the whole law's pair (lsqvce.kernel.truncationDeficit) -- the
+        % level is no longer divided by tau (R7 WP-115 part 3b did, which is
+        % exact for the total only: a red stream's variance read +2.4 %)
+        [g2, s2, lvl(sk{1})] = arcLevels(avk, s2Applied(cols));   % WP-125/126: lvl pooled
+        dispMap(sk{1}) = levelDispersion(avk, ta(cols));          % WP-154 (M3)
+        av.gamma2(cols) = g2;  av.sigma2(cols) = s2;
+        av.gammaBar(end+1) = avk.gammaBar;
+    end
+    % R5 M4 4b: a stream WITHOUT arc factors still needs its LEVEL estimated
+    % (the PSD shape is normalised; the level rode on the arc factors).
+    % The level is the Helmert factor of the stream: the mean over its arcs
+    % of gamma2_m = alpha2_m * sigma2_m (eq. 6.5.28, the arc's NEW absolute
+    % factor) WITHOUT the unit-mean normalisation of the ellmer mode (that
+    % normalisation exists because the PSD carries the level there; here
+    % the shape is normalised, so the level must be absolute). One common
+    % factor per stream. Found by the gravity demo: planted 1 / 2 / 0.5
+    % came back 1 / 1 / 1 without it.
+    % WP-125 (user decision 2026-10-12): the level is the POOLED Helmert
+    % factor of the stream, sigma2 * sum_m q_m / sum_m t_m (arcVarianceFactors'
+    % .pooled since WP-126, where it is unit-tested) -- the Helmert
+    % estimator of ONE component over all its arcs -- not the mean of the
+    % arcs' ratios, which weights a 30-epoch arc like a 3000-epoch one and,
+    % with probe redundancies, is biased by E[1/t] > 1/E[t]. MEASURED
+    % (dev/validation/wp125_level_mirror.py, 20 arcs, 6 locals each): on
+    % mixed arcs (10 x 30, 10 x 2000) sd 0.047 -> 0.010; with 10 % probe
+    % noise on t the bias +0.0105 -> +0.0011. Equal arcs: no change.
+    fStream = containers.Map('KeyType', 'char', 'ValueType', 'double');
+    for sk = unique(streamOf(:)).'
+        cols = strcmp(streamOf, sk{1}) & ~strcmp(polOf, 'none') & ~arcFactorsOf(o.ArcFactors, sk{1});
+        if ~any(cols), continue, end
+        if isfinite(lvl(sk{1})) && lvl(sk{1}) > 0, fStream(sk{1}) = lvl(sk{1}); end   % .pooled
+    end
+    for kk = 1:nArc
+        if strcmp(polOf{kk}, 'none'), continue, end
+        if arcFactorsOf(o.ArcFactors, streamOf{kk})
+            s2Map(keys{kk}) = av.sigma2(kk);     % keyed write-back, per arc
+        elseif isKey(fStream, streamOf{kk})
+            s2Map(keys{kk}) = fStream(streamOf{kk});    % one level per stream
+        end
+    end
+    sigma2 = cellfun(@(k) s2Map(k), pinnedKeys(:));   % pinned order
+
+    % R6 WP-97 (finding F-01): record the SPREAD of every arc-factor
+    % stream, pass by pass. An arc factor is a RELATIVE weight inside its
+    % stream, so its spread must settle; one that keeps growing is not an
+    % estimate. arcSpreadGuard reads this after the loop.
+    for sk = unique(streamOf(:)).'
+        if ~arcFactorsOf(o.ArcFactors, sk{1}), continue, end
+        f = sigma2(strcmp(pinnedStream, sk{1}));
+        f = f(isfinite(f) & f > 0);
+        if numel(f) < 2, continue, end
+        if isKey(spreadHist, sk{1}), r0 = spreadHist(sk{1}); else, r0 = []; end
+        spreadHist(sk{1}) = [r0; max(f)/min(f)];
+    end
 end
 
 %==========================================================================
@@ -1325,36 +1347,34 @@ function [Qb, Tb, qa, ta, keys, keysAll, skips, wstats, rowAll, streamAll, keySt
             ySys = [];  Gsys = [];  LlS = [];
         end
         for d = st.dayList(:).'
-            meta = st.dataFcn('meta', d, [], uo);
-            for ot = 1:numel(meta.obsTypes)
-                obsType = meta.obsTypes{ot};
-                for a = meta.arcs{ot}(:).'
-                    key = lsqvce.util.arcKey(st.sysID, obsType, d, a);
-                    sk  = lsqvce.util.streamKey(st.sysID, obsType);
-                    keysAll{end+1} = key;                    %#ok<AGROW>
-                    streamAll{end+1, 1} = sk;                %#ok<AGROW>
-                    rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, d, obsType, a); %#ok<AGROW>
-                    [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, a, d, uo, UiZ, ...
-                                                                x, ySys, Gsys, LlS, rc, sk);
-                    if isempty(om)
-                        % an inactive prior arc is not a skip (WP-127): it counted
-                        % against SkipThreshold before its group's 'from' pass
-                        if ~strcmp(why, 'inactive'), skips(end+1, :) = {key, why}; end   %#ok<AGROW>
-                        continue
-                    end
-                    if isKey(wstats, sk), w0 = wstats(sk); else, w0 = zeros(2*(WHITE_LAGS() + 1), 1); end
-                    wstats(sk) = w0 + [wsum; wm];
-                    nArc = nArc + 1;
-                    keys{end+1}     = key;                   %#ok<AGROW>
-                    keyStream{end+1} = sk;                   %#ok<AGROW>
-                    lagRaw.om{nArc} = om;  lagRaw.sn{nArc} = sn;  lagRaw.lam(nArc) = r(1);   % lambda_m
-                    qa(nArc) = qw;                           %#ok<AGROW>  WP-132: the whole law,
-                    ta(nArc) = tw;                           %#ok<AGROW>  no Toeplitz assumption
-                    if ~isempty(zE)                          % WP-156: the robust statistic
-                        robS.u = [robS.u; zE];  robS.d = [robS.d; dE * ones(numel(zE), 1)];
-                        robS.keys(end+1, :) = {st.sysID, obsType, d, a};
-                        robS.sizes(end+1) = numel(zE);
-                    end
+            addr = arcAddresses(st, d, uo);                  % meta per day, between the loads
+            for j = 1:numel(addr)
+                obsType = addr(j).obsType;  a = addr(j).arc;
+                key = lsqvce.util.arcKey(st.sysID, obsType, d, a);
+                sk  = lsqvce.util.streamKey(st.sysID, obsType);
+                keysAll{end+1} = key;                    %#ok<AGROW>
+                streamAll{end+1, 1} = sk;                %#ok<AGROW>
+                rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, d, obsType, a); %#ok<AGROW>
+                [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, a, d, uo, UiZ, ...
+                                                            x, ySys, Gsys, LlS, rc, sk);
+                if isempty(om)
+                    % an inactive prior arc is not a skip (WP-127): it counted
+                    % against SkipThreshold before its group's 'from' pass
+                    if ~strcmp(why, 'inactive'), skips(end+1, :) = {key, why}; end   %#ok<AGROW>
+                    continue
+                end
+                if isKey(wstats, sk), w0 = wstats(sk); else, w0 = zeros(2*(WHITE_LAGS() + 1), 1); end
+                wstats(sk) = w0 + [wsum; wm];
+                nArc = nArc + 1;
+                keys{end+1}     = key;                   %#ok<AGROW>
+                keyStream{end+1} = sk;                   %#ok<AGROW>
+                lagRaw.om{nArc} = om;  lagRaw.sn{nArc} = sn;  lagRaw.lam(nArc) = r(1);   % lambda_m
+                qa(nArc) = qw;                           %#ok<AGROW>  WP-132: the whole law,
+                ta(nArc) = tw;                           %#ok<AGROW>  no Toeplitz assumption
+                if ~isempty(zE)                          % WP-156: the robust statistic
+                    robS.u = [robS.u; zE];  robS.d = [robS.d; dE * ones(numel(zE), 1)];
+                    robS.keys(end+1, :) = {st.sysID, obsType, d, a};
+                    robS.sizes(end+1) = numel(zE);
                 end
             end
         end
@@ -1516,16 +1536,14 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
     uo.obsType = obsType;
     uo.day     = day;
     uo.arc     = arc;
-    why = '';
-    wsum = zeros(WHITE_LAGS + 1, 1);  wm = zeros(WHITE_LAGS + 1, 1);   % R5 M4 4a / R7-38: sums and pair counts
-    qw = 0;  tw = 0;  zE = [];  dE = 1;
     a = st.dataFcn(day, obsType, arc, uo);
     if isempty(a) || ~isfield(a, 'l') || isempty(a.l)
         % WP-127: a local prior group's pseudo-arc is listed on every pass (the
         % arc identity is pinned on pass 1) but carries rows only from its
         % 'from' pass on -- empty before that is INACTIVE, not a data gap
         why = 'gap';  if lsqvce.util.priorStream.is(obsType), why = 'inactive'; end
-        om = [];  sn = [];  r = [];  return
+        [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = skipArc(why);
+        return
     end
 
     A = a.A;  l = a.l(:);
@@ -1535,93 +1553,19 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
     nAx = lsqvce.util.getfielddef(a, 'nAxis', 1);
     hasCep = isfield(a, 'Cep') && ~isempty(a.Cep);
     if nAx > 1 || hasCep
-        % R5 M3 (finding H-15): a d-axis stream is d single-axis series that
-        % share the TEMPORAL law once the FIXED per-epoch covariance has been
-        % removed (the separable model). So: descale every epoch by Cep^-1/2
-        % (rows stay epoch-major), then treat axis k = rows k:d:m as one arc of
-        % m/d epochs against the epoch-indexed temporal covariance a.Cfcn, and
-        % ADD the per-lag statistics over the axes -- the lag is a lag in
-        % epochs, the dense factor is (m/d)^2 instead of m^2, and one arc
-        % factor covers the arc. R6 WP-90: the branch is entered whenever the
-        % arc CARRIES per-epoch error information -- a scalar stream with a
-        % per-epoch sigma (d = 1) is descaled exactly like a 3-axis one; a
-        % multi-axis arc without Cep (a raw loader) is D = I.
-        mE = m / nAx;
-        if mE ~= round(mE)
-            error('lsqvce:adjustVCEjoint:badAxisRows', ...
-                  'Arc (sys %s, %s, day %s, arc %s): %d rows are not a multiple of %d axes.', ...
-                  string(st.sysID), string(obsType), string(day), string(arc), m, nAx);
-        end
-        Cep = ones(mE, nAx);
-        if hasCep, Cep = a.Cep; end
-        % pure descale: AR(0) (a = 1, s = 1, r = 1) through the separable kernel
-        [Ad, Bd, ld] = lsqvce.kernel.separableWhiten(1, 1, 1, Cep, nAx, A, B, l, true);
-        Sig = a.Cfcn(1:mE, uo);                       % TEMPORAL, over epochs
-        if isvector(Sig), Sig = diag(Sig(:)); end
-        Sig = (Sig + Sig.')/2;
-        [W, pd] = chol(Sig);
-        if pd > 0
-            om = [];  sn = [];  r = [];  why = 'nonPD';  return
-        end
-        % R7 WP-115 part 3b (R7-12, user decision 2026-10-11): the component
-        % update sees the REJECTED epochs only -- factor 0, floored to 1e-12 by
-        % the loader, i.e. q = 1/f - 1 ~ 1e12 -- as nuggets, which deletes
-        % them to rounding; partial factors weighted the solution (the
-        % accumulator's full nugget) and are NOT repeated here, because the
-        % influence selects exactly the epochs with large residuals and the
-        % level of a clean stream came back 14-19 % low with them inside
-        % (HANDOVER 12.43). The truncation this leaves enters the redundancy
-        % lag by lag (WP-156: lsqvce.kernel.truncationDeficit through rc.tauBar;
-        % it was a per-stream division of the level by truncationFactor).
-        % WP-152 (N4): the EXCLUDED rows (arc.excluded, weight 0) are deleted
-        % the same way, per axis: under a 'diag' or 'var' law the loader leaves
-        % them as zero rows without a nugget, and the sweep counted each as an
-        % observation with a zero residual and full redundancy -- 10 % excluded
-        % came back as a level 0.926 against 1.018 for its clean twin
-        WL = W;
-        q = lsqvce.util.getfielddef(a, 'nugget', []);
-        rej0 = false(mE, 1);
-        if ~isempty(q), rej0 = q(:) > 1e11; end
-        exAx = excludedAxes(a, mE, nAx);
-        % WP-156 / WP-182: the robust statistic on the raw residual, and under
-        % Huber the winsorising shift D, which the component update sees
-        [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, Ad, Bd, ld, x, ySys, exAx, mE);
-        if ~isempty(D), ld = ld + reshape(D.', [], 1); end      % rows epoch-major
-        om = zeros(mE, 1);  sn = zeros(mE, 1);  r = Sig(:, 1);
-        rejW = [];
-        for k = 1:nAx
-            rej = rej0 | exAx(:, k);
-            if ~isequal(rej, rejW)                    % one factor per deletion pattern
-                [W, cN, pd] = deletedFactor(Sig, WL, rej, q);
-                if pd > 0
-                    om = [];  sn = [];  r = [];  why = 'nonPD';  return
-                end
-                rejW = rej;
-            end
-            rows = k:nAx:m;
-            [AtilBar, Bbar, ebar] = jointArcParts(Ad(rows, :), Bd(rows, :), ld(rows), W, ...
-                                                  x(1:size(A,2)), ySys, Gsys);
-            rl = lsqvce.kernel.redundancyLags(AtilBar, W, UiZ, ebar, mE, ...
-                                       'LocalBbar', Bbar, 'LocalLl', LlS, 'Nugget', cN, 'LawW', WL);
-            om = om + finiteOf(rl.omega);
-            sn = sn + finiteOf(rl.s);
-            qw = qw + rl.omegaLaw;  tw = tw + rl.sLaw;      % WP-132: the whole law
-            wsum = wsum + whiteLagSums(ebar);  wm = wm + lagPairs(numel(ebar));
-        end
-        sn = sn - du;  tw = tw - dt;  dE = nAx;
+        [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArcAxes(st, obsType, arc, day, uo, UiZ, x, ...
+                                                     ySys, Gsys, LlS, rc, sk, a, A, B, l, m, nAx, hasCep);
         return
     end
+    why = '';  dE = 1;
     if isfield(a, 'Cfcn') && ~isempty(a.Cfcn)
-        Sig = a.Cfcn(1:m, uo);
-        if isvector(Sig), Sig = diag(Sig(:)); end
-        Sig = (Sig + Sig.')/2;
-        [WL, pd] = chol(Sig);
+        [Sig, WL, pd] = arcLawFactor(a, m, uo);
         if pd > 0
-            om = [];  sn = [];  r = [];  why = 'nonPD';  return   % skipped, REPORTED
+            [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = skipArc('nonPD');  return   % skipped, REPORTED
         end
         [W, cN, pd] = deletedFactor(Sig, WL, excludedAxes(a, m, 1), []);   % WP-152 (N4)
         if pd > 0
-            om = [];  sn = [];  r = [];  why = 'nonPD';  return
+            [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = skipArc('nonPD');  return
         end
     else
         % A Wfcn-only loader hands back a whitening OPERATOR, not the explicit
@@ -1653,6 +1597,108 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
     qw = rl.omegaLaw;  tw = rl.sLaw;                    % WP-132: the whole law
     wsum = whiteLagSums(ebar);  wm = lagPairs(numel(ebar));
     sn = sn - du;  tw = tw - dt;
+end
+
+function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArcAxes(st, obsType, arc, day, uo, UiZ, x, ...
+                                                     ySys, Gsys, LlS, rc, sk, a, A, B, l, m, nAx, hasCep)
+%ONEARCAXES  oneArc for an arc that carries per-epoch error information (Cep)
+%   or more than one axis: descaled by Cep^-1/2, every axis a series of m/nAx
+%   epochs against the temporal law, the per-lag statistics added over the
+%   axes. Same outputs as ONEARC; a nonPD skip returns through SKIPARC.
+    why = '';
+    wsum = zeros(WHITE_LAGS + 1, 1);  wm = zeros(WHITE_LAGS + 1, 1);   % R5 M4 4a / R7-38: sums and pair counts
+    qw = 0;  tw = 0;
+    % R5 M3 (finding H-15): a d-axis stream is d single-axis series that
+    % share the TEMPORAL law once the FIXED per-epoch covariance has been
+    % removed (the separable model). So: descale every epoch by Cep^-1/2
+    % (rows stay epoch-major), then treat axis k = rows k:d:m as one arc of
+    % m/d epochs against the epoch-indexed temporal covariance a.Cfcn, and
+    % ADD the per-lag statistics over the axes -- the lag is a lag in
+    % epochs, the dense factor is (m/d)^2 instead of m^2, and one arc
+    % factor covers the arc. R6 WP-90: the branch is entered whenever the
+    % arc CARRIES per-epoch error information -- a scalar stream with a
+    % per-epoch sigma (d = 1) is descaled exactly like a 3-axis one; a
+    % multi-axis arc without Cep (a raw loader) is D = I.
+    mE = m / nAx;
+    if mE ~= round(mE)
+        error('lsqvce:adjustVCEjoint:badAxisRows', ...
+              'Arc (sys %s, %s, day %s, arc %s): %d rows are not a multiple of %d axes.', ...
+              string(st.sysID), string(obsType), string(day), string(arc), m, nAx);
+    end
+    Cep = ones(mE, nAx);
+    if hasCep, Cep = a.Cep; end
+    % pure descale: AR(0) (a = 1, s = 1, r = 1) through the separable kernel
+    [Ad, Bd, ld] = lsqvce.kernel.separableWhiten(1, 1, 1, Cep, nAx, A, B, l, true);
+    [Sig, W, pd] = arcLawFactor(a, mE, uo);       % TEMPORAL, over epochs
+    if pd > 0
+        [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = skipArc('nonPD');  return
+    end
+    % R7 WP-115 part 3b (R7-12, user decision 2026-10-11): the component
+    % update sees the REJECTED epochs only -- factor 0, floored to 1e-12 by
+    % the loader, i.e. q = 1/f - 1 ~ 1e12 -- as nuggets, which deletes
+    % them to rounding; partial factors weighted the solution (the
+    % accumulator's full nugget) and are NOT repeated here, because the
+    % influence selects exactly the epochs with large residuals and the
+    % level of a clean stream came back 14-19 % low with them inside
+    % (HANDOVER 12.43). The truncation this leaves enters the redundancy
+    % lag by lag (WP-156: lsqvce.kernel.truncationDeficit through rc.tauBar;
+    % it was a per-stream division of the level by truncationFactor).
+    % WP-152 (N4): the EXCLUDED rows (arc.excluded, weight 0) are deleted
+    % the same way, per axis: under a 'diag' or 'var' law the loader leaves
+    % them as zero rows without a nugget, and the sweep counted each as an
+    % observation with a zero residual and full redundancy -- 10 % excluded
+    % came back as a level 0.926 against 1.018 for its clean twin
+    WL = W;
+    q = lsqvce.util.getfielddef(a, 'nugget', []);
+    rej0 = false(mE, 1);
+    if ~isempty(q), rej0 = q(:) > 1e11; end
+    exAx = excludedAxes(a, mE, nAx);
+    % WP-156 / WP-182: the robust statistic on the raw residual, and under
+    % Huber the winsorising shift D, which the component update sees
+    [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, Ad, Bd, ld, x, ySys, exAx, mE);
+    if ~isempty(D), ld = ld + reshape(D.', [], 1); end      % rows epoch-major
+    om = zeros(mE, 1);  sn = zeros(mE, 1);  r = Sig(:, 1);
+    rejW = [];
+    for k = 1:nAx
+        rej = rej0 | exAx(:, k);
+        if ~isequal(rej, rejW)                    % one factor per deletion pattern
+            [W, cN, pd] = deletedFactor(Sig, WL, rej, q);
+            if pd > 0
+                [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = skipArc('nonPD');  return
+            end
+            rejW = rej;
+        end
+        rows = k:nAx:m;
+        [AtilBar, Bbar, ebar] = jointArcParts(Ad(rows, :), Bd(rows, :), ld(rows), W, ...
+                                              x(1:size(A,2)), ySys, Gsys);
+        rl = lsqvce.kernel.redundancyLags(AtilBar, W, UiZ, ebar, mE, ...
+                                   'LocalBbar', Bbar, 'LocalLl', LlS, 'Nugget', cN, 'LawW', WL);
+        om = om + finiteOf(rl.omega);
+        sn = sn + finiteOf(rl.s);
+        qw = qw + rl.omegaLaw;  tw = tw + rl.sLaw;      % WP-132: the whole law
+        wsum = wsum + whiteLagSums(ebar);  wm = wm + lagPairs(numel(ebar));
+    end
+    sn = sn - du;  tw = tw - dt;  dE = nAx;
+end
+
+function [Sig, W, pd] = arcLawFactor(a, n, uo)
+%ARCLAWFACTOR  The arc's law a.Cfcn over n epochs, as a symmetric matrix (a
+%   vector is its diagonal), and its Cholesky factor W (Sig = W'*W); pd > 0
+%   when Sig is not positive definite (CHOL's flag).
+    Sig = a.Cfcn(1:n, uo);
+    if isvector(Sig), Sig = diag(Sig(:)); end
+    Sig = (Sig + Sig.')/2;
+    [W, pd] = chol(Sig);
+end
+
+function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = skipArc(why)
+%SKIPARC  oneArc's outputs for an arc that yields no statistics this pass:
+%   why ('gap', 'inactive' or 'nonPD'), om = sn = r = [], and the rest at
+%   their start values (zero lag sums and Helmert pair, no robust
+%   statistic, one axis). sweepArcs reads only why for such an arc.
+    om = [];  sn = [];  r = [];
+    wsum = zeros(WHITE_LAGS + 1, 1);  wm = zeros(WHITE_LAGS + 1, 1);
+    qw = 0;  tw = 0;  zE = [];  dE = 1;
 end
 
 function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x, y, exAx, nL)
@@ -1869,16 +1915,12 @@ function [keysAll, rowAll, streamAll] = enumerateArcs(acc)
     ids = acc.systemIDs();
     for k = 1:numel(ids)
         st = acc.getStore(ids(k));
-        for d = st.dayList(:).'
-            meta = st.dataFcn('meta', d, [], st.uo);
-            for ot = 1:numel(meta.obsTypes)
-                obsType = meta.obsTypes{ot};
-                for a = meta.arcs{ot}(:).'
-                    keysAll{end+1} = lsqvce.util.arcKey(st.sysID, obsType, d, a);        %#ok<AGROW>
-                    streamAll{end+1, 1} = lsqvce.util.streamKey(st.sysID, obsType);       %#ok<AGROW>
-                    rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, d, obsType, a); %#ok<AGROW>
-                end
-            end
+        addr = arcAddresses(st, st.dayList, st.uo);
+        for j = 1:numel(addr)
+            obsType = addr(j).obsType;  d = addr(j).day;  a = addr(j).arc;
+            keysAll{end+1} = lsqvce.util.arcKey(st.sysID, obsType, d, a);        %#ok<AGROW>
+            streamAll{end+1, 1} = lsqvce.util.streamKey(st.sysID, obsType);       %#ok<AGROW>
+            rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, d, obsType, a); %#ok<AGROW>
         end
     end
 end

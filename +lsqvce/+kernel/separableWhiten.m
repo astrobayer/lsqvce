@@ -113,8 +113,8 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %
 %   See also LSQVCE.KERNEL.CROSSCORR, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(9,9);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense
@@ -227,10 +227,8 @@ function Y = tfilt(X, a, s, r, nE, d, p, isFirstBatch)
                   'The autocovariance has %d lags but the startup needs %d.', ...
                   numel(r), nS);
         end
-        G = toeplitz(r(1:nS));
-        [Lc, fail] = chol(G, 'lower');
-        if fail == 0
-            Wp = Lc \ eye(nS);
+        [Wp, ok] = startupWhitener(r, nS);
+        if ok
             Yr(1:nS,:) = Wp * Xr(1:nS,:);
         else
             lsqvce.util.log.warn('lsqvce:separable:startupNotPD', ...

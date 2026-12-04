@@ -160,8 +160,8 @@ function red = redundancy(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol
@@ -240,40 +240,7 @@ end
     end
 
     % ---- phase 2: enumerate the independent arc-tasks (meta calls only) ---
-    % WP-37 (hot-loop toll): the meta calls are made ONCE and cached, the
-    % task count is summed, and the struct array is PREALLOCATED -- the
-    % previous tasks(end+1) growth re-copied the whole array per arc
-    % (O(nTask^2) copies on big campaigns).
-    metas = cell(nSys, 1);
-    nTask = 0;
-    for k = 1:nSys
-        st = stores{k};
-        days = st.dayList(:).';
-        mk = cell(numel(days), 1);
-        for di = 1:numel(days)
-            mk{di} = st.dataFcn('meta', days(di), [], st.uo);
-            for ot = 1:numel(mk{di}.obsTypes)
-                nTask = nTask + numel(mk{di}.arcs{ot});
-            end
-        end
-        metas{k} = mk;
-    end
-    tasks = repmat(struct('k',0,'day',0,'obsType','','arc',0), nTask, 1);
-    t = 0;
-    for k = 1:nSys
-        st = stores{k};
-        days = st.dayList(:).';
-        for di = 1:numel(days)
-            meta = metas{k}{di};
-            for ot = 1:numel(meta.obsTypes)
-                for a = meta.arcs{ot}(:).'
-                    t = t + 1;
-                    tasks(t) = struct('k', k, 'day', days(di), ...
-                        'obsType', meta.obsTypes{ot}, 'arc', a);
-                end
-            end
-        end
-    end
+    [tasks, nTask] = arcTasks(stores);
 
     % ---- phase 3: the data pass, one task per arc --------------------------
     % Each task loads its arc, whitens it, and returns the per-arc sums
@@ -283,25 +250,7 @@ end
     taskFcn = @(j) arcTask(tasks(j), stores{tasks(j).k}, Q, tasks(j).k, ...
                            ys{tasks(j).k}, x, keyFcn, collect);
 
-    switch mode
-        case 'spmd'
-            [P, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', 'spmd', ...
-                            'Threshold', thr, 'Verbose', opt.Verbose, ...
-                            'Reduce',  @foldTask, 'Init', emptyPartial(), ...
-                            'Combine', @combinePartials);
-            if iscell(P)                     % fell back to a collecting mode
-                Q = emptyPartial();
-                for j = 1:numel(P), Q = foldTask(Q, P{j}); end
-                P = Q;
-            end
-        otherwise
-            [raw, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', mode, ...
-                              'Threshold', thr, 'Verbose', opt.Verbose);
-            P = emptyPartial();
-            for j = 1:nTask                  % ordered: identical to serial
-                P = foldTask(P, raw{j});
-            end
-    end
+    [P, info] = runTasks(nTask, taskFcn, mode, thr, opt.Verbose);
 
     if lsqvce.util.verbosity.progress(opt.Verbose) && ~strcmp(info.mode, 'serial')
         lsqvce.util.log.msg('%s%d arc-tasks on %d workers (%s)\n', lsqvce.util.verbosity.banner('Redundancy'), ...
@@ -315,14 +264,7 @@ end
         obsList = [P.obs{:}];
     end
 
-    G = struct([]);
-    for k = 1:numel(P.keys)
-        e = struct('key', P.keyVals{k}, 'm', P.m(k), 'r', P.r(k), ...
-                   'vtv', P.vtv(k), 'tcc', P.tcc(k));
-        e.s0sq   = e.vtv / max(e.r, realmin);
-        e.sigma0 = sqrt(e.s0sq);
-        if isempty(G), G = e; else, G(end+1) = e; end            %#ok<AGROW>
-    end
+    G = groupTable(P);
 
     red = struct('group', G, 'obs', obsList, ...
                  'rTotal', sum([G.r]), 'm', mTot, 'u', nParTot);
@@ -336,48 +278,12 @@ end
     % probes return exactly (z'z = nc) whatever the probe count or the
     % conditioning; it checked chol's rounding only. The exact r_g stand.
     if useHutch
-        try
-            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
-                     'Groups', {G.key}, 'Probes', opt.Probes, 'Seed', opt.TraceSeed, 'WantDiag', false);
-            est = [sc.group.trace];  ex = [G.tcc];
-            red.traceEstimate = struct('value', est, 'expected', ex, ...
-                'relErr', norm(est - ex) / max(norm(ex), realmin), 'se', [sc.group.se], ...
-                'relSE', [sc.group.relSE], 'probes', opt.Probes, 'seedUsed', sc.seedUsed, ...
-                'note', 'streamed Hutchinson tr(N^-1 N_g) per group against the exact .tcc');
-            if lsqvce.util.verbosity.progress(opt.Verbose)
-                lsqvce.util.log.msg('%sHutchinson check: per-group traces relErr %.2e (Z = %d)\n', ...
-                    lsqvce.util.verbosity.banner('Redundancy'), red.traceEstimate.relErr, opt.Probes);
-            end
-        catch ME
-            lsqvce.util.log.warn('lsqvce:redundancy:hutchFailed', ...
-                'Hutchinson trace check failed (%s); exact r_g are unaffected.', ...
-                ME.identifier);
-            red.traceEstimate = struct('value', NaN, 'expected', [G.tcc], ...
-                'relErr', NaN, 'se', NaN, 'relSE', NaN, 'probes', opt.Probes, 'seedUsed', [], ...
-                'note', 'estimator failed; see warning');
-        end
+        red.traceEstimate = hutchinsonCheck(acc, sol, opt, G);
     end
 
     % ---- the global identity: sum(r_i) + r_K = m + nk - u (R7 WP-114, R7-15:
     % a common prior's rows and their redundancy r_K, on the solve's factor) --
-    nk = 0;  red.priorRedundancy = 0;
-    if ~isempty(acc.prior), nk = acc.prior.nk;  red.priorRedundancy = acc.prior.redundancy(acc.commonFactor().'); end
-    rExp      = mTot + nk - nParTot + acc.regularisationDefect();   % WP-133: a ridge's defect
-    red.check = abs(red.rTotal + red.priorRedundancy - rExp);
-    relChk    = red.check / max(rExp, 1);
-
-    if lsqvce.util.verbosity.progress(opt.Verbose)
-        lsqvce.util.log.msg('%sgroups = %d   sum(r) = %.4f   r_prior = %.4f   m+nk-u = %d   check = %.2e\n', ...
-                lsqvce.util.verbosity.banner('Redundancy'), numel(G), red.rTotal, red.priorRedundancy, ...
-                rExp, red.check); end
-
-    if relChk > 1e-6
-        lsqvce.util.log.warn('lsqvce:redundancy:identityViolated', ...
-            ['sum(r_i) + r_prior = %.6f but m + nk - u = %d (relative error %.2e). The redundancy identity ' ...
-             'MUST hold exactly. Do not trust the variance components. Likely causes: the loader returned ' ...
-             'different data on this pass, or the stored Schur blocks are stale.'], ...
-             red.rTotal + red.priorRedundancy, rExp, relChk);
-    end
+    red = identityCheck(red, acc, G, mTot, nParTot, opt.Verbose);
 
     % ---- small-group warning ---------------------------------------------
     small = find([G.r] < opt.MinRedundancy);
@@ -393,14 +299,135 @@ end
 end
 
 %==========================================================================
+function red = identityCheck(red, acc, G, mTot, nParTot, verbose)
+%IDENTITYCHECK  The global identity sum(r_i) + r_prior = m + nk - u (with a
+%   ridge's defect): sets red.priorRedundancy and red.check, logs them at
+%   progress level, and warns lsqvce:redundancy:identityViolated beyond 1e-6
+%   relative. OUTPUT red with .priorRedundancy and .check.
+    nk = 0;  red.priorRedundancy = 0;
+    if ~isempty(acc.prior), nk = acc.prior.nk;  red.priorRedundancy = acc.prior.redundancy(acc.commonFactor().'); end
+    rExp      = mTot + nk - nParTot + acc.regularisationDefect();   % WP-133: a ridge's defect
+    red.check = abs(red.rTotal + red.priorRedundancy - rExp);
+    relChk    = red.check / max(rExp, 1);
+
+    if lsqvce.util.verbosity.progress(verbose)
+        lsqvce.util.log.msg('%sgroups = %d   sum(r) = %.4f   r_prior = %.4f   m+nk-u = %d   check = %.2e\n', ...
+                lsqvce.util.verbosity.banner('Redundancy'), numel(G), red.rTotal, red.priorRedundancy, ...
+                rExp, red.check); end
+
+    if relChk > 1e-6
+        lsqvce.util.log.warn('lsqvce:redundancy:identityViolated', ...
+            ['sum(r_i) + r_prior = %.6f but m + nk - u = %d (relative error %.2e). The redundancy identity ' ...
+             'MUST hold exactly. Do not trust the variance components. Likely causes: the loader returned ' ...
+             'different data on this pass, or the stored Schur blocks are stale.'], ...
+             red.rTotal + red.priorRedundancy, rExp, relChk);
+    end
+end
+
+%==========================================================================
+function [P, info] = runTasks(nTask, taskFcn, mode, thr, verbose)
+%RUNTASKS  Phase 3: run the nTask arc-tasks through LSQVCE.ENGINE.MAPREDUCE in
+%   the execution mode and fold their results, in task order (serial,
+%   parfor) or per worker (spmd), into ONE partial P (see emptyPartial).
+%   OUTPUT P 1x1 struct the folded partial, info the mapreduce info struct.
+    switch mode
+        case 'spmd'
+            [P, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', 'spmd', ...
+                            'Threshold', thr, 'Verbose', verbose, ...
+                            'Reduce',  @foldTask, 'Init', emptyPartial(), ...
+                            'Combine', @combinePartials);
+            if iscell(P)                     % fell back to a collecting mode
+                Q = emptyPartial();
+                for j = 1:numel(P), Q = foldTask(Q, P{j}); end
+                P = Q;
+            end
+        otherwise
+            [raw, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', mode, ...
+                              'Threshold', thr, 'Verbose', verbose);
+            P = emptyPartial();
+            for j = 1:nTask                  % ordered: identical to serial
+                P = foldTask(P, raw{j});
+            end
+    end
+end
+
+%==========================================================================
+function G = groupTable(P)
+%GROUPTABLE  The per-group table of the folded partial P: key, m, r, vtv,
+%   tcc and the group's s0sq = vtv / r and sigma0. OUTPUT G 1 x nGroup struct
+%   (struct([]) when P holds no group).
+    G = struct([]);
+    for k = 1:numel(P.keys)
+        e = struct('key', P.keyVals{k}, 'm', P.m(k), 'r', P.r(k), ...
+                   'vtv', P.vtv(k), 'tcc', P.tcc(k));
+        e.s0sq   = e.vtv / max(e.r, realmin);
+        e.sigma0 = sqrt(e.s0sq);
+        if isempty(G), G = e; else, G(end+1) = e; end            %#ok<AGROW>
+    end
+end
+
+%==========================================================================
+function [tasks, nTask] = arcTasks(stores)
+%ARCTASKS  The independent arc-tasks of the data pass, one per arc, in sweep
+%   order (system, day, obsType, arc), from the loaders' meta calls alone.
+%   WP-37 (hot-loop toll): the meta calls are made ONCE per day (arcAddresses),
+%   the task count is summed, and the struct array is PREALLOCATED -- the
+%   previous tasks(end+1) growth re-copied the whole array per arc
+%   (O(nTask^2) copies on big campaigns).
+%   OUTPUT tasks nTask x 1 struct (.k system index, .day, .obsType, .arc),
+%          nTask 1x1 double.
+    nSys  = numel(stores);
+    addrs = cell(nSys, 1);
+    nTask = 0;
+    for k = 1:nSys
+        st = stores{k};
+        addrs{k} = arcAddresses(st, st.dayList, st.uo);
+        nTask = nTask + numel(addrs{k});
+    end
+    tasks = repmat(struct('k',0,'day',0,'obsType','','arc',0), nTask, 1);
+    t = 0;
+    for k = 1:nSys
+        for j = 1:numel(addrs{k})
+            t = t + 1;
+            tasks(t) = struct('k', k, 'day', addrs{k}(j).day, ...
+                'obsType', addrs{k}(j).obsType, 'arc', addrs{k}(j).arc);
+        end
+    end
+end
+
+%==========================================================================
+function traceEstimate = hutchinsonCheck(acc, sol, opt, G)
+%HUTCHINSONCHECK  The opt-in streamed Hutchinson estimate of every group's
+%   common trace against the exact .tcc of this pass (red.traceEstimate); a
+%   failure warns lsqvce:redundancy:hutchFailed and returns NaN fields.
+%   OUTPUT traceEstimate 1x1 struct (.value .expected .relErr .se .relSE
+%          .probes .seedUsed .note).
+    try
+        sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
+                 'Groups', {G.key}, 'Probes', opt.Probes, 'Seed', opt.TraceSeed, 'WantDiag', false);
+        est = [sc.group.trace];  ex = [G.tcc];
+        traceEstimate = struct('value', est, 'expected', ex, ...
+            'relErr', norm(est - ex) / max(norm(ex), realmin), 'se', [sc.group.se], ...
+            'relSE', [sc.group.relSE], 'probes', opt.Probes, 'seedUsed', sc.seedUsed, ...
+            'note', 'streamed Hutchinson tr(N^-1 N_g) per group against the exact .tcc');
+        if lsqvce.util.verbosity.progress(opt.Verbose)
+            lsqvce.util.log.msg('%sHutchinson check: per-group traces relErr %.2e (Z = %d)\n', ...
+                lsqvce.util.verbosity.banner('Redundancy'), traceEstimate.relErr, opt.Probes);
+        end
+    catch ME
+        lsqvce.util.log.warn('lsqvce:redundancy:hutchFailed', ...
+            'Hutchinson trace check failed (%s); exact r_g are unaffected.', ...
+            ME.identifier);
+        traceEstimate = struct('value', NaN, 'expected', [G.tcc], ...
+            'relErr', NaN, 'se', NaN, 'relSE', NaN, 'probes', opt.Probes, 'seedUsed', [], ...
+            'note', 'estimator failed; see warning');
+    end
+end
+
+%==========================================================================
 function t = arcTask(tk, st, Q, s, y, x, keyFcn, collect)
 %ARCTASK  One independent unit of the redundancy pass: load, whiten, sum.
-    uo = st.uo;
-    uo.obsType = tk.obsType;
-    uo.day     = tk.day;
-    uo.arc     = tk.arc;
-
-    arc = st.dataFcn(tk.day, tk.obsType, tk.arc, uo);
+    [arc, uo] = loadArc(st, tk.day, tk.obsType, tk.arc, st.uo);
     if isempty(arc) || ~isfield(arc,'l') || isempty(arc.l)
         t = [];                                    % data gap
         return

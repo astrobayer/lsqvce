@@ -320,7 +320,7 @@ function L = makeLoader(buildDay, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-019).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-003 C-014).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
@@ -650,72 +650,16 @@ function P = validatePriors(P, plan, sysID, localParams, nameCol)
     out = struct('L', {}, 'x0', {}, 'sigma', {}, 'from', {}, 'name', {}, 'estimate', {}, 'obsType', {}, 'dayIndex', {});
     for g = 1:numel(P)
         e = P(g);
-        bad = setdiff(fieldnames(e), {'L', 'x0', 'sigma', 'from', 'name', 'estimate', 'group'});
-        if ~isempty(bad)
-            error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): unknown field ''%s''.', char(string(sysID)), g, bad{1});
-        end
-        hasL = isfield(e, 'L') && ~isempty(e.L);
-        hasG = isfield(e, 'group') && ~isempty(e.group);
-        if hasL && hasG
-            error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): give EITHER group (a name pattern) OR L, not both.', char(string(sysID)), g);
-        end
-        if hasG
-            e.L = rowsOfPattern(e.group, localParams, nameCol, plan);
-            if isempty(e.L)
-                error('lsqvce:makeLoader:badPrior', ...
-                      'system %s, Priors(%d): the pattern ''%s'' matches no name in column %d of localParams.', ...
-                      char(string(sysID)), g, char(string(e.group)), nameCol);
-            end
-            if ~isfield(e, 'name') || isempty(e.name), e.name = char(string(e.group)); end
-        end
-        if ~isfield(e, 'L') || isempty(e.L) || ~isnumeric(e.L) || size(e.L, 2) ~= plan.nl
-            error('lsqvce:makeLoader:badPrior', ...
-                  'system %s, Priors(%d): L must be q x %d (the columns of this system''s B; see lsqvce.layout); got %s.', ...
-                  char(string(sysID)), g, plan.nl, mat2str(size(e.L)));
-        end
+        checkPriorFields(e, sysID, g);
+        e = priorLOf(e, sysID, g, localParams, nameCol, plan);
         Lg = full(double(e.L));  q = size(Lg, 1);
-        s = 1;  if isfield(e, 'sigma') && ~isempty(e.sigma), s = double(e.sigma); end
-        if ~isscalar(s) || ~isfinite(s) || s <= 0
-            error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): sigma must be a positive scalar.', char(string(sysID)), g);
-        end
-        x0 = zeros(q, 1);
-        if isfield(e, 'x0') && ~isempty(e.x0)
-            x0 = double(e.x0(:));
-            if isscalar(x0), x0 = repmat(x0, q, 1); end   % R6 E-14: a scalar x0 is every row's
-            if numel(x0) ~= q                              % (the data.priors rule, fit>priorsOf)
-                error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): x0 must have %d entries (or be a scalar).', char(string(sysID)), g, q);
-            end
-        end
-        fr = 1;  frRaw = 1;
-        if isfield(e, 'from') && ~isempty(e.from), frRaw = e.from;  fr = double(frRaw); end
-        if ~isnumeric(frRaw) || ~isscalar(fr) || ~isfinite(fr) || fr < 1 || fr ~= round(fr)
-            error('lsqvce:makeLoader:badPrior', ...      % WP-135: fit>priorsOf's rule (NaN was always active)
-                  'system %s, Priors(%d): from must be a pass number >= 1.', char(string(sysID)), g);
-        end
+        s = priorSigmaOf(e, sysID, g);
+        x0 = priorX0Of(e, sysID, g, q);
+        fr = priorFromOf(e, sysID, g);
         nm = sprintf('prior%d', g);
         if isfield(e, 'name') && ~isempty(e.name), nm = char(string(e.name)); end
-        est = 'none';
-        if isfield(e, 'estimate') && ~isempty(e.estimate)
-            est = lower(char(string(e.estimate)));
-            if ~any(strcmp(est, {'none', 'scale'}))
-                error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): estimate must be "none" or "scale".', char(string(sysID)), g);
-            end
-        end
-        % the day of every row: the block its nonzero columns lie in
-        dayIndex = zeros(q, 1);
-        for r = 1:q
-            cols = find(Lg(r, :));
-            if isempty(cols)
-                error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): row %d of L is all zero.', char(string(sysID)), g, r);
-            end
-            d = arrayfun(@(c) dayOfColumn(plan, c), cols);
-            if numel(unique(d)) ~= 1
-                error('lsqvce:makeLoader:badPrior', ...
-                      ['system %s, Priors(%d): row %d couples the local blocks of different days; ' ...
-                       'a local prior row lives in one day -- couple days through common parameters.'], char(string(sysID)), g, r);
-            end
-            dayIndex(r) = d(1);
-        end
+        est = priorEstimateOf(e, sysID, g);
+        dayIndex = priorDayIndexOf(Lg, q, plan, sysID, g);
         out(end+1) = struct('L', Lg, 'x0', x0, 'sigma', s, 'from', fr, 'name', nm, 'estimate', est, ...
                             'obsType', lsqvce.util.priorStream.of(nm), 'dayIndex', dayIndex); %#ok<AGROW>
         if any(strcmp({out(1:end-1).obsType}, out(end).obsType))
@@ -728,6 +672,102 @@ function P = validatePriors(P, plan, sysID, localParams, nameCol)
         end
     end
     P = out;
+end
+
+function checkPriorFields(e, sysID, g)
+%CHECKPRIORFIELDS  Refuse a field of prior group g that is not a prior field.
+    bad = setdiff(fieldnames(e), {'L', 'x0', 'sigma', 'from', 'name', 'estimate', 'group'});
+    if ~isempty(bad)
+        error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): unknown field ''%s''.', char(string(sysID)), g, bad{1});
+    end
+end
+
+function e = priorLOf(e, sysID, g, localParams, nameCol, plan)
+%PRIORLOF  The rows of prior group g: .group (a name pattern, expanded to e.L,
+%   e.name defaulting to the pattern) OR .L, never both. OUTPUT e the group
+%   with e.L checked to be q x plan.nl.
+    hasL = isfield(e, 'L') && ~isempty(e.L);
+    hasG = isfield(e, 'group') && ~isempty(e.group);
+    if hasL && hasG
+        error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): give EITHER group (a name pattern) OR L, not both.', char(string(sysID)), g);
+    end
+    if hasG
+        e.L = rowsOfPattern(e.group, localParams, nameCol, plan);
+        if isempty(e.L)
+            error('lsqvce:makeLoader:badPrior', ...
+                  'system %s, Priors(%d): the pattern ''%s'' matches no name in column %d of localParams.', ...
+                  char(string(sysID)), g, char(string(e.group)), nameCol);
+        end
+        if ~isfield(e, 'name') || isempty(e.name), e.name = char(string(e.group)); end
+    end
+    if ~isfield(e, 'L') || isempty(e.L) || ~isnumeric(e.L) || size(e.L, 2) ~= plan.nl
+        error('lsqvce:makeLoader:badPrior', ...
+              'system %s, Priors(%d): L must be q x %d (the columns of this system''s B; see lsqvce.layout); got %s.', ...
+              char(string(sysID)), g, plan.nl, mat2str(size(e.L)));
+    end
+end
+
+function s = priorSigmaOf(e, sysID, g)
+%PRIORSIGMAOF  The one sigma of prior group g (default 1). OUTPUT s > 0 scalar.
+    s = 1;  if isfield(e, 'sigma') && ~isempty(e.sigma), s = double(e.sigma); end
+    if ~isscalar(s) || ~isfinite(s) || s <= 0
+        error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): sigma must be a positive scalar.', char(string(sysID)), g);
+    end
+end
+
+function x0 = priorX0Of(e, sysID, g, q)
+%PRIORX0OF  The prior values of group g (default 0; a scalar is every row's).
+%   OUTPUT x0 q x 1.
+    x0 = zeros(q, 1);
+    if isfield(e, 'x0') && ~isempty(e.x0)
+        x0 = double(e.x0(:));
+        if isscalar(x0), x0 = repmat(x0, q, 1); end   % R6 E-14: a scalar x0 is every row's
+        if numel(x0) ~= q                              % (the data.priors rule, fit>priorsOf)
+            error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): x0 must have %d entries (or be a scalar).', char(string(sysID)), g, q);
+        end
+    end
+end
+
+function fr = priorFromOf(e, sysID, g)
+%PRIORFROMOF  The first pass prior group g is active in (default 1).
+%   OUTPUT fr an integer >= 1.
+    fr = 1;  frRaw = 1;
+    if isfield(e, 'from') && ~isempty(e.from), frRaw = e.from;  fr = double(frRaw); end
+    if ~isnumeric(frRaw) || ~isscalar(fr) || ~isfinite(fr) || fr < 1 || fr ~= round(fr)
+        error('lsqvce:makeLoader:badPrior', ...      % WP-135: fit>priorsOf's rule (NaN was always active)
+              'system %s, Priors(%d): from must be a pass number >= 1.', char(string(sysID)), g);
+    end
+end
+
+function est = priorEstimateOf(e, sysID, g)
+%PRIORESTIMATEOF  How the sigma of prior group g is treated. OUTPUT est
+%   'none' (default) or 'scale'.
+    est = 'none';
+    if isfield(e, 'estimate') && ~isempty(e.estimate)
+        est = lower(char(string(e.estimate)));
+        if ~any(strcmp(est, {'none', 'scale'}))
+            error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): estimate must be "none" or "scale".', char(string(sysID)), g);
+        end
+    end
+end
+
+function dayIndex = priorDayIndexOf(Lg, q, plan, sysID, g)
+%PRIORDAYINDEXOF  The day of every row of prior group g: the block its nonzero
+%   columns lie in; a row coupling two days is refused. OUTPUT dayIndex q x 1.
+    dayIndex = zeros(q, 1);
+    for r = 1:q
+        cols = find(Lg(r, :));
+        if isempty(cols)
+            error('lsqvce:makeLoader:badPrior', 'system %s, Priors(%d): row %d of L is all zero.', char(string(sysID)), g, r);
+        end
+        d = arrayfun(@(c) dayOfColumn(plan, c), cols);
+        if numel(unique(d)) ~= 1
+            error('lsqvce:makeLoader:badPrior', ...
+                  ['system %s, Priors(%d): row %d couples the local blocks of different days; ' ...
+                   'a local prior row lives in one day -- couple days through common parameters.'], char(string(sysID)), g, r);
+        end
+        dayIndex(r) = d(1);
+    end
 end
 
 function Lg = rowsOfPattern(pattern, localParams, nameCol, plan)
@@ -1238,6 +1278,16 @@ function D = validateDay(D, day, obsType)
 %   (arcIdx / arcId are the v5 way of saying what the cells say). Checked
 %   HERE, at the day, with day and stream in the message, before any shape
 %   could surface per arc in a kernel id. OUTPUT D the checked day.
+    checkDayFields(D, day, obsType);
+    [D, nArc] = checkArcCells(D, day, obsType);
+    [D, mArc] = checkArcRows(D, day, obsType, nArc);
+    D = checkExcluded(D, day, obsType, nArc, mArc);
+    D = checkCep(D, day, obsType, nArc, mArc);
+end
+
+function checkDayFields(D, day, obsType)
+%CHECKDAYFIELDS  Refuse a day field outside the v6 contract (arcIdx / arcId
+%   get the v6 hint).
     allowed = {'A', 'B', 'l', 't', 'Cep', 'nAxis', 'excluded'};
     bad = setdiff(fieldnames(D), allowed);
     if ~isempty(bad)
@@ -1249,6 +1299,11 @@ function D = validateDay(D, day, obsType)
               'buildDay(%s,''%s'') returned the unknown field .%s%s. Allowed: %s.', ...
               string(day), obsType, bad{1}, hint, strjoin(allowed, ', '));
     end
+end
+
+function [D, nArc] = checkArcCells(D, day, obsType)
+%CHECKARCCELLS  A, B, l, t present, each a 1 x nArc cell, all of one count.
+%   OUTPUT D with the four cells as rows, nArc the arc count.
     for f = {'A', 'B', 'l', 't'}
         if ~isfield(D, f{1})
             error('lsqvce:makeLoader:badDay', ...
@@ -1268,6 +1323,11 @@ function D = validateDay(D, day, obsType)
               'buildDay(%s,''%s''): A, B, l, t must hold the same number of arc cells (A has %d, B %d, l %d, t %d).', ...
               string(day), obsType, nArc, numel(D.B), numel(D.l), numel(D.t));
     end
+end
+
+function [D, mArc] = checkArcRows(D, day, obsType, nArc)
+%CHECKARCROWS  Each arc's A, B, l, t share one row count (l, t made columns).
+%   OUTPUT D, mArc 1 x nArc the row counts.
     mArc = zeros(1, nArc);
     for a = 1:nArc
         m = size(D.A{a}, 1);
@@ -1279,6 +1339,11 @@ function D = validateDay(D, day, obsType)
         D.l{a} = D.l{a}(:);  D.t{a} = D.t{a}(:);
         mArc(a) = m;
     end
+end
+
+function D = checkExcluded(D, day, obsType, nArc, mArc)
+%CHECKEXCLUDED  D.excluded, when given: a 1 x nArc cell of per-row logicals
+%   marking rows that are zero in A, B and l. OUTPUT D with them logical columns.
     % WP-133: rows of weight 0, kept for their index, not observations
     if isfield(D, 'excluded') && ~isempty(D.excluded)
         if ~iscell(D.excluded) || numel(D.excluded) ~= nArc
@@ -1304,6 +1369,12 @@ function D = validateDay(D, day, obsType)
             D.excluded{a} = e;
         end
     end
+end
+
+function D = checkCep(D, day, obsType, nArc, mArc)
+%CHECKCEP  D.Cep and D.nAxis: per-arc error information of one axis count
+%   per day, an explicit nAxis agreeing with it, every arc whole epochs.
+%   OUTPUT D with D.nAxis derived from Cep when given.
     % R6 WP-90: the ERROR INFORMATION of the day -- per arc since v6. An
     % entry is nEpoch x 1 (a scalar stream's per-epoch sigma), nEpoch x d
     % (per-axis sigmas, a diagonal D) or nEpoch x d x d (the full per-epoch
@@ -1441,7 +1512,52 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
     % (covModel's cm.nugget): the same marginal variance, the neighbours'
     % covariances untouched, a zero weight is a deletion (formal/true 1.000).
     % Cep stays the DECLARED error information.
-    epochW = [];
+    [epochW, exEp] = epochWeightsOf(out, runOpt, day, obsType, arcID, d);
+    [epochW, exEp] = excludedEpochNugget(out, cm, isVar, d, epochW, exEp);
+    cm = composeCep(cm, D, pos, out, d, epochW, specCep, isVar, day, obsType);
+
+    optC = runOpt;
+    if ~isempty(epochW) && ~isVar && any(epochW < 1)
+        cm.nugget = 1 ./ epochW(:) - 1;               % R7 WP-115 part 3b: the additive nugget
+        % the arc is whitened WHOLE, so a dense law must reach over all of it
+        optC.BatchSize = max(lsqvce.util.getfielddef(runOpt, 'BatchSize', 20000), numel(out.l));
+    end
+    [cm, optC] = deleteExcludedRows(out, cm, optC, runOpt, isVar, d);
+    [out.Cfcn, out.Wfcn, info] = lsqvce.engine.covModel(cm, out.t, optC);
+    out.filterMemory = info.filterMemory;
+    if ~isempty(epochW) && ~isVar && any(exEp)          % the nugget above was applied
+        % WP-133 (review 3 findings 14/18): the d rows of a rejected epoch are
+        % not observations -- out of the solve's dof, 'rejected' in the verdict
+        out.excluded = excludedOr(out, reshape(repmat(exEp(:).', d, 1), [], 1));
+    end
+    if isfield(info, 'Cep') && ~isempty(info.Cep)
+        out.Cep = info.Cep;                          % the per-epoch descale travels with the arc
+    end
+    if isfield(info, 'nugget') && ~isempty(info.nugget)
+        out.nugget   = info.nugget;                  % for the joint sweep (adjustVCEjoint>oneArc)
+    end
+    if lsqvce.util.getfielddef(info, 'wholeArc', false)
+        out.wholeArc = true;                         % a nugget arc or a dense law (WP-125): ONE batch
+        out.filterMemory = numel(out.l);             % the window the accumulator records
+    end
+
+    out = wrapRowWeights(out, runOpt, day, obsType, arcID, d);
+
+    % Multi-axis (epoch-major) streams must tell the accumulator the axis count
+    % so it batches on whole epochs and the whitener treats axes correctly:
+    % the day's (derived) axis count, else the cov model's own d (a 'var' law).
+    if d > 1
+        out.nAxis = d;
+    elseif isfield(info, 'nAxis') && info.nAxis > 1
+        out.nAxis = info.nAxis;
+    end
+end
+
+function [epochW, exEp] = epochWeightsOf(out, runOpt, day, obsType, arcID, d)
+%EPOCHWEIGHTSOF  The joint estimator's robust epoch factors of this arc
+%   (runOpt.epochWeights), floored at 1e-12. OUTPUT epochW nEpoch x 1 or []
+%   when the arc has none, exEp the epochs of factor 0 (read only with epochW).
+    epochW = [];  exEp = false(0, 1);   % exEp is read only with a nonempty epochW
     if isfield(runOpt, 'epochWeights') && ~isempty(runOpt.epochWeights)
         key = lsqvce.util.rowWeightKey(runOpt.sysID, day, obsType, arcID);
         if isKey(runOpt.epochWeights, key)
@@ -1456,6 +1572,11 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
             end
         end
     end
+end
+
+function [epochW, exEp] = excludedEpochNugget(out, cm, isVar, d, epochW, exEp)
+%EXCLUDEDEPOCHNUGGET  A day's excluded epochs as epoch weights 1e-12 under a
+%   correlated law. OUTPUT epochW, exEp extended by them (unchanged otherwise).
     % WP-148: a day's EXCLUDED epoch (all d rows of weight 0) under a
     % correlated law is deleted by the nugget above, as an epoch weight 0 is.
     % The zero rows alone stay in the law's covariance and condition their
@@ -1473,6 +1594,12 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
             exEp = exEp | exDay;
         end
     end
+end
+
+function cm = composeCep(cm, D, pos, out, d, epochW, specCep, isVar, day, obsType)
+%COMPOSECEP  The arc's Cep on the covariance spec: the day's (never also the
+%   spec's), a unit Cep for a nugget or a multi-axis day, and the declared
+%   d checked against the day's. OUTPUT cm the spec with cm.Cep set.
     if isfield(D, 'Cep') && ~isempty(D.Cep)
         if specCep
             error('lsqvce:makeLoader:cepTwice', ...
@@ -1498,13 +1625,11 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
               ['covariance.%s declares d = %d but the day has %d axes (nAxis / Cep); the axis ' ...
                'count is stated once, on the day.'], obsType, dDecl, d);
     end
+end
 
-    optC = runOpt;
-    if ~isempty(epochW) && ~isVar && any(epochW < 1)
-        cm.nugget = 1 ./ epochW(:) - 1;               % R7 WP-115 part 3b: the additive nugget
-        % the arc is whitened WHOLE, so a dense law must reach over all of it
-        optC.BatchSize = max(lsqvce.util.getfielddef(runOpt, 'BatchSize', 20000), numel(out.l));
-    end
+function [cm, optC] = deleteExcludedRows(out, cm, optC, runOpt, isVar, d)
+%DELETEEXCLUDEDROWS  The excluded rows the epoch nugget does not reach, as
+%   covModel's cm.deleteRows. OUTPUT cm, optC (whole-arc BatchSize) updated.
     % WP-153 (C4): the excluded rows the epoch nugget does not reach are
     % deleted row by row (covModel's deleteRows) -- every one under a 'var'
     % law (no nugget there), and those of an epoch excluded on SOME of its
@@ -1530,24 +1655,12 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
             optC.BatchSize = max(lsqvce.util.getfielddef(runOpt, 'BatchSize', 20000), numel(out.l));
         end
     end
-    [out.Cfcn, out.Wfcn, info] = lsqvce.engine.covModel(cm, out.t, optC);
-    out.filterMemory = info.filterMemory;
-    if ~isempty(epochW) && ~isVar && any(exEp)          % the nugget above was applied
-        % WP-133 (review 3 findings 14/18): the d rows of a rejected epoch are
-        % not observations -- out of the solve's dof, 'rejected' in the verdict
-        out.excluded = excludedOr(out, reshape(repmat(exEp(:).', d, 1), [], 1));
-    end
-    if isfield(info, 'Cep') && ~isempty(info.Cep)
-        out.Cep = info.Cep;                          % the per-epoch descale travels with the arc
-    end
-    if isfield(info, 'nugget') && ~isempty(info.nugget)
-        out.nugget   = info.nugget;                  % for the joint sweep (adjustVCEjoint>oneArc)
-    end
-    if lsqvce.util.getfielddef(info, 'wholeArc', false)
-        out.wholeArc = true;                         % a nugget arc or a dense law (WP-125): ONE batch
-        out.filterMemory = numel(out.l);             % the window the accumulator records
-    end
+end
 
+function out = wrapRowWeights(out, runOpt, day, obsType, arcID, d)
+%WRAPROWWEIGHTS  adjustRobust's per-row factors (runOpt.rowWeights) wrapped
+%   into the arc's whitener and covariance. OUTPUT out with Wfcn, Cfcn and
+%   excluded updated (unchanged when the arc has no factors).
     % R5 M2 (WP-81 round 2b): per-observation ROBUST weights ride INSIDE the
     % whitener, so every consumer of Wfcn (accumulation, residuals, the
     % diagnostics sweep) sees the same reweighted, law-whitened rows. The
@@ -1599,15 +1712,6 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
                 out.Cfcn = @(idx, o) weightedCov(C0(idx, o), wEp(idx));
             end
         end
-    end
-
-    % Multi-axis (epoch-major) streams must tell the accumulator the axis count
-    % so it batches on whole epochs and the whitener treats axes correctly:
-    % the day's (derived) axis count, else the cov model's own d (a 'var' law).
-    if d > 1
-        out.nAxis = d;
-    elseif isfield(info, 'nAxis') && info.nAxis > 1
-        out.nAxis = info.nAxis;
     end
 end
 

@@ -196,9 +196,7 @@ function R = fitDeclaration(data, opts, nv)
 %   model Claude Fable 5 -- R4 Level L2, WP-56 (decision R4-D4).
 %   Help rewritten 2026-09-04 for v5.2 (R5 M5 / R5-D8), model Claude Fable 5.1:
 %   the v5 surface (Estimate, priors, paramColumns, OnPass, layout, toTable).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
-%   E-024, B-001, B-007, C-010, A-017): ERRORS regrouped by cause, missingField
-%   once; stale model names and the prior state commented; Koch & Kusche cited.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-005).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     data (1,1) struct
@@ -428,15 +426,15 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
                                       'OnPassContext', struct('data', data, 'processingOptions', {{}}));
 end
 function R = fitNoiseModel(systems, days, opts, pri, opc, priorGroups, froms)
-    if nargin < 4, pri = []; end
-    if nargin < 5, opc = struct(); end
-    if nargin < 6, priorGroups = []; end
-    if nargin < 7, froms = zeros(0, 1); end
 %FITNOISEMODEL  Estimate "noise" on kind A: LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
 %   Two bridges (R4 WP-56c): (1) the accFcn the driver wants -- a fresh
 %   BlockAccumulator per outer pass whose UserOpt carries the current model
 %   through LSQVCE.ENGINE.JOINTMODELOPT for every (system, obsType) stream; (2) the
 %   driver's out struct -> a Results with the streaming contract.
+    if nargin < 4, pri = []; end
+    if nargin < 5, opc = struct(); end
+    if nargin < 6, priorGroups = []; end
+    if nargin < 7, froms = zeros(0, 1); end
     nc    = lsqvce.engine.resolveNc(systems);
     specs = accSpecs(systems, days);
     [streams, isPrior] = streamKeys(systems, specs);
@@ -572,66 +570,73 @@ function [pri, groups] = priorsOf(data, nc, spec)
         error('lsqvce:fit:badPrior', 'data.priors must be a struct array (group | L, x0, sigma, from, name, estimate).');
     end
     for k = 1:numel(P)
-        f = fieldnames(P(k));
-        bad = setdiff(f, {'L', 'x0', 'sigma', 'name', 'estimate', 'from', 'group'});
-        if ~isempty(bad)
-            error('lsqvce:fit:badPrior', 'data.priors(%d) has an unknown field ''%s''.', k, bad{1});
-        end
-        hasL = isfield(P(k), 'L') && ~isempty(P(k).L);
-        hasG = isfield(P(k), 'group') && ~isempty(P(k).group);
-        if hasL && hasG
-            error('lsqvce:fit:badPrior', 'data.priors(%d): give EITHER group (a name pattern) OR L, not both.', k);
-        end
-        nm = sprintf('prior%d', k);
-        if hasG
-            if isempty(spec)
-                error('lsqvce:fit:badPrior', 'data.priors(%d): a group pattern needs the streaming kind (a commonParams table).', k);
-            end
-            L = commonRowsOfPattern(P(k).group, spec);   % L here: the prior's p x nc matrix, not a loader
-            if isempty(L)
-                error('lsqvce:fit:badPrior', 'data.priors(%d): the pattern ''%s'' matches no name in commonParams.', k, char(string(P(k).group)));
-            end
-            nm = char(string(P(k).group));
-        elseif hasL
-            if ~isnumeric(P(k).L) || size(P(k).L, 2) ~= nc
-                error('lsqvce:fit:badPrior', ...
-                      'data.priors(%d).L must be a p x %d numeric matrix (nc = %d).', k, nc, nc);
-            end
-            L = double(P(k).L);
-        else
-            error('lsqvce:fit:badPrior', 'data.priors(%d) needs group (a name pattern) or L.', k);
-        end
-        s = 1;
-        if isfield(P(k), 'sigma') && ~isempty(P(k).sigma), s = double(P(k).sigma); end
-        if ~isscalar(s) || ~isfinite(s) || s <= 0
-            error('lsqvce:fit:badPrior', 'data.priors(%d).sigma must be a positive scalar.', k);
-        end
-        x0 = zeros(size(L, 1), 1);
-        if isfield(P(k), 'x0') && ~isempty(P(k).x0)
-            x0 = double(P(k).x0(:));
-            if isscalar(x0), x0 = repmat(x0, size(L, 1), 1); end
-            if numel(x0) ~= size(L, 1)
-                error('lsqvce:fit:badPrior', 'data.priors(%d).x0 must have %d entries (or be a scalar).', k, size(L, 1));
-            end
-        end
-        e = 'none';
-        if isfield(P(k), 'estimate') && ~isempty(P(k).estimate)
-            e = lower(char(string(P(k).estimate)));
-            if ~any(strcmp(e, {'none', 'scale'}))
-                error('lsqvce:fit:badPrior', 'data.priors(%d).estimate must be "none" or "scale" (got "%s").', k, e);
-            end
-        end
-        if isfield(P(k), 'name') && ~isempty(P(k).name), nm = char(string(P(k).name)); end
-        fr = 1;
-        if isfield(P(k), 'from') && ~isempty(P(k).from)
-            fr = double(P(k).from);
-            if ~isscalar(fr) || ~isfinite(fr) || fr < 1 || fr ~= round(fr)
-                error('lsqvce:fit:badPrior', 'data.priors(%d).from must be a pass number >= 1.', k);
-            end
-        end
-        groups(end+1) = struct('L', L, 'x0', x0, 'sigma', s, 'name', nm, 'estimate', e, 'from', fr); %#ok<AGROW>
+        groups(end+1) = parsePriorGroup(P(k), k, nc, spec); %#ok<AGROW>
     end
     pri = stackPriors(groups);
+end
+
+function g = parsePriorGroup(Pk, k, nc, spec)
+%PARSEPRIORGROUP  One data.priors(k) struct -> its validated group (see PRIORSOF).
+%   Returns g, a 1x1 struct (.L .x0 .sigma .name .estimate .from); errors
+%   lsqvce:fit:badPrior on any field that breaks the contract.
+    f = fieldnames(Pk);
+    bad = setdiff(f, {'L', 'x0', 'sigma', 'name', 'estimate', 'from', 'group'});
+    if ~isempty(bad)
+        error('lsqvce:fit:badPrior', 'data.priors(%d) has an unknown field ''%s''.', k, bad{1});
+    end
+    hasL = isfield(Pk, 'L') && ~isempty(Pk.L);
+    hasG = isfield(Pk, 'group') && ~isempty(Pk.group);
+    if hasL && hasG
+        error('lsqvce:fit:badPrior', 'data.priors(%d): give EITHER group (a name pattern) OR L, not both.', k);
+    end
+    nm = sprintf('prior%d', k);
+    if hasG
+        if isempty(spec)
+            error('lsqvce:fit:badPrior', 'data.priors(%d): a group pattern needs the streaming kind (a commonParams table).', k);
+        end
+        L = commonRowsOfPattern(Pk.group, spec);   % L here: the prior's p x nc matrix, not a loader
+        if isempty(L)
+            error('lsqvce:fit:badPrior', 'data.priors(%d): the pattern ''%s'' matches no name in commonParams.', k, char(string(Pk.group)));
+        end
+        nm = char(string(Pk.group));
+    elseif hasL
+        if ~isnumeric(Pk.L) || size(Pk.L, 2) ~= nc
+            error('lsqvce:fit:badPrior', ...
+                  'data.priors(%d).L must be a p x %d numeric matrix (nc = %d).', k, nc, nc);
+        end
+        L = double(Pk.L);
+    else
+        error('lsqvce:fit:badPrior', 'data.priors(%d) needs group (a name pattern) or L.', k);
+    end
+    s = 1;
+    if isfield(Pk, 'sigma') && ~isempty(Pk.sigma), s = double(Pk.sigma); end
+    if ~isscalar(s) || ~isfinite(s) || s <= 0
+        error('lsqvce:fit:badPrior', 'data.priors(%d).sigma must be a positive scalar.', k);
+    end
+    x0 = zeros(size(L, 1), 1);
+    if isfield(Pk, 'x0') && ~isempty(Pk.x0)
+        x0 = double(Pk.x0(:));
+        if isscalar(x0), x0 = repmat(x0, size(L, 1), 1); end
+        if numel(x0) ~= size(L, 1)
+            error('lsqvce:fit:badPrior', 'data.priors(%d).x0 must have %d entries (or be a scalar).', k, size(L, 1));
+        end
+    end
+    e = 'none';
+    if isfield(Pk, 'estimate') && ~isempty(Pk.estimate)
+        e = lower(char(string(Pk.estimate)));
+        if ~any(strcmp(e, {'none', 'scale'}))
+            error('lsqvce:fit:badPrior', 'data.priors(%d).estimate must be "none" or "scale" (got "%s").', k, e);
+        end
+    end
+    if isfield(Pk, 'name') && ~isempty(Pk.name), nm = char(string(Pk.name)); end
+    fr = 1;
+    if isfield(Pk, 'from') && ~isempty(Pk.from)
+        fr = double(Pk.from);
+        if ~isscalar(fr) || ~isfinite(fr) || fr < 1 || fr ~= round(fr)
+            error('lsqvce:fit:badPrior', 'data.priors(%d).from must be a pass number >= 1.', k);
+        end
+    end
+    g = struct('L', L, 'x0', x0, 'sigma', s, 'name', nm, 'estimate', e, 'from', fr);
 end
 
 function L = commonRowsOfPattern(pattern, spec)
