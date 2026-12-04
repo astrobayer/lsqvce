@@ -53,7 +53,9 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %   EXAMPLE
 %     Sig = toeplitz(0.9 .^ (0:255));  P = lsqvce.kernel.lawInverse(Sig);
 %     e = chol(Sig, 'lower') * randn(256, 1);  e(100) = e(100) + 3;   % a blunder
-%     [z, ~, del] = lsqvce.kernel.wSnoop(P, e, {ones(256, 1)}, false(256, 1), 3, 1);
+%     % its w is ~ 3*sqrt(P(100,100)) ~ 9; thr = 5 keeps the clean epochs
+%     % (256 of them, P(|z| > 5) ~ 6e-7 each) below the cut for any seed
+%     [z, ~, del] = lsqvce.kernel.wSnoop(P, e, {ones(256, 1)}, false(256, 1), 5, 1);
 %     find(del)                                % 100
 %
 %   ACCURACY
@@ -80,9 +82,8 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %
 %   Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-014):
-%   the call form names its argument groups. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     [m, d] = size(E);
     if ~isequal(size(P), [m m]) || ~isequal(size(excl), [m d]) || numel(X) ~= d

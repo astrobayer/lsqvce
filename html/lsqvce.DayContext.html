@@ -106,22 +106,26 @@ ERRORS  (raised while the day is read; fit passes them unchanged)
   lsqvce:DayContext:badReturn     Build returned something other than the
                                   LSQVCE.DAYDATA of ctx.newDay()</pre>
 <h3>Example</h3>
-<pre class="example">  function out = buildKbr(day, ctx)
-      P = ctx.Prepared;                         % what Prepare returned today
-      out = ctx.newDay();
-      for a = 1:numel(P.arc)
-          out.addArc(P.arc(a).A, P.arc(a).omc, P.arc(a).t, ...
-                     Local={&quot;kbrBias&quot;, ones(numel(P.arc(a).t), 1)});
-      end
-  end
+<pre class="example">  % the Build: one expression (addArc returns the day&#x27;s DayData). ctx.Prepared is what
+  % Prepare returned today; the two addArc calls fill the day&#x27;s two scheduled arcs
+  gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+  obs   = @(t, s) gauge(t) * [0.8; -0.3] + 0.5 + 0.1 * randn(RandStream(&#x27;twister&#x27;, &#x27;Seed&#x27;, s), numel(t), 1);
+  arc   = @(out, t, s) out.addArc(gauge(t), obs(t, s), t, Local={&#x27;bias&#x27;, ones(numel(t), 1)});
+  buildGauge = @(day, ctx) arc(arc(ctx.newDay(), ctx.Prepared + 3600, 10 * day + 1), ...
+                               ctx.Prepared + 7200, 10 * day + 2);
+  task = lsqvce.TaskDefinition(Days=1:2);
+  task.addCommon([&quot;cosAmp&quot; &quot;sinAmp&quot;]);
+  sys = task.addSystem(&quot;gauge&quot;, Prepare=@(day, ctx) 86400 * day + 30 * (0:119).&#x27;, Arcs=2);
+  sys.addLocal(&quot;bias&quot;, Scope=&quot;arc&quot;);
+  sys.addStream(&quot;y&quot;, Build=buildGauge, Noise=lsqvce.Noise.white(0.1));
+  R = lsqvce.fit(task);
 
 See also LSQVCE.DAYDATA, LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): Day
-refers to the TIME block of LSQVCE.TASKDEFINITION. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

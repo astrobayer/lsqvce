@@ -50,15 +50,15 @@ contribution is fixed.
 
 PROPERTIES
   N     nc x nc  Ncc - Nlc&#x27;*inv(Nll)*Nlc      reduced normal matrix
-  n     nc x 1   n_c - Nlc&#x27;*inv(Nll)*n_l      reduced right-hand side
-  ltl   scalar   l&#x27;l - n_l&#x27;*inv(Nll)*n_l      reduced residual mass
-                 (n_c = A&#x27;Pl and n_l = B&#x27;Pl are right-hand-side VECTORS;
-                 nc and nl, as sizes, are the common and local counts)
+  n     nc x 1   rhsC - Nlc&#x27;*inv(Nll)*rhsL    reduced right-hand side
+  ltl   scalar   l&#x27;l - rhsL&#x27;*inv(Nll)*rhsL    reduced residual mass
+                 (rhsC = A&#x27;Pl and rhsL = B&#x27;Pl are right-hand-side VECTORS;
+                 nc and nl are the common and local counts)
   dof   scalar   m - nl                       observations minus locals
   ltlMass scalar l&#x27;l BEFORE the reduction (WP-151, S2): the mass the
                  reduced ltl was subtracted from -- what a cancellation
                  guard downstream must compare the final v&#x27;Pv with. The
-                 Schur step&#x27;s l&#x27;l - nl&#x27; inv(Nll) nl loses the digits when
+                 Schur step&#x27;s l&#x27;l - rhsL&#x27; inv(Nll) rhsL loses the digits when
                  the locals absorb a large signal, and ltl alone cannot
                  show it (v&#x27;Pv -7.8 % at 1e7 sigma, +1000 % at 1e8, no
                  warning). Defaults to ltl (a contribution not reduced)
@@ -106,9 +106,8 @@ WP-139, WP-140.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
-the right-hand-side vectors are written n_c, n_l, apart from the counts nc,
-nl. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

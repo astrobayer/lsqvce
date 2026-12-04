@@ -123,12 +123,15 @@ function red = redundancy(acc, sol, opt)
 %     'obsType' or 'day' in that case; the warning fires automatically.
 %
 %   EXAMPLE
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, 'mArc', 100, ...
+%                  'dt', 5, 'seed', 1, 'x_c', randn(4, 1), 'y', containers.Map(1, randn(2, 1)));
+%     cfg.cov = struct('pos', struct('type', 'diag', 'sigma', 1), 'kbr', struct('type', 'diag', 'sigma', 1));
+%     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
+%     acc.addSystem(1, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo), 1:2);
 %     sol = acc.solve();
-%     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', 'arc');
-%     disp(red.check)                             % must be ~1e-9
-%
-%     for k = 1:numel(red.group)
-%         g = red.group(k);
+%     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', 'arc', 'Verbose', false);
+%     disp(red.check)                             % must be ~0 (rounding)
+%     for g = red.group                           % one line per arc
 %         lsqvce.util.log.msg('%-16s r=%8.1f  sigma=%.4f\n', string(g.key), g.r, g.sigma0);
 %     end
 %
@@ -157,11 +160,8 @@ function red = redundancy(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
-%   A-004, A-018, D-001, D-002, E-015, E-019, E-025): per-group sigma0, v'Pv, the
-%   sign of v, MinRedundancy's scope, the Hutchinson path and the remedy stated;
-%   the IDENTIFIERS lines are plain causes. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol
@@ -177,16 +177,10 @@ end
 
     narginchk(2,inf);
 
-    % WP-39 stage (b): typed `arguments` signature (canonical UpperCamel;
-    % NAME matching case-insensitive per MATLAB semantics; enum VALUES
-    % case-sensitive lowercase). Lowercase mapping keeps the body untouched.
-    o = struct('groupBy', opt.GroupBy, 'minRedundancy', opt.MinRedundancy, ...
-               'collect', opt.Collect, 'verbose', opt.Verbose, ...
-               'parallel', char(opt.Parallel), ...
-               'traceMethod', char(opt.TraceMethod), 'probes', opt.Probes, ...
-               'traceSeed', opt.TraceSeed);
+    % collect: opt.Collect, forced false below on 'spmd' (which ships no per-observation series)
+    collect = opt.Collect;
 
-    useHutch = strcmpi(o.traceMethod, 'hutchinson');
+    useHutch = strcmpi(opt.TraceMethod, 'hutchinson');
     if useHutch
         % The exact per-arc path yields per-OBSERVATION r_i (needed for snooping,
         % the sum(r_i)=m-u identity, and the (w,r) diagnostics); the Hutchinson
@@ -202,21 +196,21 @@ end
     end
 
     % the execution mode: explicit option > accumulator option > serial
-    mode = lower(o.parallel);
+    mode = lower(char(opt.Parallel));
     if isempty(mode)
         mode = lower(lsqvce.util.getfielddef(acc.opt, 'Parallel', 'serial'));
     end
     thr = lsqvce.util.getfielddef(acc.opt, 'ParallelThreshold', 8);
 
-    if strcmp(mode, 'spmd') && o.collect
+    if strcmp(mode, 'spmd') && collect
         lsqvce.util.log.warn('lsqvce:redundancy:spmdNoCollect', ...
             ['''spmd'' reduces on the workers, so per-observation h/r/v are ' ...
              'not shipped back. Forcing ''Collect'', false. Use ''parfor'' ' ...
              'if you need the per-observation series.']);
-        o.collect = false;
+        collect = false;
     end
 
-    keyFcn = makeKeyFcn(o.groupBy);
+    keyFcn = makeKeyFcn(opt.GroupBy);
 
     x   = sol.x(:);
     ids = acc.systemIDs();
@@ -287,12 +281,12 @@ end
     % validation/v4verify.py proves partial sums over any partition of these
     % tasks reconstruct the serial result -- the schedule is free.
     taskFcn = @(j) arcTask(tasks(j), stores{tasks(j).k}, Q, tasks(j).k, ...
-                           ys{tasks(j).k}, x, keyFcn, o.collect);
+                           ys{tasks(j).k}, x, keyFcn, collect);
 
     switch mode
         case 'spmd'
             [P, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', 'spmd', ...
-                            'Threshold', thr, 'Verbose', o.verbose, ...
+                            'Threshold', thr, 'Verbose', opt.Verbose, ...
                             'Reduce',  @foldTask, 'Init', emptyPartial(), ...
                             'Combine', @combinePartials);
             if iscell(P)                     % fell back to a collecting mode
@@ -302,14 +296,14 @@ end
             end
         otherwise
             [raw, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', mode, ...
-                              'Threshold', thr, 'Verbose', o.verbose);
+                              'Threshold', thr, 'Verbose', opt.Verbose);
             P = emptyPartial();
             for j = 1:nTask                  % ordered: identical to serial
                 P = foldTask(P, raw{j});
             end
     end
 
-    if lsqvce.util.verbosity.progress(o.verbose) && ~strcmp(info.mode, 'serial')
+    if lsqvce.util.verbosity.progress(opt.Verbose) && ~strcmp(info.mode, 'serial')
         lsqvce.util.log.msg('%s%d arc-tasks on %d workers (%s)\n', lsqvce.util.verbosity.banner('Redundancy'), ...
                 nTask, info.nWorkers, info.mode);
     end
@@ -317,7 +311,7 @@ end
     % ---- assemble ---------------------------------------------------------
     mTot    = P.mTot;
     obsList = struct([]);
-    if o.collect && ~isempty(P.obs)
+    if collect && ~isempty(P.obs)
         obsList = [P.obs{:}];
     end
 
@@ -343,23 +337,23 @@ end
     % conditioning; it checked chol's rounding only. The exact r_g stand.
     if useHutch
         try
-            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', o.groupBy, ...
-                     'Groups', {G.key}, 'Probes', o.probes, 'Seed', o.traceSeed, 'WantDiag', false);
+            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
+                     'Groups', {G.key}, 'Probes', opt.Probes, 'Seed', opt.TraceSeed, 'WantDiag', false);
             est = [sc.group.trace];  ex = [G.tcc];
             red.traceEstimate = struct('value', est, 'expected', ex, ...
                 'relErr', norm(est - ex) / max(norm(ex), realmin), 'se', [sc.group.se], ...
-                'relSE', [sc.group.relSE], 'probes', o.probes, 'seedUsed', sc.seedUsed, ...
+                'relSE', [sc.group.relSE], 'probes', opt.Probes, 'seedUsed', sc.seedUsed, ...
                 'note', 'streamed Hutchinson tr(N^-1 N_g) per group against the exact .tcc');
-            if lsqvce.util.verbosity.progress(o.verbose)
+            if lsqvce.util.verbosity.progress(opt.Verbose)
                 lsqvce.util.log.msg('%sHutchinson check: per-group traces relErr %.2e (Z = %d)\n', ...
-                    lsqvce.util.verbosity.banner('Redundancy'), red.traceEstimate.relErr, o.probes);
+                    lsqvce.util.verbosity.banner('Redundancy'), red.traceEstimate.relErr, opt.Probes);
             end
         catch ME
             lsqvce.util.log.warn('lsqvce:redundancy:hutchFailed', ...
                 'Hutchinson trace check failed (%s); exact r_g are unaffected.', ...
                 ME.identifier);
             red.traceEstimate = struct('value', NaN, 'expected', [G.tcc], ...
-                'relErr', NaN, 'se', NaN, 'relSE', NaN, 'probes', o.probes, 'seedUsed', [], ...
+                'relErr', NaN, 'se', NaN, 'relSE', NaN, 'probes', opt.Probes, 'seedUsed', [], ...
                 'note', 'estimator failed; see warning');
         end
     end
@@ -372,9 +366,10 @@ end
     red.check = abs(red.rTotal + red.priorRedundancy - rExp);
     relChk    = red.check / max(rExp, 1);
 
-    if lsqvce.util.verbosity.progress(o.verbose)
+    if lsqvce.util.verbosity.progress(opt.Verbose)
         lsqvce.util.log.msg('%sgroups = %d   sum(r) = %.4f   r_prior = %.4f   m+nk-u = %d   check = %.2e\n', ...
-                lsqvce.util.verbosity.banner('Redundancy'), numel(G), red.rTotal, red.priorRedundancy, rExp, red.check); end
+                lsqvce.util.verbosity.banner('Redundancy'), numel(G), red.rTotal, red.priorRedundancy, ...
+                rExp, red.check); end
 
     if relChk > 1e-6
         lsqvce.util.log.warn('lsqvce:redundancy:identityViolated', ...
@@ -385,14 +380,14 @@ end
     end
 
     % ---- small-group warning ---------------------------------------------
-    small = find([G.r] < o.minRedundancy);
+    small = find([G.r] < opt.MinRedundancy);
     red.smallGroups = {G(small).key};               % WP-134: reported always, warned with Verbose
-    if ~isempty(small) && o.verbose
+    if ~isempty(small) && opt.Verbose
         lsqvce.util.log.warn('lsqvce:redundancy:smallGroup', ...
             ['%d group(s) have redundancy below %g. The variance component of ' ...
              'a group has relative precision sqrt(2/r_g), so at r_g = %.0f that ' ...
              'is %.0f%%. Consider pooling: ''GroupBy'', ''obsType'' or ''day''.'], ...
-             numel(small), o.minRedundancy, min([G(small).r]), ...
+             numel(small), opt.MinRedundancy, min([G(small).r]), ...
              100*sqrt(2/max(min([G(small).r]),1)));
     end
 end

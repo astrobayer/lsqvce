@@ -78,23 +78,31 @@ function out = outliers(acc, sol, opt)
 %     (second language)"). WP-139.
 %
 %   EXAMPLE
+%     m = 200;  A = randn(m, 3);  B = [ones(m, 1), (1:m).' / m];    % 3 commons, 2 locals
+%     l = A * [1; 2; -1] + B * [0.5; -0.3] + randn(m, 1);           % unit-weight noise
+%     l(77) = l(77) + 15;                                           % one blunder
+%     cov.obs = struct('type', 'diag', 'sigma', 1);
+%     loaderOf = @(keep) lsqvce.engine.makeLoader(@(d, ot) struct('A', {{A(keep, :)}}, ...
+%         'B', {{B(keep, :)}}, 'l', {{l(keep)}}, 't', {{find(keep)}}), 'ObservationTypes', {'obs'}, ...
+%         'Covariance', cov, 'Arcs', 1, 'NumCommon', 3, 'NumLocal', 2, 'Days', 1);
+%     L = loaderOf(true(m, 1));
+%     acc = lsqvce.engine.BlockAccumulator(3, 'Verbose', false);
+%     acc.addSystem(L.sysID, L.nl, L.closure, L.days);
 %     sol = acc.solve();
-%     out = lsqvce.engine.outliers(acc, sol, 'Threshold', 4.0);
+%     out = lsqvce.engine.outliers(acc, sol, 'Threshold', 4.0, 'Verbose', false);
 %
 %     lsqvce.util.log.msg('%d flagged, %d untestable\n', out.nFlagged, out.nUntestable);
 %
-%     % feed the mask back to the loader and re-solve
-%     opt.rejectMask = out.mask;
-%     acc2 = buildAccumulator(cfg, opt);
+%     % drop the flagged rows (mask arguments: sysID, obsType, DAY, ARC) and re-solve
+%     L2 = loaderOf(~out.mask(L.sysID, 'obs', 1, 1));
+%     acc2 = lsqvce.engine.BlockAccumulator(3, 'Verbose', false);
+%     acc2.addSystem(L2.sysID, L2.nl, L2.closure, L2.days);
 %     sol2 = acc2.solve();
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-003,
-%   A-004, D-002, D-003, D-006): w and the sign of v defined, MinRedundancy's
-%   per-observation scope and out.mask's argument order stated, options
-%   UpperCamel, out.threshold/out.red listed. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     acc
@@ -107,18 +115,13 @@ end
 
     narginchk(2,inf);
 
-    % WP-39 stage (b) b2: typed `arguments` signature (canonical
-    % UpperCamelCase; legacy casings keep matching -- MATLAB NV
-    % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('threshold', opt.Threshold, 'groupBy', opt.GroupBy, 'minRedundancy', opt.MinRedundancy, 'verbose', opt.Verbose);
-
     % WP-131: outliers NEEDS the per-observation series; an accumulator in
     % 'spmd' mode made redundancy drop it (Collect forced false) and this
     % reported "0 flagged, 0 untestable" -- clean-looking data. spmd becomes
     % parfor here (the same per-arc work, the series shipped back).
     pm = '';
     if strcmpi(lsqvce.util.getfielddef(acc.opt, 'Parallel', 'serial'), 'spmd'), pm = 'parfor'; end
-    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', o.groupBy, ...
+    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
                          'Collect', true, 'Verbose', false, 'Parallel', pm);
 
     F = struct([]);
@@ -131,13 +134,13 @@ end
         ri = e.r;
         vi = e.v;
 
-        testable = ri >= o.minRedundancy;
+        testable = ri >= opt.MinRedundancy;
         nUn = nUn + sum(~testable);
 
         w = zeros(size(vi));
         w(testable) = abs(vi(testable)) ./ sqrt(ri(testable));
 
-        idx = find(w > o.threshold);
+        idx = find(w > opt.Threshold);
         mk = false(numel(vi), 1);  mk(idx) = true;
         masks(lsqvce.util.rowWeightKey(e.sysID, e.day, e.obsType, e.arc)) = mk;
         for j = idx(:).'
@@ -153,13 +156,14 @@ end
     end
 
     out = struct('flagged', F, 'nFlagged', numel(F), 'nUntestable', nUn, ...
-                 'threshold', o.threshold, 'byGroup', keyCount, ...
+                 'threshold', opt.Threshold, 'byGroup', keyCount, ...
                  'red', red);
     out.mask = @(s,ot,d,a) maskOf(masks, s, ot, d, a);
 
-    if lsqvce.util.verbosity.progress(o.verbose)
-        lsqvce.util.log.msg('%s%d flagged at w > %.2f   (%d untestable, r_i < %.3f)\n', lsqvce.util.verbosity.banner('Data snooping'), ...
-                out.nFlagged, o.threshold, nUn, o.minRedundancy);
+    if lsqvce.util.verbosity.progress(opt.Verbose)
+        lsqvce.util.log.msg('%s%d flagged at w > %.2f   (%d untestable, r_i < %.3f)\n', ...
+                lsqvce.util.verbosity.banner('Data snooping'), ...
+                out.nFlagged, opt.Threshold, nUn, opt.MinRedundancy);
         if nUn > 0
             lsqvce.util.log.msg(['           %d observations have almost no local redundancy: ' ...
                      'a blunder in them is INVISIBLE. That is a geometry ' ...

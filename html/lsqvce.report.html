@@ -101,7 +101,9 @@ Name/Value: &#x27;Verbose&#x27;, &#x27;Width&#x27;, &#x27;Provenance&#x27;, &#x2
           The test settings (alpha, rWeak, ...) are not report options:
           they shape D, through lsqvce.Options&#x27; Diagnostics group.</pre>
 <h3>Example</h3>
-<pre class="example">task = lsqvce.TaskDefinition.fromBatches(src, NumBatches=4, NumUnknowns=u);
+<pre class="example">A = [ones(200, 1), (1:200).&#x27; / 200];  l = A * [2; 0.5] + 0.1 * randn(200, 1);
+src = @(k) deal(A(k:4:end, :), l(k:4:end), 100 * ones(50, 1));   % batch k: [A, l, p]
+task = lsqvce.TaskDefinition.fromBatches(src, NumBatches=4, NumUnknowns=2);
 R = lsqvce.fit(task, Verbose=false);
 V = lsqvce.report(R.diag);         % prints the five levels (= R.report)
 
@@ -111,7 +113,8 @@ V = lsqvce.report(R.diag);         % prints the five levels (= R.report)
 % Drive a pipeline off the codes rather than the text:
 codes = cellfun(@(f) f.code, V.findings, &#x27;UniformOutput&#x27;, false);
 if ismember(&#x27;SNOOP_CONTAMINATED&#x27;, codes)
-    error(&#x27;Pope is blind here -- re-run with Diagnostics.Test = &quot;mad&quot;.&#x27;);
+    error(&#x27;my:pipeline:contaminated&#x27;, ...
+          &#x27;Pope is blind here -- re-run with Diagnostics.Test = &quot;mad&quot;.&#x27;);
 end</pre>
 <h3>Accuracy</h3>
 <pre class="example">Not applicable to the verdict: it reads D (LSQVCE.ENGINE.VERDICT.DIAGNOSE
@@ -126,10 +129,8 @@ own ACCURACY). WP-138.</pre>
 
 See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, E-008):
-D.sigma0 is the a-priori sigma0, D.s0 the a-posteriori; the remedies name
-Options.Diagnostics.Bonferroni / .Test. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

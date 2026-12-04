@@ -65,22 +65,26 @@ classdef DayContext
 %                                     LSQVCE.DAYDATA of ctx.newDay()
 %
 %   EXAMPLE
-%     function out = buildKbr(day, ctx)
-%         P = ctx.Prepared;                         % what Prepare returned today
-%         out = ctx.newDay();
-%         for a = 1:numel(P.arc)
-%             out.addArc(P.arc(a).A, P.arc(a).omc, P.arc(a).t, ...
-%                        Local={"kbrBias", ones(numel(P.arc(a).t), 1)});
-%         end
-%     end
+%     % the Build: one expression (addArc returns the day's DayData). ctx.Prepared is what
+%     % Prepare returned today; the two addArc calls fill the day's two scheduled arcs
+%     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+%     obs   = @(t, s) gauge(t) * [0.8; -0.3] + 0.5 + 0.1 * randn(RandStream('twister', 'Seed', s), numel(t), 1);
+%     arc   = @(out, t, s) out.addArc(gauge(t), obs(t, s), t, Local={'bias', ones(numel(t), 1)});
+%     buildGauge = @(day, ctx) arc(arc(ctx.newDay(), ctx.Prepared + 3600, 10 * day + 1), ...
+%                                  ctx.Prepared + 7200, 10 * day + 2);
+%     task = lsqvce.TaskDefinition(Days=1:2);
+%     task.addCommon(["cosAmp" "sinAmp"]);
+%     sys = task.addSystem("gauge", Prepare=@(day, ctx) 86400 * day + 30 * (0:119).', Arcs=2);
+%     sys.addLocal("bias", Scope="arc");
+%     sys.addStream("y", Build=buildGauge, Noise=lsqvce.Noise.white(0.1));
+%     R = lsqvce.fit(task);
 %
 %   See also LSQVCE.DAYDATA, LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): Day
-%   refers to the TIME block of LSQVCE.TASKDEFINITION. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Day double = []

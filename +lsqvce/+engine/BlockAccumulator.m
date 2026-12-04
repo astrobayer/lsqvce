@@ -165,19 +165,30 @@ classdef BlockAccumulator < handle
 %     .nullDir, the combination the data does not constrain.
 %
 %   EXAMPLE
-%     nc = 12;  nl = 6;  days = 1:30;
+%     % two systems (satellites), 3 days of one stream 'y' with AR(1) noise
+%     nc = 3;  nl = 2;  days = 1:3;  m = 200;
+%     xTrue = [1; -2; 0.5];
+%     t = (0:m-1).' * 5;                                 % 5 s sampling
+%     law.y = struct('type','arma','ar',[1 -0.8],'ma',1,'sigma',0.1);
+%     data = cell(2, numel(days));                       % built ONCE: the loader is re-read
+%     for s = 1:2
+%         for d = days
+%             A = randn(m, nc);  B = [ones(m,1) t/t(end)];     % bias and drift locals
+%             e = filter(1, [1 -0.8], 0.1*randn(2*m, 1));  e = e(m+1:end);   % stationary
+%             data{s,d} = struct('A',{{A}}, 'B',{{B}}, 't',{{t}}, ...
+%                                'l',{{A*xTrue + B*[0.3*s; -0.1] + e}});  % one arc a day
+%         end
+%     end
 %
-%     opt = struct('psdMode','ar', 'arOrder',40);
-%     acc = lsqvce.engine.BlockAccumulator(nc, ...
-%             'Backend','qr', 'BatchSize',20000, 'Reg','auto', 'UserOpt',opt);
-%
-%     for s = [1 2]
-%         loader = @(d,ot,a,uo) myLoader(cfg, s, d, ot, a, uo);
-%         acc.addSystem(s, nl, loader, days);
+%     acc = lsqvce.engine.BlockAccumulator(nc, 'Backend','qr', 'Verbose',false);
+%     for s = 1:2
+%         L = lsqvce.engine.makeLoader(@(d,ot) data{s,d}, 'ObservationTypes',{'y'}, ...
+%                 'Covariance',law, 'SystemId',s, 'NumLocal',nl, 'NumCommon',nc);
+%         acc.addSystem(L.sysID, L.nl, L.closure, days);
 %     end
 %
 %     sol = acc.solve();                     % common parameters
-%     y   = acc.backSubstitute(1, sol.x);    % satellite 1 bias / scale
+%     y   = acc.backSubstitute(1, sol.x);    % satellite 1 bias / drift
 %     res = acc.residuals(sol);              % second pass
 %     disp(acc.report())
 %
@@ -263,12 +274,8 @@ classdef BlockAccumulator < handle
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-015, E-017, E-025, D-009, Low):
-%   the loader contract refers to TaskDefinition for days (MJD, GPS time);
-%   badArc and noStore say what fires them (KeepLocal, true is the remedy); the
-%   warnings of the local elimination have plain causes; Parallel /
-%   ParallelThreshold name the MAPREDUCE options they become; validation paths
-%   under dev/. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         nc                          % number of common parameters
@@ -342,10 +349,12 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function addSystem(obj, sysID, nl, dataFcn, dayList)
+        function varargout = addSystem(obj, sysID, nl, dataFcn, dayList)
         %ADDSYSTEM  Accumulate one system, then pre-eliminate its local block.
         %
         %   addSystem(sysID, nl, dataFcn, dayList)
+        %   acc = acc.addSystem(...)   the accumulator back (the same handle), so an
+        %                              accFcn can be one expression (WP-189)
         %
         %     sysID    numeric identifier (satellite number, ...)
         %     nl       number of local parameters of this system (0 allowed:
@@ -360,10 +369,9 @@ classdef BlockAccumulator < handle
         %
         %   Systems are independent: the order in which they are added changes
         %   only the floating-point rounding, not the result.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-018):
-        %   dayList refers to TaskDefinition (MJD, GPS time); a MAKELOADER Loader is
-        %   passed as L.closure. With assistance from Claude (Anthropic), model Claude
-        %   Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the
+        %   accumulator is returned on request. With assistance from Claude (Anthropic),
+        %   model Claude Opus 5.5.
 
             narginchk(5,5);
             % R4 G-07 (user decision 2026-08-31): nl = 0 is VALID -- a system
@@ -390,6 +398,7 @@ classdef BlockAccumulator < handle
             out = lsqvce.engine.BlockAccumulator.processSystem(obj.nc, obj.backend, obj.opt, ...
                                                 sysID, nl, dataFcn, dayList);
             obj.commit(out);
+            if nargout > 0, varargout{1} = obj; end
         end
 
         %------------------------------------------------------------------
@@ -729,12 +738,14 @@ classdef BlockAccumulator < handle
         function y = backSubstitute(obj, sysID, x)
         %BACKSUBSTITUTE  Recover the local parameters of one system.
         %
-        %   y = backSubstitute(sysID, x)   solves   Nll * y = nl - Nlc * x
+        %   y = backSubstitute(sysID, x)   solves   Nll * y = rhsL - Nlc * x
         %
-        %   Uses the REGULARISED Nll that was actually applied during
-        %   pre-elimination, so y is consistent with the reduced normal
-        %   equations that produced x. If the block was regularised, y carries
-        %   that bias -- check acc.diag(k).regUsed.
+        %   rhsL is the local right-hand-side VECTOR B'Pl. Uses the REGULARISED
+        %   Nll that was actually applied during pre-elimination, so y is
+        %   consistent with the reduced normal equations that produced x. If the
+        %   block was regularised, y carries that bias -- check acc.diag(k).regUsed.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             narginchk(3,3);
             s = obj.store(obj.findStore(sysID));
@@ -1170,7 +1181,7 @@ classdef BlockAccumulator < handle
     methods (Static, Hidden)
         %------------------------------------------------------------------
         function [y, G, Ll, p] = localSolveOf(st, x)
-        %LOCALSOLVEOF  One store's local block: y = inv(Nll)(nl - Nlc x), G =
+        %LOCALSOLVEOF  One store's local block: y = inv(Nll)(rhsL_r - Nlc x), G =
         %   inv(Nll) Nlc and the lower Cholesky factor Ll of Nll (p > 0: not
         %   PD) -- on the QR factor when the store keeps it (WP-128: Rll,
         %   Rlc, rl; the squared Nll lost the weak direction from cond(B) ~
@@ -1178,7 +1189,10 @@ classdef BlockAccumulator < handle
         %   deficient block (WP-130: Vll, the kept basis of the solve's
         %   pseudo-inverse) gives the minimum-norm y, G = pinv(Nll) Nlc and
         %   p = 1. The ONE place every reader of a store's locals goes through.
-        %   INPUT  st  a store element;  x  nc x 1 commons, or [] (y = [])
+        %   INPUT  st  a store element (rhsL_r: the regularised local right-hand-side
+        %   VECTOR B'Pl);  x  nc x 1 commons, or [] (y = [])
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             p = 0;  Ll = [];
             if lsqvce.engine.BlockAccumulator.onFactor(st)
                 % WP-133: a block of rank 0 (no factor) solves nothing -- y and G
@@ -1202,7 +1216,7 @@ classdef BlockAccumulator < handle
             end
             dq = lsqvce.engine.BlockAccumulator.jacobiScale(st.Nll_r);   % WP-151: equilibrated
             Ns = st.Nll_r .* (dq * dq.');
-            y = [];  if ~isempty(x), y = dq .* (Ns \ (dq .* (st.nl_r - st.Nlc * x(:)))); end
+            y = [];  if ~isempty(x), y = dq .* (Ns \ (dq .* (st.rhsL_r - st.Nlc * x(:)))); end
             G = dq .* (Ns \ (dq .* st.Nlc));
             if nargout > 2, [Ll, p] = chol((st.Nll_r + st.Nll_r.')/2, 'lower'); end
         end
@@ -1828,7 +1842,7 @@ classdef BlockAccumulator < handle
             ic = 1:nc;                                       %#ok<*PROPLC>
             il = nc + (1:nl);
 
-            [Nll, Nlc, Ncc, nl_rhs, nc_rhs, ltl, mObs] = loc.blocks(ic, il);
+            [Nll, Nlc, Ncc, rhsL, rhsC, ltl, mObs] = loc.blocks(ic, il);
 
             if nl == 0
                 % R4 G-07: no local block. The Schur complement is the
@@ -1852,10 +1866,10 @@ classdef BlockAccumulator < handle
                     red = lsqvce.engine.ReducedContribution([], [], [], mObs, loc.reducedRows(0), [], ...
                                                             loc.colMass);
                 else
-                    red = lsqvce.engine.ReducedContribution(Ncc, nc_rhs, ltl, mObs, [], [], diag(Ncc));
+                    red = lsqvce.engine.ReducedContribution(Ncc, rhsC, ltl, mObs, [], [], diag(Ncc));
                 end
                 keep = struct('Nll_r', zeros(0,0), 'Nlc', zeros(0,nc), ...
-                              'nl_r', zeros(0,1), 'ltl', ltl, 'mObs', mObs, ...
+                              'rhsL_r', zeros(0,1), 'ltl', ltl, 'mObs', mObs, ...
                               's0sq_hint', max(ltl,0)/max(mObs,1), ...
                               'Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
                 if lsqvce.util.verbosity.detail(opt.Verbose)
@@ -1873,7 +1887,7 @@ classdef BlockAccumulator < handle
             end
 
             dg = lsqvce.engine.localDiagnostics(Nll, opt);
-            [Nll_r, nl_r, dg] = lsqvce.engine.applyRegularisation(Nll, nl_rhs, dg, opt, mObs, ltl);
+            [Nll_r, rhsL_r, dg] = lsqvce.engine.applyRegularisation(Nll, rhsL, dg, opt, mObs, ltl);
 
             % R7 WP-112 (R7-03): on the QR backend an UNREGULARISED local block
             % is eliminated on the factor (QRSystem.reducedRows) -- the reduced
@@ -1891,7 +1905,7 @@ classdef BlockAccumulator < handle
                 if numel(dR) == nl && min(dR) > lsqvce.engine.QRSystem.RankTol * max(dR)
                     red  = lsqvce.engine.ReducedContribution([], [], [], mObs - nl, rows, [], ...
                                                              loc.colMass(1:nc));
-                    keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
+                    keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
                                   'ltl', ltl, 'mObs', mObs, ...
                                   's0sq_hint', max(red.ltl, 0)/max(mObs - nl, 1), ...
                                   'Rll', R11, 'Rlc', R12, 'rl', r1, 'Vll', []);   % WP-128: the exact factor
@@ -1908,7 +1922,7 @@ classdef BlockAccumulator < handle
                 % factor and the block stays there (rankReduced), instead of
                 % the pinv of the squared Nll below
                 [red, keep, dg] = lsqvce.engine.BlockAccumulator.rankReduced(R11, R12, r1, rows, ...
-                                      mObs, Nll_r, Nlc, nl_r, ltl, dg, loc.colMass(1:nc));
+                                      mObs, Nll_r, Nlc, rhsL_r, ltl, dg, loc.colMass(1:nc));
                 lsqvce.engine.BlockAccumulator.warnPinv(sysID, opt, dg);
                 return
             end
@@ -1948,7 +1962,7 @@ classdef BlockAccumulator < handle
             % Pre-elimination must never abort. Ordinary ill conditioning is the
             % QR backend's job and the regularisation above; only a genuinely
             % singular block reaches the fallback.
-            RHS = [Nlc, nl_r];
+            RHS = [Nlc, rhsL_r];
 
             if useBlk
                 nBlk = nl / blkSize;
@@ -1964,13 +1978,13 @@ classdef BlockAccumulator < handle
                 end
                 if ok
                     Ncc_red = Ncc    - Nlc.'*Z(:,1:nc);
-                    ncc_red = nc_rhs - Nlc.'*Z(:,end);
-                    ltl_red = ltl    - nl_r.'*Z(:,end);
+                    ncc_red = rhsC   - Nlc.'*Z(:,end);
+                    ltl_red = ltl    - rhsL_r.'*Z(:,end);
                     dof_red = mObs   - nl;
                     Ncc_red = (Ncc_red + Ncc_red.')/2;
                     red  = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
                                                              [], ltl, diag(Ncc));   % WP-151/182: + the masses
-                    keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
+                    keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
                                   'ltl', ltl, 'mObs', mObs, ...
                                   's0sq_hint', max(ltl_red,0)/max(dof_red,1), ...
                                   'Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
@@ -2015,7 +2029,7 @@ classdef BlockAccumulator < handle
                 V1 = Vn(:, kp);  s1 = sqrt(dn(kp));  nRank = nnz(kp);
                 Z  = dq .* (V1 * ((V1.' * (dq .* RHS)) ./ dn(kp)));
                 kPinv = struct('Rll', diag(s1), 'Rlc', (V1.' * (dq .* Nlc)) ./ s1, ...
-                               'rl', (V1.' * (dq .* nl_r)) ./ s1, 'Vll', dq .* V1);
+                               'rl', (V1.' * (dq .* rhsL_r)) ./ s1, 'Vll', dq .* V1);
                 if isTsvd
                     dg.rankDef = nl - nRank;
                 else
@@ -2028,8 +2042,8 @@ classdef BlockAccumulator < handle
             end
 
             Ncc_red = Ncc    - Nlc.'*Z(:,1:nc);
-            ncc_red = nc_rhs - Nlc.'*Z(:,end);
-            ltl_red = ltl    - nl_r.'*Z(:,end);
+            ncc_red = rhsC   - Nlc.'*Z(:,end);
+            ltl_red = ltl    - rhsL_r.'*Z(:,end);
             dof_red = mObs   - nRank;
 
             Ncc_red = (Ncc_red + Ncc_red.')/2;
@@ -2037,7 +2051,7 @@ classdef BlockAccumulator < handle
             red = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
                                                     [], ltl, diag(Ncc));   % WP-151 (S2), WP-183: the masses
 
-            keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
+            keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
                           'ltl', ltl, 'mObs', mObs, ...
                           's0sq_hint', max(ltl_red, 0)/max(dof_red, 1), ...
                           'Rll', kPinv.Rll, 'Rlc', kPinv.Rlc, 'rl', kPinv.rl, 'Vll', kPinv.Vll);
@@ -2054,7 +2068,7 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function [red, keep, dg] = rankReduced(R11, R12, r1, rows, mObs, Nll_r, Nlc, nl_r, ltl, dg, mass)
+        function [red, keep, dg] = rankReduced(R11, R12, r1, rows, mObs, Nll_r, Nlc, rhsL_r, ltl, dg, mass)
         %RANKREDUCED  WP-130: a local factor whose pivots fail RankTol, reduced
         %   ON the factor. R11 = U S V'; the rank k counts the singular values
         %   above QRSystem.RankTol * max. The locals live on V1 (the minimum-
@@ -2074,7 +2088,7 @@ classdef BlockAccumulator < handle
             Us = U(:, 1:ns);  U2 = [Us(:, ~kp), U(:, ns+1:end)];  U1 = Us(:, kp);
             V1 = V(:, 1:ns);  V1 = dc .* V1(:, kp);  k = nnz(kp);
             red = lsqvce.engine.ReducedContribution([], [], [], mObs - k, [U2.' * [R12, r1]; rows], [], mass);
-            keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, 'ltl', ltl, 'mObs', mObs, ...
+            keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, 'ltl', ltl, 'mObs', mObs, ...
                           's0sq_hint', max(red.ltl, 0)/max(mObs - k, 1), ...
                           'Rll', diag(sv(kp)), 'Rlc', U1.' * R12, 'rl', U1.' * r1, 'Vll', V1);
             if k == 0, keep.Rll = zeros(0); end   % WP-133: rank 0 -- an explicit 0 x 0, not diag of 0 x 1

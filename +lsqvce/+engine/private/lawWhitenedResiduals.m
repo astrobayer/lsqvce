@@ -1,9 +1,9 @@
-function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
+function [vw, keys, sizes, live] = lawWhitenedResiduals(res, rowFactors)
 %LAWWHITENEDRESIDUALS  Law-whitened residuals in sweep order, the IRLS factors
 %   undone (R6 WP-105: lifted from adjustRobust; the joint estimator's robust
 %   pass works per EPOCH on Baarda's w instead -- adjustVCEjoint's sweep,
 %   WP-156 -- so this is the Yang-convention half, adjustRobust's).
-%   [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
+%   [vw, keys, sizes, live] = lawWhitenedResiduals(res, rowFactors)
 %
 %   The factors of a robust pass ride INSIDE each arc's whitener
 %   (lsqvce.engine.makeLoader, opt.rowWeights), so the residual a sweep
@@ -16,10 +16,10 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %     res   1x1 struct   lsqvce.engine.residuals(..., 'Whitened', true,
 %                        'Collect', true): .sys(k).sysID, .sys(k).obs(j)
 %                        with .w (m x 1), .day, .obsType, .arc
-%     W     containers.Map   NOT a whitening matrix: the map of the robust
-%                        factors, LSQVCE.UTIL.ROWWEIGHTKEY 'sysID|day|obsType|arcId'
-%                        -> m x 1 factors of the pass the residuals were
-%                        formed under (may be empty)
+%     rowFactors containers.Map  the map of the robust row factors (NOT a
+%                        whitening matrix), LSQVCE.UTIL.ROWWEIGHTKEY
+%                        'sysID|day|obsType|arcId' -> m x 1 factors of the pass
+%                        the residuals were formed under (may be empty)
 %   OUTPUT
 %     vw    n x 1 double   law-whitened residuals, arcs in sweep order
 %     keys  A x 4 cell     {sysID, obsType, day, arc} per arc, in that order
@@ -60,10 +60,8 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %   adjustRobust>collectWhitened, where it lived since R5 M2 2b).
 %   Prior streams excluded 2026-09-20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 5 -- R6 WP-108, issue #110.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005,
-%   E-024): W is the factor map; the joint pass described as it is now; a stamp
-%   moved after See also. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-005).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     vw = [];  keys = cell(0, 4);  sizes = [];  live = true(0, 1);
     for k = 1:numel(res.sys)
         S = res.sys(k);
@@ -75,8 +73,8 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
             w = o.w(:);
             key = lsqvce.util.rowWeightKey(S.sysID, o.day, o.obsType, o.arc);
             f = ones(numel(w), 1);
-            if ~isempty(W) && isKey(W, key)
-                f = W(key);  f = f(:);
+            if ~isempty(rowFactors) && isKey(rowFactors, key)
+                f = rowFactors(key);  f = f(:);
                 w = w ./ sqrt(max(f, 1e-12));
             end
             vw = [vw; w]; %#ok<AGROW>

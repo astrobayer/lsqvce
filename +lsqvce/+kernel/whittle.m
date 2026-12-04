@@ -38,6 +38,12 @@ function [A, Sigma, info] = whittle(G, p)
 %     The Python mirror dev/validation/v6verify.py (tests 3-4) asserts 1e-9
 %     on A, 1e-10 on Sigma and 1e-8 on the extra matrices. WP-139.
 %
+%   EXAMPLE
+%     A1 = [0.4 0.1; -0.2 0.5];  Sigma = [1 0.3; 0.3 0.73];   % VAR(1), d = 2
+%     G = lsqvce.kernel.varACV(A1, Sigma, 4);   % its exact cross-ACV
+%     [Ah, Sh] = lsqvce.kernel.whittle(G, 1);
+%     norm(Ah - A1), norm(Sh - Sigma)           % ~ 1e-15: the generator comes back
+%
 %   ERRORS
 %     lsqvce:whittle:badG    the cross-ACV G is not d x d x (>= p+1)
 %     lsqvce:whittle:notPD   the fitted innovation covariance is not positive
@@ -45,10 +51,8 @@ function [A, Sigma, info] = whittle(G, p)
 %
 %   See also LSQVCE.KERNEL.VARACV, LSQVCE.KERNEL.VARWHITEN, LSQVCE.KERNEL.LEVINSONDURBIN
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-027, Low):
-%   badG names the cross-ACV G, not a periodogram; the mirror's path is
-%   dev/validation. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,2);
     d = size(G,1);

@@ -1,6 +1,6 @@
-function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
+function [fac, s, u, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %LSQVCE.KERNEL.ROBUSTWEIGHTS  IRLS weight factors from standardised whitened residuals.
-%   [fac, s, w, scalePath, kReject] = lsqvce.kernel.robustWeights(vw, influence, tuning)
+%   [fac, s, u, scalePath, kReject] = lsqvce.kernel.robustWeights(vw, influence, tuning)
 %
 %   THE one influence-function evaluation of the toolbox (R5 M2 round 2b):
 %   the block-path driver lsqvce.engine.adjustRobust and the joint
@@ -18,11 +18,11 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   (lsqvce:robustWeights:scaleFallback) and returns the path taken; the
 %   std is inflated by the very blunders the MAD exists to expose, so a
 %   fallback result is a weaker robust fit. The standardised residual is
-%   w = vw / s; the factor multiplies the observation's weight:
-%     huber     fac = 1 for |w| <= c, c/|w| beyond                 (c = 1.345)
-%     igg3      1 on [0, k0]; (k0/|w|) ((k1-|w|)/(k1-k0))^2 on (k0, k1];
+%   u = vw / s; the factor multiplies the observation's weight:
+%     huber     fac = 1 for |u| <= c, c/|u| beyond                 (c = 1.345)
+%     igg3      1 on [0, k0]; (k0/|u|) ((k1-|u|)/(k1-k0))^2 on (k0, k1];
 %               0 beyond                                            (k0, k1 = 1.5, 3.0)
-%     bisquare  (1 - (w/c)^2)^2 for |w| < c, 0 beyond              (c = 4.685)
+%     bisquare  (1 - (u/c)^2)^2 for |u| < c, 0 beyond              (c = 4.685)
 %
 %   INPUT
 %     vw         n x 1 double   whitened (law-standardised) residuals F*v,
@@ -33,12 +33,13 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   OUTPUT
 %     fac  n x 1 double  weight factors in [0, 1]
 %     s    1x1 double    the robust scale used
-%     w    n x 1 double  the ROBUSTLY standardised residuals w = vw / s,
-%                        signed, s the robust scale above. Not the
-%                        whitened residual vw itself, and not Baarda's w
-%                        (which divides by the redundancy's sqrt(r_i))
+%     u    n x 1 double  the ROBUSTLY standardised residuals u = vw / s
+%                        (vw = F*v the whitened residual of INPUT, s the
+%                        robust scale above), signed. Not the whitened
+%                        residual vw itself, and not Baarda's w (which
+%                        divides by the redundancy's sqrt(r_i))
 %     scalePath  1xK char  'mad' | 'std' | 'unit' -- which scale s is
-%     kReject    1x1 double  the rejection point in units of s: the |w|
+%     kReject    1x1 double  the rejection point in units of s: the |u|
 %                beyond which fac = 0 (igg3 k1, bisquare c; Inf for huber,
 %                which rejects nothing) -- what the joint estimator's level
 %                correction needs (R7 WP-115 part 3b)
@@ -56,17 +57,17 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   ACCURACY  exact arithmetic on the inputs; no tolerance of its own.
 %
 %   EXAMPLE
-%     fac = lsqvce.kernel.robustWeights(vw, 'huber', []);  % 1 below 1.345 sigma
+%     vw = randn(200, 1);  vw(17) = 25;                    % one blunder
+%     [fac, s] = lsqvce.kernel.robustWeights(vw, 'huber', []);  % 1 below 1.345 s
+%     fac(17)                                              % ~ 1.345*s/25, down-weighted
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b
 %   (extracted verbatim from lsqvce.engine.robust so there is ONE definition).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003):
-%   output w is defined as vw / s, signed, apart from the whitened residual and
-%   Baarda's w; the example passes vw. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-003).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     vw = vw(:);
     infl = lower(char(influence));
@@ -116,24 +117,24 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
              'MAD exists to expose: the robust weights are weaker than intended.'], ...
             scalePath, s);
     end
-    w  = vw / s;
-    aw = abs(w);
-    n  = numel(w);
+    u  = vw / s;
+    au = abs(u);
+    n  = numel(u);
     switch infl
         case 'huber'
             fac = ones(n, 1);
-            m = aw > tune(1);
-            fac(m) = tune(1) ./ aw(m);
+            m = au > tune(1);
+            fac(m) = tune(1) ./ au(m);
         case 'igg3'
             k0 = tune(1);  k1 = tune(2);
             fac = ones(n, 1);
-            mid = (aw > k0) & (aw <= k1);
-            fac(mid) = (k0 ./ aw(mid)) .* ((k1 - aw(mid)) ./ (k1 - k0)).^2;
-            fac(aw > k1) = 0;
+            mid = (au > k0) & (au <= k1);
+            fac(mid) = (k0 ./ au(mid)) .* ((k1 - au(mid)) ./ (k1 - k0)).^2;
+            fac(au > k1) = 0;
         case 'bisquare'
             c = tune(1);
             fac = zeros(n, 1);
-            m = aw < c;
-            fac(m) = (1 - (aw(m)/c).^2).^2;
+            m = au < c;
+            fac(m) = (1 - (au(m)/c).^2).^2;
     end
 end

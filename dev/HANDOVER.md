@@ -14141,3 +14141,58 @@ stamps that is not a stamp (CommonPrior's and QRSystem's "Generated with", gravf
 VERIFIED paragraph) is kept, below the stamps, after one blank line. The three dated
 "Sparse blocks: 2026-10-12 ... WP-123" lines of the whiteners went by hand. The trim itself
 adds no stamp: a WP-188 stamp would have become "the latest Updated" in every file.
+
+### 12.122 WP-189 — every public help EXAMPLE runs, and a gate test runs it (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 189 | Readability review E-022 (owner decision 2026-12-04): a gate test runs every EXAMPLE section of the public help (`test_helpExamples`, 3 points, in `run_all_lsqvce`; extractor `dev/tests/private/helpExamples.m`); exemptions only in its table, each with a written reason (two: `lsqvce_setup.m#1` saves the path, `+util/log.m#2` shows the parfor pattern). About 85 examples rewritten to be self-contained (no undefined `task`, `src`, `acc`, `R`; no retired APIs; no fragments); `DayData.addArc` and `BlockAccumulator.addSystem` return their handle when asked for an output (additive), so a Build or accFcn fits in one anonymous function. Probe on CI: 89/89 examples run, none warns. 29 suite files, 877 test points | 188 | **DONE** (2026-12-04, PR #245; no version) |
+
+**What the test runs.** Each EXAMPLE section (house layout 6.2.1: the header `%   EXAMPLE`,
+`EXAMPLES` or `EXAMPLE 2 -- title`, the code indented deeper, the section ending at the next
+line indented no deeper) of every unit under `+lsqvce` outside `private/` (Contents.m
+excepted) and of `lsqvce_setup.m`, by evalc in a workspace of its own, in an empty temporary
+folder, figures off, `rng(0,'twister')` before and the global stream restored after. Its
+warnings reach the gate through `echoWarnings`, so an example that warns fails gate rule 7
+as a demo does. Nothing about printed numbers is asserted: the units' own tests hold those.
+
+**Before.** The review's run of R2026a (E-022): 46 public units' examples failed, 21 ran.
+
+**Found on the way, not fixed (candidates, not yet WPs).** outliers' `w = |v|/sqrt(r)`
+assumes sigma0 = 1; vce does not check Sigma0 > 0; ftest on a struct without `.rank` gives a
+raw MATLAB error; applyRegularisation 'lm' applies `||` to a vector RegLambda; Options
+Verbose=2 is lost through fit (`logical(Verbose)`); `R.convergence(Stream=)` falls back to
+every stream when none matches; fitEllmer's `pri` argument is dead; jointModelOpt's help
+gives psdMode's default as 'ar' (the code: 'toeplitz'); traceEstimate ignores Size with an
+explicit matrix; adjustBlock's 'Diagnostics' option is undocumented.
+
+### 12.123 WP-190 — the readability review's internal renames (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 190 | Readability review, class R (A-003, A-005, A-012, A-013, A-014, A-015, A-016, A-017, A-019, A-021): one name per quantity inside the units. redundancyLags `W` -> `cholSigma` (the upper Cholesky factor of Sigma, NOT the whitener), `nMaxLag` -> `nLag`; robustWeights output 3 `w` -> `u`; truncationDeficit/winsorDeficit `dt` -> `dTrace`; varACV `K` -> `maxLag`, `A` -> `Avar`; blocks() `nl`/`nc` -> `rhsL`/`rhsC`, the store field `nl_r` -> `rhsL_r`, applyRegularisation `nl` -> `rhsLocal`; private `W` -> `cholU` (jointArcParts), `rowFactors` (lawWhitenedResiduals); BlockCofactor `dq` -> `diagQxx` (private set, hidden); fitDeclaration `fitEllmer` -> `fitNoiseModel`, `groups` -> `obsGroups`, Loader `L` -> `loader`; makeLoader runtime `opt` -> `runOpt`, `dayOf` -> `cachedDay`, `.dayOf` -> `.dayIndex`; adjustVCEjoint `nStream`, `lvl`, `logMap`, `nLag`, `corrTime`; collectResiduals/synthLoader `sysID`; every `o = struct(opt...)` copy gone (option names unchanged). No behaviour change; no test point; no version | 189 | **DONE** (2026-12-04, PR #246; no version) |
+
+**What "internal" means here.** Positional argument and output names, locals, private
+helpers and fields no other unit reads. Name=Value options, error ids, output fields and
+public methods are untouched (those are WP-192, class I). Two names were readable from
+outside and change all the same: `BlockAccumulator.store(k).nl_r` (no reader outside the
+class) and `BlockCofactor.dq` (read by test_vceFunction only, updated). Message texts that
+named a renamed argument now name the new one; their ids are unchanged.
+
+**Where a copy was not a pure copy.** `o.collect` (redundancy), `o.traceSeed` (vce) and
+`o.cov` (makeLoader) were changed after the copy: each is now one named local (`collect`,
+`traceSeed`, `covSpec`) set and captured at the same points. makeLoader's old
+`struct(...)` copy unwrapped a 1x1 cell given to an untyped option (Arcs, Priors,
+LocalsPerArc, CommonPlan, SystemId) and failed on a larger cell; no documented form is a
+cell and no caller passes one, so documented inputs behave as before. Where `o.x` held
+`char(opt.X)`, the value is now a string only where it feeds `strcmpi` or a `(1,1) string`
+argument; where it is stored in an output, `char()` stays.
+
+**Ratchets.** long_lines.csv: makeLoader 15 -> 14; outliers, redundancy, traceEstimate, vce
+and verdict reach 0 and their rows go. long_functions.csv: verdict diagnose 444 -> 443,
+snoop 177 -> 176, makeLoader 150 -> 136.
+
+**Noticed, not changed.** dctI's local `inv` shadows the builtin; reduceDay names the blocks()
+vectors `nll`/`ncc`; fitDeclaration's `%FITNOISEMODEL` comment sits after code lines, so it
+is not that function's help; adjustVCEjoint's EXAMPLE names the loader `L`, which its help
+also uses for NumLags.

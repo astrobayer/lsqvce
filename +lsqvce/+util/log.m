@@ -66,13 +66,16 @@ classdef log
 %     LSQVCE.ENGINE.MAPREDUCE does all of this for the toolbox's own passes.
 %
 %   EXAMPLE
+%     A = [ones(60, 1), (1:60).' / 60];  l = A * [2; 0.5] + 0.1 * randn(60, 1);
+%     task = lsqvce.TaskDefinition.fromMatrices(A, l, Weights=100 * ones(60, 1));
 %     fid = fopen('vce.log', 'w');
 %     lsqvce.util.log.set('fid', fid, 'screen', true);   % file AND screen
-%     R = lsqvce.fit(task, Estimate="noise");            % all output captured
+%     R = lsqvce.fit(task, Verbose=true);                % all output captured
 %     lsqvce.util.log.reset();
 %     fclose(fid);
 %
 %   EXAMPLE (parfor-safe)
+%     nTask = 4;
 %     fid = fopen('run.log','w');  lsqvce.util.log.set('fid', fid);
 %     q = lsqvce.util.log.startParallel();               % client installs sink
 %     ids = cell(nTask, 1);
@@ -101,10 +104,8 @@ classdef log
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022, E-027,
-%   D-013): the two settings carry their option names 'fid' / 'screen'; badKey's
-%   reach and set's name matching stated. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     methods (Static)
 

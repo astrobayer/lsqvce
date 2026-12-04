@@ -7,15 +7,15 @@ classdef ReducedContribution
 %
 %   PROPERTIES
 %     N     nc x nc  Ncc - Nlc'*inv(Nll)*Nlc      reduced normal matrix
-%     n     nc x 1   n_c - Nlc'*inv(Nll)*n_l      reduced right-hand side
-%     ltl   scalar   l'l - n_l'*inv(Nll)*n_l      reduced residual mass
-%                    (n_c = A'Pl and n_l = B'Pl are right-hand-side VECTORS;
-%                    nc and nl, as sizes, are the common and local counts)
+%     n     nc x 1   rhsC - Nlc'*inv(Nll)*rhsL    reduced right-hand side
+%     ltl   scalar   l'l - rhsL'*inv(Nll)*rhsL    reduced residual mass
+%                    (rhsC = A'Pl and rhsL = B'Pl are right-hand-side VECTORS;
+%                    nc and nl are the common and local counts)
 %     dof   scalar   m - nl                       observations minus locals
 %     ltlMass scalar l'l BEFORE the reduction (WP-151, S2): the mass the
 %                    reduced ltl was subtracted from -- what a cancellation
 %                    guard downstream must compare the final v'Pv with. The
-%                    Schur step's l'l - nl' inv(Nll) nl loses the digits when
+%                    Schur step's l'l - rhsL' inv(Nll) rhsL loses the digits when
 %                    the locals absorb a large signal, and ltl alone cannot
 %                    show it (v'Pv -7.8 % at 1e7 sigma, +1000 % at 1e8, no
 %                    warning). Defaults to ltl (a contribution not reduced)
@@ -65,9 +65,8 @@ classdef ReducedContribution
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
-%   the right-hand-side vectors are written n_c, n_l, apart from the counts nc,
-%   nl. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         N       % reduced normal matrix

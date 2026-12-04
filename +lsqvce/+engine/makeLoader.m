@@ -167,7 +167,7 @@ function L = makeLoader(buildDay, opt)
 %                                   PrepareDay result is the current day's only, whatever
 %                                   CacheDays (WP-142)                   (default 1)
 %
-%   THE RUNTIME opt (the 4th argument of .closure / .batch)
+%   THE RUNTIME runOpt (the 4th argument of .closure / .batch)
 %     A struct the ENGINE hands in on every call -- not the Name-Value options
 %     above: the accumulator's UserOpt plus .sysID .nc .nl .BatchSize (and
 %     .BatchOverlap) that LSQVCE.ENGINE.BLOCKACCUMULATOR sets. The loader
@@ -176,37 +176,37 @@ function L = makeLoader(buildDay, opt)
 %     default 1), and the three fields below; every other field is ignored.
 %
 %   RUNTIME ROBUST FACTORS -- TWO CHANNELS, ONE FACT EACH (R5 M2, R6 WP-105)
-%     opt.rowWeights   containers.Map 'sysID|day|obsType|arcId' -> m_arc x 1
-%                      factors applied AFTER the law filter (rows scaled by
-%                      sqrt(w) inside Wfcn; Cfcn made consistent as L D^-2 L'):
-%                      the innovation is weighted -- lsqvce.engine.adjustRobust.
-%     opt.epochWeights the same map with ONE factor per EPOCH, applied BEFORE
-%                      the temporal law as an ADDITIVE nugget q = 1/w - 1 on
-%                      the temporal covariance (covModel's cm.nugget; R7
-%                      WP-115 part 3b -- it was a fold into Cep): the
-%                      observation is weighted -- the robust pass of
-%                      lsqvce.engine.adjustVCEjoint. Never both on one arc. A
-%                      nugget arc carries .nugget and .wholeArc (whitened in
-%                      ONE batch).
+%     runOpt.rowWeights   containers.Map 'sysID|day|obsType|arcId' -> m_arc x 1
+%                         factors applied AFTER the law filter (rows scaled by
+%                         sqrt(w) inside Wfcn; Cfcn made consistent as L D^-2 L'):
+%                         the innovation is weighted -- lsqvce.engine.adjustRobust.
+%     runOpt.epochWeights the same map with ONE factor per EPOCH, applied BEFORE
+%                         the temporal law as an ADDITIVE nugget q = 1/w - 1 on
+%                         the temporal covariance (covModel's cm.nugget; R7
+%                         WP-115 part 3b -- it was a fold into Cep): the
+%                         observation is weighted -- the robust pass of
+%                         lsqvce.engine.adjustVCEjoint. Never both on one arc. A
+%                         nugget arc carries .nugget and .wholeArc (whitened in
+%                         ONE batch).
 %
-%   RUNTIME COVARIANCE OVERRIDE (opt.covOverride)
+%   RUNTIME COVARIANCE OVERRIDE (runOpt.covOverride)
 %     Every batch merges a runtime override into the base spec, so an outer
 %     loop can reshape the law per pass WITHOUT rebuilding the loader. Two
-%     shapes, later wins: opt.covOverride.(obsType) (flat) and
-%     opt.covOverride.bySys.(satKey).(obsType) (per system, satKey = the
+%     shapes, later wins: runOpt.covOverride.(obsType) (flat) and
+%     runOpt.covOverride.bySys.(satKey).(obsType) (per system, satKey = the
 %     system's key, matlab.lang.makeValidName of the sysID) -- the shape
 %     LSQVCE.ENGINE.JOINTMODELOPT emits. The override carries the temporal law
 %     and a level; the day's Cep composes with it unchanged.
 %
 %   OUTPUT
 %     L  1x1 struct  the Loader:
-%        .closure  @(day,obsType,arcID,opt)  the 4-arg callback the accumulator drives
-%                                            (answers the 'meta' probe too)
+%        .closure  @(day,obsType,arcID,runOpt)  the 4-arg callback the accumulator drives
+%                                               (answers the 'meta' probe too)
 %        .meta     @([day])  -> .obsTypes, .arcs (the arc ids per stream on that day)
-%        .batch    @(day,obsType,arcID,opt)  one arc's batch (.A .B .l .t .Cfcn .Wfcn
-%                                            .filterMemory; .Cep and .nAxis when the
-%                                            day carries error information); [] for a
-%                                            data gap (an empty cell)
+%        .batch    @(day,obsType,arcID,runOpt)  one arc's batch (.A .B .l .t .Cfcn .Wfcn
+%                                               .filterMemory; .Cep and .nAxis when the
+%                                               day carries error information); [] for a
+%                                               data gap (an empty cell)
 %        .day      @(day,obsType)  the cached, validated whole day
 %        .isLoader .sysID .nc .nl .obsTypes .cov .name .days .plan .priors
 %        .commonPlan .discover    the common plan and the discovery instrument the
@@ -221,10 +221,18 @@ function L = makeLoader(buildDay, opt)
 %     acc.addSystem or to adjustBlock's struct form without wrapping it here.
 %
 %   EXAMPLE
-%     cov.pos = struct('type','arma','ar',[1 -1.6 0.9 -0.25],'ma',1,'sigma',0.7);
-%     L = lsqvce.engine.makeLoader(@(d,ot) myBuildDay(d,ot), ...
-%             'ObservationTypes',{'pos'}, 'Covariance',cov, 'Arcs',2, 'SystemId','C', 'NumLocal',4);
+%     % three days of two arcs each, 200 epochs per arc, AR(3) noise; one local
+%     % parameter (a bias of the system) and two common ones
+%     m = 200;  t = (0:m-1).' * 5;  ar = [1 -1.6 0.9 -0.25];
+%     A = randn(m, 2, 6);  e = filter(1, ar, 0.7 * randn(m + 500, 6));  e = e(501:end, :);
+%     l = squeeze(pagemtimes(A, [1; -2])) + 0.5 + e;          % arc k: column k
+%     myBuildDay = @(d, ot) struct('A', {{A(:,:,2*d-1), A(:,:,2*d)}}, ...
+%         'B', {{ones(m, 1), ones(m, 1)}}, 'l', {{l(:,2*d-1), l(:,2*d)}}, 't', {{t, t + m*5}});
+%     cov.pos = struct('type','arma','ar',ar,'ma',1,'sigma',0.7);
+%     L = lsqvce.engine.makeLoader(@(d,ot) myBuildDay(d,ot), 'ObservationTypes',{'pos'}, ...
+%             'Covariance',cov, 'Arcs',2, 'SystemId','C', 'NumLocal',1, 'NumCommon',2);
 %     R = lsqvce.engine.adjustBlock({L}, 1:3);
+%     R.x                                                       % close to [1; -2]
 %
 %   ACCURACY
 %     No arithmetic of its own beyond slicing: the whitening it hands out is
@@ -312,11 +320,8 @@ function L = makeLoader(buildDay, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
-%   E-018, E-026, A-012, B-004, A-019): addSystem takes the parts of L, not L;
-%   badDay lists .excluded; the runtime opt is documented; days and validity
-%   refer to lsqvce.TaskDefinition; stale comments corrected. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-019).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
     opt.ObservationTypes = {}
@@ -359,38 +364,21 @@ end
     % WP-39 stage (c) c1: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV
     % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('observationTypes', {opt.ObservationTypes}, 'covariance', opt.Covariance, ...
-               'arcs', opt.Arcs, 'localsPerArc', opt.LocalsPerArc, 'systemId', opt.SystemId, ...
-               'numLocal', opt.NumLocal, 'numCommon', opt.NumCommon, 'days', opt.Days, ...
-               'name', char(opt.Name), 'cache', opt.Cache, 'cacheDays', opt.CacheDays, ...
-               'priors', opt.Priors, 'nameColumn', opt.NameColumn, ...
-               'validityColumns', opt.ValidityColumns, 'commonParams', {opt.CommonParams}, ...
-               'localParams', {opt.LocalParams}, 'processingOptions', opt.ProcessingOptions, ...
-               'scoped', opt.Scoped, 'commonPlan', opt.CommonPlan, 'prepareDay', {opt.PrepareDay});
+    % ---- the options: read opt.<Name> directly (WP-190: the struct o that
+    % held every option twice under a long and a short name is gone). Only
+    % the stream laws change below -- every prior group adds its own
+    % stream -- so they are the one local copy, covSpec.
+    % NOTE: `opt` in THIS function is the Name-Value options; the RUNTIME struct
+    % the engine hands to .closure / .batch is `runOpt` (help, THE RUNTIME runOpt).
+    covSpec = opt.Covariance;
+    prep = preparedSpec(opt.PrepareDay, buildDay, opt.ProcessingOptions);
 
-    % ---- map long option names onto the short internal fields -------------
-    % Canonical long names only. The resolved value is written onto the SHORT
-    % field name so the rest of makeLoader (which reads o.obsTypes/o.cov/
-    % o.sysID/... and the local vars) stays unchanged. So o holds several
-    % options twice (o.covariance and o.cov, ...); read the short one.
-    % NOTE: `opt` in THIS function is the Name-Value options; in the closures
-    % and local functions below, `opt` is the RUNTIME struct the engine hands
-    % to .closure / .batch (help, THE RUNTIME opt) -- two different things.
-    o.obsTypes = o.observationTypes;
-    o.cov      = o.covariance;
-    o.sysID    = o.systemId;
-    o.nl       = o.numLocal;
-    o.nc       = o.numCommon;
-    o.common   = o.commonParams;
-    o.local    = o.localParams;
-    prep = preparedSpec(o.prepareDay, buildDay, o.processingOptions);
-
-    obsTypes = cellstr(o.obsTypes);
+    obsTypes = cellstr(opt.ObservationTypes);
     if isempty(obsTypes)
         error('lsqvce:makeLoader:noObsTypes', 'Provide ''observationTypes''.');
     end
     for k = 1:numel(obsTypes)
-        if ~isfield(o.cov, obsTypes{k})
+        if ~isfield(covSpec, obsTypes{k})
             error('lsqvce:makeLoader:noCov', ...
                 'covariance has no field for observationType ''%s''.', obsTypes{k});
         end
@@ -398,11 +386,11 @@ end
     % R6 WP-102 (v6): the schedule is OPTIONAL -- omitted, the cells a day
     % returns ARE its arcs (that is what the v5 string form 'fromDay' meant,
     % so the string form is retired under the no-aliases rule).
-    if ischar(o.arcs) || isstring(o.arcs)
+    if ischar(opt.Arcs) || isstring(opt.Arcs)
         error('lsqvce:makeLoader:badArcs', ...
               ['''Arcs'' = ''%s'': the string form is retired (v6). Omit ''Arcs'' -- the ' ...
                'cells buildDay returns are the arcs of the day -- or declare a count, an ' ...
-               'id vector, a per-stream struct or a resolver @(day,obsType).'], char(o.arcs));
+               'id vector, a per-stream struct or a resolver @(day,obsType).'], char(opt.Arcs));
     end
 
     % ---- parametrisation arrays: validate, derive nc/nl -------------------
@@ -411,37 +399,37 @@ end
     % meaning is the caller's; makeLoader only checks shape and pipes the arrays
     % through to buildDay). Empty ({}) means "not used" -- the builder then
     % defines the design itself and nc / nl come from 'NumCommon' / 'NumLocal'.
-    checkParamArray(o.common, 'common');
-    checkParamArray(o.local,  'local');
+    checkParamArray(opt.CommonParams, 'common');
+    checkParamArray(opt.LocalParams,  'local');
 
     % nc DERIVED from common rows (the common field is SHARED across systems, so
     % every loader must pass the SAME 'common'); nl DERIVED from local rows.
-    ncDerived = size(o.common, 1);        % 0 if common == {}
-    nlDerived = size(o.local,  1);        % 0 if local  == {}
+    ncDerived = size(opt.CommonParams, 1);        % 0 if common == {}
+    nlDerived = size(opt.LocalParams,  1);        % 0 if local  == {}
 
-    ncFinal = o.nc;
-    if ~isempty(o.common) && ~(o.scoped && ~isempty(o.commonPlan))
+    ncFinal = opt.NumCommon;
+    if ~isempty(opt.CommonParams) && ~(opt.Scoped && ~isempty(opt.CommonPlan))
         % commonParams given -> it SETS nc (v3). Under a SCOPED common plan
         % (v4) the rows are TEMPLATES: nc comes from the plan, below.
-        if ~isempty(o.nc) && o.nc ~= ncDerived
+        if ~isempty(opt.NumCommon) && opt.NumCommon ~= ncDerived
             error('lsqvce:makeLoader:ncConflict', ...
                 ['''numCommon'' = %d but the ''commonParams'' parametrisation ' ...
                  'has %d rows. Omit ''numCommon'' (it is derived from ' ...
                  '''commonParams'') or make them agree.'], ...
-                 o.nc, ncDerived);
+                 opt.NumCommon, ncDerived);
         end
         ncFinal = ncDerived;
     end
 
-    nlFinal = o.nl;
-    if ~isempty(o.local) && ~o.scoped
+    nlFinal = opt.NumLocal;
+    if ~isempty(opt.LocalParams) && ~opt.Scoped
         % local given -> it SETS nl (v3). Under 'Scoped' the rows are
         % TEMPLATES: nl comes from the scope plan, below.
-        if ~isempty(o.nl) && o.nl ~= nlDerived
+        if ~isempty(opt.NumLocal) && opt.NumLocal ~= nlDerived
             error('lsqvce:makeLoader:nlConflict', ...
                 ['''numLocal'' = %d but the ''localParams'' parametrisation has %d rows. ' ...
                  'Omit ''numLocal'' (it is derived from ''localParams'') or make them agree.'], ...
-                 o.nl, nlDerived);
+                 opt.NumLocal, nlDerived);
         end
         nlFinal = nlDerived;
     end
@@ -453,29 +441,29 @@ end
     % argument. nl can then never disagree with the schedule, because it is no
     % longer stated twice.
     plan = [];
-    if o.scoped && ~isempty(o.local)
+    if opt.Scoped && ~isempty(opt.LocalParams)
         % L11 WP-75 (v4): the SCOPED local table -- column 1 is the scope
         % token ('arc' | 'day' | 'system'), rows are templates expanded over
         % the calendar. Generalizes the WP-52 per-arc plan; nl is DERIVED.
-        if ~isempty(o.localsPerArc)
+        if ~isempty(opt.LocalsPerArc)
             error('lsqvce:makeLoader:localPlan', ...
                 '''Scoped'' local tables and ''localsPerArc'' are one mechanism twice: declare the ''arc'' rows in the table.');
         end
-        plan = buildScopePlan(o.local, o.arcs, obsTypes, o.days, o.validityColumns);
+        plan = buildScopePlan(opt.LocalParams, opt.Arcs, obsTypes, opt.Days, opt.ValidityColumns);
         if ~isempty(nlFinal) && nlFinal ~= plan.nl
             error('lsqvce:makeLoader:nlConflict', ...
                 '''numLocal'' = %d but the scoped plan derives %d. Omit ''numLocal''.', nlFinal, plan.nl);
         end
         nlFinal = plan.nl;
     end
-    if ~isempty(o.localsPerArc)
-        plan = buildLocalPlan(o.localsPerArc, o.arcs, obsTypes, o.days);
+    if ~isempty(opt.LocalsPerArc)
+        plan = buildLocalPlan(opt.LocalsPerArc, opt.Arcs, obsTypes, opt.Days);
         if ~isempty(nlFinal) && nlFinal ~= plan.nl
             error('lsqvce:makeLoader:nlConflict', ...
                 ['''numLocal'' = %d but the ''localsPerArc'' plan needs %d ' ...
                  '(%d arc(s) over %d day(s)). Omit ''numLocal'' -- it is ' ...
                  'DERIVED from the plan.'], nlFinal, plan.nl, ...
-                 plan.nArcTot, numel(o.days));
+                 plan.nArcTot, numel(opt.Days));
         end
         nlFinal = plan.nl;
     end
@@ -490,7 +478,7 @@ end
     % the arc count of every built (day, stream), so the discovery probe
     % of a day without a declared schedule reads it at most ONCE per run --
     % after that the 'meta' answer costs nothing, whatever the sweep order.
-    capacity  = o.cache * o.cacheDays * numel(obsTypes);
+    capacity  = opt.Cache * opt.CacheDays * numel(obsTypes);
     arcCounts = containers.Map('KeyType','char', 'ValueType','double');
 
     % R5-D8 round 2: priors on local template rows are pseudo-observations of
@@ -500,56 +488,56 @@ end
     % constrained local columns of that day). The
     % accumulator, the elimination, the sweeps and the redundancy count treat
     % them exactly as data (Koch: a prior is a group with a redundancy).
-    L.priors = validatePriors(o.priors, plan, o.sysID, o.local, o.nameColumn);
+    L.priors = validatePriors(opt.Priors, plan, opt.SystemId, opt.LocalParams, opt.NameColumn);
     checkStreamNames(obsTypes, L.priors);
     for g = 1:numel(L.priors)
         ot = L.priors(g).obsType;
         obsTypes{end+1} = ot;                                     %#ok<AGROW>
-        o.cov.(ot) = struct('type', 'diag', 'sigma', 1, 'estimate', L.priors(g).estimate, 'arcFactors', false);
+        covSpec.(ot) = struct('type', 'diag', 'sigma', 1, 'estimate', L.priors(g).estimate, 'arcFactors', false);
     end
-    o.obsTypes = obsTypes;
     L.isLoader = true;
-    L.sysID    = o.sysID;
+    L.sysID    = opt.SystemId;
     L.nl       = nlFinal;
     L.obsTypes = obsTypes;
-    L.cov      = o.cov;
-    L.name     = char(o.name);
+    L.cov      = covSpec;
+    L.name     = char(opt.Name);
     % Parametrisation piped to buildDay + the DERIVED counts (nc is 0 when
     % 'common' is not used; it is the SHARED common count and every loader must
     % agree on it -- pass nc = L.nc to adjustBlock, or the explicit scalar).
-    L.common   = o.common;
-    L.local    = o.local;
-    L.procOpt  = o.processingOptions;
-    if o.scoped && ~isempty(o.commonPlan)
+    L.common   = opt.CommonParams;
+    L.local    = opt.LocalParams;
+    L.procOpt  = opt.ProcessingOptions;
+    if opt.Scoped && ~isempty(opt.CommonPlan)
         % L11 WP-75 (v4): fit builds the COMMON plan over the GLOBAL day
         % calendar (it spans systems) and passes it in; nc is the plan's.
-        if ~isempty(ncFinal) && ncFinal ~= o.commonPlan.nc
+        if ~isempty(ncFinal) && ncFinal ~= opt.CommonPlan.nc
             error('lsqvce:makeLoader:ncConflict', ...
-                '''numCommon'' = %d but the common plan derives %d. Omit ''numCommon''.', ncFinal, o.commonPlan.nc);
+                '''numCommon'' = %d but the common plan derives %d. Omit ''numCommon''.', ncFinal, opt.CommonPlan.nc);
         end
-        ncFinal = o.commonPlan.nc;
+        ncFinal = opt.CommonPlan.nc;
     end
     L.nc       = ncFinal;
     L.plan     = plan;                                 % R5-D8 round 2: priorArc reads the layout
-    L.commonPlan = o.commonPlan;                       % R6 WP-102: the emptyDay rule reads it
-    if ~isempty(o.days), L.days = o.days; end
+    L.commonPlan = opt.CommonPlan;                     % R6 WP-102: the emptyDay rule reads it
+    if ~isempty(opt.Days), L.days = opt.Days; end
 
     % WP-52: L.meta() answers for a DAY. Called without one it uses the first
     % declared day (or 1), which is what the old day-blind accessor meant.
     % The day accessor is built FIRST and captured by value: L.meta needs it
     % without a declared schedule (R6 WP-102), and an anonymous function
     % cannot capture a struct field that does not exist yet.
-    dayAccessor = @(day, obsType) dayOf(buildDay, cache, arcCounts, capacity, day, obsType, ...
-                                        o.common, o.local, o.processingOptions, plan, o.commonPlan, prep);
+    dayAccessor = @(day, obsType) cachedDay(buildDay, cache, arcCounts, capacity, day, obsType, ...
+                                            opt.CommonParams, opt.LocalParams, opt.ProcessingOptions, ...
+                                            plan, opt.CommonPlan, prep);
     disc = struct('dayFcn', dayAccessor, 'counts', arcCounts);   % the discovery instrument
-    L.meta    = @(varargin) metaOf(obsTypes, o.arcs, ...
-                                   metaDay(varargin, o.days), disc, L);
+    L.meta    = @(varargin) metaOf(obsTypes, opt.Arcs, ...
+                                   metaDay(varargin, opt.Days), disc, L);
     L.localPlan = plan;               % WP-52: the SAME struct as L.plan (the scoped or per-arc layout;
                                       % [] when neither 'Scoped' nor 'LocalsPerArc'); read by tests only
     L.day     = dayAccessor;
     L.discover = disc;
-    L.batch   = @(day, obsType, arcID, opt) batchOf(L.day, o.arcs, o.cov, day, obsType, arcID, opt);
-    L.closure = @(day, obsType, arcID, opt) dispatch(L, o.arcs, day, obsType, arcID, opt);
+    L.batch   = @(day, obsType, arcID, runOpt) batchOf(L.day, opt.Arcs, covSpec, day, obsType, arcID, runOpt);
+    L.closure = @(day, obsType, arcID, runOpt) dispatch(L, opt.Arcs, day, obsType, arcID, runOpt);
 end
 
 %==========================================================================
@@ -565,10 +553,10 @@ function checkParamArray(C, name)
     end
 end
 
-function out = dispatch(L, arcs, day, obsType, arcID, opt)
+function out = dispatch(L, arcs, day, obsType, arcID, runOpt)
 %DISPATCH  Route a loader call: return metaOf(...) for the 'meta' probe, else
-%   delegate to L.batch(day,obsType,arcID,opt). OUTPUT out = meta struct | batch struct.
-    if nargin < 6 || isempty(opt), opt = struct(); end
+%   delegate to L.batch(day,obsType,arcID,runOpt). OUTPUT out = meta struct | batch struct.
+    if nargin < 6 || isempty(runOpt), runOpt = struct(); end
     if (ischar(day) || isstring(day)) && strcmp(day, 'meta')
         % WP-52: the probe carries the DAY (every engine passes it), so a
         % ragged schedule is answered natively -- see metaOf/arcVec.
@@ -576,10 +564,10 @@ function out = dispatch(L, arcs, day, obsType, arcID, opt)
         return
     end
     if lsqvce.util.priorStream.is(obsType)            % R5-D8 round 5: a local prior group's pseudo-arc
-        out = priorArc(L, day, obsType, arcID, opt, L.cov);
+        out = priorArc(L, day, obsType, arcID, runOpt, L.cov);
         return
     end
-    out = L.batch(day, obsType, arcID, opt);
+    out = L.batch(day, obsType, arcID, runOpt);
 end
 
 function m = metaOf(obsTypes, arcs, day, disc, L)
@@ -630,7 +618,7 @@ function v = priorArcsOfDay(L, day, obsType)
     if isempty(L.priors) || isempty(L.plan), return, end
     i = find(L.plan.days == day, 1);
     g = find(strcmp({L.priors.obsType}, obsType), 1);
-    if isempty(i) || isempty(g) || ~any(L.priors(g).dayOf == i), return, end
+    if isempty(i) || isempty(g) || ~any(L.priors(g).dayIndex == i), return, end
     v = 1;
 end
 
@@ -648,14 +636,18 @@ function P = validatePriors(P, plan, sysID, localParams, nameCol)
 %   its own). Every row must lie inside ONE day's local block (or the system
 %   block); a row coupling two days is refused -- couple days through common
 %   parameters.
-    if isempty(P), P = struct('L', {}, 'x0', {}, 'sigma', {}, 'from', {}, 'name', {}, 'estimate', {}, 'obsType', {}, 'dayOf', {});  return, end
+    if isempty(P)
+        P = struct('L', {}, 'x0', {}, 'sigma', {}, 'from', {}, 'name', {}, 'estimate', {}, 'obsType', {}, ...
+                   'dayIndex', {});
+        return
+    end
     if ~isstruct(P)
         error('lsqvce:makeLoader:badPrior', 'Priors must be a struct array (L, x0, sigma, from, name, estimate).');
     end
     if isempty(plan)
         error('lsqvce:makeLoader:badPrior', 'Priors need SCOPED localParams (the v4 tables).');
     end
-    out = struct('L', {}, 'x0', {}, 'sigma', {}, 'from', {}, 'name', {}, 'estimate', {}, 'obsType', {}, 'dayOf', {});
+    out = struct('L', {}, 'x0', {}, 'sigma', {}, 'from', {}, 'name', {}, 'estimate', {}, 'obsType', {}, 'dayIndex', {});
     for g = 1:numel(P)
         e = P(g);
         bad = setdiff(fieldnames(e), {'L', 'x0', 'sigma', 'from', 'name', 'estimate', 'group'});
@@ -710,7 +702,7 @@ function P = validatePriors(P, plan, sysID, localParams, nameCol)
             end
         end
         % the day of every row: the block its nonzero columns lie in
-        dayOf = zeros(q, 1);
+        dayIndex = zeros(q, 1);
         for r = 1:q
             cols = find(Lg(r, :));
             if isempty(cols)
@@ -722,10 +714,10 @@ function P = validatePriors(P, plan, sysID, localParams, nameCol)
                       ['system %s, Priors(%d): row %d couples the local blocks of different days; ' ...
                        'a local prior row lives in one day -- couple days through common parameters.'], char(string(sysID)), g, r);
             end
-            dayOf(r) = d(1);
+            dayIndex(r) = d(1);
         end
         out(end+1) = struct('L', Lg, 'x0', x0, 'sigma', s, 'from', fr, 'name', nm, 'estimate', est, ...
-                            'obsType', lsqvce.util.priorStream.of(nm), 'dayOf', dayOf); %#ok<AGROW>
+                            'obsType', lsqvce.util.priorStream.of(nm), 'dayIndex', dayIndex); %#ok<AGROW>
         if any(strcmp({out(1:end-1).obsType}, out(end).obsType))
             % WP-135: two groups on one pseudo-stream -- the first was applied
             % twice (find(...,1)) and the second never
@@ -771,10 +763,10 @@ function i = dayOfColumn(plan, c)
     error('lsqvce:makeLoader:badPrior', 'column %d of L belongs to no day''s local block.', c);
 end
 
-function out = priorArc(L, day, obsType, arcID, opt, cov)
+function out = priorArc(L, day, obsType, arcID, runOpt, cov)
 %PRIORARC  The pseudo-arc of ONE local prior group on one day (R5-D8 round 5):
 %   its rows whose columns lie in this day's block -- A = 0, B = L/sigma,
-%   l = x0/sigma, unit covariance. A group with from > opt.pass is not in.
+%   l = x0/sigma, unit covariance. A group with from > runOpt.pass is not in.
     out = [];
     if arcID ~= 1 || isempty(L.priors) || isempty(L.plan), return, end
     i = find(L.plan.days == day, 1);
@@ -782,9 +774,9 @@ function out = priorArc(L, day, obsType, arcID, opt, cov)
     if isempty(i) || isempty(g), return, end
     P = L.priors(g);
     pass = 1;
-    if isstruct(opt) && isfield(opt, 'pass') && ~isempty(opt.pass), pass = opt.pass; end
+    if isstruct(runOpt) && isfield(runOpt, 'pass') && ~isempty(runOpt.pass), pass = runOpt.pass; end
     if P.from > pass, return, end
-    rows = find(P.dayOf == i);
+    rows = find(P.dayIndex == i);
     if isempty(rows), return, end
     out.B = P.L(rows, :) / P.sigma;
     out.l = P.x0(rows) / P.sigma;
@@ -795,8 +787,8 @@ function out = priorArc(L, day, obsType, arcID, opt, cov)
     % estimated level, Estimate="noise" with estimate "scale") -- the same
     % path every data arc takes, so the level whitens the next pass
     cm = cov.(obsType);
-    if isstruct(opt) && isfield(opt, 'covOverride')
-        cm = applyCovOverride(cm, opt.covOverride, obsType, opt);
+    if isstruct(runOpt) && isfield(runOpt, 'covOverride')
+        cm = applyCovOverride(cm, runOpt.covOverride, obsType, runOpt);
     end
     [out.Cfcn, out.Wfcn, info2] = lsqvce.engine.covModel(cm, out.t, struct());
     out.filterMemory = info2.filterMemory;
@@ -1104,8 +1096,9 @@ function v = checkArcIds(v, obsType, day, who)
     end
 end
 
-function D = dayOf(buildDay, cache, arcCounts, capacity, day, obsType, common, local, procOpt, plan, commonPlan, prep)
-%DAYOF  Return the built+validated day struct for (day,obsType), using a
+function D = cachedDay(buildDay, cache, arcCounts, capacity, day, obsType, common, local, procOpt, plan, ...
+                       commonPlan, prep)
+%CACHEDDAY  Return the built+validated day struct for (day,obsType), using a
 %   cache of CAPACITY resident (day, stream) slots (0 = none; CacheDays x
 %   streams; Inf = every day of the run -- R5 M4 4d: a two-stage pass builds
 %   every day twice, accumulate + sweep, and a VCE run 2n+1 times; with the
@@ -1114,7 +1107,7 @@ function D = dayOf(buildDay, cache, arcCounts, capacity, day, obsType, common, l
 %   day's arc count in ARCCOUNTS for the discovery probe. PREP is the per-day
 %   hook (WP-141, preparedSpec): its result for the day rides into buildDay
 %   as procOpt.prepared, computed once per build of the day (preparedOf).
-%   (Not the field .dayOf of a prior group, which maps its rows to calendar
+%   (Not the field .dayIndex of a prior group, which maps its rows to calendar
 %   indices.)
 %   OUTPUT D 1x1 struct  the day data.
     key = dayKey(day, obsType);
@@ -1391,7 +1384,7 @@ function D = validateDay(D, day, obsType)
     end
 end
 
-function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
+function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
 %BATCHOF  One arc (arcID) of a day as a batch struct (A,B,l,...), with the
 %   covariance/whitening hook cov applied. OUTPUT out 1x1 struct the batch,
 %   or [] for a data gap (an empty cell -- every engine skips it).
@@ -1420,8 +1413,8 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
     end
 
     cm = cov.(obsType);
-    if isfield(opt,'covOverride')
-        cm = applyCovOverride(cm, opt.covOverride, obsType, opt, day, arcID);   % R7-13: + the per-arc factor
+    if isfield(runOpt,'covOverride')
+        cm = applyCovOverride(cm, runOpt.covOverride, obsType, runOpt, day, arcID);   % R7-13: + the per-arc factor
     end
 
     % R6 WP-90: the ERROR INFORMATION travels with the day -- per arc since
@@ -1436,7 +1429,7 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
     % estimator's robust factors are applied BEFORE the temporal law -- the
     % Koch convention, weights on the OBSERVATIONS. The control measured it:
     % blunders declared this way let the PLAIN estimator recover the planted
-    % colour, while the Yang convention (opt.rowWeights below, weights on the
+    % colour, while the Yang convention (runOpt.rowWeights below, weights on the
     % INNOVATIONS, adjustRobust's) neutralises the filter's whole tail around
     % every blunder and the colour crawled (0.054 vs 0.20).
     % R7 WP-115 part 3b (R7-10, user decision (b)): HOW they are applied. They
@@ -1449,10 +1442,10 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
     % covariances untouched, a zero weight is a deletion (formal/true 1.000).
     % Cep stays the DECLARED error information.
     epochW = [];
-    if isfield(opt, 'epochWeights') && ~isempty(opt.epochWeights)
-        key = lsqvce.util.rowWeightKey(opt.sysID, day, obsType, arcID);
-        if isKey(opt.epochWeights, key)
-            epochW = opt.epochWeights(key);
+    if isfield(runOpt, 'epochWeights') && ~isempty(runOpt.epochWeights)
+        key = lsqvce.util.rowWeightKey(runOpt.sysID, day, obsType, arcID);
+        if isKey(runOpt.epochWeights, key)
+            epochW = runOpt.epochWeights(key);
             exEp   = epochW(:) <= 0;                  % WP-133: a rejected epoch (factor 0)
             epochW = max(epochW, 1e-12);
             if numel(epochW) ~= numel(out.l) / d
@@ -1506,11 +1499,11 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
                'count is stated once, on the day.'], obsType, dDecl, d);
     end
 
-    optC = opt;
+    optC = runOpt;
     if ~isempty(epochW) && ~isVar && any(epochW < 1)
         cm.nugget = 1 ./ epochW(:) - 1;               % R7 WP-115 part 3b: the additive nugget
         % the arc is whitened WHOLE, so a dense law must reach over all of it
-        optC.BatchSize = max(lsqvce.util.getfielddef(opt, 'BatchSize', 20000), numel(out.l));
+        optC.BatchSize = max(lsqvce.util.getfielddef(runOpt, 'BatchSize', 20000), numel(out.l));
     end
     % WP-153 (C4): the excluded rows the epoch nugget does not reach are
     % deleted row by row (covModel's deleteRows) -- every one under a 'var'
@@ -1534,7 +1527,7 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
         if any(delRows)
             cm.deleteRows = delRows;
             if ~isVar && ~hasC, cm.Cep = ones(numel(out.l) / d, d); end   % deletes through the composition
-            optC.BatchSize = max(lsqvce.util.getfielddef(opt, 'BatchSize', 20000), numel(out.l));
+            optC.BatchSize = max(lsqvce.util.getfielddef(runOpt, 'BatchSize', 20000), numel(out.l));
         end
     end
     [out.Cfcn, out.Wfcn, info] = lsqvce.engine.covModel(cm, out.t, optC);
@@ -1558,15 +1551,15 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, opt)
     % R5 M2 (WP-81 round 2b): per-observation ROBUST weights ride INSIDE the
     % whitener, so every consumer of Wfcn (accumulation, residuals, the
     % diagnostics sweep) sees the same reweighted, law-whitened rows. The
-    % driver lsqvce.engine.adjustRobust supplies opt.rowWeights, a
+    % driver lsqvce.engine.adjustRobust supplies runOpt.rowWeights, a
     % containers.Map keyed 'sysID|day|obsType|arcId' -> m_arc x 1 factors in
     % [0, 1]; an absent key means unit weights (pass 1). Zero factors are
     % floored at 1e-12 so a row keeps a (negligible) presence and its
     % residual can still be recovered as w / sqrt(factor).
-    if isfield(opt, 'rowWeights') && ~isempty(opt.rowWeights)
-        key = lsqvce.util.rowWeightKey(opt.sysID, day, obsType, arcID);
-        if isKey(opt.rowWeights, key)
-            fac = opt.rowWeights(key);
+    if isfield(runOpt, 'rowWeights') && ~isempty(runOpt.rowWeights)
+        key = lsqvce.util.rowWeightKey(runOpt.sysID, day, obsType, arcID);
+        if isKey(runOpt.rowWeights, key)
+            fac = runOpt.rowWeights(key);
             if numel(fac) ~= numel(out.l)
                 error('lsqvce:makeLoader:rowWeightSize', ...
                       ['rowWeights(%s) has %d entries; the arc has %d rows -- the ' ...

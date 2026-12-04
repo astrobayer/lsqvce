@@ -51,10 +51,14 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %     If relErr is worse than the plain AR it replaced, keep the AR.
 %
 %   EXAMPLE
-%     opt = struct('armaP',10, 'armaN',4096);
-%     [aHi, s2] = lsqvce.kernel.levinsonDurbin(r, 100);
-%     [a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2, 2, opt);
-%     numel(a)-1, numel(b)-1        % 10, 2  instead of 100
+%     % a spectral line: ARMA(2,1) with a pole pair at radius 0.94
+%     aTrue = real(poly(0.94*exp([1i -1i]*2*pi*0.12)));  bTrue = [1 0.5];
+%     r = lsqvce.kernel.armaACV(aTrue, bTrue, 256);       % its exact ACV
+%     [aHi, s2] = lsqvce.kernel.levinsonDurbin(r, 60);    % AR(60)
+%     opt = struct('armaP',2, 'armaN',4096);
+%     [a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2, 1, opt);
+%     numel(a)-1, numel(b)-1        % 2, 1  instead of 60
+%     norm(b - bTrue)               % ~ 1e-14
 %
 %   ACCURACY
 %     Reference: the generating model. A resonant ARMA(2,1) (poles at radius
@@ -80,9 +84,8 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %
 %   See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAACV, LSQVCE.ENGINE.CHECKPSD
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
-%   the three warnings sit under ERRORS with plain causes. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(3,4);
     if nargin < 4 || isempty(opt), opt = struct(); end

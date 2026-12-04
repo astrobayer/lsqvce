@@ -1,12 +1,12 @@
-function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
+function out = redundancyLags(Abar, cholSigma, UiZ, ebar, nLag, opt)
 %LSQVCE.KERNEL.REDUNDANCYLAGS  Per-lag redundancies s_n and residual sums Omega_n.
 %
-%   out = LSQVCE.KERNEL.REDUNDANCYLAGS(Abar, W, UiZ, ebar, nMaxLag)
-%     (nMaxLag is a COUNT of lags, 0..nMaxLag-1, not the highest lag)
+%   out = LSQVCE.KERNEL.REDUNDANCYLAGS(Abar, cholSigma, UiZ, ebar, nLag)
+%     (nLag is a COUNT of lags, 0..nLag-1, not the highest lag)
 %   out = LSQVCE.KERNEL.REDUNDANCYLAGS(..., 'Name', value, ...)
 %
 %   The per-arc kernel of Ellmer's (2018) spectral variance-component estimation.
-%   For one short arc it returns, for every time lag n = 0..nMaxLag-1,
+%   For one short arc it returns, for every time lag n = 0..nLag-1,
 %
 %       s_n     = trace( Rbar * V_n )        the redundancy of lag component n
 %       Omega_n = ehat' Sigma^-T V_n Sigma^-1 ehat   the matching residual sum
@@ -15,10 +15,10 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %   once transformed to the spectral domain (eqs. 6.5.22-6.5.26).
 %
 %   THE ALGEBRA (Ellmer eqs. 6.5.45-6.5.56), all verified against exact forms
-%     Rtilde = W^-1 * Abar * (U^-1 Zbar)                          (6.5.48)
+%     Rtilde = cholSigma^-1 * Abar * (U^-1 Zbar)                  (6.5.48)
 %     Rbar   = Sigma^-1 - Rtilde*Rtilde'                          (6.5.47)
 %     s_0    = trace(Rbar);   s_n = 2 * sum_i Rbar(i+n, i)        (6.5.51-6.5.52)
-%     etilde = Sigma^-1 ehat = W^-1 * ebar                        (6.5.54)
+%     etilde = Sigma^-1 ehat = cholSigma^-1 * ebar                (6.5.54)
 %     Omega_0 = etilde'etilde;  Omega_n = 2 * sum_i etilde(i)etilde(i-n)
 %                                                                 (6.5.55-6.5.56)
 %   Two structural facts make this cheap. (1) V_n is sparse with ones only on the
@@ -37,7 +37,8 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %       memory (WP-37, WP-155); otherwise from columns of Sigma^-1 in blocks
 %       of 256, O(N^3) BLAS-3 time and O(N*256) memory (R7 WP-111); with
 %       'Nugget' by a Woodbury over the nugget rows.
-%   No dense W^-1 exists outside 'WantRbar'. Pass 'WantRbar' only for testing.
+%   No dense cholSigma^-1 exists outside 'WantRbar'. Pass 'WantRbar' only for
+%   testing.
 %
 %   WHY UiZ IS AN INPUT (the key optimisation, Ellmer p. 69)
 %     U comes from the ACCUMULATED normal equations and is therefore IDENTICAL
@@ -47,25 +48,27 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %     O(P^3) + O(nArc * N*P*Z).
 %
 %   INPUT
-%     Abar     N x P double   the arc's DECORRELATED design matrix, Abar = W^-T A
-%                             (whitened exactly as the accumulator whitened it)
-%     W        N x N double   the UPPER Cholesky factor of the arc's Sigma:
-%                             W = chol(Sigma), Sigma = W'*W. It is NOT the
-%                             whitener: the whitener (LSQVCE.KERNEL.DECORRFACTOR's
-%                             W) is chol(Sigma,'lower')^-1 = inv(W'), and a
-%                             whitener passed here gives wrong redundancies
-%                             without an error. (WP-41: the old "struct with
-%                             fields .W / 'Solver'" sentence described an
-%                             option that never existed -- removed.)
-%     UiZ      P x Z double   the SHARED U^-1*Zbar block, computed once by the
-%                             caller from the factored normal matrix N = U'*U and
-%                             a Rademacher probe block scaled by 1/sqrt(Z)
-%     ebar     N x 1 double   the arc's decorrelated residual, ebar = W^-T ehat.
-%                             Pass [] to skip Omega (returns NaN) when only the
-%                             redundancies are wanted.
-%     nMaxLag  1x1 int        number of lags to return, a COUNT (1..N; more
-%                             is capped at N), not the highest lag: the lag
-%                             index runs n = 0..nMaxLag-1.
+%     Abar       N x P double  the arc's DECORRELATED design matrix,
+%                              Abar = cholSigma^-T A (whitened exactly as the
+%                              accumulator whitened it)
+%     cholSigma  N x N double  the upper Cholesky factor of Sigma (chol(Sigma),
+%                              Sigma = cholSigma'*cholSigma), NOT the whitener
+%                              (LSQVCE.KERNEL.DECORRFACTOR's W, which is
+%                              chol(Sigma,'lower')^-1 = inv(cholSigma')): a
+%                              whitener passed here gives wrong redundancies
+%                              without an error. (WP-41: the old "struct with
+%                              fields .W / 'Solver'" sentence described an
+%                              option that never existed -- removed.)
+%     UiZ        P x Z double  the SHARED U^-1*Zbar block, computed once by the
+%                              caller from the factored normal matrix N = U'*U
+%                              and a Rademacher probe block scaled by 1/sqrt(Z)
+%     ebar       N x 1 double  the arc's decorrelated residual,
+%                              ebar = cholSigma^-T ehat. Pass [] to skip Omega
+%                              (returns NaN) when only the redundancies are
+%                              wanted.
+%     nLag       1x1 int       number of lags to return, a COUNT (1..N; more is
+%                              capped at N), not the highest lag: the lag index
+%                              runs n = 0..nLag-1.
 %
 %   OPTIONS (Name/Value)
 %   (WP-39 stage (b): canonical UpperCamelCase names below; legacy
@@ -75,14 +78,16 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %                          for long arcs this is the one big object, and the
 %                          unrolled sums never need it materialised beyond the
 %                          diagonals actually touched. Use only for testing.
-%     'LocalBbar' N x nl double  the arc's DECORRELATED local design W^-T B
+%     'LocalBbar' N x nl double  the arc's DECORRELATED local design
+%                          cholSigma^-T B
 %                          (WP-33, fixes F-03). When given (with 'LocalLl'),
 %                          the projector gains the EXACT local block: with
 %                          Atil = A - B G the joint hat splits (leverage block
 %                          identities) as Atil Sxx Atil' + B Nll^-1 B', so
 %                              Rbar = Sigma^-1 - Rt Rt' - K K',
-%                              K    = W^-1 (W^-T B) Ll^-T,   nl exact columns.
-%                          Abar must then be the REDUCED AtilBar = W^-T(A-BG)
+%                              K    = cholSigma^-1 (cholSigma^-T B) Ll^-T,
+%                          nl exact columns. Abar must then be the REDUCED
+%                          AtilBar = cholSigma^-T(A-BG)
 %                          (see the private jointArcParts helper) -- only that
 %                          pairing probes the operator U factors. Default []:
 %                          the pre-WP-33 common-only projector, VERBATIM
@@ -93,8 +98,8 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %     'Nugget'   N x 1 double  (R7 WP-115 part 3b) Sigma = T + diag(Nugget):
 %                          a stationary law T plus an additive per-row
 %                          variance (the joint estimator's rejected epochs).
-%                          W must then be the factor of the WHOLE Sigma; the
-%                          sub-diagonal sums of Sigma^-1 come from T's
+%                          cholSigma must then be the factor of the WHOLE
+%                          Sigma; the sub-diagonal sums of Sigma^-1 come from T's
 %                          Toeplitz fast path and a k x k Woodbury over the
 %                          k rows with Nugget > 0, instead of the O(N^3)
 %                          general fallback. Requires 'LawW'.
@@ -103,10 +108,10 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %
 %   OUTPUT
 %     out   1x1 struct
-%       .s        nMaxLag x 1  the per-lag redundancies s_n (n = 0 first). NOTE:
+%       .s        nLag x 1     the per-lag redundancies s_n (n = 0 first). NOTE:
 %                              s_n for n > 0 may be NEGATIVE -- it is a trace of
 %                              an indefinite product, not a variance.
-%       .omega    nMaxLag x 1  the per-lag residual sums Omega_n (NaN if ebar
+%       .omega    nLag x 1     the per-lag residual sums Omega_n (NaN if ebar
 %                              was empty)
 %       .sLaw     1x1          trace(Rbar T), the redundancy of the arc's WHOLE
 %                              law T as one component (T = Sigma, or the law
@@ -129,12 +134,19 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %                (v10review.py T3c: block realisation == joint inverse)
 %
 %   EXAMPLE
-%     % Sigma = W'W for this arc; A its design; N = U'U the accumulated normals.
+%     % one arc of 120 epochs: AR(1)-like Sigma = cholSigma'cholSigma, a quadratic
+%     % trend design A
+%     n = 120;  t = (0:n-1).'/n;  P = 3;
+%     cholSigma = chol(toeplitz(0.9 .^ (0:n-1)));   % upper factor of Sigma
+%     A = [ones(n,1) t t.^2];
+%     l = A*[1; 2; 3] + cholSigma' * randn(n, 1);
+%     Abar = cholSigma' \ A;   lbar = cholSigma' \ l;   % as the accumulator whitened
+%     U = chol(Abar.'*Abar);                     % N = U'U, the accumulated normals
+%     ebar = lbar - Abar * (U \ (U.' \ (Abar.'*lbar)));   % = cholSigma^-T ehat
 %     Zb  = sign(randn(P, 100))/sqrt(100);
-%     UiZ = U \ Zb;                       % ONCE for all arcs
-%     Abar = W' \ A;   ebar = W' \ ehat;  % per arc (as the accumulator whitened)
-%     r = lsqvce.kernel.redundancyLags(Abar, W, UiZ, ebar, 60);
-%     r.s(1)          % s_0
+%     UiZ = U \ Zb;                              % ONCE for all arcs
+%     r = lsqvce.kernel.redundancyLags(Abar, cholSigma, UiZ, ebar, 60);
+%     r.s(1)          % s_0 = trace(Rbar), a stochastic (100-probe) estimate
 %
 %   ACCURACY
 %     Independent dense references on the same arc (test_ellmer): s_n and
@@ -151,14 +163,15 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %   ERRORS
 %     lsqvce:redundancyLags:badEbar      ebar (the decorrelated residual) is not
 %                                        empty and does not have N elements
-%     lsqvce:redundancyLags:badW         W is not N x N (N = rows of Abar)
+%     lsqvce:redundancyLags:badW         cholSigma is not N x N (N = rows of
+%                                        Abar)
 %     lsqvce:redundancyLags:badUiZ       UiZ does not have P rows (P = columns
 %                                        of Abar)
 %     lsqvce:redundancyLags:badLocal     LocalBbar does not have N rows, or
 %                                        LocalLl is not nl x nl
 %     lsqvce:redundancyLags:badNugget    Nugget does not have N entries, or
 %                                        LawW is not N x N
-%     MATLAB:validators:mustBePositive / mustBeInteger  nMaxLag not a
+%     MATLAB:validators:mustBePositive / mustBeInteger  nLag not a
 %                   positive integer (WP-39: the scalar constraint sits
 %                   in the typed signature; the old badNMaxLag body check
 %                   is gone -- cross-argument shape checks below keep
@@ -169,17 +182,14 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, A-015, B-006, E-025, E-027):
-%   W is stated as the upper Cholesky factor of Sigma, not the whitener; nMaxLag
-%   is a count; MEMORY describes the FFT and Levinson/Gohberg-Semencul sums of
-%   today; every error id has its plain cause. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-005,
+%   A-015, A-019). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     Abar (:,:) double
-    W (:,:) double
+    cholSigma (:,:) double
     UiZ (:,:) double
     ebar double
-    nMaxLag (1,1) double {mustBeInteger, mustBePositive}
+    nLag (1,1) double {mustBeInteger, mustBePositive}
     opt.WantRbar (1,1) logical = false
     opt.LocalBbar double = []
     opt.LocalLl double = []
@@ -187,16 +197,11 @@ arguments
     opt.LawW double = []
 end
 
-    % WP-39 stage (b): typed `arguments` signature (names were already
-    % UpperCamelCase; NAME matching stays case-insensitive per MATLAB
-    % semantics).
-    o = opt;
-
     [N, P] = size(Abar);
-    if size(W,1) ~= N || size(W,2) ~= N
+    if size(cholSigma,1) ~= N || size(cholSigma,2) ~= N
         error('lsqvce:redundancyLags:badW', ...
-              'W must be %d x %d to match Abar (got %d x %d).', ...
-              N, N, size(W,1), size(W,2));
+              'cholSigma must be %d x %d to match Abar (got %d x %d).', ...
+              N, N, size(cholSigma,1), size(cholSigma,2));
     end
     if size(UiZ,1) ~= P
         error('lsqvce:redundancyLags:badUiZ', ...
@@ -207,7 +212,7 @@ end
     % WP-39 b1 r3: the positive-integer check lives in the typed signature
     % ({mustBeInteger, mustBePositive}); the old body check is dead and
     % deleted (rule 8).
-    nMaxLag = min(nMaxLag, N);
+    nLag = min(nLag, N);
     Z = size(UiZ, 2);
 
     % ---- the EXACT local block (WP-33, fixes F-03) ------------------------
@@ -216,94 +221,96 @@ end
     %       [A B] N_joint^-1 [A B]' = Atil Sxx Atil' + B Nll^-1 B',
     %   Atil = A - B G. The FIRST term is what the shared probe covers when
     %   the caller passes AtilBar (see LSQVCE private jointArcParts); the
-    %   SECOND is exact and cheap: K = W^-1 W^-T B Ll^-T has only nl columns,
-    %   so its sub-diagonal row-dots cost the same O(N*nl) pattern as Rt.
-    hasLocal = ~isempty(o.LocalBbar) && size(o.LocalBbar, 2) > 0;
+    %   SECOND is exact and cheap: K = cholSigma^-1 cholSigma^-T B Ll^-T has
+    %   only nl columns, so its sub-diagonal row-dots cost the same O(N*nl)
+    %   pattern as Rt.
+    hasLocal = ~isempty(opt.LocalBbar) && size(opt.LocalBbar, 2) > 0;
     if hasLocal
-        nl = size(o.LocalBbar, 2);
-        if size(o.LocalBbar, 1) ~= N
+        nl = size(opt.LocalBbar, 2);
+        if size(opt.LocalBbar, 1) ~= N
             error('lsqvce:redundancyLags:badLocal', ...
                   'LocalBbar has %d rows but the arc has %d.', ...
-                  size(o.LocalBbar,1), N);
+                  size(opt.LocalBbar,1), N);
         end
-        if ~isequal(size(o.LocalLl), [nl nl])
+        if ~isequal(size(opt.LocalLl), [nl nl])
             error('lsqvce:redundancyLags:badLocal', ...
                  ['LocalLl must be the nl x nl lower Cholesky factor of the ' ...
                   'system''s Nll (got %dx%d for nl = %d).'], ...
-                  size(o.LocalLl,1), size(o.LocalLl,2), nl);
+                  size(opt.LocalLl,1), size(opt.LocalLl,2), nl);
         end
-        K = W \ (o.LocalBbar / o.LocalLl.');    % Sigma^-1-metric local block
+        K = cholSigma \ (opt.LocalBbar / opt.LocalLl.');   % Sigma^-1-metric local block
     end
 
-    if ~isempty(o.Nugget) && (numel(o.Nugget) ~= N || ~isequal(size(o.LawW), [N N]))
+    if ~isempty(opt.Nugget) && (numel(opt.Nugget) ~= N || ~isequal(size(opt.LawW), [N N]))
         error('lsqvce:redundancyLags:badNugget', ...
              ['Nugget must hold %d variances and LawW be the %d x %d upper Cholesky factor of ' ...
               'the law without it (got %d values and a %d x %d LawW).'], ...
-              N, N, N, numel(o.Nugget), size(o.LawW, 1), size(o.LawW, 2));
+              N, N, N, numel(opt.Nugget), size(opt.LawW, 1), size(opt.LawW, 2));
     end
 
-    % ---- Rtilde = W^-1 (Abar * UiZ)                              (eq. 6.5.48)
-    %   W is upper triangular with Sigma = W'W, so W^-1 X is a backslash solve.
-    %   With locals, Abar must be the REDUCED AtilBar = W^-T (A - B G): only
-    %   then is the probed operator the one U factors (see the block identity
-    %   above).
+    % ---- Rtilde = cholSigma^-1 (Abar * UiZ)                      (eq. 6.5.48)
+    %   cholSigma is upper triangular with Sigma = cholSigma'cholSigma, so
+    %   cholSigma^-1 X is a backslash solve. With locals, Abar must be the
+    %   REDUCED AtilBar = cholSigma^-T (A - B G): only then is the probed
+    %   operator the one U factors (see the block identity above).
     AU = Abar * UiZ;                             % N x Z
-    Rt = W \ AU;
+    Rt = cholSigma \ AU;
 
     % ---- s_n WITHOUT forming the dense Rbar                (eqs. 6.5.51-6.5.52)
     %   Rbar = Sigma^-1 - Rt*Rt', and only the SUM over each sub-diagonal
     %   enters s_n: the Sigma^-1 sums below, the Rt*Rt' sums as column
     %   autocorrelations (columnLagSums).
-    % ---- Sigma^-1 sub-diagonal SUMS without the dense W^-1 (WP-37, F-09) --
+    % ---- Sigma^-1 sub-diagonal SUMS without the dense cholSigma^-1 (WP-37, F-09)
     %   Only the SUM over each sub-diagonal of Sigma^-1 enters s_n, so the
     %   N x N inverse never needs to exist. Stationary (Toeplitz) arcs -- the
     %   case every covModel ACF/ARMA/PSD produces -- go through Levinson +
-    %   Gohberg-Semencul: O(N^2) time, O(N) memory. A non-Toeplitz W falls
-    %   back to blocks of 256 columns of Sigma^-1: O(N^3) time in BLAS-3
+    %   Gohberg-Semencul: O(N^2) time, O(N) memory. A non-Toeplitz cholSigma
+    %   falls back to blocks of 256 columns of Sigma^-1: O(N^3) time in BLAS-3
     %   (no structure, no shortcut), O(N*256) memory (R7 WP-111 part 3; the
-    %   nMaxLag-deep ring buffer before it held N x nLag).
-    if ~isempty(o.Nugget) && any(o.Nugget(:) > 0)
-        dS = nuggetSubdiagSums(o.LawW, o.Nugget(:), nMaxLag);   % R7 WP-115 part 3b
+    %   nLag-deep ring buffer before it held N x nLag).
+    if ~isempty(opt.Nugget) && any(opt.Nugget(:) > 0)
+        dS = nuggetSubdiagSums(opt.LawW, opt.Nugget(:), nLag);   % R7 WP-115 part 3b
     else
-        dS = sigmaInvSubdiagSums(W, nMaxLag);    % dS(1) = trace(Sigma^-1)
+        dS = sigmaInvSubdiagSums(cholSigma, nLag);   % dS(1) = trace(Sigma^-1)
     end
-    s = zeros(nMaxLag, 1);
+    s = zeros(nLag, 1);
     if hasLocal
         % Rbar = Sinv - Rt*Rt' - K*K': one more row-dot per sub-diagonal.
         % R5 M3 3c: every sub-diagonal sum of Rt Rt' (and K K') is the lag-n
         % AUTOCORRELATION of the columns summed over columns -- ALL lags from
         % one FFT per column, O((Z+nl) N log N) instead of O((Z+nl) N nLag).
         % Exact to rounding (pinned against the loop form in test_ellmer).
-        dRtAll = columnLagSums(Rt, nMaxLag);
-        dKAll  = columnLagSums(K,  nMaxLag);
+        dRtAll = columnLagSums(Rt, nLag);
+        dKAll  = columnLagSums(K,  nLag);
         s(1)   = dS(1) - dRtAll(1) - dKAll(1);
-        s(2:nMaxLag) = 2 * (dS(2:nMaxLag) - dRtAll(2:nMaxLag) - dKAll(2:nMaxLag));
+        s(2:nLag) = 2 * (dS(2:nLag) - dRtAll(2:nLag) - dKAll(2:nLag));
     else
-        dRtAll = columnLagSums(Rt, nMaxLag);
+        dRtAll = columnLagSums(Rt, nLag);
         s(1)   = dS(1) - dRtAll(1);
-        s(2:nMaxLag) = 2 * (dS(2:nMaxLag) - dRtAll(2:nMaxLag));
+        s(2:nLag) = 2 * (dS(2:nLag) - dRtAll(2:nLag));
     end
 
     % ---- Omega_n from the whitened residual              (eqs. 6.5.54-6.5.56)
-    omega = nan(nMaxLag, 1);
+    omega = nan(nLag, 1);
     if ~isempty(ebar)
         ebar = ebar(:);
         if numel(ebar) ~= N
             error('lsqvce:redundancyLags:badEbar', ...
                   'ebar has %d elements but the arc has %d rows.', numel(ebar), N);
         end
-        et = W \ ebar;                           % etilde = Sigma^-1 ehat
-        acf = columnLagSums(et, nMaxLag);        % R5 M3 3c: one FFT, all lags
+        et = cholSigma \ ebar;                   % etilde = Sigma^-1 ehat
+        acf = columnLagSums(et, nLag);           % R5 M3 3c: one FFT, all lags
         omega(1) = acf(1);                       % n = 0
-        omega(2:nMaxLag) = 2 * acf(2:nMaxLag);
+        omega(2:nLag) = 2 * acf(2:nLag);
     end
 
     % ---- the WHOLE law as one component (WP-132, review low 23) -------------
     %   The arc factor's Helmert pair with the arc's law T as the component:
     %       sLaw = trace(Rbar T),  omegaLaw = etilde' T etilde,
     %   in closed form, so no Toeplitz assumption. Without a nugget T = Sigma =
-    %   W'W: trace(Sigma^-1 T) = N, |W Rt|^2 = |Abar UiZ|^2, |W K|^2 =
-    %   |LocalBbar Ll^-T|^2, etilde' Sigma etilde = ebar'ebar. With the nugget
+    %   cholSigma'cholSigma: trace(Sigma^-1 T) = N, |cholSigma Rt|^2 =
+    %   |Abar UiZ|^2, |cholSigma K|^2 = |LocalBbar Ll^-T|^2,
+    %   etilde' Sigma etilde = ebar'ebar. With the nugget
     %   Sigma = T + diag(Nugget), T = LawW'LawW: trace(Sigma^-1 T) = N -
     %   sum_i Nugget_i (Sigma^-1)_ii over the nugget rows. The joint estimator
     %   formed it as r' omega / r' s (r = Sigma(:,1)) -- the same numbers for a
@@ -311,32 +318,32 @@ end
     %   unbiased, not efficient (per-row sigma 1..10 over 60 epochs: sd of the
     %   factor 0.62 against the BIQUE's 0.32;
     %   dev/validation/wp132_arc_component_mirror.py).
-    hasNug = ~isempty(o.Nugget) && any(o.Nugget(:) > 0);
-    if hasLocal, KL = o.LocalBbar / o.LocalLl.'; else, KL = zeros(N, 0); end
+    hasNug = ~isempty(opt.Nugget) && any(opt.Nugget(:) > 0);
+    if hasLocal, KL = opt.LocalBbar / opt.LocalLl.'; else, KL = zeros(N, 0); end
     if ~hasNug
         sLaw = N - sum(AU(:).^2) - sum(KL(:).^2);
     else
-        nug = o.Nugget(:);  rej = find(nug > 0);
-        dSi = zeros(numel(rej), 1);              % (Sigma^-1)_ii = |W^-T e_i|^2
+        nug = opt.Nugget(:);  rej = find(nug > 0);
+        dSi = zeros(numel(rej), 1);              % (Sigma^-1)_ii = |cholSigma^-T e_i|^2
         for j = 1:numel(rej)
             ej = zeros(N, 1);  ej(rej(j)) = 1;
-            u = W.' \ ej;
+            u = cholSigma.' \ ej;
             dSi(j) = u.' * u;
         end
-        LR = o.LawW * Rt;  LK = o.LawW * (W \ KL);
+        LR = opt.LawW * Rt;  LK = opt.LawW * (cholSigma \ KL);
         sLaw = N - sum(nug(rej) .* dSi) - sum(LR(:).^2) - sum(LK(:).^2);
     end
     omegaLaw = NaN;
     if ~isempty(ebar)
-        if hasNug, Le = o.LawW * et; omegaLaw = Le.' * Le; else, omegaLaw = ebar.' * ebar; end
+        if hasNug, Le = opt.LawW * et; omegaLaw = Le.' * Le; else, omegaLaw = ebar.' * ebar; end
     end
 
     out = struct('s', s, 'omega', omega, 'sLaw', sLaw, 'omegaLaw', omegaLaw, ...
                  'N', N, 'probes', Z, 'Rbar', []);
-    if logical(o.WantRbar)
+    if logical(opt.WantRbar)
         % Testing/diagnostic path ONLY: this is the dense N x N object the main
         % path deliberately avoids (and, since WP-37, never builds otherwise).
-        X = W \ eye(N);                          % W^-1, HERE only
+        X = cholSigma \ eye(N);                  % cholSigma^-1, HERE only
         out.Rbar = X * X.' - Rt * Rt.';
         if hasLocal
             out.Rbar = out.Rbar - K * K.';

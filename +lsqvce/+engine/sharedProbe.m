@@ -58,10 +58,15 @@ function out = sharedProbe(U, opt)
 %     and re-factoring N. That is strictly better conditioned than chol(A'A).
 %
 %   EXAMPLE
-%     sp  = lsqvce.engine.sharedProbe(U, 'NumProbes', 100, 'Seed', 42);
-%     for each arc
-%         r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, ebar, 60);   % reuse sp.UiZ
+%     P = 5;  Abar = {randn(80, P), randn(80, P), randn(80, P)};   % three white arcs
+%     U   = chol(Abar{1}'*Abar{1} + Abar{2}'*Abar{2} + Abar{3}'*Abar{3});   % N = U'*U
+%     sp  = lsqvce.engine.sharedProbe(U, 'NumProbes', 100, 'Seed', 42);    % ONCE per iteration
+%     s0  = zeros(1, 3);
+%     for k = 1:3                                                % reuse sp.UiZ on every arc
+%         r = lsqvce.kernel.redundancyLags(Abar{k}, eye(80), sp.UiZ, [], 10);   % W = chol(I)
+%         s0(k) = r.s(1);                                        % the arc's redundancy
 %     end
+%     % sum(s0) ~ 3*80 - P, up to the probe noise
 %
 %   ACCURACY
 %     Exact construction: every Rademacher entry of Zbar is +-1/sqrt(Z) to
@@ -82,10 +87,8 @@ function out = sharedProbe(U, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020, D-001,
-%   E-017): the raw matrix Zraw and the count Z told apart, 'Probes' stated as a
-%   P-by-Z probe BLOCK, badProbes' and notSquare's causes from the code. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     U (:,:) double
     opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100

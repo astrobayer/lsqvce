@@ -93,7 +93,7 @@ f  = linspace(0, 0.5/dt, 4096).&#x27;;
 H  = 1 ./ (exp(-1i*2*pi*f*dt*(0:3)) * [1 -1.6 0.9 -0.25].&#x27;);
 cm = struct(&#x27;type&#x27;,&#x27;psd&#x27;,&#x27;f&#x27;,f,&#x27;S&#x27;, 0.7^2*dt*2*abs(H).^2);
 
-chk = lsqvce.engine.checkPSD(cm, dt, struct(&#x27;arOrder&#x27;,20), true);
+chk = lsqvce.engine.checkPSD(cm, dt, struct(&#x27;arOrder&#x27;,20));   % add true to plot
 assert(strcmp(chk.verdict,&#x27;good&#x27;), &#x27;raise arOrder&#x27;);</pre>
 <h3>Accuracy</h3>
 <pre class="example">The output is itself the measurement: acvRelErr compares the AR model&#x27;s
@@ -114,9 +114,8 @@ WARNINGS
 
 See also LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.AR2ARMA
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-017,
-E-025): it checks the AR reduction only; ERRORS and WARNINGS state one plain
-cause each. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

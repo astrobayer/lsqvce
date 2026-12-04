@@ -198,19 +198,18 @@ classdef Options
 %   EXAMPLE
 %     opts = lsqvce.Options(Estimate="noise", Pool="obsType");
 %     opts.Noise.Grid = 2160;  opts.Parallel.Mode = "parfor";
-%     R = lsqvce.fit(task, opts);
 %     % Robust ~= "none" together with Estimate = "noise" runs the robust pass
 %     % inside the joint loop:
 %     opts.Robust = "huber";
+%     disp(opts)                   % the run policy, engine defaults marked *
+%     % R = lsqvce.fit(task, opts) then runs a task (LSQVCE.TASKDEFINITION) under it
 %
 %   See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-011,
-%   E-021, E-027, D-011, low items): Pool, Robust's scope, Verbose's range, when the knobs
-%   are checked and the Diagnostics / GaussNewton fields stated in user-tier names.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties
         Estimate   (1,1) string {mustBeMember(Estimate, ["none","noise"])} = "none"

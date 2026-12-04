@@ -68,6 +68,7 @@ classdef verbosity
 %     label is a plain word padded to one column, without brackets.
 %
 %   EXAMPLE
+%     key = 'x1|kbr';  p = 3;                        % a stream key and its AR order
 %     v = lsqvce.util.verbosity.resolve(2);          % or true / false / 0..2
 %     if lsqvce.util.verbosity.progress(v)
 %         lsqvce.util.log.msg('%s estimating between groups ...\n', ...
@@ -94,10 +95,8 @@ classdef verbosity
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-021): one
-%   statement of the levels 0..2 (2 not reachable through fit) and of the label
-%   style (capitalised words, no brackets). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (Constant)
         SILENT   = 0   % nothing

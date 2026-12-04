@@ -60,18 +60,17 @@ OUTPUT  key 1xK char</pre>
 <pre class="example">        Not applicable: exact string formatting -- integers print with
         %d, other numbers with %.17g (round-trip exact; R7-06: %g kept
         six digits and merged day ids). WP-139.
-ERRORS  none of its own
-EXAMPLE lsqvce.util.rowWeightKey(1, 59396, &#x27;kbr&#x27;, 3)     -&gt; &#x27;1|59396|kbr|3&#x27;
-        lsqvce.util.rowWeightKey(1, 20260901, &#x27;kbr&#x27;, 3)  -&gt; &#x27;1|20260901|kbr|3&#x27;
+ERRORS  none of its own</pre>
+<h3>Example</h3>
+<pre class="example">    k1 = lsqvce.util.rowWeightKey(1, 59396, &#x27;kbr&#x27;, 3)      % &#x27;1|59396|kbr|3&#x27;
+    k2 = lsqvce.util.rowWeightKey(1, 20260901, &#x27;kbr&#x27;, 3)   % &#x27;1|20260901|kbr|3&#x27;
 
 See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.MAKELOADER
 
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
-Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-in full, lsqvce.util.rowWeightKey, as HANDOVER 6.2.1 asks (it read the
-bare name). With assistance from Claude (Anthropic), model Claude Opus
-5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

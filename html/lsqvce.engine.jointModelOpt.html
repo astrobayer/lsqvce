@@ -127,16 +127,12 @@ OPTIONS (Name/Value)
                   applied the robust factors (while the loop still divided
                   the levels by their truncation factor)</pre>
 <h3>Example</h3>
-<pre class="example">  streams = {&#x27;x1|posC&#x27;, &#x27;x1|posD&#x27;, &#x27;x1|rr&#x27;, &#x27;x2|posE&#x27;};
-  accFcn  = @(model) buildAcc(cfg, lsqvce.engine.jointModelOpt(model, streams));
-  out     = lsqvce.engine.adjustVCEjoint(accFcn, &#x27;NumLags&#x27;, 60);
-
-  function acc = buildAcc(cfg, uo)
-      acc = lsqvce.engine.BlockAccumulator(cfg.nc, &#x27;KeepLocal&#x27;, true, &#x27;UserOpt&#x27;, uo);
-      for s = cfg.sats
-          acc.addSystem(s, cfg.nl, cfg.loader(s), cfg.days);
-      end
-  end
+<pre class="example">  model   = struct(&#x27;S&#x27;, ones(30, 1), &#x27;sigma2&#x27;, [], &#x27;iter&#x27;, 1);   % the white start
+  streams = {&#x27;x1|pos&#x27;, &#x27;x1|kbr&#x27;};          % system 1 (key x1), two streams
+  uo   = lsqvce.engine.jointModelOpt(model, streams);
+  spec = uo.covOverride.bySys.x1.pos       % type &#x27;psd&#x27; on fNorm, sigmaScale 1
+  % an accFcn builds BlockAccumulator(nc, &#x27;UserOpt&#x27;, uo) and adds the
+  % systems; the whole loop is LSQVCE.ENGINE.ADJUSTVCEJOINT&#x27;s EXAMPLE
 
 NOTE: LSQVCE.FIT drives LSQVCE.ENGINE.ADJUSTVCEJOINT through this helper;
 it is public for callers driving the joint estimator themselves. The
@@ -161,9 +157,8 @@ See also LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.MAK
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
-E-026): model.rowWeights named per-epoch; .streamSigma2, .Estimate, .Pool
-documented. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

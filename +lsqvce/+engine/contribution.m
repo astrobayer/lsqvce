@@ -90,21 +90,28 @@ function con = contribution(acc, sol, opt)
 %     block (test_contribution (test_contribution_level2_diagonal)). WP-139.
 %
 %   EXAMPLE
-%     R   = lsqvce.fit(task, Estimate="noise");   % converged; R.acc, R.sol
-%     con = lsqvce.engine.contribution(R.acc, R.sol, 'GroupBy','obsType', 'Level',2);
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
+%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
+%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map([1 2], {randn(2, 1), randn(2, 1)});
+%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);
+%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 1);
+%     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
+%     for s = 1:2                                                  % two systems
+%         acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
+%     end
+%     sol = acc.solve();
+%     con = lsqvce.engine.contribution(acc, sol, 'GroupBy','obsType', 'Level',2, 'Seed',1);
 %     [con.group.share]                           % scalar share per stream
 %     bar(con.group(1).diag);                     % per-coefficient share, group 1
-%     % (R.contribution(...) is the same call on the Results)
+%     % (R.contribution(...) is the same call on a lsqvce.Results: R.acc, R.sol)
 %
 %   See also LSQVCE.ENGINE.STREAMCONTRIBUTION, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE,
 %            LSQVCE.RESULTS
 %
 %   Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-012, D-001,
-%   D-002): GroupBy's handle names the system identifier sysID, 'Probes' a count,
-%   MinRedundancy a per-group threshold. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol

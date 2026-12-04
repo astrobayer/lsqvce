@@ -150,25 +150,24 @@ ERRORS  (raised by the call that makes the mistake, before any data is read)
   MATLAB:validators:*                    a Name-Value value of the wrong kind
                                          (Scope, Estimate, Days, ...)</pre>
 <h3>Example</h3>
-<pre class="example">  task = lsqvce.TaskDefinition(Days=1:3);
+<pre class="example">  % the Build: one expression (addArc returns the day&#x27;s DayData); it returns the
+  % same rows for the same day on every read (its noise is seeded by the day)
+  tOf = @(day) (0:99).&#x27; + 100 * day;
+  obs = @(day) 2 + 3e-3 * tOf(day) + 0.1 * randn(RandStream(&#x27;twister&#x27;, &#x27;Seed&#x27;, day), 100, 1);
+  buildLine = @(day, ctx) ctx.newDay().addArc([ones(100, 1), tOf(day) / 1e3], obs(day), tOf(day));
+  task = lsqvce.TaskDefinition(Days=1:3);
   task.addCommon([&quot;a&quot; &quot;b&quot;]);
   sys = task.addSystem(&quot;line&quot;);
-  sys.addStream(&quot;y&quot;, Build=@buildLine, Noise=lsqvce.Noise.white(0.1));
+  sys.addStream(&quot;y&quot;, Build=buildLine, Noise=lsqvce.Noise.white(0.1));
   R = lsqvce.fit(task);
-  % with  function out = buildLine(day, ctx)
-  %           t = (0:99).&#x27; + 100 * day;   out = ctx.newDay();
-  %           out.addArc([ones(100, 1), t / 1e3], 2 + 3e-3 * t + 0.1 * randn(100, 1), t);
-  %       end
 
 See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
          LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
-A-008, A-011, D-012): the TIME block states Days, Valid and t once; Id names the stream
-key; prior Sigma is absolute; Id / Arcs are checked by fit. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

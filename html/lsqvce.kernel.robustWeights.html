@@ -44,7 +44,7 @@ a { color: #0b5ea8; }
 <h1>lsqvce.kernel.robustWeights</h1>
 <div class="purpose">IRLS weight factors from standardised whitened residuals.</div>
 <h2>Description</h2>
-<pre class="example">[fac, s, w, scalePath, kReject] = lsqvce.kernel.robustWeights(vw, influence, tuning)</pre>
+<pre class="example">[fac, s, u, scalePath, kReject] = lsqvce.kernel.robustWeights(vw, influence, tuning)</pre>
 <h3>THE one influence-function evaluation of the toolbox (R5 M2 round 2b):</h3>
 <pre class="example">the block-path driver lsqvce.engine.adjustRobust and the joint
 estimator&#x27;s robust pass both call it, so Huber / IGG3 / bisquare and
@@ -61,11 +61,11 @@ per run
 (lsqvce:robustWeights:scaleFallback) and returns the path taken; the
 std is inflated by the very blunders the MAD exists to expose, so a
 fallback result is a weaker robust fit. The standardised residual is
-w = vw / s; the factor multiplies the observation&#x27;s weight:
-  huber     fac = 1 for |w| &lt;= c, c/|w| beyond                 (c = 1.345)
-  igg3      1 on [0, k0]; (k0/|w|) ((k1-|w|)/(k1-k0))^2 on (k0, k1];
+u = vw / s; the factor multiplies the observation&#x27;s weight:
+  huber     fac = 1 for |u| &lt;= c, c/|u| beyond                 (c = 1.345)
+  igg3      1 on [0, k0]; (k0/|u|) ((k1-|u|)/(k1-k0))^2 on (k0, k1];
             0 beyond                                            (k0, k1 = 1.5, 3.0)
-  bisquare  (1 - (w/c)^2)^2 for |w| &lt; c, 0 beyond              (c = 4.685)</pre>
+  bisquare  (1 - (u/c)^2)^2 for |u| &lt; c, 0 beyond              (c = 4.685)</pre>
 <h3>Input</h3>
 <pre class="example">vw         n x 1 double   whitened (law-standardised) residuals F*v,
                           F the whitener (F&#x27;*F = inv(C))
@@ -75,12 +75,13 @@ tuning     [] | 1xK double  tuning constants; [] = the defaults above;
 <h3>Output</h3>
 <pre class="example">fac  n x 1 double  weight factors in [0, 1]
 s    1x1 double    the robust scale used
-w    n x 1 double  the ROBUSTLY standardised residuals w = vw / s,
-                   signed, s the robust scale above. Not the
-                   whitened residual vw itself, and not Baarda&#x27;s w
-                   (which divides by the redundancy&#x27;s sqrt(r_i))
+u    n x 1 double  the ROBUSTLY standardised residuals u = vw / s
+                   (vw = F*v the whitened residual of INPUT, s the
+                   robust scale above), signed. Not the whitened
+                   residual vw itself, and not Baarda&#x27;s w (which
+                   divides by the redundancy&#x27;s sqrt(r_i))
 scalePath  1xK char  &#x27;mad&#x27; | &#x27;std&#x27; | &#x27;unit&#x27; -- which scale s is
-kReject    1x1 double  the rejection point in units of s: the |w|
+kReject    1x1 double  the rejection point in units of s: the |u|
            beyond which fac = 0 (igg3 k1, bisquare c; Inf for huber,
            which rejects nothing) -- what the joint estimator&#x27;s level
            correction needs (R7 WP-115 part 3b)</pre>
@@ -96,17 +97,17 @@ WARNINGS
 
 ACCURACY  exact arithmetic on the inputs; no tolerance of its own.</pre>
 <h3>Example</h3>
-<pre class="example">  fac = lsqvce.kernel.robustWeights(vw, &#x27;huber&#x27;, []);  % 1 below 1.345 sigma
+<pre class="example">  vw = randn(200, 1);  vw(17) = 25;                    % one blunder
+  [fac, s] = lsqvce.kernel.robustWeights(vw, &#x27;huber&#x27;, []);  % 1 below 1.345 s
+  fac(17)                                              % ~ 1.345*s/25, down-weighted
 
 See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b
 (extracted verbatim from lsqvce.engine.robust so there is ONE definition).
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003):
-output w is defined as vw / s, signed, apart from the whitened residual and
-Baarda&#x27;s w; the example passes vw. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-003).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

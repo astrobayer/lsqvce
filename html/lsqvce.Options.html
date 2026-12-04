@@ -237,19 +237,18 @@ lsqvce:Options:badTarget     engineArgs target is unknown</pre>
 <h3>Example</h3>
 <pre class="example">  opts = lsqvce.Options(Estimate=&quot;noise&quot;, Pool=&quot;obsType&quot;);
   opts.Noise.Grid = 2160;  opts.Parallel.Mode = &quot;parfor&quot;;
-  R = lsqvce.fit(task, opts);
   % Robust ~= &quot;none&quot; together with Estimate = &quot;noise&quot; runs the robust pass
   % inside the joint loop:
   opts.Robust = &quot;huber&quot;;
+  disp(opts)                   % the run policy, engine defaults marked *
+  % R = lsqvce.fit(task, opts) then runs a task (LSQVCE.TASKDEFINITION) under it
 
 See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 
 Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-011,
-E-021, E-027, D-011, low items): Pool, Robust&#x27;s scope, Verbose&#x27;s range, when the knobs
-are checked and the Diagnostics / GaussNewton fields stated in user-tier names.
-With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

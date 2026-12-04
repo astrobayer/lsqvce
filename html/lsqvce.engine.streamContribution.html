@@ -186,10 +186,17 @@ shared Lc. Total O(passes*nnz + Z*nc^2). Memory is the probe block (nc x Z)
 plus ONE nc x Z accumulator PER GROUP for the whole sweep: O(G*nc*Z), not
 O(G*nc^2) -- 24 GB for 10^4 arcs, nc = 3000, Z = 100 (WP-134: it said one).</pre>
 <h3>Example</h3>
-<pre class="example">acc = lsqvce.engine.BlockAccumulator(nc, &#x27;KeepLocal&#x27;, true);
-... addSystem(...) ...
+<pre class="example">cfg = struct(&#x27;nc&#x27;, 4, &#x27;nl&#x27;, 2, &#x27;obsTypes&#x27;, {{&#x27;pos&#x27;, &#x27;kbr&#x27;}}, &#x27;arcsPerDay&#x27;, 2, ...
+             &#x27;mArc&#x27;, 100, &#x27;dt&#x27;, 5, &#x27;seed&#x27;, 1);          % LSQVCE.ENGINE.SYNTHLOADER&#x27;s data
+cfg.x_c = randn(4, 1);  cfg.y = containers.Map([1 2], {randn(2, 1), randn(2, 1)});
+cfg.cov.pos = struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1);
+cfg.cov.kbr = struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1);
+acc = lsqvce.engine.BlockAccumulator(4, &#x27;Verbose&#x27;, false);   % KeepLocal true by default
+for s = 1:2                                                  % two systems
+    acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
+end
 sol = acc.solve();
-c   = lsqvce.engine.streamContribution(acc, sol, &#x27;GroupBy&#x27;,&#x27;system&#x27;, &#x27;Probes&#x27;,200);
+c   = lsqvce.engine.streamContribution(acc, sol, &#x27;GroupBy&#x27;,&#x27;system&#x27;, &#x27;Probes&#x27;,200, &#x27;Seed&#x27;,1);
 share = [c.group.trace] ./ c.traceSum;      % relative info share per system
 bar(c.group(1).diag);                       % per-coeff share of system 1</pre>
 <h3>Accuracy</h3>
@@ -216,11 +223,8 @@ See also LSQVCE.ENGINE.CONTRIBUTION, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLO
 
 Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
-D-003, E-015): &#x27;Probes&#x27; stated as a count, GroupBy&#x27;s argument order, the name
-pairs (.trace/tcc, .relSE/relse, Seed/TraceSeed) and the ERRORS causes and
-noStore&#x27;s remedy from the code. With assistance from Claude (Anthropic), model
-Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

@@ -92,7 +92,9 @@ of P per deletion was O(m^2)).</pre>
 <h3>Example</h3>
 <pre class="example">Sig = toeplitz(0.9 .^ (0:255));  P = lsqvce.kernel.lawInverse(Sig);
 e = chol(Sig, &#x27;lower&#x27;) * randn(256, 1);  e(100) = e(100) + 3;   % a blunder
-[z, ~, del] = lsqvce.kernel.wSnoop(P, e, {ones(256, 1)}, false(256, 1), 3, 1);
+% its w is ~ 3*sqrt(P(100,100)) ~ 9; thr = 5 keeps the clean epochs
+% (256 of them, P(|z| &gt; 5) ~ 6e-7 each) below the cut for any seed
+[z, ~, del] = lsqvce.kernel.wSnoop(P, e, {ones(256, 1)}, false(256, 1), 5, 1);
 find(del)                                % 100</pre>
 <h3>Accuracy</h3>
 <pre class="example">Deleting an epoch removes w_i^2 from v&#x27;Pv to 1e-10 relative, local
@@ -117,9 +119,8 @@ See also LSQVCE.KERNEL.LAWINVERSE, LSQVCE.KERNEL.TRUNCATIONDEFICIT,
 
 Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-014):
-the call form names its argument groups. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

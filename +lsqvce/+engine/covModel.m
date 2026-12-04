@@ -173,6 +173,7 @@ function [Cfcn, Wfcn, info] = covModel(cm, t, opt)
 %     cfg.cov.pos = struct('type','psd', 'f',f, 'S', 0.7^2*dt*2*abs(H).^2);
 %     cfg.cov.kbr = struct('type','diag','sigma',0.2);
 %
+%     t   = (0:399).' * dt;                         % one arc of 400 epochs [s]
 %     opt = struct('psdMode','ar', 'arOrder',20);
 %     [Cf, Wf, info] = lsqvce.engine.covModel(cfg.cov.pos, t, opt);
 %     info.filterMemory      % = 20 -> the accumulator overlaps by 20 rows
@@ -259,10 +260,8 @@ function [Cfcn, Wfcn, info] = covModel(cm, t, opt)
 %   See also LSQVCE.ENGINE.CHECKPSD, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.KERNEL.SEPARABLEWHITEN,
 %            LSQVCE.KERNEL.DECORRFACTOR, LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.MAKELOADER
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-016,
-%   E-025, E-026, D-007): six types, the noACF / noPSD causes, .fNorm / .sigma
-%   and psdRidge documented; warnings in their own section. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,3);
     if nargin < 3 || isempty(opt), opt = struct(); end

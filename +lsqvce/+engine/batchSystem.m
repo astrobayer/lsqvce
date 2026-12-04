@@ -66,18 +66,19 @@ function L = batchSystem(u, batchFcn, nBatch, opt)
 %   it leaves the degrees of freedom and the verdict calls it 'rejected'.
 %
 %   EXAMPLE
+%     A = randn(50, 3);  l = A * [1; 2; 3] + 0.1 * randn(50, 1);
+%     p = 100 * ones(50, 1);                      % weights 1 / sigma^2, sigma = 0.1
 %     L = lsqvce.engine.batchSystem(3, @(k) deal(A, l, p), 1);
 %     R = lsqvce.engine.adjustBlock({L}, 1);
+%     R.x                                         % close to [1; 2; 3]
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTNONLINEAR
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'
 %   (moved out of lsqvce.fit so the engine drivers can build the same system).
-%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): 'NumGroups' --
-%   observation groups as arcs, a variance factor per group from
-%   xState('factors'). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     u (1,1) double {mustBeInteger, mustBePositive}

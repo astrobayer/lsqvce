@@ -48,7 +48,16 @@ function out = solveContributions(C, c, opt)
 %                 local indices), .y, .Cyy; [] otherwise
 %
 %   EXAMPLE
-%     R = lsqvce.fit(task, opts);
+%     % the Build: one expression (addArc returns the day's DayData)
+%     tOf   = @(day) 86400 * day + 30 * (0:239).';
+%     gauge = @(t) [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];
+%     noise = @(day) 0.1 * randn(RandStream('twister', 'Seed', day), 240, 1);   % same rows every read
+%     obs   = @(day) gauge(tOf(day)) * [0.8; -0.3] + noise(day);
+%     lineDay = @(day, ctx) ctx.newDay().addArc(gauge(tOf(day)), obs(day), tOf(day));
+%     task = lsqvce.TaskDefinition(Days=1:4);
+%     task.addCommon(["cosAmp" "sinAmp"]);
+%     task.addSystem("gauge").addStream("y", Build=lineDay, Noise=lsqvce.Noise.white(0.1));
+%     R = lsqvce.fit(task);
 %     C = R.contributions();                       % one data pass
 %     D = numel(C.days);  B = 100;  X = zeros(numel(R.x), B);
 %     for b = 1:B
@@ -85,9 +94,8 @@ function out = solveContributions(C, c, opt)
 %
 %   Created 2026-10-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-158 (issue #183).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001): tau
-%   divides s0sq (sigma0 by sqrt(tau)); sigma0 is the a-posteriori std. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     C (1,1) struct

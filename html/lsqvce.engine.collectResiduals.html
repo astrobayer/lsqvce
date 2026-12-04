@@ -44,17 +44,17 @@ a { color: #0b5ea8; }
 <h1>lsqvce.engine.collectResiduals</h1>
 <div class="purpose">Stack one residual field over the arcs of a stream.</div>
 <h2>Description</h2>
-<pre class="example">x = lsqvce.engine.collectResiduals(res, satId, obsType)
-x = lsqvce.engine.collectResiduals(res, satId, obsType, field)
+<pre class="example">x = lsqvce.engine.collectResiduals(res, sysID, obsType)
+x = lsqvce.engine.collectResiduals(res, sysID, obsType, field)
 
 Walks the collected-residual structure returned by
 LSQVCE.ENGINE.BLOCKACCUMULATOR/residuals and vertically concatenates one field of
-every arc that matches obsType (and the system satId, unless satId is empty).</pre>
+every arc that matches obsType (and the system sysID, unless sysID is empty).</pre>
 <h3>Input</h3>
 <pre class="example">res      1x1   struct   Residual structure with res.sys(:).sysID and
                         res.sys(:).obs(:).{obsType, v, w}. Required.
-satId    1x1   char|string|numeric|[]   System identifier (the sysID of
-                        res.sys(k).sysID; a satellite in GRACE) to select,
+sysID    1x1   char|string|numeric|[]   System identifier (matched against
+                        res.sys(k).sysID) to select,
                         or [] to pool across ALL systems. Required (may be []).
 obsType  1xk   char|string   Observation type to select, e.g. &#x27;pos&#x27;.
                         Required.
@@ -67,8 +67,19 @@ field    1xk   char|string   Which per-arc field to stack:
 <pre class="example">x        Mx1   double   Concatenation of the selected field over all
                         matching arcs; [] if nothing matches.</pre>
 <h3>Example</h3>
-<pre class="example">w = lsqvce.engine.collectResiduals(res, &#x27;C&#x27;, &#x27;pos&#x27;);       % GRACE-C, whitened
-vAll = lsqvce.engine.collectResiduals(res, [], &#x27;rr&#x27;, &#x27;v&#x27;); % raw, all systems</pre>
+<pre class="example">cfg = struct(&#x27;nc&#x27;, 4, &#x27;nl&#x27;, 2, &#x27;obsTypes&#x27;, {{&#x27;pos&#x27;, &#x27;kbr&#x27;}}, &#x27;arcsPerDay&#x27;, 2, ...
+             &#x27;mArc&#x27;, 100, &#x27;dt&#x27;, 5, &#x27;seed&#x27;, 1);          % LSQVCE.ENGINE.SYNTHLOADER&#x27;s data
+cfg.x_c = randn(4, 1);  cfg.y = containers.Map([1 2], {randn(2, 1), randn(2, 1)});
+cfg.cov.pos = struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1);
+cfg.cov.kbr = struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1);
+acc = lsqvce.engine.BlockAccumulator(4, &#x27;Verbose&#x27;, false);   % KeepLocal true by default
+for s = 1:2                                                  % two systems
+    acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
+end
+sol = acc.solve();
+res = acc.residuals(sol);
+w = lsqvce.engine.collectResiduals(res, 2, &#x27;pos&#x27;);          % system 2, whitened
+vAll = lsqvce.engine.collectResiduals(res, [], &#x27;kbr&#x27;, &#x27;v&#x27;); % raw, all systems</pre>
 <h3>Accuracy</h3>
 <pre class="example">Not applicable: the selected field&#x27;s values are copied unchanged into
 one column (a vertical concatenation, no arithmetic); which arcs are
@@ -82,10 +93,8 @@ See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.KERNEL.WHITENESSCORR
 
 Created 2026-07-15 13:40 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003, A-004,
-A-012): satId described as the system identifier; w and v defined with their
-sign; badRes&#x27; causes from the code. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-012).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

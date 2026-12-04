@@ -8,15 +8,10 @@
 +lsqvce/+engine/adjustRobust.m,2
 +lsqvce/+engine/adjustVCEjoint.m,1
 +lsqvce/+engine/declaration.m,1
-+lsqvce/+engine/makeLoader.m,15
++lsqvce/+engine/makeLoader.m,14
 +lsqvce/+engine/mapreduce.m,2
-+lsqvce/+engine/outliers.m,2
-+lsqvce/+engine/redundancy.m,1
-+lsqvce/+engine/traceEstimate.m,1
-+lsqvce/+engine/vce.m,1
 +lsqvce/+util/log.m,1
 +lsqvce/Options.m,7
 +lsqvce/Results.m,3
 +lsqvce/+engine/fitDeclaration.m,5
 
-+lsqvce/+engine/verdict.m,3

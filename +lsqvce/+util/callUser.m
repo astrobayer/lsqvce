@@ -52,19 +52,20 @@ function [nOut, varargout] = callUser(fh, minOut, maxOut, ctx, varargin)
 %   ACCURACY  none of its own: outputs pass through untouched.
 %
 %   EXAMPLE
-%     % first batch: learn n; later batches: fixed n, no probing
-%     [n, A, l, p] = lsqvce.util.callUser(batchFcn, 2, 3, 'batchFcn(k)', 1);
+%     nBatch = 3;
+%     batchFcn = @(k) deal(k * ones(20, 2), randn(20, 1));   % returns A, l (no weights)
+%     % first batch: learn n (one trial call); later batches: fixed n, no probing
+%     [n, A, l, p] = lsqvce.util.callUser(batchFcn, 2, 3, 'batchFcn(k)', 1);   % n = 2, p = []
 %     for k = 2:nBatch
-%         [~, A, l, p] = lsqvce.util.callUser(batchFcn, n, n, 'batchFcn(k)', k);
+%         [~, A, l] = lsqvce.util.callUser(batchFcn, n, n, 'batchFcn(k)', k);
 %     end
 %
 %   See also NARGOUT, LSQVCE.ENGINE.MAKELOADER
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M1, WP-80.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-%   in full, lsqvce.util.callUser, as HANDOVER 6.2.1 asks (it read the bare
-%   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     if ~isa(fh, 'function_handle')
         error('lsqvce:callUser:badHandle', ...

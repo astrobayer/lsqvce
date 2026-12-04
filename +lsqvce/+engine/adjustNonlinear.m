@@ -156,18 +156,21 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   their own sampling error is sqrt(2 / r_g) relative in f_g.
 %
 %   EXAMPLE
-%     bf = @(k, x) deal(J(x, k), l(k) - f(x, k));       % your model
-%     R  = lsqvce.engine.adjustNonlinear(2, bf, 4, [0.5; 0]);
+%     % exponential decay y = x1 exp(-x2 t), sigma 0.01; truth x = [2; 0.3]
+%     t  = (0:0.5:10).';  y = 2 * exp(-0.3 * t) + 0.01 * randn(size(t));
+%     f  = @(x) x(1) * exp(-x(2) * t);                   % the model
+%     J  = @(x) [exp(-x(2) * t), -x(1) * t .* exp(-x(2) * t)];   % its Jacobian
+%     bf = @(k, x) deal(J(x), y - f(x), 1e4 * ones(size(t)));   % [J, l - f(x), weights]
+%     R  = lsqvce.engine.adjustNonlinear(2, bf, 1, [1.5; 0.2]);
+%     R.x                                                % close to [2; 0.3]
 %
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020,
-%   E-026): the prior target is xp, x0 the start point; p and the option
-%   defaults documented. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     u (1,1) double {mustBeInteger, mustBePositive}

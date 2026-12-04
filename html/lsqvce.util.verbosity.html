@@ -108,7 +108,8 @@ inconsistent. BANNER still preserves whatever case it is given; the
 convention is enforced by the call sites, not by this function. Every
 label is a plain word padded to one column, without brackets.</pre>
 <h3>Example</h3>
-<pre class="example">v = lsqvce.util.verbosity.resolve(2);          % or true / false / 0..2
+<pre class="example">key = &#x27;x1|kbr&#x27;;  p = 3;                        % a stream key and its AR order
+v = lsqvce.util.verbosity.resolve(2);          % or true / false / 0..2
 if lsqvce.util.verbosity.progress(v)
     lsqvce.util.log.msg(&#x27;%s estimating between groups ...\n&#x27;, ...
         lsqvce.util.verbosity.banner(&#x27;Variance components&#x27;));
@@ -132,10 +133,8 @@ See also LSQVCE.UTIL.LOG, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-021): one
-statement of the levels 0..2 (2 not reachable through fit) and of the label
-style (capitalised words, no brackets). With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

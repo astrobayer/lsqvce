@@ -61,13 +61,14 @@ d  any                the default, returned when s.(f) is absent or empty</pre>
 (test_util pins the cases: present, missing, empty, non-struct).
 WP-139.</pre>
 <h3>Example</h3>
-<pre class="example">  p = lsqvce.util.getfielddef(opt, &#x27;arOrder&#x27;, 30);
+<pre class="example">  opt = struct(&#x27;arOrder&#x27;, [], &#x27;grid&#x27;, 2160);
+  p = lsqvce.util.getfielddef(opt, &#x27;arOrder&#x27;, 30)   % 30: an empty field is absent
+  g = lsqvce.util.getfielddef(opt, &#x27;grid&#x27;, 1024)    % 2160
 
 See also LSQVCE.UTIL.MERGESTRUCT, ISFIELD
 
-Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-accuracy, &quot;Not applicable&quot; with its reason. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 Created 2026-07-19 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Opus 4.8.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>

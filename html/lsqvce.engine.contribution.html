@@ -129,21 +129,28 @@ test_contribution_level1_shares_sum_to_one)). Level 2 is a Hutchinson
 estimate (.relSE); its diagonals sum to ones(nc,1) to 1e-8 on one probe
 block (test_contribution (test_contribution_level2_diagonal)). WP-139.</pre>
 <h3>Example</h3>
-<pre class="example">  R   = lsqvce.fit(task, Estimate=&quot;noise&quot;);   % converged; R.acc, R.sol
-  con = lsqvce.engine.contribution(R.acc, R.sol, &#x27;GroupBy&#x27;,&#x27;obsType&#x27;, &#x27;Level&#x27;,2);
+<pre class="example">  cfg = struct(&#x27;nc&#x27;, 4, &#x27;nl&#x27;, 2, &#x27;obsTypes&#x27;, {{&#x27;pos&#x27;, &#x27;kbr&#x27;}}, &#x27;arcsPerDay&#x27;, 2, ...
+               &#x27;mArc&#x27;, 100, &#x27;dt&#x27;, 5, &#x27;seed&#x27;, 1);          % LSQVCE.ENGINE.SYNTHLOADER&#x27;s data
+  cfg.x_c = randn(4, 1);  cfg.y = containers.Map([1 2], {randn(2, 1), randn(2, 1)});
+  cfg.cov.pos = struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1);
+  cfg.cov.kbr = struct(&#x27;type&#x27;, &#x27;diag&#x27;, &#x27;sigma&#x27;, 1);
+  acc = lsqvce.engine.BlockAccumulator(4, &#x27;Verbose&#x27;, false);   % KeepLocal true by default
+  for s = 1:2                                                  % two systems
+      acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
+  end
+  sol = acc.solve();
+  con = lsqvce.engine.contribution(acc, sol, &#x27;GroupBy&#x27;,&#x27;obsType&#x27;, &#x27;Level&#x27;,2, &#x27;Seed&#x27;,1);
   [con.group.share]                           % scalar share per stream
   bar(con.group(1).diag);                     % per-coefficient share, group 1
-  % (R.contribution(...) is the same call on the Results)
+  % (R.contribution(...) is the same call on a lsqvce.Results: R.acc, R.sol)
 
 See also LSQVCE.ENGINE.STREAMCONTRIBUTION, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE,
          LSQVCE.RESULTS
 
 Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-012, D-001,
-D-002): GroupBy&#x27;s handle names the system identifier sysID, &#x27;Probes&#x27; a count,
-MinRedundancy a per-group threshold. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

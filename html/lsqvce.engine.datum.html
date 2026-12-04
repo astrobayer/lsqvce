@@ -94,14 +94,19 @@ for i = 1:size(edges,1)
     A(i, edges(i,1)) = -1;  A(i, edges(i,2)) = 1;
 end
 
-[B, info] = lsqvce.engine.datum(A&#x27;*A);
-% info.defect -&gt; 1        B -&gt; spans ones(u,1), the constant shift
+l = A * (1:u).&#x27; + 0.01 * randn(size(A, 1), 1);    % observed height differences
 
-% v5: the datum is a DECLARED prior on the null space (exact minimum
+% You KNOW this datum: state it, and datum checks it. Without &#x27;DatumB&#x27; the
+% eigenvalue threshold finds the same B, but as a guess, and warns
+% (lsqvce:datum:autoDetected).
+[B, info] = lsqvce.engine.datum(A&#x27;*A, &#x27;DatumB&#x27;, ones(u, 1), &#x27;Verbose&#x27;, false);
+% info.defect -&gt; 1        B -&gt; +-ones(u,1)/sqrt(u), the constant shift
+
+% The datum is a DECLARED prior on the null space (exact minimum
 % constraints for any weight, because range(A) and null(N) are orthogonal)
-data = struct(&#x27;batchFcn&#x27;, src, &#x27;numUnknowns&#x27;, u, &#x27;numBatches&#x27;, nB);
-data.priors = struct(&#x27;L&#x27;, B.&#x27;, &#x27;x0&#x27;, 0, &#x27;sigma&#x27;, 1);
-R = lsqvce.engine.fitDeclaration(data);
+task = lsqvce.TaskDefinition.fromMatrices(A, l);
+task.addPrior(&quot;datum&quot;, L=B.&#x27;, Sigma=1);
+R = lsqvce.fit(task, Verbose=false);
 
 % B must span null(N) -- an INNER constraint. &quot;Fix station 3&quot;
 % (B = e_3) is NOT one: the data see that direction, so fit takes
@@ -129,11 +134,8 @@ a threshold (Tol) and can be fooled, as said above. WP-139.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.ADJUSTBLOCK.
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-006, E-017, E-019, E-025):
-options spelled DatumB, Tol, Verbose as in the arguments block (no
-varargin); badB names the row-count test; the example fits data with
-lsqvce.engine.fitDeclaration; the two warnings sit under ERRORS with their
-causes. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

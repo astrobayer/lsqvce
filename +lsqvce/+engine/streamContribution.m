@@ -147,10 +147,17 @@ function out = streamContribution(acc, sol, opt)
 %     O(G*nc^2) -- 24 GB for 10^4 arcs, nc = 3000, Z = 100 (WP-134: it said one).
 %
 %   EXAMPLE
-%     acc = lsqvce.engine.BlockAccumulator(nc, 'KeepLocal', true);
-%     ... addSystem(...) ...
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
+%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
+%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map([1 2], {randn(2, 1), randn(2, 1)});
+%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);
+%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 1);
+%     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
+%     for s = 1:2                                                  % two systems
+%         acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
+%     end
 %     sol = acc.solve();
-%     c   = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'Probes',200);
+%     c   = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'Probes',200, 'Seed',1);
 %     share = [c.group.trace] ./ c.traceSum;      % relative info share per system
 %     bar(c.group(1).diag);                       % per-coeff share of system 1
 %
@@ -179,11 +186,8 @@ function out = streamContribution(acc, sol, opt)
 %
 %   Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
-%   D-003, E-015): 'Probes' stated as a count, GroupBy's argument order, the name
-%   pairs (.trace/tcc, .relSE/relse, Seed/TraceSeed) and the ERRORS causes and
-%   noStore's remedy from the code. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol

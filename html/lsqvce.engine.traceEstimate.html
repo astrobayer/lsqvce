@@ -145,6 +145,10 @@ EXAMPLE 1 -- explicit matrix, check against the exact trace
   fprintf(&#x27;exact %.3f  est %.3f\n&#x27;, trace(M), te);
 
 EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
+  nGroup = 3;  Ng = cell(1, nGroup);    % one normal matrix per group
+  for g = 1:nGroup, Ag = randn(50, 20); Ng{g} = Ag&#x27;*Ag; end
+  N    = Ng{1} + Ng{2} + Ng{3};          % N = sum_g N_g
+  t    = zeros(1, nGroup);
   U    = chol(N);                       % N = U&#x27;*U, computed once
   raw  = sign(randn(size(N,1), 100));   % raw Rademacher probes
   Ubar = U \ raw;                        % ONE triangular solve = U^-1*raw,
@@ -153,7 +157,7 @@ EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
       t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, &#x27;Probes&#x27;, Ubar, &#x27;Size&#x27;, size(N,1));
   end
   % (U^-1 U^-T = N^-1, so tr(U^-T N_g U^-1) = tr(N^-1 N_g). The estimator
-  %  normalises the supplied probes by 1/sqrt(Z) internally.)</pre>
+  %  normalises the supplied probes by 1/sqrt(Z) internally.) sum(t) ~ 20 = tr(I).</pre>
 <h3>References</h3>
 <pre class="example">Hutchinson, M.F. (1990). A stochastic estimator of the trace of the
   influence matrix for Laplacian smoothing splines. Communications in
@@ -173,10 +177,8 @@ See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.BLOCKCOFACTO
 
 Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
-D-006, E-019): &#x27;Probes&#x27; stated as a P-by-Z probe BLOCK, options UpperCamel,
-the &quot;workhorse&quot; claim replaced by who calls it, ERRORS causes from the code.
-With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

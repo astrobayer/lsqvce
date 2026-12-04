@@ -105,10 +105,10 @@ DETERMINISM -- READ THIS ONCE
   relative. Regression tests against &#x27;parfor&#x27; or &#x27;spmd&#x27; need a tolerance,
   never isequal.</pre>
 <h3>Example</h3>
-<pre class="example">% sum of expensive per-task scalars, exactly like the redundancy pass
-f = @(j) struct(&#x27;r&#x27;, someCostlyThing(j));
-[tot, info] = lsqvce.engine.mapreduce(nArc, f, &#x27;Mode&#x27;, &#x27;parfor&#x27;, ...
-                  &#x27;Reduce&#x27;, @(a, t) a + t.r, &#x27;Init&#x27;, 0);</pre>
+<pre class="example">% a sum of per-task scalars, reduced in task order like the redundancy pass
+f = @(j) struct(&#x27;r&#x27;, j^2);                 % task j: any pure computation
+[tot, info] = lsqvce.engine.mapreduce(10, f, &#x27;Reduce&#x27;, @(a, t) a + t.r, &#x27;Init&#x27;, 0);
+tot                                        % = 385, the same under &#x27;Mode&#x27;, &#x27;parfor&#x27;</pre>
 <h3>Accuracy</h3>
 <pre class="example">No arithmetic of its own: it schedules taskFcn and applies Reduce in
 task order. The serial schedule equals the hand-written loop exactly
@@ -124,10 +124,8 @@ WP-139.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-009):
-Mode and Threshold name the accumulator options they receive (Parallel,
-ParallelThreshold). With assistance from Claude (Anthropic), model Claude
-Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

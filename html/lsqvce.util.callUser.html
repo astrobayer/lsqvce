@@ -92,19 +92,20 @@ out1..outMax any          the outputs of THIS call; positions above nOut
 
 ACCURACY  none of its own: outputs pass through untouched.</pre>
 <h3>Example</h3>
-<pre class="example">  % first batch: learn n; later batches: fixed n, no probing
-  [n, A, l, p] = lsqvce.util.callUser(batchFcn, 2, 3, &#x27;batchFcn(k)&#x27;, 1);
+<pre class="example">  nBatch = 3;
+  batchFcn = @(k) deal(k * ones(20, 2), randn(20, 1));   % returns A, l (no weights)
+  % first batch: learn n (one trial call); later batches: fixed n, no probing
+  [n, A, l, p] = lsqvce.util.callUser(batchFcn, 2, 3, &#x27;batchFcn(k)&#x27;, 1);   % n = 2, p = []
   for k = 2:nBatch
-      [~, A, l, p] = lsqvce.util.callUser(batchFcn, n, n, &#x27;batchFcn(k)&#x27;, k);
+      [~, A, l] = lsqvce.util.callUser(batchFcn, n, n, &#x27;batchFcn(k)&#x27;, k);
   end
 
 See also NARGOUT, LSQVCE.ENGINE.MAKELOADER
 
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M1, WP-80.
-Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-in full, lsqvce.util.callUser, as HANDOVER 6.2.1 asks (it read the bare
-name). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

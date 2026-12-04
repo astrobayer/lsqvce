@@ -66,16 +66,23 @@ classdef CommonPrior
 %     and does not belong here. Use a proper convex solver.
 %
 %   EXAMPLE
-%     % Kaula on a spherical-harmonic field
-%     l   = degreeOfEachCoefficient(nc);          % you supply this
-%     sig = 1e-5 ./ l.^2;
+%     % a small accumulator to regularise: 5 commons, a bias local, one day
+%     nc = 5;  m = 150;  A = randn(m, nc);  B = ones(m, 1);
+%     day = struct('A',{{A}}, 'B',{{B}}, 't',{{(0:m-1).'}}, ...
+%                  'l',{{A*(1:nc).' + 0.5 + 0.1*randn(m, 1)}});
+%     law.y = struct('type','diag','sigma',0.1);
+%     L = lsqvce.engine.makeLoader(@(d,ot) day, 'ObservationTypes',{'y'}, ...
+%             'Covariance',law, 'NumLocal',1, 'NumCommon',nc);
+%     acc = lsqvce.engine.BlockAccumulator(nc, 'Verbose',false);
+%     acc.addSystem(L.sysID, L.nl, L.closure, 1);
+%
+%     % Kaula-like: sig is the expected size of each coefficient (your degree map)
+%     deg = (2:nc+1).';  sig = 10 ./ deg.^2;
 %     pri = lsqvce.engine.CommonPrior(diag(1./sig), [], 1.0);
+%     % smoothness instead: K a difference operator (a chain's graph Laplacian)
+%     priSmooth = lsqvce.engine.CommonPrior(diff(eye(nc)), [], 1.0);
 %
-%     % mascon smoothness
-%     L   = masconLaplacian(adjacency);           % sparse, nk x nc
-%     pri = lsqvce.engine.CommonPrior(L, [], 1.0);
-%
-%     acc.setPrior(pri);              % acc: an lsqvce.engine.BlockAccumulator
+%     acc.setPrior(pri);
 %     sol = acc.solve();
 %     lsqvce.util.log.msg('prior absorbed %.1f of %d DoF\n', sol.priorAbsorbed, pri.nk);
 %
@@ -98,9 +105,8 @@ classdef CommonPrior
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.APPLYREGULARISATION
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-019):
-%   the example sets the prior with acc.setPrior; solve takes no arguments. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %
 %   Generated with assistance from Claude (Anthropic), model Claude
 %   Opus 4.8.

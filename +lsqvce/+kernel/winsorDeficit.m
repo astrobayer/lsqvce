@@ -1,7 +1,7 @@
-function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
+function [D, du, dTrace] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %LSQVCE.KERNEL.WINSORDEFICIT  Huber's winsorisation of an arc, and the redundancy it costs, lag by lag.
 %
-%   [D, du, dt] = LSQVCE.KERNEL.WINSORDEFICIT(P, E, X, excl, c, scale, nL)
+%   [D, du, dTrace] = LSQVCE.KERNEL.WINSORDEFICIT(P, E, X, excl, c, scale, nL)
 %     argument groups: the law (P) | the arc's residuals, designs and mask
 %     (E, X, excl) | Huber's clip (c, scale) | the lag count (nL)
 %
@@ -32,8 +32,8 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   sqrt(W_ii W_jj) of the u's (H_ii = 1 - 2 k1 + k2, k2 = E[psi^2]):
 %   Stein's lemma gives the cross term, H the square. du is minus the lag
 %   sums of the second term in LSQVCE.KERNEL.REDUNDANCYLAGS' convention
-%   (lag 0, then twice each sub-diagonal sum), dt minus its trace against
-%   the law, (1 - k2) n - sum_{i ~= j} H_ij rho_ij (W is a projector).
+%   (lag 0, then twice each sub-diagonal sum), dTrace minus its trace
+%   against the law, (1 - k2) n - sum_{i ~= j} H_ij rho_ij (W is a projector).
 %   Subtracting them from the redundancy makes every lag -- the law, its
 %   level and sigma0 -- consistent for ANY law, exactly in expectation for
 %   Gaussian data. Huber clips ~18 % of a clean sample at c = 1.345; the
@@ -57,11 +57,11 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     nL     1x1     number of lags wanted, a COUNT (lags 0..nL-1), <= m
 %
 %   OUTPUT
-%     D    m x d   the shift per row; 0 on a row excluded on every axis
-%                    (under a white law also on every row within c)
-%     du   nL x 1  the deficit of s, summed over the axes
-%     dt   1x1     the deficit of the whole law's trace: a TRACE deficit
-%                    (dimensionless), not a sampling interval
+%     D       m x d   the shift per row; 0 on a row excluded on every axis
+%                     (under a white law also on every row within c)
+%     du      nL x 1  the deficit of s, summed over the axes
+%     dTrace  1x1     the deficit of the whole law's trace: a TRACE deficit
+%                     (dimensionless), not a sampling interval
 %
 %   COST. O(m^3) once per arc (C and C^-1) and per axis (W and the dense
 %   Z K Z'; the sweep factors the arc's law at the same order); h on the
@@ -105,10 +105,8 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 %   N-001).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-014, A-015, D-014):
-%   the call form names its argument groups; dt is a trace deficit; nL is a
-%   count of lags. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-014).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     [m, d] = size(E);
     if ~isequal(size(P), [m m]) || ~isequal(size(excl), [m d]) || numel(X) ~= d
@@ -120,7 +118,7 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
         error('lsqvce:winsorDeficit:badTuning', ...
               'c and scale must be positive finite scalars (got c = %g, scale = %g).', c(1), scale(1));
     end
-    D = zeros(m, d);  du = zeros(nL, 1);  dt = 0;
+    D = zeros(m, d);  du = zeros(nL, 1);  dTrace = 0;
     excl = logical(excl);
     gone = all(excl, 2);
     PD = P;
@@ -172,7 +170,7 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
         end
         du = du - [lag(1); 2 * lag(2:end)];
         off = H .* rho;  off(1:numel(live) + 1:end) = 0;
-        dt = dt + (1 - k2) * numel(live) - sum(off(:));
+        dTrace = dTrace + (1 - k2) * numel(live) - sum(off(:));
     end
 end
 

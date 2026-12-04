@@ -97,10 +97,15 @@ QR NOTE
   satisfies N = R&#x27;*R, so R IS Ellmer&#x27;s U -- pass it directly and skip forming
   and re-factoring N. That is strictly better conditioned than chol(A&#x27;A).</pre>
 <h3>Example</h3>
-<pre class="example">sp  = lsqvce.engine.sharedProbe(U, &#x27;NumProbes&#x27;, 100, &#x27;Seed&#x27;, 42);
-for each arc
-    r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, ebar, 60);   % reuse sp.UiZ
-end</pre>
+<pre class="example">P = 5;  Abar = {randn(80, P), randn(80, P), randn(80, P)};   % three white arcs
+U   = chol(Abar{1}&#x27;*Abar{1} + Abar{2}&#x27;*Abar{2} + Abar{3}&#x27;*Abar{3});   % N = U&#x27;*U
+sp  = lsqvce.engine.sharedProbe(U, &#x27;NumProbes&#x27;, 100, &#x27;Seed&#x27;, 42);    % ONCE per iteration
+s0  = zeros(1, 3);
+for k = 1:3                                                % reuse sp.UiZ on every arc
+    r = lsqvce.kernel.redundancyLags(Abar{k}, eye(80), sp.UiZ, [], 10);   % W = chol(I)
+    s0(k) = r.s(1);                                        % the arc&#x27;s redundancy
+end
+% sum(s0) ~ 3*80 - P, up to the probe noise</pre>
 <h3>Accuracy</h3>
 <pre class="example">Exact construction: every Rademacher entry of Zbar is +-1/sqrt(Z) to
 1e-12 and UiZ solves U * UiZ = Zbar to 1e-10 (test_ellmer
@@ -119,10 +124,8 @@ See also LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.TRACEESTIMATE,
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020, D-001,
-E-017): the raw matrix Zraw and the count Z told apart, &#x27;Probes&#x27; stated as a
-P-by-Z probe BLOCK, badProbes&#x27; and notSquare&#x27;s causes from the code. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

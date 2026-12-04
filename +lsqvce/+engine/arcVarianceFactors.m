@@ -99,9 +99,15 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %                         where mean(gamma2) weighs every arc alike
 %
 %   EXAMPLE
-%     a = lsqvce.engine.arcVarianceFactors(qa, ta, sig2);   % qa = r.omegaLaw, ta = r.sLaw
-%     sig2 = a.sigma2;                 % feed back into the next iteration
-%     mean(sqrt(a.sigma2))             % == 1 exactly only for 'plain'
+%     % eight white arcs of 200 epochs, no unknowns, arc 3 twice as noisy; with
+%     % V = I and R = I the numerator is e'e and the denominator m (the joint
+%     % estimator passes r.omegaLaw and r.sLaw of LSQVCE.KERNEL.REDUNDANCYLAGS)
+%     m = 200;  E = randn(m, 8) .* [1 1 2 1 1 1 1 1];
+%     qa = sum(E.^2, 1);  ta = m * ones(1, 8);  sig2 = ones(8, 1);
+%     a = lsqvce.engine.arcVarianceFactors(qa, ta, sig2);
+%     sig2 = a.sigma2;                 % feed back into the next iteration: arc 3 near 4
+%     b = lsqvce.engine.arcVarianceFactors(qa, ta, ones(8, 1), 'MeanType', 'plain');
+%     mean(sqrt(b.sigma2))             % = 1 (to rounding) only for 'plain'
 %
 %   ACCURACY
 %     Exact algebra; the statistics live in Q and T (T may be a probe
@@ -132,11 +138,8 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020,
-%   B-002, E-025, E-027): distinct symbols for the law and T, relative vs
-%   absolute sigma2; the example names redundancyLags fields; ERRORS and
-%   WARNINGS plain. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (b) b2: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV

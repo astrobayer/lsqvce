@@ -66,18 +66,18 @@ OUTPUT  key      1xK char   &#x27;satKey|obsType&#x27; (satKey without obsType)
 <h3>Accuracy</h3>
 <pre class="example">        Not applicable: exact string formatting; test_streamUtils pins every
         byte (testStreamAndArcKeysAreDefinedOnce). WP-139.
-ERRORS  none of its own
-EXAMPLE lsqvce.util.streamKey(1, &#x27;kbr&#x27;)      -&gt; &#x27;x1|kbr&#x27;
-        [~, s] = lsqvce.util.streamKey(&quot;C&quot;)  -&gt; s = &#x27;C&#x27;
+ERRORS  none of its own</pre>
+<h3>Example</h3>
+<pre class="example">    key = lsqvce.util.streamKey(1, &#x27;kbr&#x27;)     % &#x27;x1|kbr&#x27;
+    [~, s] = lsqvce.util.streamKey(&quot;C&quot;)       % s = &#x27;C&#x27;
 
 See also LSQVCE.UTIL.ARCKEY, LSQVCE.UTIL.ROWWEIGHTKEY,
          LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.ENGINE.JOINTMODELOPT
 
 Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- R7 WP-115 part 4 (R7-43).
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-012):
-the key is described in user-tier words (system key, stream name). With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

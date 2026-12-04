@@ -70,13 +70,20 @@ OUTPUT  lay   1x1 struct
                                                 0 when that instance does not exist
   .colCommon     @(row, day) -&gt; column          the same for A ([] day for &#x27;common&#x27; rows)
 
-EXAMPLE  (a Tikhonov prior on local row 7 of system 1, on every day)
+EXAMPLE  (a Tikhonov prior on local row 2 of system 1, on every day)
+  task = lsqvce.TaskDefinition(Days=1:3);
+  task.addCommon([&quot;a&quot; &quot;b&quot;]);
+  sys = task.addSystem(&quot;line&quot;);
+  sys.addLocal([&quot;bias&quot; &quot;scale&quot;], Scope=&quot;day&quot;);               % two locals per day
+  sys.addStream(&quot;y&quot;, Build=@(day, ctx) [], Noise=lsqvce.Noise.white(0.1));   % not read here
+  data = task.declaration();
   lay = lsqvce.engine.layoutDeclaration(data);
-  nl  = lay.systems(1).nl;  rows = zeros(0, nl);
+  nl  = lay.systems(1).nl;  rows = zeros(0, nl);                % nl = 6: 2 locals x 3 days
   for d = data.days
-      c = lay.systems(1).col(7, d, []);  r = zeros(1, nl);  r(c) = 1;  rows(end+1, :) = r;
+      c = lay.systems(1).col(2, d, []);  r = zeros(1, nl);  r(c) = 1;  rows(end+1, :) = r;
   end
-  data.systems(1).priors = struct(&#x27;L&#x27;, rows, &#x27;x0&#x27;, 0, &#x27;sigma&#x27;, 0.01, &#x27;name&#x27;, &#x27;xaccscale&#x27;, &#x27;estimate&#x27;, &quot;scale&quot;);</pre>
+  data.systems(1).priors = struct(&#x27;L&#x27;, rows, &#x27;x0&#x27;, 0, &#x27;sigma&#x27;, 0.01, &#x27;name&#x27;, &#x27;scale&#x27;, ...
+                                  &#x27;estimate&#x27;, &quot;scale&quot;);</pre>
 <h3>Accuracy</h3>
 <pre class="example">  Not applicable: it counts and indexes columns -- integers from the
   declaration&#x27;s plans, the very plans fit builds (declaration); no
@@ -89,9 +96,8 @@ See also LSQVCE.LAYOUT, LSQVCE.ENGINE.FITDECLARATION, LSQVCE.ENGINE.DECLARATION,
 
 Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5-D8 round 5.
-Updated 2026-11-03 (CET, UTC+01:00), WP-162: the struct layout moved here
-from lsqvce.layout, which takes a lsqvce.TaskDefinition only. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

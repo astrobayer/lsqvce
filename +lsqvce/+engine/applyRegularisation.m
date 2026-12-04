@@ -1,7 +1,7 @@
-function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
+function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
 %LSQVCE.ENGINE.APPLYREGULARISATION  Regularise a local block before pre-elimination.
 %
-%   [Nr, nr, dg] = LSQVCE.ENGINE.APPLYREGULARISATION(Nll, nl, dg, opt, mObs, ltl)
+%   [Nr, nr, dg] = LSQVCE.ENGINE.APPLYREGULARISATION(Nll, rhsLocal, dg, opt, mObs, ltl)
 %
 %   METHODS (opt.Reg)
 %     'none'      no action
@@ -22,8 +22,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %
 %   INPUT
 %     Nll  k x k    local normal matrix (k local parameters)
-%     nl   k x 1    local right-hand-side VECTOR B'Pl -- NOT the local count
-%                   that nl names elsewhere in the engine
+%     rhsLocal k x 1  local right-hand-side VECTOR B'Pl
 %     dg   struct   from LSQVCE.ENGINE.LOCALDIAGNOSTICS
 %     opt  struct   .Reg, .RegLambda, .RegMatrix, .TruncTol
 %     mObs 1x1      rows of the system (whitened observations) -- GCV's m
@@ -70,10 +69,15 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %     between days.
 %
 %   EXAMPLE
-%     opt = struct('Reg','tikhonov', 'RegLambda',0, ...      % 0 -> GCV
-%                  'RegMatrix',[], 'TruncTol',1e-10);
-%     dg  = lsqvce.engine.localDiagnostics(Nll, opt);
-%     [Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, nl, dg, opt, mObs, ltl);
+%     % a local block with two near-collinear columns
+%     t = (1:50).'/50;  B = [ones(50,1), t, t + 1e-5*randn(50,1)];
+%     l = B*[1; 2; 0] + 0.1*randn(50,1);
+%     Nll = B.'*B;  rhsLocal = B.'*l;
+%     opt = struct('Reg','tikhonov', 'RegLambda',1e-6, ...   % 0 -> GCV (GCVLAMBDA)
+%                  'RegMatrix',[], 'TruncTol',1e-10, 'CondWarn',1e8, 'CondAbort',1e14);
+%     dg  = lsqvce.engine.localDiagnostics(Nll, opt);         % status 'ill-conditioned'
+%     [Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, rhsLocal, dg, opt, 50, l.'*l);
+%     y = Nr \ nr;                                            % the damped locals
 %     lsqvce.util.log.msg('%s, lambda = %.3e\n', dg.regUsed, dg.lambdaUsed);
 %
 %   ACCURACY
@@ -94,23 +98,21 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %     lsqvce:applyReg:badRegMatrix  RegMatrix's column count is not k
 %     lsqvce:applyReg:notPD         'tsvd': the local block has no positive
 %                                   eigenvalue, so there is nothing to keep
-%     lsqvce:applyReg:sizeMismatch  nl does not have k entries
+%     lsqvce:applyReg:sizeMismatch  rhsLocal does not have k entries
 %     lsqvce:applyReg:unknown       opt.Reg is none of 'none', 'tikhonov',
 %                                   'tsvd', 'lm', 'auto'
 %
 %   See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013, E-025, E-027):
-%   nl is the right-hand-side vector, not a count; every error id has the plain
-%   cause the code tests. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(6,6);
 
     nlp = size(Nll,1);
-    if numel(nl) ~= nlp
+    if numel(rhsLocal) ~= nlp
         error('lsqvce:applyReg:sizeMismatch', ...
-              'Nll is %dx%d but nl has %d elements.', nlp, nlp, numel(nl));
+              'Nll is %dx%d but rhsLocal has %d elements.', nlp, nlp, numel(rhsLocal));
     end
 
     L = lsqvce.util.getfielddef(opt, 'RegMatrix', []);
@@ -134,7 +136,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
     end
 
     Nr = Nll;
-    nr = nl;
+    nr = rhsLocal;
 
     switch reg
     case 'none'
@@ -143,7 +145,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
     case 'tikhonov'
         lam = lsqvce.util.getfielddef(opt, 'RegLambda', 0);
         if isempty(lam) || all(lam == 0)
-            lam = lsqvce.engine.gcvLambda(Nll, nl, L, mObs, ltl);   % WP-135: the data's GCV
+            lam = lsqvce.engine.gcvLambda(Nll, rhsLocal, L, mObs, ltl);   % WP-135: the data's GCV
         end
         if isscalar(lam)
             validateattributes(lam, {'double'}, {'scalar','finite','nonnegative'}, ...

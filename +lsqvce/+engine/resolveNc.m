@@ -42,16 +42,18 @@ function [nc, info] = resolveNc(systems)
 %     lsqvce:resolveNc:conflict     systems disagree
 %
 %   EXAMPLE
-%     L  = lsqvce.engine.makeLoader(bd, 'commonParams', tbl, 'localParams', loc, ...);
-%     nc = lsqvce.engine.resolveNc({L});          % = size(tbl,1), never restated
+%     tbl = {'common', 'gm'; 'common', 'c20'};      % one row per common parameter
+%     bd  = @(day, obsType) [];                     % the day builder; not read here
+%     L   = lsqvce.engine.makeLoader(bd, 'ObservationTypes', {'obs'}, 'CommonParams', tbl, ...
+%               'Covariance', struct('obs', struct('type', 'diag', 'sigma', 1)));
+%     nc  = lsqvce.engine.resolveNc({L})            % = 2 = size(tbl, 1), never restated
 %
 %   See also LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     if isempty(systems)
         error("lsqvce:resolveNc:empty", ...

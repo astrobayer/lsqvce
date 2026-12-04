@@ -78,11 +78,23 @@ function R = adjustBlock(systems, days, opt)
 %                              (see LSQVCE.RESULTS).
 %
 %   EXAMPLE
-%     cov.pos = struct('type','arma','ar',[1 -1.6 0.9 -0.25],'ma',1,'sigma',0.7);
-%     cov.kbr = struct('type','diag','sigma',0.2);
-%     Lc = lsqvce.engine.makeLoader(@(d,ot) buildDayC(d,ot), 'SystemId','C', ...
-%              'NumLocal',4, 'NumCommon',6, 'ObservationTypes',{'pos','kbr'}, ...
-%              'Covariance',cov, 'Arcs',2);       % buildDayC: 6 common columns
+%     % system 'C': 3 days of a 'pos' stream with AR(1) noise, two arcs a day
+%     nc = 6;  nl = 4;  m = 300;  t = (0:m-1).' * 5;
+%     x = randn(nc, 1);  y = randn(nl, 1);               % the truth
+%     law.pos = struct('type','arma','ar',[1 -0.8],'ma',1,'sigma',0.7);
+%     data = cell(1, 3);                                 % built ONCE: days are re-read
+%     for d = 1:3
+%         A = {randn(m, nc), randn(m, nc)};  B = {randn(m, nl), randn(m, nl)};
+%         l = cell(1, 2);
+%         for a = 1:2
+%             e = filter(1, [1 -0.8], 0.7*randn(2*m, 1));      % stationary AR(1)
+%             l{a} = A{a}*x + B{a}*y + e(m+1:end);
+%         end
+%         data{d} = struct('A',{A}, 'B',{B}, 'l',{l}, 't',{{t, t}});   % cell a = arc a
+%     end
+%     Lc = lsqvce.engine.makeLoader(@(d,ot) data{d}, 'SystemId','C', ...
+%              'NumLocal',nl, 'NumCommon',nc, 'ObservationTypes',{'pos'}, ...
+%              'Covariance',law, 'Arcs',2);
 %     R  = lsqvce.engine.adjustBlock({Lc}, 1:3);
 %     R.report();          % levels 0-4
 %     xhat = R.x;          % common-parameter estimate
@@ -116,11 +128,8 @@ function R = adjustBlock(systems, days, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, D-009, Low):
-%   days refer to TaskDefinition (MJD, GPS time); the example calls MAKELOADER
-%   with its current option names; the spec names are mapped to the
-%   accumulator's; See also lists LSQVCE.RESULTS once. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     systems
     days

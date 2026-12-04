@@ -106,6 +106,10 @@ function [t, info] = traceEstimate(M, opt)
 %     fprintf('exact %.3f  est %.3f\n', trace(M), te);
 %
 %   EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
+%     nGroup = 3;  Ng = cell(1, nGroup);    % one normal matrix per group
+%     for g = 1:nGroup, Ag = randn(50, 20); Ng{g} = Ag'*Ag; end
+%     N    = Ng{1} + Ng{2} + Ng{3};          % N = sum_g N_g
+%     t    = zeros(1, nGroup);
 %     U    = chol(N);                       % N = U'*U, computed once
 %     raw  = sign(randn(size(N,1), 100));   % raw Rademacher probes
 %     Ubar = U \ raw;                        % ONE triangular solve = U^-1*raw,
@@ -114,7 +118,7 @@ function [t, info] = traceEstimate(M, opt)
 %         t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, 'Probes', Ubar, 'Size', size(N,1));
 %     end
 %     % (U^-1 U^-T = N^-1, so tr(U^-T N_g U^-1) = tr(N^-1 N_g). The estimator
-%     %  normalises the supplied probes by 1/sqrt(Z) internally.)
+%     %  normalises the supplied probes by 1/sqrt(Z) internally.) sum(t) ~ 20 = tr(I).
 %
 %   REFERENCES
 %     Hutchinson, M.F. (1990). A stochastic estimator of the trace of the
@@ -136,10 +140,8 @@ function [t, info] = traceEstimate(M, opt)
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
-%   D-006, E-019): 'Probes' stated as a P-by-Z probe BLOCK, options UpperCamel,
-%   the "workhorse" claim replaced by who calls it, ERRORS causes from the code.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     M
@@ -152,11 +154,7 @@ end
 
     narginchk(1, inf);
 
-    % WP-39 stage (b) b2: typed `arguments` signature (canonical
-    % UpperCamelCase; legacy casings keep matching -- MATLAB NV
-    % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('probes', opt.Probes, 'numProbes', opt.NumProbes, 'size', opt.Size, 'seed', opt.Seed, 'distribution', char(opt.Distribution));
-    dist = lower(o.distribution);
+    dist = lower(char(opt.Distribution));
 
     isHandle = isa(M, 'function_handle');
     if ~isHandle
@@ -168,32 +166,32 @@ end
     end
 
     % ---- determine P (matrix dimension) ----------------------------------
-    if ~isempty(o.probes)
-        P = size(o.probes, 1);
+    if ~isempty(opt.Probes)
+        P = size(opt.Probes, 1);
     elseif ~isHandle
         P = size(M, 1);
-    elseif ~isempty(o.size)
-        P = o.size;
+    elseif ~isempty(opt.Size)
+        P = opt.Size;
     else
         error('lsqvce:traceEstimate:needSize', ...
               ['When M is a function handle and no ''Probes'' are supplied, ' ...
                'give the matrix dimension via ''Size''.']);
     end
-    if isHandle && ~isempty(o.size) && o.size ~= P
+    if isHandle && ~isempty(opt.Size) && opt.Size ~= P
         error('lsqvce:traceEstimate:sizeMismatch', ...
               '''Size'' (%d) disagrees with the ''Probes'' row count (%d).', ...
-              o.size, P);
+              opt.Size, P);
     end
 
     % ---- build (or accept) the RAW probe block, then normalise -----------
     %   Ellmer eq. 6.5.40: entries +1/-1, prob 1/2 (Rademacher).
     %   eq. 6.5.43: Zbar = Z / sqrt(Z) so that trace(Zbar' X Zbar) estimates
     %   trace(X) directly (the 1/Z of eq. 6.5.39 is folded into Zbar).
-    if ~isempty(o.probes)
-        rawZ = o.probes;
+    if ~isempty(opt.Probes)
+        rawZ = opt.Probes;
         Z    = size(rawZ, 2);
     else
-        Z = o.numProbes;
+        Z = opt.NumProbes;
         % WP-36 (fixes F-06): the ONE generator. Before the fix, an empty
         % seed drew from -- and ADVANCED -- the global stream (the comment
         % claimed otherwise), and this function used the 2*randi-1
@@ -201,7 +199,7 @@ end
         % SEEDED trace therefore reproduces here but its realisation
         % differs from pre-WP-36 values (documented; the estimator is
         % unbiased under either recipe).
-        rawZ = probeMatrix(P, Z, dist, o.seed);
+        rawZ = probeMatrix(P, Z, dist, opt.Seed);
     end
     Zbar = rawZ / sqrt(Z);
 
