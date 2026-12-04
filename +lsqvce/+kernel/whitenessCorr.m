@@ -22,7 +22,8 @@ function maxCorr = whitenessCorr(series, maxLag)
 %     the statistic is a sampling quantity. White noise of n = 4000 stays
 %     below 3/sqrt(n), an AR(1) with phi = 0.8 lies above it, both inside
 %     [0, 1] (test_streamUtils (testMaxLagCorrWhiteVsCorrelated)), as in the
-%     Python mirror v9verify.py (HANDOVER 6.1.4, Python mirrors row). WP-139.
+%     Python mirror dev/validation/v9verify.py (HANDOVER 6.1.4, Python mirrors
+%     row). WP-139.
 %
 %   EXAMPLE
 %     w = randn(4000,1);
@@ -41,6 +42,9 @@ function maxCorr = whitenessCorr(series, maxLag)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
+%   the mirror's path is dev/validation. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
     narginchk(2, 2);
     validateattributes(series, {'numeric'}, {'vector'}, mfilename, 'series', 1);
     validateattributes(maxLag, {'numeric'}, ...

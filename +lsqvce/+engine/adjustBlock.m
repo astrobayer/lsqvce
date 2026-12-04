@@ -27,12 +27,16 @@ function R = adjustBlock(systems, days, opt)
 %                                        4-arg loader closure
 %                                        @(day,obsType,arcID,opt)
 %                    .days    1xD  (opt) per-system day list; else the DAYS arg
+%                  These are the names of LSQVCE.ENGINE.BLOCKACCUMULATOR/addSystems
+%                  under others: .loader becomes its .dataFcn (a Loader's
+%                  L.closure), .days its .dayList.
 %              (b) cell array of Loader objects (LSQVCE.ENGINE.MAKELOADER), each of which
 %                  already carries its own .sysID, .nl, .nc and (optionally) .days.
 %                              Required.
 %     days     1xD   numeric   Default day list for systems that do not carry
 %                              their own. Required (may be [] if every system
-%                              specifies .days).
+%                              specifies .days). Days and validity windows:
+%                              MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   NOTE ON nc. There is no nc argument. The common-parameter count is DERIVED
 %   from the systems (LSQVCE.ENGINE.RESOLVENC): from L.nc for a Loader, which is itself
@@ -76,8 +80,9 @@ function R = adjustBlock(systems, days, opt)
 %   EXAMPLE
 %     cov.pos = struct('type','arma','ar',[1 -1.6 0.9 -0.25],'ma',1,'sigma',0.7);
 %     cov.kbr = struct('type','diag','sigma',0.2);
-%     Lc = lsqvce.engine.makeLoader(@(d,ot) buildDayC(d,ot), 'sysID','C', 'nl',4, ...
-%              'obsTypes',{'pos','kbr'}, 'cov',cov, 'arcs',2);
+%     Lc = lsqvce.engine.makeLoader(@(d,ot) buildDayC(d,ot), 'SystemId','C', ...
+%              'NumLocal',4, 'NumCommon',6, 'ObservationTypes',{'pos','kbr'}, ...
+%              'Covariance',cov, 'Arcs',2);       % buildDayC: 6 common columns
 %     R  = lsqvce.engine.adjustBlock({Lc}, 1:3);
 %     R.report();          % levels 0-4
 %     xhat = R.x;          % common-parameter estimate
@@ -107,7 +112,7 @@ function R = adjustBlock(systems, days, opt)
 %
 %   See also LSQVCE.RESULTS, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.VERDICT.DIAGNOSE,
-%            LSQVCE.REPORT, LSQVCE.RESULTS
+%            LSQVCE.REPORT
 %
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
 %   accuracy, every number traced to the test that pins it. With assistance
@@ -145,6 +150,11 @@ function R = adjustBlock(systems, days, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, D-009, Low):
+%   days refer to TaskDefinition (MJD, GPS time); the example calls MAKELOADER
+%   with its current option names; the spec names are mapped to the
+%   accumulator's; See also lists LSQVCE.RESULTS once. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 arguments
     systems
     days

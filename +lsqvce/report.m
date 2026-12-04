@@ -53,7 +53,9 @@ function V = report(D, opt)
 %     V.integrityOK  true when every level-0 check held
 %
 %   INPUT
-%     D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE
+%     D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE; D.sigma0
+%                           is the A-PRIORI sigma0 (1 for whitened rows), D.s0
+%                           the a-posteriori one (R.sigma0)
 %     Name/Value: 'Verbose', 'Width', 'Provenance', 'Iteration' (above).
 %               The test settings (alpha, rWeak, ...) are not report options:
 %               they shape D, through lsqvce.Options' Diagnostics group.
@@ -162,6 +164,10 @@ function V = report(D, opt)
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-182: the GLOBAL_STAT note on a
 %   robust s0^2 names Huber's winsorisation next to the truncation. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, E-008):
+%   D.sigma0 is the a-priori sigma0, D.s0 the a-posteriori; the remedies name
+%   Options.Diagnostics.Bonferroni / .Test. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
 % WP-39 b2: typed `arguments` signature (canonical Verbose/Width;
 % legacy casings keep matching -- MATLAB NV semantics).
@@ -297,6 +303,7 @@ if integrityOK
     lo = lsqvce.kernel.stat.chi2Inv(0.005, r) / r;
     hi = lsqvce.kernel.stat.chi2Inv(0.995, r) / r;
 
+    % D.sigma0 is the A-PRIORI sigma0 of the rows (1 for whitened rows); D.s0 the a-posteriori
     T  = D.vPv / (D.sigma0^2 * lsqvce.util.getfielddef(D, 'truncation', 1));   % WP-135: / tau
     inBand = (ratio >= lo) && (ratio <= hi);
 
@@ -314,7 +321,8 @@ if integrityOK
     % over-reading: a value of 1.05 means nothing at r = 50 and is a red flag
     % at r = 1e6, and nothing in the bare number says which.
     %   (r * s0^2) / sigma0^2 ~ chi2(r)
-    % so a two-sided 95% interval for sigma0 is
+    % so a two-sided 95% interval for the true std of unit weight (D.s0 its
+    % estimate; D.sigma0 the a-priori value) is
     %   s0 * sqrt(r / chi2inv(0.975, r))  ..  s0 * sqrt(r / chi2inv(0.025, r))
     if r > 0 && isfinite(D.s0) && D.s0 > 0
         ciLo = D.s0 * sqrt(r / lsqvce.kernel.stat.chi2Inv(0.975, r));
@@ -411,7 +419,7 @@ if integrityOK
             ['Data snooping with an UNCORRECTED alpha = %.1e over n = %d tests.\n' ...
              'You should expect about %.0f good observations to be flagged by ' ...
              'chance alone. That is not an outlier list, it is a noise list. ' ...
-             'Set ''bonferroni'',true.'], D.alpha, nT, D.nExpectedFalse);
+             'Set Options.Diagnostics.Bonferroni = true.'], D.alpha, nT, D.nExpectedFalse);
     end
 
     if D.snoopVacuous
@@ -742,7 +750,8 @@ if integrityOK
             D.corrMax, D.corrMaxPar(1), D.corrMaxPar(2));
     end
 
-    % Parameter table, formal sigma and the s0-scaled sigma side by side.
+    % Parameter table, formal sigma and the s0-scaled sigma side by side:
+    % D.sigma0 the A-PRIORI sigma0, D.s0 the a-posteriori one.
     scale = D.s0;
     tbl = sprintf('\n    %5s %16s %14s %14s\n', ...
                   'par', 'x', 'sigma(a priori)', 'sigma(scaled)');
@@ -1013,7 +1022,7 @@ function f = contaminationFindings(D)
              'Iterating does NOT rescue this -- if nothing trips the ' ...
              'threshold on the first pass, the rejection loop exits at once ' ...
              'having rejected nothing and reports "converged".\n' ...
-             'Use ''test'',''mad'' (robust scale, still ~100%% effective ' ...
+             'Use Options.Diagnostics.Test = "mad" (robust scale, still ~100%% effective ' ...
              'here) or Robust="huber" on fit. An empty flag list from a Pope run ' ...
              'is NOT evidence of clean data.'], ...
              100 * D.fhat, D.fhat, D.s0, D.robustScale);
@@ -1023,7 +1032,7 @@ function f = contaminationFindings(D)
             ['An estimated %.0f%% of observations are outlying (fhat = ' ...
              '%.3f). s0 = %.4f, robust scale = %.4f.\n' ...
              'This is enough to start degrading Pope''s tau (detection ' ...
-             'falls to ~23%% at 5%% contamination). Prefer ''test'',''mad'' ' ...
+             'falls to ~23%% at 5%% contamination). Prefer Options.Diagnostics.Test = "mad" ' ...
              'and reject iteratively rather than all at once.'], ...
              100 * D.fhat, D.fhat, D.s0, D.robustScale);
 

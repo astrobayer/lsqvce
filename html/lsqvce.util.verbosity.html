@@ -76,11 +76,13 @@ level at least L&quot;, never an equality test. Use the predicates:
   if lsqvce.util.verbosity.detail(v),     ... end     % same thing, named
 
 BACKWARD COMPATIBILITY (this is why nothing broke)
-  Every public &#x27;verbose&#x27; option still accepts a LOGICAL, and RESOLVE maps it:
+  Every public &#x27;Verbose&#x27; option still accepts a LOGICAL, and RESOLVE maps it:
   false -&gt; 0 (SILENT) and true -&gt; 1 (PROGRESS). Those are exactly the two
   behaviours the boolean used to select, so existing calls, tests and demos
-  keep their meaning. Levels 2 and 3 are new capability, reachable only by
-  passing a number.</pre>
+  keep their meaning. Level 2 (DETAIL) is the new capability, reachable
+  only by passing a number to a function that resolves it here; lsqvce.fit
+  passes logical(Options.Verbose) to its drivers, so through fit 2 behaves
+  as 1 (LSQVCE.OPTIONS, Verbose).</pre>
 <h3>THE STAGE LABELS (why they are centralised, and why they are words)</h3>
 <pre class="example">Labels were written by hand at ~30 call sites and had drifted. The MATLAB
 log of 2026-07-18 showed &#x27;[resid ]&#x27; 499 times and &#x27;[resid   ]&#x27; 63 times --
@@ -103,7 +105,8 @@ used case to mark stage-vs-detail (&#x27;Variance components&#x27; against
 sits under the stage it belongs to -- so case was a second, weaker signal
 for the same thing, and a log with mixed capitalisation just reads as
 inconsistent. BANNER still preserves whatever case it is given; the
-convention is enforced by the call sites, not by this function.</pre>
+convention is enforced by the call sites, not by this function. Every
+label is a plain word padded to one column, without brackets.</pre>
 <h3>Example</h3>
 <pre class="example">v = lsqvce.util.verbosity.resolve(2);          % or true / false / 0..2
 if lsqvce.util.verbosity.progress(v)
@@ -131,7 +134,11 @@ Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
 accuracy, &quot;Not applicable&quot; with its reason. With assistance from Claude
 (Anthropic), model Claude Opus 5.5.
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
-model Claude Opus 4.8.</pre>
+model Claude Opus 4.8.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-021): one
+statement of the levels 0..2 (2 not reachable through fit) and of the label
+style (capitalised words, no brackets). With assistance from Claude
+(Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

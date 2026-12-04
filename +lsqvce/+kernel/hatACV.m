@@ -32,7 +32,8 @@ function K = hatACV(L, m, X)
 %
 %   INPUT
 %     L   1x1 integer >= 2   number of bins (the Grid)
-%     m   1x1 integer >= 1   number of lags (the arc length in samples)
+%     m   1x1 integer >= 1   number of lags (the arc length in samples): a
+%                            COUNT, not the highest lag (lags 0..m-1)
 %     X   m x p double       optional: lag sums to project (lag 0 first)
 %   OUTPUT
 %     K   m x L double       the bin ACVs, lag 0 first; with X: L x p, K' * X
@@ -58,6 +59,9 @@ function K = hatACV(L, m, X)
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
 %   N-015): the envelope as 2 sin^2, without 1 - cos's cancellation. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-015):
+%   m is stated as a count of lags. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 arguments
     L (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(L, 2)}
     m (1,1) double {mustBeInteger, mustBePositive}

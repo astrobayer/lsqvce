@@ -2,8 +2,12 @@ classdef Options
 %LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 %
 %   opts = lsqvce.Options()                       every default
-%   opts = lsqvce.Options(Name, Value, ...)       override some
-%   opts.Name = Value                             change one later (validated)
+%   opts = lsqvce.Options(Name, Value, ...)       override some (names spelled exactly:
+%                                                 case-sensitive here, unlike fit)
+%   opts.Name = Value                             change one later (a typed knob and a
+%                                                 group field name are checked at once;
+%                                                 Verbose, OnPass, Noise.Grid and
+%                                                 Noise.Whitener when fit runs)
 %   R = lsqvce.fit(task, Name, Value, ...)        the same names, straight on fit
 %
 %   WHAT TO ESTIMATE, HOW TO RUN. Everything ABOUT A STREAM (its law, whether
@@ -25,7 +29,10 @@ classdef Options
 %                                   nothing in x (eff 1.00-1.08 pooled, 0.90-1.08
 %                                   per stream), pooling different ones failed
 %                                   (eff 37 / 132, levels 2-3 x off); pool streams
-%                                   of one physics deliberately with "obsType"
+%                                   of one physics deliberately with "obsType":
+%                                   streams with the same addStream name (across
+%                                   systems) share one shape; "stream": every
+%                                   stream its own; "all": one shape for all
 %     ArcFactors logical            per-arc variance factors on (Ellmer 6.5.4),
 %                                   default true; false = one level per stream.
 %                                   The factor is the arc's ABSOLUTE Helmert
@@ -34,7 +41,9 @@ classdef Options
 %                                   DEVIATION back, use all three terms:
 %                                     declared sigma * sqrt(factor) * R.sigma0
 %     Robust     "none" | "huber" | "igg3" | "bisquare"   IRLS on the same
-%                                   loop, every kind (details in RobustOpts).
+%                                   loop, on every task except a nonlinear one
+%                                   (fromBatches with X0 refuses it,
+%                                   lsqvce:fit:notYet; details in RobustOpts).
 %                                   With Estimate "noise" the robust pass runs
 %                                   INSIDE the joint loop: one residual sweep
 %                                   per pass, the factors in every arc's
@@ -65,11 +74,14 @@ classdef Options
 %     Seed       [] | double        RNG seed for the probes (recorded)
 %     CacheDays  double  1          built days kept resident per system; Inf =
 %                                   the whole calendar (one build per run). A
-%                                   system's prepareDay result is the current
+%                                   system's Prepare result is the current
 %                                   day's only, whatever CacheDays
-%     Verbose    logical | 0 | 1    screen messages: 0 silent, 1 progress. The
-%                                   value is passed to every driver as a flag
-%                                   (logical(Verbose)), so 2 behaves as 1
+%     Verbose    logical | integer 0..2   screen messages: 0 / false silent,
+%                                   1 / true progress. 2 is accepted (the range
+%                                   of LSQVCE.UTIL.VERBOSITY) but fit passes
+%                                   logical(Verbose) to every driver, so 2
+%                                   behaves as 1: the DETAIL level is not
+%                                   reachable through fit
 %     OnPass     [] | @(ctx)        YOUR inspection hook, called at the end of
 %                                   EVERY pass of every iterative run (the
 %                                   variance-component loop, IRLS, Gauss-Newton)
@@ -84,7 +96,8 @@ classdef Options
 %                                   lsqvce.engine.residuals(ctx.acc, ...) or any
 %                                   engine function inside the hook), .data (the
 %                                   compiled declaration, task.declaration()) and
-%                                   .processingOptions (every system's Settings).
+%                                   .processingOptions (every system's Settings,
+%                                   as given to addSystem).
 %                                   Plot, drawnow, save wherever you like; return
 %                                   nothing to continue, false to stop after this
 %                                   pass (stopReason "userStop"). A throwing hook
@@ -101,7 +114,8 @@ classdef Options
 %                                                   Estimate "noise" a filter
 %                                                   speeds up the SOLVE only (the
 %                                                   sweep forms each arc's law
-%                                                   densely, maxDenseArc), and
+%                                                   densely, up to the law's
+%                                                   MaxDenseArc), and
 %                                                   "ar" approximates the
 %                                                   estimated shape (WP-134)
 %                  Smooth 1                         moving average on the PSD,
@@ -126,15 +140,33 @@ classdef Options
 %                  Stall 1e-3                      Stall sigma for 3 passes stops
 %                                                  "converged", stopReason
 %                                                  "noiseFloor"; 0 = off, WP-174)
-%     Diagnostics  Alpha 1e-3, Bonferroni true, Beta 0.2, RMin 0.01, RWeak 0.1,
-%                  Test "auto"|"pope"|"baarda"|"mad", RobustCheck true,
-%                  Store "all"|"flagged"|"none", NWorst 1000
+%     Diagnostics  the per-observation tests after the fit (LSQVCE.ENGINE.VERDICT.DIAGNOSE):
+%                  Alpha 1e-3        significance of each test
+%                  Bonferroni true   correct Alpha for the number of tests
+%                  Beta 0.2          type-II error of the minimal detectable bias
+%                  RMin 0.01         redundancy number below which a row is
+%                                    uncontrolled (no test reported)
+%                  RWeak 0.1         redundancy number below which a row is
+%                                    weakly controlled (flagged)
+%                  Test "auto"|"pope"|"baarda"|"mad"   the outlier statistic;
+%                                    "auto" = "pope" (estimated sigma0),
+%                                    "baarda" assumes sigma0 known, "mad" a
+%                                    robust scale
+%                  RobustCheck true  also form the MAD scale and the
+%                                    contamination gauge
+%                  Store "all"|"flagged"|"none"   which rows R keeps per-row
+%                                    results for ("flagged": the tripped rows
+%                                    and the NWorst worst)
+%                  NWorst 1000       rows kept under Store "flagged"
 %     Parallel     Mode "serial"|"parfor"|"spmd", DistributeDays false, Threshold 8
-%     GaussNewton  TolF 1e-10, Lambda0 1e-6,     (x0 problems; MaxPasses / Tolerance
-%                  NoiseFloor false              are the budget and the step tolerance;
-%                                                NoiseFloor true stops at the measured
-%                                                floor of F, stopReason "noiseFloor":
-%                                                lsqvce.engine.adjustNonlinear, WP-166)
+%     GaussNewton  nonlinear tasks only (fromBatches with X0); MaxPasses / Tolerance
+%                  are the budget and the step tolerance (max |dx_j / sigma_j|):
+%                  TolF 1e-10        a stop candidate when the relative change of
+%                                    the objective F is below it
+%                  Lambda0 1e-6      the starting damping (0 = start undamped)
+%                  NoiseFloor false  true stops at the measured floor of F,
+%                                    stopReason "noiseFloor"
+%                                    (lsqvce.engine.adjustNonlinear, WP-166)
 %
 %   REGULARISATION is not an option: it is DECLARED on the task, as
 %   pseudo-observations on named parameters -- task.addPrior on the common
@@ -154,6 +186,7 @@ classdef Options
 %   ERRORS
 %     MATLAB:validators:*          a typed property receives a value outside
 %                                  its type / set / range (at assignment)
+%     (the next four at construction, or when fit runs after opts.Name = Value)
 %     lsqvce:Options:badGrid       Noise.Grid is not an integer >= 2
 %     lsqvce:Options:badVerbose    Verbose is neither logical nor an integer 0..2
 %     lsqvce:Options:badOnPass     OnPass is neither [] nor a function handle
@@ -251,6 +284,10 @@ classdef Options
 %   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-011,
+%   E-021, E-027, D-011, low items): Pool, Robust's scope, Verbose's range, when the knobs
+%   are checked and the Diagnostics / GaussNewton fields stated in user-tier names.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties
         Estimate   (1,1) string {mustBeMember(Estimate, ["none","noise"])} = "none"

@@ -84,12 +84,16 @@ OPTIONS (Name/Value)
 casings still match -- MATLAB NV semantics -- and enum VALUES are
 case-sensitive lowercase.)
   &#x27;GroupBy&#x27;      char | fh   &#x27;system&#x27; (default) | &#x27;obsType&#x27; | &#x27;day&#x27; | &#x27;arc&#x27; |
-                             @(sat,obsType,arc,day)-&gt;key. Same spec as
+                             @(sysID,obsType,arc,day)-&gt;key, sysID the
+                             system identifier. Same spec as
                              LSQVCE.ENGINE.REDUNDANCY / LSQVCE.ENGINE.VCE.
   &#x27;Level&#x27;        1x1 int     1 (share only, default) or 2 (also the diagonal).
-  &#x27;Probes&#x27;       1x1 int     Hutchinson probes for Level 2 (default 100).
+  &#x27;Probes&#x27;       1x1 int     number of Hutchinson probes Z for Level 2, a
+                             COUNT (default 100).
   &#x27;Seed&#x27;         1x1 int|[]  RNG seed for reproducible Level-2 probes ([]).
-  &#x27;MinRedundancy&#x27; 1x1        passed to LSQVCE.ENGINE.REDUNDANCY (default 50).
+  &#x27;MinRedundancy&#x27; 1x1        passed to LSQVCE.ENGINE.REDUNDANCY: its
+                             per-GROUP small-group threshold on r_g
+                             (default 50).
   &#x27;Verbose&#x27;      1x1 logical progress banner (default false).</pre>
 <h3>Output</h3>
 <pre class="example">con   1x1 struct with fields
@@ -158,7 +162,11 @@ Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-012, D-001,
+D-002): GroupBy&#x27;s handle names the system identifier sysID, &#x27;Probes&#x27; a count,
+MinRedundancy a per-group threshold. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

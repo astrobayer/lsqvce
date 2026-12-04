@@ -112,10 +112,18 @@ away x5e7 (review R7, R7-02; HANDOVER 12.44). Ellmer&#x27;s white start (eq.
                                WP-135: .lastSol is then THAT pass&#x27;s solve;
                                WP-144: .lastSol.Ninv, the commons&#x27; cofactor
                                N^-1, when .s0sq is not finite)
+            .lastSol 1x1 struct  the previous pass&#x27;s solution ([] on pass 1)
             .streamSigma2, .arcFactor  the per-stream level and the per-arc
                                factor relative to it (R7-13, since 6.1.6);
                                LSQVCE.ENGINE.JOINTMODELOPT turns the whole
                                model into the loader&#x27;s covOverride
+            .Pool .Estimate    the &#x27;Pool&#x27; and &#x27;Estimate&#x27; options, echoed
+            .rowWeights containers.Map  the robust factors, ONE PER EPOCH
+                               (empty under Influence &quot;none&quot;); despite the
+                               name they are NOT per-row: JOINTMODELOPT hands
+                               them to the loader as UserOpt.epochWeights (a
+                               nugget before the law). UserOpt.rowWeights is
+                               another quantity, adjustRobust&#x27;s per-ROW factors
           On the FIRST call the caller may ignore the model and use its own
           a-priori weighting; the driver then estimates from there. On later
           calls an accFcn that drops .arcFactor weights an arc-factor stream
@@ -266,7 +274,13 @@ OPTIONS (Name/Value)
            late-pass drift -- keep it &lt;= 4) and does nothing useful
            without it (mirror-measured). The iteration itself always
            runs on the raw S.
-  &#x27;Pool&#x27;     &quot;stream&quot; (default; &quot;all&quot; until WP-157) | &quot;obstype&quot; | &quot;all&quot;: which streams SHARE
+  &#x27;Smooth&#x27;   1x1 integer &gt;= 0  half-width of psdVCE&#x27;s moving average over
+             neighbouring bins (LSQVCE.ENGINE.PSDVCE; lsqvce.fit passes
+             Options.Noise.Smooth)                               default 0
+  &#x27;FreezeRedundancy&#x27; 1x1 &gt;= 0  a bin whose redundancy is below it holds its
+             place in the shape (LSQVCE.ENGINE.PSDVCE; lsqvce.fit passes
+             Options.Noise.FreezeRedundancy)                     default 0
+  &#x27;Pool&#x27;     &quot;stream&quot; (default; &quot;all&quot; until WP-157) | &quot;obsType&quot; | &quot;all&quot;: which streams SHARE
              one estimated law (one psdVCE per pool group, out.Sgroups)
   &#x27;Estimate&#x27; [] | containers.Map &#x27;satKey|obsType&#x27; -&gt; &quot;none&quot; | &quot;scale&quot; |
              &quot;law&quot;: the per-stream policy ([] = &quot;law&quot; for every stream)
@@ -309,15 +323,15 @@ OPTIONS (Name/Value)
   .seed      1x1        the probe seed used (the given Seed, or the one
                         pinned for an unseeded run -- R7-37; passing it
                         back as &#x27;Seed&#x27; replays the run)
-  .robust    struct     .influence, .scale (1 x S, the scale of the w
+  .robust    struct     .influence, .scale (1 x nStream, the scale of the w
                         statistic per stream, w units: the MAD of the
                         last robust sweep&#x27;s final system; WP-156),
-                        .streams (1 x S &#x27;satKey|obsType&#x27;, sorted), .factor
+                        .streams (1 x nStream &#x27;satKey|obsType&#x27;, sorted), .factor
                         (nEpoch x 1, the final factors, ONE PER EPOCH
                         in sweep order -- a multi-axis epoch&#x27;s d rows
                         share it), .keys (A x 4 {sysID, obsType, day,
-                        arc}), .truncation (1 x S, the truncation factor
-                        tau per stream, which the hard sigma0 is divided
+                        arc}), .truncation (1 x nStream, the truncation
+                        factor tau per stream, which the hard sigma0 is divided
                         by -- the level no longer is, WP-156), .frozen
                         (the pass a cycling rejected set was frozen at,
                         0 none; WP-156); empty under &quot;none&quot; (R6 WP-105)
@@ -327,11 +341,13 @@ OPTIONS (Name/Value)
   .arcStreams M x 1 cell each arc&#x27;s stream key &#x27;satKey|obsType&#x27;
                         (LSQVCE.UTIL.STREAMKEY), aligned to .arcKeys --
                         carried, so nobody parses an arc key (R7-43)
-  .skips     S x 3 cell {pass, key, reason} for every arc skipped in
+  .skips     nSkip x 3 cell {pass, key, reason} for every arc skipped in
                         any pass (&#x27;gap&#x27; | &#x27;nonPD&#x27;); a skipped arc KEEPS
                         its previous factor
-  .acc       1x1        the final accumulator
-  .sol       1x1        the final solution struct
+  .acc       1x1        the final accumulator ([] after a user stop)
+  .sol       1x1        the final solution struct ([] after a user stop)
+  .userStop  1x1 logical  the OnPass hook returned false (the loop ended
+                        there; no closing accumulation)
   .converged 1x1 logical whether every bin settled (binRatio &lt;= 1),
                         and every factor&#x27;s change and PriorDev&#x27;s
                         change fell below Tol
@@ -344,7 +360,14 @@ OPTIONS (Name/Value)
                         .xStep (nIter x 1, max abs change of x over its
                         standard error since the pass before; NaN on
                         pass 1), .S (nIter x L), .levelDev, .priorDev
-                        (nIter x 1, 0 without PriorDev)</pre>
+                        (nIter x 1, 0 without PriorDev); per stream
+                        (.streams, 1 x nStream keys): .sigma, .white,
+                        .whitePval (nIter x nStream: the level factor,
+                        the Ljung-Box verdict and p of each pass);
+                        .skips (as out.skips); robust runs: .robustScale
+                        (nIter x nStream), .nDown / .nZero (nIter x 1,
+                        factors &lt; 0.5 / == 0), .robustFrozen (the pass a
+                        cycling set was frozen at, 0 none)</pre>
 <h3>Example</h3>
 <pre class="example">accFcn = @(model) buildAccumulatorWithModel(cfg, model);
 r = lsqvce.engine.adjustVCEjoint(accFcn, &#x27;NumLags&#x27;, 60, &#x27;MaxIter&#x27;, 8);
@@ -368,8 +391,11 @@ sigma0^2 within 5 %, x within one formal sd, and the plain run&#x27;s
 levels within 1 % on clean data (test_vcePolicy
 testHuberUnderNoiseIsRobust, testHuberKeepsTheCleanLevel).</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:adjustVCEjoint:needCfcn  the joint mode needs a cross-covariance
-                                  function and none was supplied
+<pre class="example">  lsqvce:adjustVCEjoint:needCfcn  an arc&#x27;s batch carries only a whitening
+                                  operator Wfcn and no covariance function
+                                  Cfcn (the sweep needs the explicit arc
+                                  covariance; a hand-written loader must
+                                  supply .Cfcn)
   lsqvce:adjustVCEjoint:badS0     the starting spectrum is malformed
   lsqvce:adjustVCEjoint:notPD     the reduced common normal matrix (the
                                   prior included) has no factor: singular to
@@ -392,21 +418,36 @@ testHuberUnderNoiseIsRobust, testHuberKeepsTheCleanLevel).</pre>
                                   residual offset or near-total
                                   contamination, NOT 50 % (R6 WP-105;
                                   measured in HANDOVER 12.34)
+  lsqvce:adjustVCEjoint:localNotPD  a system&#x27;s local normal matrix is not
+                                  positive definite: its local block cannot
+                                  be absorbed into the projector
+  lsqvce:adjustVCEjoint:arcMismatch  the arc KEY SET changed between
+                                  passes (the loader must be
+                                  deterministic; a covariance failure
+                                  is a SKIP, a vanished enumeration
+                                  entry is an identity error) (WP-34)
+  lsqvce:adjustVCEjoint:badSigma2_0  Sigma2_0 does not match the pass-1
+                                  arc count (align to out.arcKeys), or
+                                  holds a value not finite and &gt; 0
 
-IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-  lsqvce:robust:atBreakdown                  [warning] the robust pass zeroed &gt; 45 % of
+WARNINGS
+  lsqvce:robust:atBreakdown                  the robust pass zeroed &gt; 45 % of
                                              the epochs (once per run; R7 WP-115)
-  lsqvce:adjustVCEjoint:localNotPD           System X
-  lsqvce:adjustVCEjoint:notConverged         [warning] The joint stochastic model did not settle in X outer iterations (last...
-  lsqvce:adjustVCEjoint:arcFactorsDiverging  [warning] arc-factor spread grew (F-01)
-  lsqvce:adjustVCEjoint:poolNotWhite         [warning] a pool group of &gt;= 2 streams with a
+  lsqvce:adjustVCEjoint:notConverged         MaxIter passes ran and the model did
+                                             not settle (bins, levels or PriorDev
+                                             above Tol); the message names what
+                                             still moves
+  lsqvce:adjustVCEjoint:arcFactorsDiverging  a stream&#x27;s arc-factor spread grew at
+                                             each of the last three passes and
+                                             ended &gt;= 4x its first (F-01)
+  lsqvce:adjustVCEjoint:poolNotWhite         a pool group of &gt;= 2 streams with a
                                              member not white under its law (WP-154, M2)
-  lsqvce:adjustVCEjoint:levelVaries          [warning] a stream without arc factors whose
+  lsqvce:adjustVCEjoint:levelVaries          a stream without arc factors whose
                                              arcs&#x27; levels scatter beyond their sampling
                                              error (WP-154, M3)
-  lsqvce:adjustVCEjoint:memoryVsArc          [warning] a law&#x27;s correlation time above
+  lsqvce:adjustVCEjoint:memoryVsArc          a law&#x27;s correlation time above
                                              half its median arc (WP-154, M4)
-  lsqvce:adjustVCEjoint:tightRejection       [warning] a robust rejection point below 3,
+  lsqvce:adjustVCEjoint:tightRejection       a robust rejection point below 3,
                                              where the truncation deficit is first-order
                                              and a red stream&#x27;s level reads high (WP-184)</pre>
 <h3>WHAT eq. 6.5.28 MULTIPLIES, AND WHY IT MATTERS (R6 WP-98, finding F-01)</h3>
@@ -603,17 +644,14 @@ redundancy does) and the per-lag projector absorbs the local block
 exactly -- shared implementation jointArcParts + redundancyLags
 &#x27;LocalBbar&#x27;/&#x27;LocalLl&#x27;; evidence v10review.py T3. With assistance from
 Claude (Anthropic), model Claude Fable 5.
-  lsqvce:adjustVCEjoint:arcMismatch  the arc KEY SET changed between
-                                     passes (the loader must be
-                                     deterministic; a covariance failure
-                                     is a SKIP, a vanished enumeration
-                                     entry is an identity error) (WP-34)
-  lsqvce:adjustVCEjoint:badSigma2_0  Sigma2_0 does not match the pass-1
-                                     arc count (align to out.arcKeys), or
-                                     holds a value not finite and &gt; 0
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
+A-016, B-002, B-008, D-007, E-017, E-024, E-025, E-026): model and history
+fields, Smooth and FreezeRedundancy documented; ERRORS and WARNINGS in their
+sections; stale comments and engine messages corrected. With assistance from
+Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

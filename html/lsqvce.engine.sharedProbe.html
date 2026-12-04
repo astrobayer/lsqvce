@@ -58,8 +58,9 @@ against the factored normal matrix N = U&#x27;*U.</pre>
   Build it once at the top of each outer iteration and pass it down.
 
 NORMALISATION
-  Zbar = Z / sqrt(Z) with Z the RAW +1/-1 Rademacher matrix and Z the probe
-  count (eq. 6.5.43), the same convention as LSQVCE.ENGINE.TRACEESTIMATE, so that
+  Zbar = Zraw / sqrt(Z) with Zraw the P x Z RAW +1/-1 Rademacher matrix and
+  Z its column count, the probe count (eq. 6.5.43; Ellmer writes the matrix
+  as Z too), the same convention as LSQVCE.ENGINE.TRACEESTIMATE, so that
   trace(X) ~ trace(Zbar&#x27; X Zbar) is unbiased.</pre>
 <h3>Input</h3>
 <pre class="example">  U    P x P double   upper-triangular factor of the normal matrix, N = U&#x27;*U
@@ -77,15 +78,18 @@ case-sensitive lowercase.)
                            WP-36). Either way a private RandStream is used
                            and the global RNG is
                            never disturbed.
-  &#x27;Probes&#x27;    P x Z double a FIXED raw +1/-1 probe block to use instead of
-                           drawing one (normalisation is applied here).
-                           Overrides &#x27;NumProbes&#x27;/&#x27;Seed&#x27;.
+  &#x27;Probes&#x27;    P x Z double a FIXED raw +1/-1 probe BLOCK Zraw to use instead
+                           of drawing one (normalisation is applied here);
+                           Z is its column count. NOTE: here &#x27;Probes&#x27; is a
+                           P-by-Z MATRIX and the count is &#x27;NumProbes&#x27;; in
+                           REDUNDANCY, VCE and STREAMCONTRIBUTION &#x27;Probes&#x27; is
+                           the count Z. Overrides &#x27;NumProbes&#x27;/&#x27;Seed&#x27;.
   &#x27;Distribution&#x27; char      &#x27;rademacher&#x27; (default) | &#x27;gaussian&#x27;</pre>
 <h3>Output</h3>
 <pre class="example">  out   1x1 struct
     .UiZ     P x Z double   U^-1 * Zbar, the shared block to pass around
     .Zbar    P x Z double   the normalised probe block itself
-    .probes  1x1            Z actually used
+    .probes  1x1            Z, the probe COUNT actually used (not a block)
     .P       1x1            parameter count
 
 QR NOTE
@@ -106,8 +110,9 @@ The traces built on it are Monte-Carlo estimates, scatter ~ 1/sqrt(Z):
 at Z = 20000 the probed redundancy matrix is within 0.05 of the exact one
 (test_ellmer (test_redundancyLags_Rbar_converges_to_exact)). WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:sharedProbe:notSquare  the operator is not square
-  lsqvce:sharedProbe:badProbes  the probe count is not a positive integer
+<pre class="example">  lsqvce:sharedProbe:notSquare  U is not square
+  lsqvce:sharedProbe:badProbes  the &#x27;Probes&#x27; block&#x27;s row count is not P
+                                (U&#x27;s size)
 
 See also LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.TRACEESTIMATE,
          LSQVCE.ENGINE.STREAMCONTRIBUTION
@@ -128,7 +133,11 @@ unchanged). With assistance from Claude (Anthropic), model Claude
 Fable 5.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020, D-001,
+E-017): the raw matrix Zraw and the count Z told apart, &#x27;Probes&#x27; stated as a
+P-by-Z probe BLOCK, badProbes&#x27; and notSquare&#x27;s causes from the code. With
+assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

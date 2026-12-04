@@ -25,14 +25,18 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %     bisquare  (1 - (w/c)^2)^2 for |w| < c, 0 beyond              (c = 4.685)
 %
 %   INPUT
-%     vw         n x 1 double   whitened (law-standardised) residuals
+%     vw         n x 1 double   whitened (law-standardised) residuals F*v,
+%                               F the whitener (F'*F = inv(C))
 %     influence  char/string    'huber' | 'igg3' | 'bisquare'
 %     tuning     [] | 1xK double  tuning constants; [] = the defaults above;
 %                finite and positive, igg3 with k0 < k1
 %   OUTPUT
 %     fac  n x 1 double  weight factors in [0, 1]
 %     s    1x1 double    the robust scale used
-%     w    n x 1 double  the standardised residuals vw / s
+%     w    n x 1 double  the ROBUSTLY standardised residuals w = vw / s,
+%                        signed, s the robust scale above. Not the
+%                        whitened residual vw itself, and not Baarda's w
+%                        (which divides by the redundancy's sqrt(r_i))
 %     scalePath  1xK char  'mad' | 'std' | 'unit' -- which scale s is
 %     kReject    1x1 double  the rejection point in units of s: the |w|
 %                beyond which fac = 0 (igg3 k1, bisquare c; Inf for huber,
@@ -52,7 +56,7 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   ACCURACY  exact arithmetic on the inputs; no tolerance of its own.
 %
 %   EXAMPLE
-%     fac = lsqvce.kernel.robustWeights(w, 'huber', []);   % 1 below 1.345 sigma
+%     fac = lsqvce.kernel.robustWeights(vw, 'huber', []);  % 1 below 1.345 sigma
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
@@ -82,6 +86,10 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   guard could not see. Near-ties now count as degenerate, the fallback
 %   warns once and returns its path. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003):
+%   output w is defined as vw / s, signed, apart from the whitened residual and
+%   Baarda's w; the example passes vw. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
     vw = vw(:);
     infl = lower(char(influence));

@@ -12,8 +12,6 @@ classdef stat
 %     chi2Inv(p,r)          chi-square quantile (regularised-gamma inversion,
 %                           Wilson-Hilferty seeded, Newton-polished)
 %     tInv(p,nu)            Student-t quantile
-%     tauInv(p,r)           Pope tau quantile (two-sided p is NOT applied here;
-%                           pass the upper-tail probability directly)
 %     tauCrit(alpha,r)      two-sided Pope tau critical value
 %     madCrit(alpha,r)      two-sided critical value of a residual scaled by
 %                           a MAD (Student t, nu = r/2; WP-128)
@@ -75,6 +73,9 @@ classdef stat
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-019):
+%   tauInv, which no method defines, is no longer listed; tauCrit is Pope's tau.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 methods (Static)
 

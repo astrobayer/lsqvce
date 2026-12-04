@@ -7,8 +7,10 @@ classdef ReducedContribution
 %
 %   PROPERTIES
 %     N     nc x nc  Ncc - Nlc'*inv(Nll)*Nlc      reduced normal matrix
-%     n     nc x 1   nc  - Nlc'*inv(Nll)*nl       reduced right-hand side
-%     ltl   scalar   l'l - nl'*inv(Nll)*nl        reduced residual mass
+%     n     nc x 1   n_c - Nlc'*inv(Nll)*n_l      reduced right-hand side
+%     ltl   scalar   l'l - n_l'*inv(Nll)*n_l      reduced residual mass
+%                    (n_c = A'Pl and n_l = B'Pl are right-hand-side VECTORS;
+%                    nc and nl, as sizes, are the common and local counts)
 %     dof   scalar   m - nl                       observations minus locals
 %     ltlMass scalar l'l BEFORE the reduction (WP-151, S2): the mass the
 %                    reduced ltl was subtracted from -- what a cancellation
@@ -85,6 +87,9 @@ classdef ReducedContribution
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
+%   the right-hand-side vectors are written n_c, n_l, apart from the counts nc,
+%   nl. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         N       % reduced normal matrix

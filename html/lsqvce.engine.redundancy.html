@@ -57,6 +57,8 @@ share one data pass.</pre>
 <h3>Input</h3>
 <pre class="example">acc      1x1 lsqvce.engine.BlockAccumulator   after solve
 sol      1x1 struct                            its solution (x, Cxx, s0sq)
+(sol.sigma0 is not read here; red.group(k).sigma0 below is a PER-GROUP
+a-posteriori value, not the solve&#x27;s sigma0.)
 Name, Value                                    the OPTIONS below</pre>
 <h3>Options</h3>
 <pre class="example">(WP-39 stage (b): canonical UpperCamelCase names below; legacy
@@ -64,7 +66,8 @@ casings still match -- MATLAB NV semantics -- and enum VALUES are
 case-sensitive lowercase.)
   &#x27;GroupBy&#x27;    &#x27;arc&#x27; (default) | &#x27;obsType&#x27; | &#x27;system&#x27; | &#x27;day&#x27; | function handle
                @(sysID, obsType, arc, day) -&gt; group key (numeric or string)
-  &#x27;MinRedundancy&#x27;  r_g below this marks a group small: red.smallGroups lists
+  &#x27;MinRedundancy&#x27;  per-GROUP threshold on r_g (not the per-observation r_i
+               of LSQVCE.ENGINE.OUTLIERS): r_g below this marks a group small: red.smallGroups lists
                it always, and with Verbose on lsqvce:redundancy:smallGroup
                warns (default 50; WP-134: the help promised a warning that
                only Verbose gave, and every internal caller runs quiet)
@@ -83,27 +86,33 @@ case-sensitive lowercase.)
                &#x27;Collect&#x27;, false.
   &#x27;TraceMethod&#x27; &#x27;exact&#x27; (default) | &#x27;hutchinson&#x27;. &#x27;exact&#x27; computes the
                redundancies from the per-arc leverage below (exact,
-               O(nc^2)/arc). &#x27;hutchinson&#x27; ALSO runs the Monte-Carlo trace
-               estimator of Ellmer (2018, 6.5.6) via LSQVCE.ENGINE.TRACEESTIMATE and
-               returns it in red.traceEstimate. EXPERIMENTAL and OPT-IN: the
+               O(nc^2)/arc). &#x27;hutchinson&#x27; ALSO runs the streamed Monte-Carlo
+               trace estimator of Ellmer (2018, 6.5.6) via
+               LSQVCE.ENGINE.STREAMCONTRIBUTION and returns it in red.traceEstimate. EXPERIMENTAL and OPT-IN: the
                exact per-group r_g remain authoritative (the estimator gives
                a per-group scalar only, not the per-observation r_i the
                snooping and the sum(r)=m-u identity need). Intended as an
                accelerator/cross-check at very large nc; read the accuracy
                caveat in LSQVCE.ENGINE.BLOCKCOFACTOR.
-  &#x27;Probes&#x27;     1x1  number of Hutchinson probes Z (default 100).
+  &#x27;Probes&#x27;     1x1  number of Hutchinson probes Z, a COUNT (default 100;
+               LSQVCE.ENGINE.TRACEESTIMATE&#x27;s &#x27;Probes&#x27; is a probe BLOCK instead).
   &#x27;TraceSeed&#x27;  1x1  RNG seed for reproducible probes (default []).</pre>
 <h3>Output</h3>
 <pre class="example">red.group(k).key       group identifier
 red.group(k).m         observations in the group
 red.group(k).r         redundancy r_g = sum(r_i)
-red.group(k).vtv       weighted residual square sum
-red.group(k).tcc       common trace tr(inv(N) N_g^cc): the group&#x27;s share
+red.group(k).vtv       v&#x27;Pv of the group (&#x27;vtv&#x27; is the code&#x27;s name for v&#x27;Pv)
+red.group(k).tcc       common trace tr(inv(N) N_g^cc), the same quantity
+                       as STREAMCONTRIBUTION&#x27;s .trace: the group&#x27;s share
                        of the common solution (sums to nc over the data,
                        less what a common prior absorbs, tr(N^-1 K&#x27;K))
-red.group(k).s0sq      vtv / r    -- the variance component of this group
-red.group(k).sigma0    sqrt(s0sq)
-red.obs(j).h, .r       per-observation, if Collect
+red.group(k).s0sq      vtv / r = v&#x27;Pv / r_g -- the variance component of this group
+red.group(k).sigma0    sqrt(s0sq), the group&#x27;s a-posteriori sigma0
+red.obs(j)             one record per ARC, if Collect: .sysID .obsType
+                       .day .arc .key, and column vectors over its rows
+                       .h, .r (per-observation) and .v, the WHITENED
+                       residual W*(l - A*x - B*y) (sign: observed minus
+                       computed, like LSQVCE.ENGINE.RESIDUALS)
 red.rTotal             sum over all groups
 red.priorRedundancy    r_K of a common prior&#x27;s nk rows (0 without one)
 red.check              |sum(r_g) + r_K - (m + nk - u)|, must be ~0
@@ -111,7 +120,9 @@ red.smallGroups        1 x K cell  the keys of the groups with r_g &lt;
                        MinRedundancy (WP-134)
 red.traceEstimate      present only with &#x27;TraceMethod&#x27;,&#x27;hutchinson&#x27;: a
                        struct (.value / .expected / .se / .relSE, 1 x G;
-                       .relErr, .probes, .seedUsed, .note) -- the streamed
+                       .relErr, .probes, .seedUsed, .note; .relSE is
+                       STREAMCONTRIBUTION&#x27;s .relse, .seedUsed its
+                       .seedUsed) -- the streamed
                        Hutchinson estimate of every group&#x27;s tr(N^-1 N_g)
                        (LSQVCE.ENGINE.STREAMCONTRIBUTION) against the exact
                        .tcc: what the probes cost on THIS adjustment&#x27;s
@@ -169,14 +180,15 @@ adds a probe estimate (LSQVCE.ENGINE.STREAMCONTRIBUTION). WP-139.</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:makeKeyFcn:badGroupBy  the grouping key is not a known name or
                 handle (WP-38: the one shared key resolver)
-  lsqvce:redundancy:noStore     nothing was retained; re-run with &#x27;store&#x27;,&#x27;all&#x27;
+  lsqvce:redundancy:noStore     nothing was retained; construct the
+                accumulator with &#x27;KeepLocal&#x27;, true
 
 IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-  lsqvce:redundancy:hutchFailed              [warning] Hutchinson trace check failed (X); exact r_g are unaffected.valueexpe...
+  lsqvce:redundancy:hutchFailed              [warning] the Hutchinson cross-check threw; exact r_g unaffected
   lsqvce:redundancy:hutchinsonExperimental   [warning] &#x27;TraceMethod&#x27;,&#x27;hutchinson&#x27; is EXPERIMENTAL
-  lsqvce:redundancy:identityViolated         [warning] sum(r_i) + r_prior = X but m + nk - u = X (relative error X)
-  lsqvce:redundancy:smallGroup               [warning] X group(s) have redundancy below X. The variance component of a group...
-  lsqvce:redundancy:spmdNoCollect            [warning] &#x27;spmd&#x27; reduces on the workers, so per-observation h/r/v are not shipp...
+  lsqvce:redundancy:identityViolated         [warning] sum(r_i) + r_prior differs from m + nk - u
+  lsqvce:redundancy:smallGroup               [warning] some group has r_g &lt; MinRedundancy (Verbose only)
+  lsqvce:redundancy:spmdNoCollect            [warning] &#x27;spmd&#x27; returns no per-observation h/r/v; Collect forced
 
 See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 
@@ -221,7 +233,12 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
+A-004, A-018, D-001, D-002, E-015, E-019, E-025): per-group sigma0, v&#x27;Pv, the
+sign of v, MinRedundancy&#x27;s scope, the Hutchinson path and the remedy stated;
+the IDENTIFIERS lines are plain causes. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

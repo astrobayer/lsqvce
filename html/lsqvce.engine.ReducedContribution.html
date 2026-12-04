@@ -50,8 +50,10 @@ contribution is fixed.
 
 PROPERTIES
   N     nc x nc  Ncc - Nlc&#x27;*inv(Nll)*Nlc      reduced normal matrix
-  n     nc x 1   nc  - Nlc&#x27;*inv(Nll)*nl       reduced right-hand side
-  ltl   scalar   l&#x27;l - nl&#x27;*inv(Nll)*nl        reduced residual mass
+  n     nc x 1   n_c - Nlc&#x27;*inv(Nll)*n_l      reduced right-hand side
+  ltl   scalar   l&#x27;l - n_l&#x27;*inv(Nll)*n_l      reduced residual mass
+                 (n_c = A&#x27;Pl and n_l = B&#x27;Pl are right-hand-side VECTORS;
+                 nc and nl, as sizes, are the common and local counts)
   dof   scalar   m - nl                       observations minus locals
   ltlMass scalar l&#x27;l BEFORE the reduction (WP-151, S2): the mass the
                  reduced ltl was subtracted from -- what a cancellation
@@ -125,7 +127,10 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
+the right-hand-side vectors are written n_c, n_l, apart from the counts nc,
+nl. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

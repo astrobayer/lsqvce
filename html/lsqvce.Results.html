@@ -55,7 +55,9 @@ yourself; you receive it from lsqvce.fit and call R.report().
 
 PROPERTIES (read-only)
   x          nc x 1   double   Common-parameter estimate (the field).
-  sigma0     1x1      double   A-posteriori variance factor (global).
+  sigma0     1x1      double   A-posteriori standard deviation of unit
+                               weight, sqrt(sol.s0sq) (global; a std, not
+                               a variance).
   stopReason 1x1      string   Why the loop stopped: &quot;single&quot; |
                                &quot;converged&quot; | &quot;maxPasses&quot; | &quot;userStop&quot; |
                                &quot;diverged&quot; (Gauss-Newton) | &quot;noiseFloor&quot;
@@ -68,16 +70,24 @@ PROPERTIES (read-only)
                                solve; set by the iterative engines.)
   diag       1x1      struct   Per-observation diagnostics (LSQVCE.ENGINE.VERDICT.DIAGNOSE):
                                redundancy, leverage, w-tests, MDB, ...
-  history    1xI      struct   Per-iteration record (empty for a single
-                               solve; filled by LSQVCE.ENGINE.ADJUSTVCEJOINT:
-                               .maxDev .binRatio .xStep .S .streams
-                               .sigma .white .whitePval per pass,
-                               .skips, .nIter, and
-                               under Robust the per-pass .robustScale (one
-                               column per stream) .nDown .nZero;
-                               by LSQVCE.ENGINE.ADJUSTROBUST: .scale .dx
-                               .nDown .nZero and, on the last pass, .factor
-                               .keys).
+  history    struct           Per-iteration record, in one of TWO shapes:
+                               empty for a single solve;
+                               1x1 under Estimate &quot;noise&quot;
+                               (LSQVCE.ENGINE.ADJUSTVCEJOINT): one row per
+                               pass inside each field -- .maxDev .levelDev
+                               .binRatio .xStep (nPass x 1), .S (nPass x bins),
+                               .sigma .white .whitePval (nPass x streams,
+                               columns in the order of .streams), .skips,
+                               .nIter, and under Robust the per-pass
+                               .robustScale (one column per stream) .nDown
+                               .nZero;
+                               1 x nPass, one element per pass, for the
+                               stand-alone IRLS (LSQVCE.ENGINE.ADJUSTROBUST:
+                               .pass .scale .dx .nDown .nZero, and .factor
+                               .keys on the last pass) and for Gauss-Newton
+                               (LSQVCE.ENGINE.ADJUSTNONLINEAR: .pass .vPv
+                               .dxRel .lambda .accepted, rejected steps
+                               included).
   noise      1x1      struct   Fitted noise models per stream (empty until
                                the variance-component loop populates it):
                                .stream (keys) .model{k} (.sigma the level,
@@ -89,7 +99,11 @@ PROPERTIES (read-only)
                                .robust (.influence, .scale per stream,
                                .streams, .factor ONE PER EPOCH in sweep
                                order, .keys, .truncation, .frozen; empty
-                               fields under &quot;none&quot;).
+                               fields under &quot;none&quot;). The stand-alone IRLS
+                               (Robust without Estimate &quot;noise&quot;) fills
+                               .influence .scale .floorSigma at the TOP
+                               level instead (R.noise.influence, not
+                               R.noise.robust.influence).
   sol        1x1      struct   Raw output of acc.solve() (.x, .sigma0, ...).
   acc        1x1      lsqvce.engine.BlockAccumulator   The accumulator (drop here
                                to re-solve, inspect blocks, get residuals).
@@ -119,7 +133,8 @@ METHODS
   V = R.report(Name,Value,...)   Print/return the level-0..4 verdict
                                  (LSQVCE.REPORT); options pass straight through.
   r = R.redundancy()             Total redundancy sum(r_i) = n - u.
-  res = R.residuals(Name,Value)  Whitened/raw residuals (acc.residuals).
+  res = R.residuals(Name,Value)  Raw and whitened residuals by a second data
+                                 pass (options and fields: R.residuals help).
   C = R.contributions()          Every (system, day)&#x27;s reduced contribution under
                                  the run&#x27;s final weights, for
                                  LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
@@ -134,6 +149,12 @@ METHODS
   E = R.ellipse(i, j, ...)       Confidence ellipse of the parameter pair (i, j).
   fh = R.plot(kind)              &quot;residuals&quot; | &quot;contribution&quot; | &quot;psd&quot; | &quot;convergence&quot;
                                  (one figure per question, nothing exported).
+STREAM KEYS. A stream is named &quot;&lt;system key&gt;|&lt;stream name&gt;&quot;: the system
+key is x&lt;Id&gt; for a numeric Id, the character itself for a character Id,
+x&lt;k&gt; for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
+the stream name is the addStream name. R.plot(&quot;residuals&quot;, Stream=)
+matches the key EXACTLY; R.convergence(Stream=) and R.plot(&quot;convergence&quot;,
+Stream=) keep every key that CONTAINS the text.
   T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
                                  System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
   T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -162,7 +183,8 @@ lsqvce:Results:noHistory      convergence() / summary() / plot(&quot;convergence
 lsqvce:Results:noCovariance   coefficients() on a Results whose sol
                               carries no Cxx
 lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
-                              without an accumulator (fit kinds B / C)
+                              built without an accumulator (by hand;
+                              every task kind of lsqvce.fit carries one)
 lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
                               kept no per-observation vectors
 lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
@@ -182,7 +204,9 @@ lsqvce:Results:contributionsInconsistent contributions() whose days&#x27;
   backend refused as cancelled is the verdict&#x27;s residual pass,
   LSQVCE.ENGINE.VERDICT.SUPERSEDE),
   report() is lsqvce.report on .diag, coefficients() is arithmetic on x
-  and diag(Cxx) with z(0.05) = 1.959963984540054 in closed form.
+  and diag(Cxx) with the two-sided Student-t critical value on sol.dof
+  (lsqvce.kernel.stat.tCrit; the normal z only without a positive
+  sol.dof), t(0.975, 5) to 1e-12 relative (R.coefficients help).
 
 See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
          LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
@@ -308,7 +332,12 @@ Claude (Anthropic), model Claude Opus 4.8.
 Updated 2026-10-12 (CEST, UTC+02:00), WP-124: development history taken
 out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 references point at the API reference. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+(Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-008,
+A-011, E-007, D-010): sigma0 is a std; both R.history shapes, R.noise&#x27;s two
+influence places, the stream keys and their matching, the Student-t bounds and
+the noAccumulator reach stated. With assistance from Claude (Anthropic), model
+Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

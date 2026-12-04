@@ -67,14 +67,18 @@ w = vw / s; the factor multiplies the observation&#x27;s weight:
             0 beyond                                            (k0, k1 = 1.5, 3.0)
   bisquare  (1 - (w/c)^2)^2 for |w| &lt; c, 0 beyond              (c = 4.685)</pre>
 <h3>Input</h3>
-<pre class="example">vw         n x 1 double   whitened (law-standardised) residuals
+<pre class="example">vw         n x 1 double   whitened (law-standardised) residuals F*v,
+                          F the whitener (F&#x27;*F = inv(C))
 influence  char/string    &#x27;huber&#x27; | &#x27;igg3&#x27; | &#x27;bisquare&#x27;
 tuning     [] | 1xK double  tuning constants; [] = the defaults above;
            finite and positive, igg3 with k0 &lt; k1</pre>
 <h3>Output</h3>
 <pre class="example">fac  n x 1 double  weight factors in [0, 1]
 s    1x1 double    the robust scale used
-w    n x 1 double  the standardised residuals vw / s
+w    n x 1 double  the ROBUSTLY standardised residuals w = vw / s,
+                   signed, s the robust scale above. Not the
+                   whitened residual vw itself, and not Baarda&#x27;s w
+                   (which divides by the redundancy&#x27;s sqrt(r_i))
 scalePath  1xK char  &#x27;mad&#x27; | &#x27;std&#x27; | &#x27;unit&#x27; -- which scale s is
 kReject    1x1 double  the rejection point in units of s: the |w|
            beyond which fac = 0 (igg3 k1, bisquare c; Inf for huber,
@@ -92,7 +96,7 @@ WARNINGS
 
 ACCURACY  exact arithmetic on the inputs; no tolerance of its own.</pre>
 <h3>Example</h3>
-<pre class="example">  fac = lsqvce.kernel.robustWeights(w, &#x27;huber&#x27;, []);   % 1 below 1.345 sigma
+<pre class="example">  fac = lsqvce.kernel.robustWeights(vw, &#x27;huber&#x27;, []);  % 1 below 1.345 sigma
 
 See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
@@ -121,7 +125,11 @@ MAD -&gt; std -&gt; 1 fallback was silent, and a NEAR-tie MAD (3.5e-15) was
 accepted, giving every ordinary row a factor of ~1e-14 that the collapse
 guard could not see. Near-ties now count as degenerate, the fallback
 warns once and returns its path. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+(Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003):
+output w is defined as vw / s, signed, apart from the whitened residual and
+Baarda&#x27;s w; the example passes vw. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

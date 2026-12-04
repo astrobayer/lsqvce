@@ -38,17 +38,24 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %   INPUT
 %     Q        K x M double     per-arc numerators, one COLUMN per arc; the
 %                               joint estimator passes ONE row, the arc's whole
-%                               law T as the component: Q = etilde' T etilde,
-%                               T = trace(Rbar T) (LSQVCE.KERNEL.REDUNDANCYLAGS
-%                               .omegaLaw / .sLaw, WP-132; r' Omega / r' s
-%                               before, which assumed T Toeplitz) -- the exact
-%                               Helmert factor of the arc.
+%                               law V (its covariance) as the component:
+%                               Q = etilde' V etilde and T = trace(Rbar V)
+%                               (LSQVCE.KERNEL.REDUNDANCYLAGS .omegaLaw / .sLaw,
+%                               WP-132; r' Omega / r' s before, which assumed V
+%                               Toeplitz) -- the exact Helmert factor of the arc.
+%                               (V is called T in redundancyLags' help; here T
+%                               is the denominator input below.)
 %     T        K x M double     the matching denominators -- a redundancy,
 %                               which a probe estimate can make <= 0 on a short
 %                               arc with local parameters: such an arc is HELD
 %                               (alpha2 = 1, .held; WP-134)
 %     sigma2   M x 1 double     the CURRENT arc variance factors sigma2_m that
-%                               were used in the weighting (eq. 6.5.28 needs them).
+%                               were used in the weighting (eq. 6.5.28 needs them),
+%                               on whatever scale the caller weights with: the
+%                               joint estimator passes ABSOLUTE factors (its law
+%                               is a shape). The OUTPUT .sigma2 is RELATIVE
+%                               (divided by gammaBar^2); gamma2 is the absolute
+%                               one.
 %
 %   OPTIONS (Name/Value)
 %     'MeanType'  char    'robust' (default) | 'plain'   (see above)
@@ -66,7 +73,7 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %
 %   OUTPUT
 %     out   1x1 struct
-%       .sigma2   M x 1   the updated arc variance factors sigma2hat_m
+%       .sigma2   M x 1   the updated RELATIVE arc variance factors sigma2hat_m
 %       .alpha2   M x 1   the raw cumulative factors alpha2_m (eq. 6.5.27)
 %       .gamma2   M x 1   the intermediate gamma2_m (eq. 6.5.28)
 %       .gammaBar 1x1     the normalising mean actually used
@@ -92,7 +99,7 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %                         where mean(gamma2) weighs every arc alike
 %
 %   EXAMPLE
-%     a = lsqvce.engine.arcVarianceFactors(qa, ta, sig2);   % qa = r*Omega, ta = r*s
+%     a = lsqvce.engine.arcVarianceFactors(qa, ta, sig2);   % qa = r.omegaLaw, ta = r.sLaw
 %     sig2 = a.sigma2;                 % feed back into the next iteration
 %     mean(sqrt(a.sigma2))             % == 1 exactly only for 'plain'
 %
@@ -107,14 +114,19 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %     (test_arcVarianceFactors_pooled_level_weighs_by_redundancy)). WP-139.
 %
 %   ERRORS
-%     lsqvce:arcVarianceFactors:arcMismatch  the arc list disagrees with the
-%                                   accumulated arcs
+%     lsqvce:arcVarianceFactors:arcMismatch  Q or T does not have one column per
+%                                   element of sigma2
 %
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:arcVarianceFactors:badMean          [warning] The normalising mean of the arc factors is X, which cannot scale anyt...
-%     lsqvce:arcVarianceFactors:held             [warning] arcs without a redundancy above rounding
-%                                                (sqrt(eps) of the group's largest; WP-152) keep
-%                                                their factor this pass (WP-134) -- once per run
+%   WARNINGS
+%     lsqvce:arcVarianceFactors:badMean   the normalising mean gammaBar is not
+%                                         finite and positive: the factors are
+%                                         returned unchanged this pass
+%     lsqvce:arcVarianceFactors:held      arcs without a redundancy above rounding
+%                                         (sqrt(eps) of the group's largest; WP-152)
+%                                         keep their factor this pass (WP-134) --
+%                                         once per run
+%     lsqvce:arcVarianceFactors:clamped   a normalised factor fell below ClampEps
+%                                         and was clamped to it (once per run)
 %
 %   See also LSQVCE.ENGINE.PSDVCE, LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
@@ -157,6 +169,11 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020,
+%   B-002, E-025, E-027): distinct symbols for the law and T, relative vs
+%   absolute sigma2; the example names redundancyLags fields; ERRORS and
+%   WARNINGS plain. With assistance from Claude (Anthropic), model Claude Opus
+%   5.5.
 
     % WP-39 stage (b) b2: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV

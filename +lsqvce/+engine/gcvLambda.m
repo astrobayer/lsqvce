@@ -69,11 +69,15 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
 %                                 of null(L): no lambda regularises it
 %     (WP-138: one segment, gcv, beside the warnings; both were raised as
 %     lsqvce:gcvLambda:* in 6.22.0 - 6.23.0)
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:gcv:atLowerBound                    [warning] GCV selected the smallest lambda on the grid (X), i.e
-%     lsqvce:gcv:atUpperBound                    [warning] GCV selected the largest lambda on the grid (X)
-%     lsqvce:gcv:degenerate                      [warning] L penalises no direction, or the data none; lambda = 0
+%     lsqvce:gcv:atLowerBound     (warning) the minimum is the smallest grid
+%                                 point: no regularisation chosen (see WHEN
+%                                 GCV FAILS)
+%     lsqvce:gcv:atUpperBound     (warning) the minimum is the largest grid
+%                                 point: the block carries almost no
+%                                 information
+%     lsqvce:gcv:degenerate       (warning) L penalises no direction, or the
+%                                 data determine none of the penalised ones;
+%                                 lam = 0 and gcv, grid are empty
 %
 %   See also LSQVCE.ENGINE.APPLYREGULARISATION
 %
@@ -97,6 +101,9 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
+%   the three warnings sit under ERRORS with plain causes. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(5,5);
     nlp = size(N,1);

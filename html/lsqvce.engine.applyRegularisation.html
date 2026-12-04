@@ -63,8 +63,9 @@ METHODS (opt.Reg)
                  &#x27;ill-conditioned&#x27; -&gt; tikhonov
                  &#x27;rank-deficient&#x27;  -&gt; tsvd</pre>
 <h3>Input</h3>
-<pre class="example">Nll  nl x nl  local normal matrix
-nl   nl x 1   local right-hand side
+<pre class="example">Nll  k x k    local normal matrix (k local parameters)
+nl   k x 1    local right-hand-side VECTOR B&#x27;Pl -- NOT the local count
+              that nl names elsewhere in the engine
 dg   struct   from LSQVCE.ENGINE.LOCALDIAGNOSTICS
 opt  struct   .Reg, .RegLambda, .RegMatrix, .TruncTol
 mObs 1x1      rows of the system (whitened observations) -- GCV&#x27;s m
@@ -124,14 +125,16 @@ alone (test_reliability (testAllRegularisationBranchesRun,
 testAutoRegDispatchesOnStatus)). The GCV lambda is
 LSQVCE.ENGINE.GCVLAMBDA&#x27;s (see its ACCURACY). WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:applyReg:badLambda     lambda is not a non-negative scalar
-  lsqvce:applyReg:badRegMatrix  the regularisation matrix has the wrong size
-  lsqvce:applyReg:notPD         the regularised normal matrix is not
-                                positive definite
-
-IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-  lsqvce:applyReg:sizeMismatch               Nll is XxX but nl has X elements.RegMatrix
-  lsqvce:applyReg:unknown                    Unknown regularisation &#x27;X&#x27;. Valid
+<pre class="example">  lsqvce:applyReg:badLambda     &#x27;tikhonov&#x27; with a VECTOR RegLambda whose
+                                length is not the row count of RegMatrix
+                                (a negative or non-finite scalar is
+                                refused by validateattributes)
+  lsqvce:applyReg:badRegMatrix  RegMatrix&#x27;s column count is not k
+  lsqvce:applyReg:notPD         &#x27;tsvd&#x27;: the local block has no positive
+                                eigenvalue, so there is nothing to keep
+  lsqvce:applyReg:sizeMismatch  nl does not have k entries
+  lsqvce:applyReg:unknown       opt.Reg is none of &#x27;none&#x27;, &#x27;tikhonov&#x27;,
+                                &#x27;tsvd&#x27;, &#x27;lm&#x27;, &#x27;auto&#x27;
 
 See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 
@@ -154,7 +157,11 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013, E-025, E-027):
+nl is the right-hand-side vector, not a count; every error id has the plain
+cause the code tests. With assistance from Claude (Anthropic), model Claude
+Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

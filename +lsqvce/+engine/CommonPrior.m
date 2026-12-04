@@ -75,7 +75,8 @@ classdef CommonPrior
 %     L   = masconLaplacian(adjacency);           % sparse, nk x nc
 %     pri = lsqvce.engine.CommonPrior(L, [], 1.0);
 %
-%     sol = acc.solve('Prior', pri);
+%     acc.setPrior(pri);              % acc: an lsqvce.engine.BlockAccumulator
+%     sol = acc.solve();
 %     lsqvce.util.log.msg('prior absorbed %.1f of %d DoF\n', sol.priorAbsorbed, pri.nk);
 %
 %   ACCURACY
@@ -115,6 +116,9 @@ classdef CommonPrior
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   2026-10-12 (CEST, UTC+02:00), R7 WP-119: the per-row group (the datum test's
 %   unit). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-019):
+%   the example sets the prior with acc.setPrior; solve takes no arguments. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         K            % nk x nc  constraint matrix

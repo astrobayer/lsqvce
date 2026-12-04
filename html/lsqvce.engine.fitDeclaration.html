@@ -106,7 +106,8 @@ group, by `group` (a name pattern) or `L` (in the columns
 lsqvce.engine.layoutDeclaration announces), x0, sigma, from, name, estimate. A free network&#x27;s datum is the
 prior on its null space.
 WATCHING A RUN: Options.OnPass fires after every pass with the pass state,
-the live accumulator, `data` and every system&#x27;s processingOptions.</pre>
+the live accumulator, `data` and every system&#x27;s processingOptions.
+Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).</pre>
 <h3>Input</h3>
 <pre class="example">data   1x1 struct    the compiled declaration (kind A, B or C as above)
 opts   1x1 lsqvce.Options   default lsqvce.Options()
@@ -150,8 +151,10 @@ records; R.noise.checks says when the model&#x27;s assumptions fail.</pre>
     lsqvce:fit:badParamColumns data.paramColumns is malformed: not a
                                struct, an unknown field, only one of
                                start / end, or a column the table lacks
-    lsqvce:fit:missingField    a required system field is absent, or
-                               covariance carries no observation type
+    lsqvce:fit:missingField    a required system field is absent,
+                               covariance carries no observation type,
+                               kind C lacks batchFcn / numBatches, or the
+                               linear form of kind C lacks numUnknowns
     lsqvce:fit:noDays          no day list anywhere
     lsqvce:fit:badDays         a day list that is not numeric integers
                                (WP-138; it was noDays)
@@ -177,6 +180,17 @@ records; R.noise.checks says when the model&#x27;s assumptions fail.</pre>
     lsqvce:fit:&lt;makeLoader id&gt; a makeLoader construction error, relabelled
                                (e.g. paramType, badArcs, localPlan);
                                the original is attached as the cause
+    lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
+                               or comes without x0 (WP-170)
+    lsqvce:fit:badPrior        data.priors is malformed (unknown
+                               field, L not p x nc, sigma not a positive scalar,
+                               x0 of the wrong length)
+    lsqvce:fit:badEstimate     covariance.&lt;type&gt;.estimate is not
+                               &quot;none&quot; | &quot;scale&quot; | &quot;law&quot;
+    lsqvce:fit:badMatrix       kind B shapes disagree (A m x u, l m x 1,
+                               p m x 1)
+    lsqvce:fit:uCount          kind C carries BOTH x0 and numUnknowns --
+                               u is stated once (numel(x0))
   Your choice is not available here:
     lsqvce:fit:notYet          Robust ~= &quot;none&quot; on a NONLINEAR batch problem
                                (x0): IRLS inside Gauss-Newton is not written;
@@ -184,38 +198,27 @@ records; R.noise.checks says when the model&#x27;s assumptions fail.</pre>
     lsqvce:fit:modelKind       Estimate = &quot;noise&quot; on kinds B / C, which have
                                no streams to estimate a law for -- unless
                                kind C is nonlinear with data.groups (WP-170)
-    lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
-                               or comes without x0 (WP-170)
+    lsqvce:fit:lawOnFixedStructure  estimate &quot;law&quot; on a stream whose
+                               sigma is per-row (a fixed structure: level only)
+    lsqvce:fit:varUnderNoise   a &#x27;var&#x27; law under Estimate = &quot;noise&quot;: the
+                               joint sweep has no vector-AR path
+  Warnings (the run goes on):
+    lsqvce:fit:priorNotActive  a prior with from &gt; 1 in a
+                               single-pass run is not applied (a common
+                               or a local group, WP-128), or its from lies
+                               beyond the passes the joint loop ran
+                               (WP-131)
+    lsqvce:fit:priorScaleHeld  a prior group with estimate
+                               &quot;scale&quot; in a run that cannot estimate a
+                               prior&#x27;s sigma (Estimate &quot;none&quot;, or the
+                               kinds A / B / C) is applied with its
+                               declared sigma (WP-150)
+  Your batchFcn is wrong (raised WHILE READING, kind C):
     lsqvce:batchSystem:weightMatrix  a batch returned a weight argument that
                                is neither m x 1 nor an m x m SPD matrix. A
                                full SPD P IS accepted on kind C and whitened
                                by its Cholesky factor -- raised
                                by lsqvce.engine.batchSystem
-    lsqvce:fit:priorNotActive  (warning) a prior with from &gt; 1 in a
-                               single-pass run is not applied (a common
-                               or a local group, WP-128), or its from lies
-                               beyond the passes the joint loop ran
-                               (WP-131)
-    lsqvce:fit:priorScaleHeld  (warning) a prior group with estimate
-                               &quot;scale&quot; in a run that cannot estimate a
-                               prior&#x27;s sigma (Estimate &quot;none&quot;, or the
-                               kinds A / B / C) is applied with its
-                               declared sigma (WP-150)
-    lsqvce:fit:badPrior        data.priors is malformed (unknown
-                               field, L not p x nc, sigma not a positive scalar,
-                               x0 of the wrong length)
-    lsqvce:fit:badEstimate     covariance.&lt;type&gt;.estimate is not
-                               &quot;none&quot; | &quot;scale&quot; | &quot;law&quot;
-    lsqvce:fit:lawOnFixedStructure  estimate &quot;law&quot; on a stream whose
-                               sigma is per-row (a fixed structure: level only)
-    lsqvce:fit:varUnderNoise   a &#x27;var&#x27; law under Estimate = &quot;noise&quot;: the
-                               joint sweep has no vector-AR path
-    lsqvce:fit:badMatrix       kind B shapes disagree (A m x u, l m x 1,
-                               p m x 1)
-    lsqvce:fit:missingField    kind C lacks batchFcn / numBatches, or the
-                               linear form lacks numUnknowns
-    lsqvce:fit:uCount          kind C carries BOTH x0 and numUnknowns --
-                               u is stated once (numel(x0))
   Your buildDay is wrong (raised WHILE READING, by the engine, ids
   unchanged): lsqvce:makeLoader:badDay / dayShape / badArc / buildDay
   (your buildDay threw: the day, the stream and your error as the cause) /
@@ -322,7 +325,11 @@ Claude Fable 5.1.
 Updated 2026-10-12 (CEST, UTC+02:00), WP-124: development history taken
 out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 references point at the API reference. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+(Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+E-024, B-001, B-007, C-010, A-017): ERRORS regrouped by cause, missingField
+once; stale model names and the prior state commented; Koch &amp; Kusche cited.
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

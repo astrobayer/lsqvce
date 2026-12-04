@@ -7,7 +7,7 @@ function [B, info] = datum(N, opt)
 %   net, an overall height shift; for a 3-D geodetic net, 3 translations (+3
 %   rotations, + scale if unconstrained).
 %
-%   [B, info] = LSQVCE.ENGINE.DATUM(N, 'datumB', Buser) validates a datum matrix you
+%   [B, info] = LSQVCE.ENGINE.DATUM(N, 'DatumB', Buser) validates a datum matrix you
 %   supply. ALWAYS PREFER THIS. You know what your datum is; the eigenvalue
 %   threshold used by the automatic detector does not, and can be fooled --
 %   in testing, a regularisation of only 1e-10*||N|| was enough to hide a
@@ -15,10 +15,10 @@ function [B, info] = datum(N, opt)
 %   itself as a guess.
 %
 %   NAME-VALUE
-%     'datumB'  u x d  datum matrix. If given, it is CHECKED (||NB||/||N|| must
+%     'DatumB'  u x d  datum matrix. If given, it is CHECKED (||NB||/||N|| must
 %                      be small) rather than re-derived.
-%     'tol'     relative eigenvalue threshold for auto-detection (default 1e-10)
-%     'verbose' announce what was found (default true)
+%     'Tol'     relative eigenvalue threshold for auto-detection (default 1e-10)
+%     'Verbose' announce what was found (default true)
 %
 %   OUTPUT info
 %     .defect     d, the dimension of the null space (0 = full rank)
@@ -38,7 +38,7 @@ function [B, info] = datum(N, opt)
 %
 %   INPUT
 %     N         u x u  numeric  the normal matrix (may be singular)
-%     varargin  Name/Value: 'datumB', 'tol', 'verbose' (the NAME-VALUE above)
+%     Name, Value  'DatumB', 'Tol', 'Verbose' (the NAME-VALUE above)
 %
 %   OUTPUT
 %     B     u x k  numeric  basis of the null space -- the datum defect
@@ -63,7 +63,7 @@ function [B, info] = datum(N, opt)
 %       % constraints for any weight, because range(A) and null(N) are orthogonal)
 %       data = struct('batchFcn', src, 'numUnknowns', u, 'numBatches', nB);
 %       data.priors = struct('L', B.', 'x0', 0, 'sigma', 1);
-%       R = lsqvce.fit(task);
+%       R = lsqvce.engine.fitDeclaration(data);
 %
 %       % B must span null(N) -- an INNER constraint. "Fix station 3"
 %       % (B = e_3) is NOT one: the data see that direction, so fit takes
@@ -81,14 +81,15 @@ function [B, info] = datum(N, opt)
 %     a threshold (Tol) and can be fooled, as said above. WP-139.
 %
 %   ERRORS
-%     lsqvce:datum:badB             B is not a numeric matrix of the right width
+%     lsqvce:datum:badB             DatumB has a row count other than u, the
+%                                   size of N
 %     lsqvce:datum:rankDeficientB   B does not have full column rank, so it is
 %                                   not a basis
 %     lsqvce:datum:zeroN            the normal matrix is empty or all zero
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:datum:BnotNull                      [warning] The supplied datum matrix does NOT span the null space of N
-%     lsqvce:datum:autoDetected                  [warning] Datum defect was DETECTED AUTOMATICALLY, not supplied
+%     lsqvce:datum:BnotNull         (warning) the supplied DatumB does not span
+%                                   the null space of N (||N*B||/||N|| > 1e-6)
+%     lsqvce:datum:autoDetected     (warning) no DatumB was given and a defect
+%                                   was found by the eigenvalue threshold Tol
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
@@ -122,6 +123,11 @@ function [B, info] = datum(N, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-006, E-017, E-019, E-025):
+%   options spelled DatumB, Tol, Verbose as in the arguments block (no
+%   varargin); badB names the row-count test; the example fits data with
+%   lsqvce.engine.fitDeclaration; the two warnings sit under ERRORS with their
+%   causes. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (c) c1: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -232,7 +238,7 @@ lsqvce.util.log.warn('lsqvce:datum:autoDetected', ...
      'spectrum decays smoothly and there is no honest cut point).\n' ...
      'If you know your datum -- and you usually do, it is the set of ' ...
      'transformations your observations cannot see -- pass it explicitly as ' ...
-     '''datumB'' and this guess will not be used.'], d, o.tol, gap);
+     '''DatumB'' and this guess will not be used.'], d, o.tol, gap);
 
 if lsqvce.util.verbosity.progress(o.verbose)
     lsqvce.util.log.msg(['Datum: auto-detected %d defect(s). Eigenvalue ratios: %s\n' ...

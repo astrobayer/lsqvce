@@ -93,6 +93,9 @@ function D = contaminationOf(D, fhat, nScored, madAvailable)
     % data look clean -- a uniformly inflated residual is the global test's
     % finding, not contamination (WP-135: the band now wins over the backstop) --
     % unless the backstop is large and the collapse is undetectable at this n.
+    % "large": s0 / sigma0 above 3, and above twice its clean band backstopTol
+    % (1 + 3 / sqrt(2 r), verdict's diagnose) -- the second binds at small r.
+    % Fixed thresholds, not part of contamLaw (finding B-007: to be named there).
     bigBackstop = isfinite(D.backstop) && D.backstop > max(3, 2 * D.backstopTol);
     if ~madAvailable
         D.contamLevel = 'unknown';
@@ -106,8 +109,9 @@ function D = contaminationOf(D, fhat, nScored, madAvailable)
         else
             D.contamLevel = 'clean';           % within the null distribution
         end
-    elseif fhat >= 0.25
-        D.contamLevel = 'refuse';
+    elseif fhat >= 0.25                    % a quarter of the scored residuals beyond 2.5 robust
+        D.contamLevel = 'refuse';          % sigmas; 0.25 / 0.10 are fixed rungs above the null
+                                           % band, not derived from contamLaw (finding B-007)
     elseif fhat >= 0.10
         D.contamLevel = 'severe';
     else

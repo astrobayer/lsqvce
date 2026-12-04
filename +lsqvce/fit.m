@@ -34,10 +34,12 @@ function R = fit(task, opts, nv)
 %                        Estimate="scale" gets its sigma by Helmert /
 %                        Koch-Kusche, one step per pass
 %     Robust "huber" | "igg3" | "bisquare"   IRLS on the same loop (inside the
-%                        joint loop with Estimate "noise")
+%                        joint loop with Estimate "noise"); not on a nonlinear
+%                        task (X0: lsqvce:fit:notYet)
 %     X0                 Gauss-Newton with damping (fromBatches only)
 %   REGULARISATION is declared on the task, never an option: task.addPrior on
 %   the common parameters, sys.addPrior on a system's locals.
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %   WATCHING A RUN: Options.OnPass fires after every pass with the pass state,
 %   the live accumulator, ctx.data (the compiled declaration) and every
 %   system's Settings.
@@ -86,6 +88,9 @@ function R = fit(task, opts, nv)
 %   lsqvce.TaskDefinition only; the fit of a struct is
 %   LSQVCE.ENGINE.FITDECLARATION, where the body of fit (2026-08-31, R4 L2
 %   WP-56, to 2026-11-02, WP-160) now lives.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-011):
+%   the time reference and Robust's refusal on a nonlinear task stated. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     task (1,1) {mustBeA(task, ["struct", "lsqvce.TaskDefinition"])}
     opts (1,1) lsqvce.Options = lsqvce.Options()

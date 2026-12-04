@@ -1111,8 +1111,9 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
   task = lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, X0=x0)
 
   A TaskDefinition is a handle object you fill with flat add-calls. Every
-  call checks its arguments at once and names the one at fault; nothing is
-  read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
+  call checks its arguments at once and names the one at fault -- except a
+  system's Id and Arcs, which fit checks when it compiles the task
+  (lsqvce:fit:*); nothing is read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
   declared: parameter templates per scope, systems, streams and priors.
 
   WHERE THE DAILY WORK GOES. A system's Prepare function (addSystem) runs
@@ -1127,26 +1128,33 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
   METHODS
     addCommon(task, names, Name=Value)    common parameters (every system sees them)
       Scope  "common" (default) | "day"   constant over the run, or one per calendar day
-      Valid  [start end] fractional MJD | [] (default: always)   when a "day" row exists
+      Valid  [start end] fractional MJD (GPS time) | [] (default: always)   when a "day"
+             row exists: on day d when start < d + 1 and end > d (see TIME below)
       Info   table, one row per name      your own columns, readable in ctx.Common
     sys = addSystem(task, name, Name=Value)   an observing system (LSQVCE.SYSTEMDEFINITION)
       Prepare  @(day, ctx) -> anything    once per system and day; result = ctx.Prepared
       Settings struct                     paths, models, thresholds; ctx.Settings
-      Days     integer row vector         the system's calendar (default: the task's)
+      Days     integer row vector         the system's calendar (default: the task's;
+                                          see TIME below)
       Arcs     count | id vector | @(day, stream) -> ids   the arc schedule; needed by
                                           Scope="arc" locals (default: none, the arcs
                                           are what Build returns)
-      Id       number | single character  an identifier (give every system one, or none)
+      Id       number | single character  an identifier (give every system one, or none);
+                                          it names the system in R's stream keys
+                                          "<sys>|<stream>": x<Id> for a number, the
+                                          character itself; without Id, x<k> for the
+                                          k-th system
     addPrior(task, name, Name=Value)      a prior group on the common parameters
       On       regular expression on parameter names (give On or L)
       L        q x nc operator in the columns task.layout() announces
       Value    a-priori value, scalar or q x 1 (default 0)
-      Sigma    one standard deviation for the group (required)
+      Sigma    one standard deviation for the group, absolute, in the unit of the
+               parameters (required; not the relative Sigma of DayData.addArc)
       Estimate "none" (default) | "scale"   estimate the group's sigma
       From     pass at which the group becomes active (default 1)
     lay = layout(task)                    the columns of A and B, with names
     data = declaration(task)              the engine-tier declaration struct
-  STATIC CONSTRUCTORS (in-memory tasks; both take addPrior with L only)
+  STATIC CONSTRUCTORS (in-memory tasks, no Days; both take addPrior with L only)
     fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
     fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)   [A, l, p] = batchFcn(k)
     fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)
@@ -1158,8 +1166,15 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
                              the factors with their redundancies (both
                              Estimate values)
 
+  TIME  (the one statement; every other help refers here)
+    Days   integer MJD in GPS time; day d covers [d, d+1) (fractional MJD, GPS
+           time, in Valid). Any distinct integers work when no Valid window is
+           used -- the EXAMPLE's Days=1:3 is such a case.
+    t      seconds on any origin (DayData.addArc); only lags enter the noise
+           law; psd/arma laws assume uniform sampling within an arc.
+
   INPUT
-    Days  1 x D double   integer day identifiers (e.g. MJD), each once
+    Days  1 x D double   integer day identifiers, each once (MJD, GPS time; see TIME)
     Name  1x1 string     a label for the run (default "")
   OUTPUT
     task  1x1 lsqvce.TaskDefinition   the declaration, empty until filled
@@ -1244,8 +1259,11 @@ LSQVCE.SYSTEMDEFINITION  One observing system of a task: local parameters, strea
                                           the system, or the whole run; "arc" needs
                                           an Arcs schedule on the system or stream
       Valid  [start end] fractional MJD | [] (default: always)   when the row exists
+             (Days and validity windows: MJD, GPS time; see LSQVCE.TASKDEFINITION)
       Info   table, one row per name      your own columns, readable in ctx.Local
-    addStream(sys, name, Name=Value)      an observation stream (one observation type)
+    addStream(sys, name, Name=Value)      an observation stream (one observation type);
+                                          name is the stream name in R's stream keys
+                                          "<system Id>|<name>" and in Options.Pool
       Build      @(day, ctx) -> LSQVCE.DAYDATA   required; once per stream and day
       Noise      LSQVCE.NOISE              required; the temporal law and its level
       Estimate   "law" | "scale" | "none"  what Options.Estimate="noise" may change: the
@@ -1265,9 +1283,11 @@ LSQVCE.SYSTEMDEFINITION  One observing system of a task: local parameters, strea
     Name      1x1 string     the system's name, unique in the task
     Prepare   function_handle | []   @(day, ctx)
     Settings  1x1 struct     your values; ctx.Settings in Prepare and Build
-    Days      1 x D double   the system's calendar ([] = the task's)
+    Days      1 x D double   the system's calendar ([] = the task's); MJD, GPS time
+                             (see LSQVCE.TASKDEFINITION)
     Arcs      [] | double | function_handle   the arc schedule
-    Id        [] | number | char   the system's identifier
+    Id        [] | number | char   the system's identifier; names the system in R's
+                                   stream keys (see LSQVCE.TASKDEFINITION)
   OUTPUT
     sys       1x1 lsqvce.SystemDefinition   a handle: add-calls change the task
 
@@ -1325,23 +1345,32 @@ LSQVCE.NOISE  The temporal law and level of one stream's noise.
   Options.Estimate="noise" may change about it is a setting of the stream
   (LSQVCE.SYSTEMDEFINITION/ADDSTREAM: Estimate, ArcFactors). The accuracy
   of each epoch is not part of the law either: Build passes it with each
-  arc (LSQVCE.DAYDATA/ADDARC, Sigma=). sigma is always a STANDARD
-  DEVIATION, never a variance. Under the stream's Estimate="law" (the
+  arc (LSQVCE.DAYDATA/ADDARC, Sigma=). Lower-case sigma is always a
+  STANDARD DEVIATION in the unit of the observation, never a variance; the
+  upper-case Sigma of var() is the innovation COVARIANCE (unit^2). Under the stream's Estimate="law" (the
   default) only sigma is used, as the starting level, and the shape is
   estimated from white noise.
 
   LAWS
     white(sigma)        sigma scalar, or a column of per-row sigmas (a fixed
-                        structure: its level can be estimated, its shape not)
-    arma(ar, sigma)     ar = [1 a1 ... ap], sigma the innovation standard
-                        deviation; MA = [1 b1 ... bq] (default 1), roots strictly
-                        inside the unit circle
+                        structure: its level can be estimated, its shape not).
+                        The column has one entry per row of EVERY arc of the
+                        stream, so all arcs must be equally long (fit refuses
+                        another length, lsqvce:covModel:sigmaLength); for a
+                        per-epoch accuracy use DayData.addArc(..., Sigma=)
+    arma(ar, sigma)     ar = [1 a1 ... ap] (p = 0, ar = 1, is allowed), sigma
+                        the innovation standard deviation; MA = [1 b1 ... bq]
+                        (default 1), roots strictly inside the unit circle
     psd(f, S)           f (Hz, one-sided, starting at 0) and S (unit^2/Hz),
                         columns of one length; prepend f = 0 when the grid
                         starts higher ([0; f], [S(1); S])
-    acf(@rho, sigma)    rho(dt, opt) the correlation at lag dt (seconds)
-    var(ar, Sigma)      ar d x d x p, Sigma d x d; no per-arc Sigma with it
-    custom(@covFcn)     C = covFcn(t, opt) the covariance of an arc at epochs t
+    acf(@rho, sigma)    rho(DT, opt) the correlation at lag DT (seconds), called
+                        ELEMENTWISE on the m x m matrix of lags t - t.' (it
+                        returns an m x m matrix; rho(0) = 1)
+    var(ar, Sigma)      ar d x d x p (p >= 1), Sigma d x d the innovation
+                        covariance (unit^2); no per-arc Sigma with it
+    custom(@covFcn)     C = covFcn(t, opt) the m x m covariance of an arc at its
+                        m x 1 epochs t (seconds)
   NAME-VALUE (every law)
     MaxDenseArc  positive integer   the longest arc factorised densely
                                     (default 20 000 epochs; 3.2 GB of factor)
@@ -1407,7 +1436,9 @@ LSQVCE.DAYCONTEXT  What Prepare and Build know about the day they serve (read-on
   commons or locals, not both.
 
   PROPERTIES (read-only)
-    Day        1x1 double     the day being built (an entry of the calendar)
+    Day        1x1 double     the day being built (an entry of the calendar; Days
+                              and validity windows: MJD, GPS time, see
+                              LSQVCE.TASKDEFINITION)
     System     1x1 string     the system's name
     Stream     1x1 string     the stream's name ("" in Prepare)
     Settings   1x1 struct     the system's Settings
@@ -1496,16 +1527,21 @@ LSQVCE.DAYDATA  The arcs one Build returns for one stream and one day.
                                  columns in addCommon order (Scope="day" commons at
                                  ctx.cols(names))
     l         m x 1 double       observed minus computed
-    t         m x 1 double       epoch of each row in SECONDS
+    t         m x 1 double       epoch of each row in SECONDS, any origin (only lags
+                                 enter the noise law; Days and t: see
+                                 LSQVCE.TASKDEFINITION)
   NAME-VALUE (addArc)
     Local     n x 2 cell         {names, partials} rows (default: none)
     B         m x nl double      the local design as one matrix (default: none)
-    Sigma     e x 1 | e x d | e x d x d double   the per-epoch accuracy: standard
-                                 deviations per epoch, per axis, or covariances
-                                 (e = m / d epochs); relative to the law's sigma
-                                 (default: none, D = I)
-    Excluded  m x 1 logical      rows of weight 0, zero in A, B and l, kept for their
-                                 index (default: none)
+    Sigma     e x 1 | e x d | e x d x d double   the per-epoch accuracy, a
+                                 dimensionless scale relative to the law's sigma:
+                                 standard deviations per epoch or per axis, or a
+                                 relative covariance when e x d x d (e = m / d
+                                 epochs) (default: none, D = I)
+    Excluded  m x 1 logical      rows of weight 0, kept for their index; YOU set
+                                 them to zero in A, B and l (fit refuses a marked
+                                 row that is not zero, lsqvce:makeLoader:badDay)
+                                 (default: none)
     Arc       scheduled arc id   place this arc (default: the next scheduled one)
   OUTPUT
     out       1x1 lsqvce.DayData   a handle: addArc adds to it
@@ -1578,10 +1614,12 @@ LSQVCE.FIT  Fit a least-squares adjustment (optionally with VCE) to a declared t
                        Estimate="scale" gets its sigma by Helmert /
                        Koch-Kusche, one step per pass
     Robust "huber" | "igg3" | "bisquare"   IRLS on the same loop (inside the
-                       joint loop with Estimate "noise")
+                       joint loop with Estimate "noise"); not on a nonlinear
+                       task (X0: lsqvce:fit:notYet)
     X0                 Gauss-Newton with damping (fromBatches only)
   REGULARISATION is declared on the task, never an option: task.addPrior on
   the common parameters, sys.addPrior on a system's locals.
+  Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
   WATCHING A RUN: Options.OnPass fires after every pass with the pass state,
   the live accumulator, ctx.data (the compiled declaration) and every
   system's Settings.
@@ -1635,8 +1673,12 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 
   opts = lsqvce.Options()                       every default
-  opts = lsqvce.Options(Name, Value, ...)       override some
-  opts.Name = Value                             change one later (validated)
+  opts = lsqvce.Options(Name, Value, ...)       override some (names spelled exactly:
+                                                case-sensitive here, unlike fit)
+  opts.Name = Value                             change one later (a typed knob and a
+                                                group field name are checked at once;
+                                                Verbose, OnPass, Noise.Grid and
+                                                Noise.Whitener when fit runs)
   R = lsqvce.fit(task, Name, Value, ...)        the same names, straight on fit
 
   WHAT TO ESTIMATE, HOW TO RUN. Everything ABOUT A STREAM (its law, whether
@@ -1658,7 +1700,10 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   nothing in x (eff 1.00-1.08 pooled, 0.90-1.08
                                   per stream), pooling different ones failed
                                   (eff 37 / 132, levels 2-3 x off); pool streams
-                                  of one physics deliberately with "obsType"
+                                  of one physics deliberately with "obsType":
+                                  streams with the same addStream name (across
+                                  systems) share one shape; "stream": every
+                                  stream its own; "all": one shape for all
     ArcFactors logical            per-arc variance factors on (Ellmer 6.5.4),
                                   default true; false = one level per stream.
                                   The factor is the arc's ABSOLUTE Helmert
@@ -1667,7 +1712,9 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   DEVIATION back, use all three terms:
                                     declared sigma * sqrt(factor) * R.sigma0
     Robust     "none" | "huber" | "igg3" | "bisquare"   IRLS on the same
-                                  loop, every kind (details in RobustOpts).
+                                  loop, on every task except a nonlinear one
+                                  (fromBatches with X0 refuses it,
+                                  lsqvce:fit:notYet; details in RobustOpts).
                                   With Estimate "noise" the robust pass runs
                                   INSIDE the joint loop: one residual sweep
                                   per pass, the factors in every arc's
@@ -1698,11 +1745,14 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
     Seed       [] | double        RNG seed for the probes (recorded)
     CacheDays  double  1          built days kept resident per system; Inf =
                                   the whole calendar (one build per run). A
-                                  system's prepareDay result is the current
+                                  system's Prepare result is the current
                                   day's only, whatever CacheDays
-    Verbose    logical | 0 | 1    screen messages: 0 silent, 1 progress. The
-                                  value is passed to every driver as a flag
-                                  (logical(Verbose)), so 2 behaves as 1
+    Verbose    logical | integer 0..2   screen messages: 0 / false silent,
+                                  1 / true progress. 2 is accepted (the range
+                                  of LSQVCE.UTIL.VERBOSITY) but fit passes
+                                  logical(Verbose) to every driver, so 2
+                                  behaves as 1: the DETAIL level is not
+                                  reachable through fit
     OnPass     [] | @(ctx)        YOUR inspection hook, called at the end of
                                   EVERY pass of every iterative run (the
                                   variance-component loop, IRLS, Gauss-Newton)
@@ -1717,7 +1767,8 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   lsqvce.engine.residuals(ctx.acc, ...) or any
                                   engine function inside the hook), .data (the
                                   compiled declaration, task.declaration()) and
-                                  .processingOptions (every system's Settings).
+                                  .processingOptions (every system's Settings,
+                                  as given to addSystem).
                                   Plot, drawnow, save wherever you like; return
                                   nothing to continue, false to stop after this
                                   pass (stopReason "userStop"). A throwing hook
@@ -1734,7 +1785,8 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                                   Estimate "noise" a filter
                                                   speeds up the SOLVE only (the
                                                   sweep forms each arc's law
-                                                  densely, maxDenseArc), and
+                                                  densely, up to the law's
+                                                  MaxDenseArc), and
                                                   "ar" approximates the
                                                   estimated shape
                  Smooth 1                         moving average on the PSD,
@@ -1759,15 +1811,33 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                  Stall 1e-3                      Stall sigma for 3 passes stops
                                                  "converged", stopReason
                                                  "noiseFloor"; 0 = off, WP-174)
-    Diagnostics  Alpha 1e-3, Bonferroni true, Beta 0.2, RMin 0.01, RWeak 0.1,
-                 Test "auto"|"pope"|"baarda"|"mad", RobustCheck true,
-                 Store "all"|"flagged"|"none", NWorst 1000
+    Diagnostics  the per-observation tests after the fit (LSQVCE.ENGINE.VERDICT.DIAGNOSE):
+                 Alpha 1e-3        significance of each test
+                 Bonferroni true   correct Alpha for the number of tests
+                 Beta 0.2          type-II error of the minimal detectable bias
+                 RMin 0.01         redundancy number below which a row is
+                                   uncontrolled (no test reported)
+                 RWeak 0.1         redundancy number below which a row is
+                                   weakly controlled (flagged)
+                 Test "auto"|"pope"|"baarda"|"mad"   the outlier statistic;
+                                   "auto" = "pope" (estimated sigma0),
+                                   "baarda" assumes sigma0 known, "mad" a
+                                   robust scale
+                 RobustCheck true  also form the MAD scale and the
+                                   contamination gauge
+                 Store "all"|"flagged"|"none"   which rows R keeps per-row
+                                   results for ("flagged": the tripped rows
+                                   and the NWorst worst)
+                 NWorst 1000       rows kept under Store "flagged"
     Parallel     Mode "serial"|"parfor"|"spmd", DistributeDays false, Threshold 8
-    GaussNewton  TolF 1e-10, Lambda0 1e-6,     (x0 problems; MaxPasses / Tolerance
-                 NoiseFloor false              are the budget and the step tolerance;
-                                               NoiseFloor true stops at the measured
-                                               floor of F, stopReason "noiseFloor":
-                                               lsqvce.engine.adjustNonlinear, WP-166)
+    GaussNewton  nonlinear tasks only (fromBatches with X0); MaxPasses / Tolerance
+                 are the budget and the step tolerance (max |dx_j / sigma_j|):
+                 TolF 1e-10        a stop candidate when the relative change of
+                                   the objective F is below it
+                 Lambda0 1e-6      the starting damping (0 = start undamped)
+                 NoiseFloor false  true stops at the measured floor of F,
+                                   stopReason "noiseFloor"
+                                   (lsqvce.engine.adjustNonlinear, WP-166)
 
   REGULARISATION is not an option: it is DECLARED on the task, as
   pseudo-observations on named parameters -- task.addPrior on the common
@@ -1787,6 +1857,7 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
   ERRORS
     MATLAB:validators:*          a typed property receives a value outside
                                  its type / set / range (at assignment)
+    (the next four at construction, or when fit runs after opts.Name = Value)
     lsqvce:Options:badGrid       Noise.Grid is not an integer >= 2
     lsqvce:Options:badVerbose    Verbose is neither logical nor an integer 0..2
     lsqvce:Options:badOnPass     OnPass is neither [] nor a function handle
@@ -1824,7 +1895,9 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
 
   PROPERTIES (read-only)
     x          nc x 1   double   Common-parameter estimate (the field).
-    sigma0     1x1      double   A-posteriori variance factor (global).
+    sigma0     1x1      double   A-posteriori standard deviation of unit
+                                 weight, sqrt(sol.s0sq) (global; a std, not
+                                 a variance).
     stopReason 1x1      string   Why the loop stopped: "single" |
                                  "converged" | "maxPasses" | "userStop" |
                                  "diverged" (Gauss-Newton) | "noiseFloor"
@@ -1837,16 +1910,24 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
                                  solve; set by the iterative engines.)
     diag       1x1      struct   Per-observation diagnostics (LSQVCE.ENGINE.VERDICT.DIAGNOSE):
                                  redundancy, leverage, w-tests, MDB, ...
-    history    1xI      struct   Per-iteration record (empty for a single
-                                 solve; filled by LSQVCE.ENGINE.ADJUSTVCEJOINT:
-                                 .maxDev .binRatio .xStep .S .streams
-                                 .sigma .white .whitePval per pass,
-                                 .skips, .nIter, and
-                                 under Robust the per-pass .robustScale (one
-                                 column per stream) .nDown .nZero;
-                                 by LSQVCE.ENGINE.ADJUSTROBUST: .scale .dx
-                                 .nDown .nZero and, on the last pass, .factor
-                                 .keys).
+    history    struct           Per-iteration record, in one of TWO shapes:
+                                 empty for a single solve;
+                                 1x1 under Estimate "noise"
+                                 (LSQVCE.ENGINE.ADJUSTVCEJOINT): one row per
+                                 pass inside each field -- .maxDev .levelDev
+                                 .binRatio .xStep (nPass x 1), .S (nPass x bins),
+                                 .sigma .white .whitePval (nPass x streams,
+                                 columns in the order of .streams), .skips,
+                                 .nIter, and under Robust the per-pass
+                                 .robustScale (one column per stream) .nDown
+                                 .nZero;
+                                 1 x nPass, one element per pass, for the
+                                 stand-alone IRLS (LSQVCE.ENGINE.ADJUSTROBUST:
+                                 .pass .scale .dx .nDown .nZero, and .factor
+                                 .keys on the last pass) and for Gauss-Newton
+                                 (LSQVCE.ENGINE.ADJUSTNONLINEAR: .pass .vPv
+                                 .dxRel .lambda .accepted, rejected steps
+                                 included).
     noise      1x1      struct   Fitted noise models per stream (empty until
                                  the variance-component loop populates it):
                                  .stream (keys) .model{k} (.sigma the level,
@@ -1858,7 +1939,11 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
                                  .robust (.influence, .scale per stream,
                                  .streams, .factor ONE PER EPOCH in sweep
                                  order, .keys, .truncation, .frozen; empty
-                                 fields under "none").
+                                 fields under "none"). The stand-alone IRLS
+                                 (Robust without Estimate "noise") fills
+                                 .influence .scale .floorSigma at the TOP
+                                 level instead (R.noise.influence, not
+                                 R.noise.robust.influence).
     sol        1x1      struct   Raw output of acc.solve() (.x, .sigma0, ...).
     acc        1x1      lsqvce.engine.BlockAccumulator   The accumulator (drop here
                                  to re-solve, inspect blocks, get residuals).
@@ -1888,7 +1973,8 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     V = R.report(Name,Value,...)   Print/return the level-0..4 verdict
                                    (LSQVCE.REPORT); options pass straight through.
     r = R.redundancy()             Total redundancy sum(r_i) = n - u.
-    res = R.residuals(Name,Value)  Whitened/raw residuals (acc.residuals).
+    res = R.residuals(Name,Value)  Raw and whitened residuals by a second data
+                                   pass (options and fields: R.residuals help).
     C = R.contributions()          Every (system, day)'s reduced contribution under
                                    the run's final weights, for
                                    LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
@@ -1903,6 +1989,12 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     E = R.ellipse(i, j, ...)       Confidence ellipse of the parameter pair (i, j).
     fh = R.plot(kind)              "residuals" | "contribution" | "psd" | "convergence"
                                    (one figure per question, nothing exported).
+  STREAM KEYS. A stream is named "<system key>|<stream name>": the system
+  key is x<Id> for a numeric Id, the character itself for a character Id,
+  x<k> for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
+  the stream name is the addStream name. R.plot("residuals", Stream=)
+  matches the key EXACTLY; R.convergence(Stream=) and R.plot("convergence",
+  Stream=) keep every key that CONTAINS the text.
     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
                                    System, Name, Scope, Day, Arc, Estimate, Std
     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -1934,7 +2026,8 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     lsqvce:Results:noCovariance   coefficients() on a Results whose sol
                                   carries no Cxx
     lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
-                                  without an accumulator (fit kinds B / C)
+                                  built without an accumulator (by hand;
+                                  every task kind of lsqvce.fit carries one)
     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
                                   kept no per-observation vectors
     lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
@@ -1955,7 +2048,9 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     backend refused as cancelled is the verdict's residual pass,
     LSQVCE.ENGINE.VERDICT.SUPERSEDE),
     report() is lsqvce.report on .diag, coefficients() is arithmetic on x
-    and diag(Cxx) with z(0.05) = 1.959963984540054 in closed form.
+    and diag(Cxx) with the two-sided Student-t critical value on sol.dof
+    (lsqvce.kernel.stat.tCrit; the normal z only without a positive
+    sol.dof), t(0.975, 5) to 1e-12 relative (R.coefficients help).
 
   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
@@ -2021,7 +2116,9 @@ LSQVCE.REPORT  Judge a least-squares adjustment and say so in words.
     V.integrityOK  true when every level-0 check held
 
   INPUT
-    D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE
+    D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE; D.sigma0
+                          is the A-PRIORI sigma0 (1 for whitened rows), D.s0
+                          the a-posteriori one (R.sigma0)
     Name/Value: 'Verbose', 'Width', 'Provenance', 'Iteration' (above).
               The test settings (alpha, rWeak, ...) are not report options:
               they shape D, through lsqvce.Options' Diagnostics group.
@@ -2091,6 +2188,7 @@ LSQVCE.LAYOUT  The column layout fit will use -- so you can declare priors in it
                               instance does not exist
     .colCommon     @(row, day) -> column          the same for A ([] day
                               for "common" templates)
+  Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 
   EXAMPLE  (the mean of a "day" common over the calendar is zero)
     lay = lsqvce.layout(task);
@@ -2148,9 +2246,10 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
   weights are NOT re-estimated per combination -- a bootstrap of the
   estimator under fixed weights. out.weights says which weights those
   were. A bootstrap that re-estimates them needs a full fit per replicate.
-  A robust run's sigma0 is divided by its truncation factor tau (C.truncation)
-  as fit's hard solution is: every combination of days is a sample of kept
-  epochs truncated alike.
+  A robust run's s0sq (and Cxx) is divided by its truncation factor tau
+  (C.truncation), so sigma0 = sqrt(s0sq) by sqrt(tau), as fit's hard
+  solution is: every combination of days is a sample of kept epochs
+  truncated alike.
 
   INPUT
     C   1x1 struct   R.contributions() of a linear fit
@@ -2164,10 +2263,11 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
   OUTPUT
     out.x       nc x 1   the common parameters
     out.Cxx     nc x nc  their covariance (s0sq times the cofactor)
-    out.sigma0  1x1      sqrt(s0sq);  out.s0sq, out.dof, out.vtv as fit's solve
+    out.sigma0  1x1      sqrt(s0sq), the a-posteriori std of unit weight;
+                         out.s0sq, out.dof, out.vtv as fit's solve
     out.weights 1x1      C.weights: .estimate, .robust, .fixed = true
     out.locals  struct array, with 'Locals' true, one per system and drawn
-                day: .sysID, .day, .multiplicity, .localIdx (the system's
+                day: .sysID (the system Id), .day, .multiplicity, .localIdx (the system's
                 local indices), .y, .Cyy; [] otherwise
 
   EXAMPLE
@@ -2281,7 +2381,7 @@ What `fit` dispatches to and what it is built from: one line per public unit, fr
 | `toeplitzCofactor` | Toeplitz cofactor construction |
 | `varACV` | VAR autocovariance |
 | `varWhiten` | VAR whitening |
-| `whitenessCorr` | whiteness (Ljung-Box) statistic |
+| `whitenessCorr` | largest absolute autocorrelation over lags 1..maxLag |
 | `whittle` | multichannel Levinson (Whittle) VAR fit |
 | `robustWeights` | IRLS weight factors from standardised residuals |
 
@@ -2294,7 +2394,7 @@ What `fit` dispatches to and what it is built from: one line per public unit, fr
 | `toolboxVersion` | the version string from Contents.m (one source) |
 | `onPass` | fire the per-pass inspection hook (Options.OnPass) |
 | `rowWeightKey` | the one key convention for per-arc robust weights |
-| `streamKey` | the one stream key 'satKey|obsType' |
+| `streamKey` | the one stream key '<system key>|<stream name>' |
 | `priorStream` | the prior pseudo-streams' obsType, made and recognised once |
 | `arcKey` | the one arc key of the joint estimator |
 | `log` | toolbox-wide logging state |

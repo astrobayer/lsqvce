@@ -7,6 +7,8 @@ function vc = vce(accFcn, opt)
 %
 %       sigma_g^2 = vtv_g / r_g
 %
+%   where vtv_g is the group's v'Pv (the code's name for it) and r_g its
+%   redundancy (LSQVCE.ENGINE.REDUNDANCY),
 %   re-whitening the data with the updated sigmas at each step. From unit
 %   weights against a true pos : kbr sigma ratio of 1 : 2.5 it converges within
 %   5 iterations (test_vceFunction (testVceConvergesFast)) and recovers the
@@ -34,14 +36,17 @@ function vc = vce(accFcn, opt)
 %     'Groups'      cellstr / numeric vector of group keys, in the order that
 %                   sigma is indexed. If omitted, taken from the first pass.
 %     'GroupBy'     as LSQVCE.ENGINE.REDUNDANCY (default 'arc')
-%     'Sigma0'      initial sigmas (default all ones)
+%     'Sigma0'      1xG STARTING values of the per-group sigma scale, one per
+%                   group (default all ones). Not the a-priori sigma0 of the
+%                   rows and not the solve's a-posteriori sigma0.
 %     'MaxIter'     default 8
 %     'Tol'         convergence on max|sigma_new/sigma_old - 1| (default 1e-3)
-%     'MinRedundancy'  default 50
+%     'MinRedundancy'  default 50; passed to LSQVCE.ENGINE.REDUNDANCY: its
+%                   per-GROUP small-group threshold on r_g (warning only)
 %     'FreezeR'  1x1 > 0, default 1.  Estimability threshold of the sigma
 %                UPDATE (WP-40, fixes F-10; distinct from 'MinRedundancy',
-%                which is LSQVCE.ENGINE.REDUNDANCY's per-observation testability
-%                knob): a group with r_g < freezeR keeps its current sigma
+%                which is LSQVCE.ENGINE.REDUNDANCY's small-group threshold on
+%                r_g): a group with r_g < FreezeR keeps its current sigma
 %                this pass (upd = 1) and is warned about once -- the old code
 %                silently floored r_g to 1, biasing sigma^2 = vtv/1 LOW.
 %     'Verbose'     default true
@@ -62,17 +67,22 @@ function vc = vce(accFcn, opt)
 %                   fills vc.red.traceEstimate. Being stochastic it adds noise
 %                   to sigma -- prefer 'exact' whenever affordable; see the
 %                   accuracy note in LSQVCE.ENGINE.BLOCKCOFACTOR.
-%     'Probes'      1x1  number of Hutchinson probes Z (default 100, Ellmer's).
-%     'TraceSeed'   1x1  RNG seed for reproducible probes (default []).
+%     'Probes'      1x1  number of Hutchinson probes Z, a COUNT (default 100,
+%                   Ellmer's; LSQVCE.ENGINE.TRACEESTIMATE's 'Probes' is a probe
+%                   BLOCK instead).
+%     'TraceSeed'   1x1  RNG seed for reproducible probes (default []); passed
+%                   on as STREAMCONTRIBUTION's 'Seed' (one quantity, two names).
 %
 %   OUTPUT
-%     vc.sigma      final variance components (one per group)
+%     vc.sigma      1xG final per-group sigma SCALE (a std factor; the
+%                   variance component is vc.sigma.^2)
 %     vc.groups     the group keys, aligned with sigma
 %     vc.traceSeedUsed  probe seed actually used: the given TraceSeed, or
 %                   the seed pinned up front from the private stream when
 %                   TraceSeed was empty ('hutchinson', WP-36; replay with
 %                   'TraceSeed', vc.traceSeedUsed reproduces vc bit-
-%                   identically); [] on the 'exact' path
+%                   identically); [] on the 'exact' path. Same quantity
+%                   as STREAMCONTRIBUTION's .seedUsed.
 %     vc.r          final redundancy per group; in 'hutchinson' the streamed
 %                   estimate n_g - local_g - tr(N^-1 N_g^cc), consistent with
 %                   the loop's denominator (sum_g vc.r ~ m-u on both paths)
@@ -81,6 +91,7 @@ function vc = vce(accFcn, opt)
 %     vc.nIter
 %     vc.sol        the final solution (from the converged weighting)
 %     vc.red        the final LSQVCE.ENGINE.REDUNDANCY output
+%     vc.acc        the final accumulator (built with the converged sigmas)
 %
 %   COST
 %     Each iteration = one accumulation pass + one redundancy pass, so roughly
@@ -111,10 +122,10 @@ function vc = vce(accFcn, opt)
 %     lsqvce.util.log.msg('converged in %d iterations\n', vc.nIter);
 %
 %   ACCURACY
-%     sigma_g^2 = vtv_g / r_g is a statistical estimate; on the exact
+%     sigma_g^2 = v'Pv_g / r_g is a statistical estimate; on the exact
 %     redundancy (LSQVCE.ENGINE.REDUNDANCY) the update is exact arithmetic. A
 %     planted pos/kbr sigma ratio is recovered to 0.15 and at the fixed point
-%     each group's vtv/r is 1 within 0.10 (test_vceFunction
+%     each group's v'Pv/r is 1 within 0.10 (test_vceFunction
 %     (testVceFunctionRecoversComponents, testVceIdentityAtConvergence)).
 %     'hutchinson' agrees with 'exact' to 20 % in sigma at 1500 probes
 %     (test_contribution (test_vce_hutchinson_regression_F01), the v10review.py
@@ -122,14 +133,14 @@ function vc = vce(accFcn, opt)
 %
 %   ERRORS
 %     lsqvce:vce:badAccFcn           the accumulator handle is not callable
-%     lsqvce:vce:badSigma0           the starting variance factor is not positive
+%     lsqvce:vce:badSigma0           Sigma0 does not have one entry per group
 %     lsqvce:vce:groupMismatch       the group labelling disagrees with the
 %                                    accumulated batches
 %     lsqvce:vce:hutchGroupMismatch  likewise, in the Hutchinson backend
 %
 %   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:vce:lowRedundancy                   [warning] X group(s) have redundancy below freezeR = X and their sigma is FROZE...
-%     lsqvce:vce:notConverged                    [warning] VCE did not converge in X iterations (last change X > tol X)
+%     lsqvce:vce:lowRedundancy                   [warning] some group has r_g < FreezeR; its sigma is frozen
+%     lsqvce:vce:notConverged                    [warning] no convergence within MaxIter iterations
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.OUTLIERS
 %
@@ -172,6 +183,10 @@ function vc = vce(accFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
+%   A-018, D-001, D-002, E-014, E-025): Sigma0 is a starting value, .sigma a std
+%   scale, badSigma0's real cause, MinRedundancy's per-group scope and the name
+%   pairs stated. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     accFcn                       % WP-134: untyped, so lsqvce:vce:badAccFcn (below) can fire
     opt.Groups = []

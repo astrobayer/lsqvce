@@ -8,13 +8,14 @@ function cm = applyCovOverride(cm, ovr, obsType, opt, day, arcID)
 %   LSQVCE.ENGINE.SYNTHLOADER -- so the two shapes LSQVCE.ENGINE.ADJUSTVCEJOINT and
 %   LSQVCE.ENGINE.JOINTMODELOPT emit are honoured identically everywhere (R4
 %   finding G-06: the template used to read only the flat shape while the
-%   VCE engines emit only the per-satellite shape, so a template-derived
+%   VCE engines emit only the per-system shape, so a template-derived
 %   loader silently ignored every variance component).
 %
 %   Two shapes, resolved in this order (later wins):
-%     (1) ovr.(obsType)                 flat, applies to every satellite
-%     (2) ovr.bySys.(satKey).(obsType)  per-satellite, keyed on opt.sysID via
-%                                       matlab.lang.makeValidName
+%     (1) ovr.(obsType)                 flat, applies to every system
+%     (2) ovr.bySys.(satKey).(obsType)  per system: satKey is the system's key,
+%                                       matlab.lang.makeValidName of opt.sysID
+%                                       (LSQVCE.UTIL.STREAMKEY)
 %   Both are optional; an absent layer leaves cm untouched. A third layer
 %   multiplies the result instead of replacing it:
 %     (3) ovr.byArc   containers.Map  LSQVCE.UTIL.ROWWEIGHTKEY(sysID, day,
@@ -54,6 +55,9 @@ function cm = applyCovOverride(cm, ovr, obsType, opt, day, arcID)
 %   Created 2026-08-31 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5 -- R4 G-06, Level L1. Moved verbatim
 %   from the makeLoader local function so there is ONE implementation.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-012):
+%   per-system wording. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
     if isfield(ovr, obsType)
         cm = mergeLayer(cm, ovr.(obsType));
     end

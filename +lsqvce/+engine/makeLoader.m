@@ -7,9 +7,14 @@ function L = makeLoader(buildDay, opt)
 %   information -- and makeLoader supplies the protocol the accumulator
 %   expects: the 'meta' discovery call, the per-arc slicing, the day cache,
 %   and the covariance / whitener of every arc through LSQVCE.ENGINE.COVMODEL.
-%   The result L plugs straight into LSQVCE.ENGINE.ADJUSTBLOCK,
-%   LSQVCE.ENGINE.ADJUSTROBUST or LSQVCE.ENGINE.BLOCKACCUMULATOR/addSystem;
-%   LSQVCE.FIT builds one per declared system (LSQVCE.ENGINE.DECLARATION).
+%   The result L plugs straight into LSQVCE.ENGINE.ADJUSTBLOCK and
+%   LSQVCE.ENGINE.ADJUSTROBUST; LSQVCE.ENGINE.BLOCKACCUMULATOR/addSystem takes
+%   its parts, acc.addSystem(L.sysID, L.nl, L.closure, L.days) -- it refuses
+%   the struct itself. LSQVCE.FIT builds one per declared system
+%   (LSQVCE.ENGINE.DECLARATION).
+%
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION); t is
+%   seconds on any origin.
 %
 %   THE PART YOU WRITE
 %     buildDay(day, obsType) -> struct                            (classic)
@@ -162,6 +167,14 @@ function L = makeLoader(buildDay, opt)
 %                                   PrepareDay result is the current day's only, whatever
 %                                   CacheDays (WP-142)                   (default 1)
 %
+%   THE RUNTIME opt (the 4th argument of .closure / .batch)
+%     A struct the ENGINE hands in on every call -- not the Name-Value options
+%     above: the accumulator's UserOpt plus .sysID .nc .nl .BatchSize (and
+%     .BatchOverlap) that LSQVCE.ENGINE.BLOCKACCUMULATOR sets. The loader
+%     reads .sysID (the key of the weight maps and of covOverride.bySys),
+%     .pass (the pass number; a Priors group with .from > pass is left out;
+%     default 1), and the three fields below; every other field is ignored.
+%
 %   RUNTIME ROBUST FACTORS -- TWO CHANNELS, ONE FACT EACH (R5 M2, R6 WP-105)
 %     opt.rowWeights   containers.Map 'sysID|day|obsType|arcId' -> m_arc x 1
 %                      factors applied AFTER the law filter (rows scaled by
@@ -180,8 +193,8 @@ function L = makeLoader(buildDay, opt)
 %     Every batch merges a runtime override into the base spec, so an outer
 %     loop can reshape the law per pass WITHOUT rebuilding the loader. Two
 %     shapes, later wins: opt.covOverride.(obsType) (flat) and
-%     opt.covOverride.bySys.(satKey).(obsType) (per system, satKey =
-%     matlab.lang.makeValidName of the sysID) -- the shape
+%     opt.covOverride.bySys.(satKey).(obsType) (per system, satKey = the
+%     system's key, matlab.lang.makeValidName of the sysID) -- the shape
 %     LSQVCE.ENGINE.JOINTMODELOPT emits. The override carries the temporal law
 %     and a level; the day's Cep composes with it unchanged.
 %
@@ -268,8 +281,8 @@ function L = makeLoader(buildDay, opt)
 %                                      (WP-141, WP-142)
 %       lsqvce:makeLoader:badDay       a required field (.A .B .l .t) is missing or is not
 %                                      a 1 x nArc cell, or the day carries a field that is
-%                                      not .A .B .l .t .Cep .nAxis (the v5 arcIdx / arcId
-%                                      among them)
+%                                      not .A .B .l .t .Cep .nAxis .excluded (the v5
+%                                      arcIdx / arcId among them)
 %       lsqvce:makeLoader:dayShape     the cells do not agree in number, or an arc's A, B,
 %                                      l, t do not share a row count
 %       lsqvce:makeLoader:arcCount     a declared 'Arcs' schedule names n arcs for the day
@@ -389,6 +402,11 @@ function L = makeLoader(buildDay, opt)
 %   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
 %   contract point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   E-018, E-026, A-012, B-004, A-019): addSystem takes the parts of L, not L;
+%   badDay lists .excluded; the runtime opt is documented; days and validity
+%   refer to lsqvce.TaskDefinition; stale comments corrected. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
     opt.ObservationTypes = {}
@@ -443,7 +461,11 @@ end
     % ---- map long option names onto the short internal fields -------------
     % Canonical long names only. The resolved value is written onto the SHORT
     % field name so the rest of makeLoader (which reads o.obsTypes/o.cov/
-    % o.sysID/... and the local vars) stays unchanged.
+    % o.sysID/... and the local vars) stays unchanged. So o holds several
+    % options twice (o.covariance and o.cov, ...); read the short one.
+    % NOTE: `opt` in THIS function is the Name-Value options; in the closures
+    % and local functions below, `opt` is the RUNTIME struct the engine hands
+    % to .closure / .batch (help, THE RUNTIME opt) -- two different things.
     o.obsTypes = o.observationTypes;
     o.cov      = o.covariance;
     o.sysID    = o.systemId;
@@ -474,10 +496,11 @@ end
     end
 
     % ---- parametrisation arrays: validate, derive nc/nl -------------------
-    % Each is a cell array with ONE ROW per unknown and 14 columns of meaning
-    % (the meaning is the caller's convention; makeLoader only checks shape and
-    % pipes the arrays through to buildDay). Empty ({}) means "not used" -- the
-    % builder then defines the design itself and nc/nl come from 'nl'/adjustBlock.
+    % Each is a cell array with ONE ROW per unknown (or per template under
+    % 'Scoped') and as many columns as the caller's convention needs (the
+    % meaning is the caller's; makeLoader only checks shape and pipes the arrays
+    % through to buildDay). Empty ({}) means "not used" -- the builder then
+    % defines the design itself and nc / nl come from 'NumCommon' / 'NumLocal'.
     checkParamArray(o.common, 'common');
     checkParamArray(o.local,  'local');
 
@@ -561,8 +584,10 @@ end
     arcCounts = containers.Map('KeyType','char', 'ValueType','double');
 
     % R5-D8 round 2: priors on local template rows are pseudo-observations of
-    % THIS system -- the observation type 'prior' (one arc per day, unit-whitened
-    % rows, A-part zero, B-part the constrained local columns of that day). The
+    % THIS system -- each group is its OWN stream 'prior_<name>'
+    % (lsqvce.util.priorStream), with one arc (id 1) on every day that holds
+    % rows of the group (unit-whitened rows, A-part zero, B-part the
+    % constrained local columns of that day). The
     % accumulator, the elimination, the sweeps and the redundancy count treat
     % them exactly as data (Koch: a prior is a group with a redundancy).
     L.priors = validatePriors(o.priors, plan, o.sysID, o.local, o.nameColumn);
@@ -609,7 +634,8 @@ end
     disc = struct('dayFcn', dayAccessor, 'counts', arcCounts);   % the discovery instrument
     L.meta    = @(varargin) metaOf(obsTypes, o.arcs, ...
                                    metaDay(varargin, o.days), disc, L);
-    L.localPlan = plan;               % WP-52: [] unless 'localsPerArc' declared
+    L.localPlan = plan;               % WP-52: the SAME struct as L.plan (the scoped or per-arc layout;
+                                      % [] when neither 'Scoped' nor 'LocalsPerArc'); read by tests only
     L.day     = dayAccessor;
     L.discover = disc;
     L.batch   = @(day, obsType, arcID, opt) batchOf(L.day, o.arcs, o.cov, day, obsType, arcID, opt);
@@ -1178,6 +1204,8 @@ function D = dayOf(buildDay, cache, arcCounts, capacity, day, obsType, common, l
 %   day's arc count in ARCCOUNTS for the discovery probe. PREP is the per-day
 %   hook (WP-141, preparedSpec): its result for the day rides into buildDay
 %   as procOpt.prepared, computed once per build of the day (preparedOf).
+%   (Not the field .dayOf of a prior group, which maps its rows to calendar
+%   indices.)
 %   OUTPUT D 1x1 struct  the day data.
     key = dayKey(day, obsType);
     useCache = capacity > 0;

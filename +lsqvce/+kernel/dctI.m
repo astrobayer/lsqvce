@@ -11,6 +11,17 @@ function [y, X] = dctI(x, opt)
 %   For the ORTHONORMAL normalisation (the default) X is self-inverse (X^-1 = X),
 %   so the same call inverts itself.
 %
+%   GRID AND SCALE OF THE SPECTRAL SIDE
+%     Entry j (j = 0..N-1) of the spectral side belongs to the frequency
+%         f_j = j / (2(N-1))  cycles per sample  =  j / (2(N-1) dt)  Hz,
+%     dt the lag spacing of C: one-sided, from 0 to the Nyquist frequency
+%     1/(2 dt) (cos(m n pi/(N-1)) = cos(2 pi f_m tau_n), tau_n = n dt). Its
+%     SCALE is relative: y is not in unit^2/Hz as LSQVCE.KERNEL.PSD2ACV's S
+%     is -- beyond a constant factor, the endpoint weights k (below) weight
+%     C_0 and C_{N-1} differently from a trapezoid of the cosine integral.
+%     Use y for the shape across bins (ratios), PSD2ACV for an absolute
+%     autocovariance from a PSD.
+%
 %   THE MATRIX (Rao & Yip 1990; Ellmer eq. 6.5.12)
 %     X_mn = sqrt(2/(N-1)) * k_m k_n cos( m n pi / (N-1) ),   m,n in [0,N),
 %   with the endpoint weights k_i selected by 'Norm':
@@ -38,7 +49,8 @@ function [y, X] = dctI(x, opt)
 %                         there; for 'ellmer' it forms and applies X^-1.
 %
 %   OUTPUT
-%     y    N x K double   the transform of each column of x
+%     y    N x K double   the transform of each column of x (forward: entry j
+%                         at f_j above, relative scale)
 %     X    N x N double   the transform matrix actually applied (X for forward,
 %                         X^-1 for inverse). Handy to reuse across many columns
 %                         or to cache; forming it is O(N^2).
@@ -50,7 +62,7 @@ function [y, X] = dctI(x, opt)
 %
 %   EXAMPLE
 %     C = [1.0 0.5 0.2 0.05 0.0].';        % an autocovariance sequence
-%     S = lsqvce.kernel.dctI(C);                  % its type-I DCT (a PSD proxy)
+%     S = lsqvce.kernel.dctI(C);                  % its type-I DCT (PSD shape, relative scale)
 %     C2 = lsqvce.kernel.dctI(S);                 % ortho is self-inverse -> C2 == C
 %     max(abs(C - C2))                     % ~ 1e-15
 %
@@ -65,7 +77,7 @@ function [y, X] = dctI(x, opt)
 %     1.478, round trip 2.9e-15 (atol 1e-12, rtol 0 since WP-140). WP-139.
 %
 %   ERRORS
-%     lsqvce:dctI:tooShort          the series is shorter than the transform needs
+%     lsqvce:dctI:tooShort          x has fewer than N = 2 rows
 %
 %   See also LSQVCE.KERNEL.PSD2ACV, LSQVCE.KERNEL.TOEPLITZCOFACTOR, LSQVCE.ENGINE.COVCOMPONENT
 %
@@ -86,6 +98,10 @@ function [y, X] = dctI(x, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-005):
+%   the spectral side's grid f_j = j/(2(N-1)) cycles per sample is stated, and
+%   that its scale is relative, not PSD2ACV's unit^2/Hz. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (c) c1: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV

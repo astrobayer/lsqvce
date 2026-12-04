@@ -57,6 +57,12 @@ handles the model parameters again.</pre>
                        D = diag(sigma) (WP-134; it was averaged)
     &#x27;psd&#x27;     .f       nf x 1 frequency grid [Hz], one-sided
               .S       nf x 1 PSD [unit^2/Hz]
+              OR .fNorm nf x 1 normalised frequency [cycles/sample],
+                       0 .. 0.5, with .S on that axis (the form
+                       LSQVCE.ENGINE.JOINTMODELOPT emits; placed on the
+                       arc&#x27;s axis with its dt); .f wins when both are set
+              .sigma   optional ONE positive scalar LEVEL: the PSD is then
+                       a shape and C is sigma^2 times its covariance
     &#x27;arma&#x27;    .ar      [1 a1 ... ap]
               .ma      [1 b1 ... bq]   (optional, default 1)
               .sigma   innovation std, ONE positive scalar (a per-row
@@ -146,6 +152,8 @@ OPTIONS (opt)
   arOrder      AR order p                             (default 30)
   maOrder      MA order q, only if psdMode = &#x27;arma&#x27;   (default 0)
   psdFloor     relative floor applied to the PSD      (default 1e-10)
+  psdRidge     relative ridge on r(0) of a &#x27;toeplitz&#x27; PSD law,
+               r(0) (1 + psdRidge), keeps the dense factor PD (default 1e-8)
   whitenMode   &#x27;auto&#x27; (default) | &#x27;filter&#x27; | &#x27;chol&#x27;
   BatchSize, BatchOverlap                             (used by &#x27;toeplitz&#x27;)</pre>
 <h3>Output</h3>
@@ -209,7 +217,7 @@ info.filterMemory      % = 20 -&gt; the accumulator overlaps by 20 rows</pre>
 <h3>Errors</h3>
 <pre class="example">  The spec is not a recognisable model
     lsqvce:covModel:noType         cm has no .type field
-    lsqvce:covModel:unknownType    .type is not one of the eight above
+    lsqvce:covModel:unknownType    .type is not one of the six above
     lsqvce:covModel:noCovForm      the requested form cannot be built from
                                    this spec
     lsqvce:covModel:noFilterForm   ... likewise for the whitening filter
@@ -223,8 +231,8 @@ info.filterMemory      % = 20 -&gt; the accumulator overlaps by 20 rows</pre>
                                    &#x27;psd&#x27;: not ONE positive scalar)
     lsqvce:covModel:sigmaLength    per-observation .sigma has the wrong length
     lsqvce:covModel:noAR           .ar missing           (&#x27;arma&#x27;)
-    lsqvce:covModel:noACF          .acv missing          (&#x27;acf&#x27;)
-    lsqvce:covModel:noPSD          .psd missing          (&#x27;psd&#x27;)
+    lsqvce:covModel:noACF          .acf missing or not a function handle (&#x27;acf&#x27;)
+    lsqvce:covModel:noPSD          .S missing, or neither .f nor .fNorm (&#x27;psd&#x27;)
     lsqvce:covModel:noVAR          .ar/.sigma missing    (&#x27;var&#x27;)
     lsqvce:covModel:noFcn          .fcn missing          (&#x27;custom&#x27;)
     lsqvce:covModel:maNotInvertible the MA part (&#x27;arma&#x27;, or a psd law in
@@ -255,13 +263,16 @@ info.filterMemory      % = 20 -&gt; the accumulator overlaps by 20 rows</pre>
                                    so its inverse does not exist
     lsqvce:covModel:badPsdMode     unknown PSD interpolation mode
     lsqvce:covModel:badWhitenMode  unknown whitening mode
+    lsqvce:covModel:psdSanitationEscape  an internal guard: the floored PSD
+                                   still holds a value &lt;= 0 or not finite
+                                   (should not happen; report it)
 
-IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-  lsqvce:covModel:negativePSD                [warning] The PSD has X negative values (min X)
-  lsqvce:covModel:psdSanitationEscape        PSD sanitation escape
-  lsqvce:covModel:unevenGrid                 [warning] a &#x27;psd&#x27; / &#x27;arma&#x27; arc
-                                             whose largest step exceeds 1.5x
-                                             the median (WP-134) -- once per run</pre>
+WARNINGS
+  lsqvce:covModel:negativePSD    the PSD has negative ordinates; they are
+                                 floored at psdFloor x max(S)
+  lsqvce:covModel:unevenGrid     a &#x27;psd&#x27; / &#x27;arma&#x27; arc whose largest step
+                                 exceeds 1.5x the median (WP-134) -- once
+                                 per run</pre>
 <h3>The Per-Epoch Error Information, Two Conventions (Wp-153)</h3>
 <pre class="example">A d = 1 Cep is always standard deviations: MATLAB stores an
 nEpoch x 1 x 1 array as nEpoch x 1, so a per-epoch VARIANCE array of a
@@ -341,7 +352,11 @@ lows): &#x27;var&#x27; takes a VAR(1)&#x27;s d x d ar (ndims 2 -- every VAR(1) w
 refused); &#x27;acf&#x27; honours a per-row sigma (C = D R D; it was averaged
 silently); &#x27;arma&#x27; refuses a non-scalar sigma by name (an unnamed ||
 error); an uneven epoch grid under an index-lag law is reported. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-016,
+E-025, E-026, D-007): six types, the noACF / noPSD causes, .fNorm / .sigma
+and psdRidge documented; warnings in their own section. With assistance from
+Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

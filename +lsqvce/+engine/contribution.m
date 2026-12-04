@@ -42,12 +42,16 @@ function con = contribution(acc, sol, opt)
 %   casings still match -- MATLAB NV semantics -- and enum VALUES are
 %   case-sensitive lowercase.)
 %     'GroupBy'      char | fh   'system' (default) | 'obsType' | 'day' | 'arc' |
-%                                @(sat,obsType,arc,day)->key. Same spec as
+%                                @(sysID,obsType,arc,day)->key, sysID the
+%                                system identifier. Same spec as
 %                                LSQVCE.ENGINE.REDUNDANCY / LSQVCE.ENGINE.VCE.
 %     'Level'        1x1 int     1 (share only, default) or 2 (also the diagonal).
-%     'Probes'       1x1 int     Hutchinson probes for Level 2 (default 100).
+%     'Probes'       1x1 int     number of Hutchinson probes Z for Level 2, a
+%                                COUNT (default 100).
 %     'Seed'         1x1 int|[]  RNG seed for reproducible Level-2 probes ([]).
-%     'MinRedundancy' 1x1        passed to LSQVCE.ENGINE.REDUNDANCY (default 50).
+%     'MinRedundancy' 1x1        passed to LSQVCE.ENGINE.REDUNDANCY: its
+%                                per-GROUP small-group threshold on r_g
+%                                (default 50).
 %     'Verbose'      1x1 logical progress banner (default false).
 %
 %   OUTPUT
@@ -120,6 +124,10 @@ function con = contribution(acc, sol, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-012, D-001,
+%   D-002): GroupBy's handle names the system identifier sysID, 'Probes' a count,
+%   MinRedundancy a per-group threshold. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 arguments
     acc
     sol

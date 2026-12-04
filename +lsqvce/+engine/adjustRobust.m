@@ -23,7 +23,7 @@ function R = adjustRobust(systems, days, opt)
 %
 %   INPUT
 %     systems  1xM cell | struct  as for LSQVCE.ENGINE.ADJUSTBLOCK
-%     days     1xD double          the calendar
+%     days     1xD double          the calendar (MJD, GPS time; see LSQVCE.TASKDEFINITION)
 %   NAME-VALUE
 %     'Backend'    "qr" | "normal"                          default "qr"
 %     'PsdMode'    "toeplitz" | "ar" | "arma" | ""           how a declared 'psd'
@@ -152,6 +152,9 @@ function R = adjustRobust(systems, days, opt)
 %   the engine-private lawWhitenedResiduals, the ONE definition this driver
 %   and the joint estimator's robust pass share. With assistance from
 %   Claude (Anthropic), model Claude Fable 5.1.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   D-003): the calendar refers to lsqvce.TaskDefinition; the key order is
+%   commented. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     systems
@@ -351,7 +354,8 @@ end
 
 %==========================================================================
 function key = weightKey(row)
-%WEIGHTKEY  W's key of one (sys, obsType, day, arc) row of keys.
+%WEIGHTKEY  W's key of one (sys, obsType, day, arc) row of keys. The order
+%   is permuted on purpose: rowWeightKey takes (sysID, day, obsType, arcId).
     key = lsqvce.util.rowWeightKey(row{1}, row{3}, row{2}, row{4});
 end
 

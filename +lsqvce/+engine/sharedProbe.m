@@ -16,8 +16,9 @@ function out = sharedProbe(U, opt)
 %     Build it once at the top of each outer iteration and pass it down.
 %
 %   NORMALISATION
-%     Zbar = Z / sqrt(Z) with Z the RAW +1/-1 Rademacher matrix and Z the probe
-%     count (eq. 6.5.43), the same convention as LSQVCE.ENGINE.TRACEESTIMATE, so that
+%     Zbar = Zraw / sqrt(Z) with Zraw the P x Z RAW +1/-1 Rademacher matrix and
+%     Z its column count, the probe count (eq. 6.5.43; Ellmer writes the matrix
+%     as Z too), the same convention as LSQVCE.ENGINE.TRACEESTIMATE, so that
 %     trace(X) ~ trace(Zbar' X Zbar) is unbiased.
 %
 %   INPUT
@@ -36,16 +37,19 @@ function out = sharedProbe(U, opt)
 %                              WP-36). Either way a private RandStream is used
 %                              and the global RNG is
 %                              never disturbed.
-%     'Probes'    P x Z double a FIXED raw +1/-1 probe block to use instead of
-%                              drawing one (normalisation is applied here).
-%                              Overrides 'NumProbes'/'Seed'.
+%     'Probes'    P x Z double a FIXED raw +1/-1 probe BLOCK Zraw to use instead
+%                              of drawing one (normalisation is applied here);
+%                              Z is its column count. NOTE: here 'Probes' is a
+%                              P-by-Z MATRIX and the count is 'NumProbes'; in
+%                              REDUNDANCY, VCE and STREAMCONTRIBUTION 'Probes' is
+%                              the count Z. Overrides 'NumProbes'/'Seed'.
 %     'Distribution' char      'rademacher' (default) | 'gaussian'
 %
 %   OUTPUT
 %     out   1x1 struct
 %       .UiZ     P x Z double   U^-1 * Zbar, the shared block to pass around
 %       .Zbar    P x Z double   the normalised probe block itself
-%       .probes  1x1            Z actually used
+%       .probes  1x1            Z, the probe COUNT actually used (not a block)
 %       .P       1x1            parameter count
 %
 %   QR NOTE
@@ -69,8 +73,9 @@ function out = sharedProbe(U, opt)
 %     (test_ellmer (test_redundancyLags_Rbar_converges_to_exact)). WP-139.
 %
 %   ERRORS
-%     lsqvce:sharedProbe:notSquare  the operator is not square
-%     lsqvce:sharedProbe:badProbes  the probe count is not a positive integer
+%     lsqvce:sharedProbe:notSquare  U is not square
+%     lsqvce:sharedProbe:badProbes  the 'Probes' block's row count is not P
+%                                   (U's size)
 %
 %   See also LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.TRACEESTIMATE,
 %            LSQVCE.ENGINE.STREAMCONTRIBUTION
@@ -92,6 +97,10 @@ function out = sharedProbe(U, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020, D-001,
+%   E-017): the raw matrix Zraw and the count Z told apart, 'Probes' stated as a
+%   P-by-Z probe BLOCK, badProbes' and notSquare's causes from the code. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     U (:,:) double
     opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100

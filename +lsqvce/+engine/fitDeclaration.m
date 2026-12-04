@@ -64,6 +64,7 @@ function R = fitDeclaration(data, opts, nv)
 %   prior on its null space.
 %   WATCHING A RUN: Options.OnPass fires after every pass with the pass state,
 %   the live accumulator, `data` and every system's processingOptions.
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   INPUT
 %     data   1x1 struct    the compiled declaration (kind A, B or C as above)
@@ -110,8 +111,10 @@ function R = fitDeclaration(data, opts, nv)
 %       lsqvce:fit:badParamColumns data.paramColumns is malformed: not a
 %                                  struct, an unknown field, only one of
 %                                  start / end, or a column the table lacks
-%       lsqvce:fit:missingField    a required system field is absent, or
-%                                  covariance carries no observation type
+%       lsqvce:fit:missingField    a required system field is absent,
+%                                  covariance carries no observation type,
+%                                  kind C lacks batchFcn / numBatches, or the
+%                                  linear form of kind C lacks numUnknowns
 %       lsqvce:fit:noDays          no day list anywhere
 %       lsqvce:fit:badDays         a day list that is not numeric integers
 %                                  (WP-138; it was noDays)
@@ -137,6 +140,17 @@ function R = fitDeclaration(data, opts, nv)
 %       lsqvce:fit:<makeLoader id> a makeLoader construction error, relabelled
 %                                  (e.g. paramType, badArcs, localPlan);
 %                                  the original is attached as the cause
+%       lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
+%                                  or comes without x0 (WP-170)
+%       lsqvce:fit:badPrior        data.priors is malformed (unknown
+%                                  field, L not p x nc, sigma not a positive scalar,
+%                                  x0 of the wrong length)
+%       lsqvce:fit:badEstimate     covariance.<type>.estimate is not
+%                                  "none" | "scale" | "law"
+%       lsqvce:fit:badMatrix       kind B shapes disagree (A m x u, l m x 1,
+%                                  p m x 1)
+%       lsqvce:fit:uCount          kind C carries BOTH x0 and numUnknowns --
+%                                  u is stated once (numel(x0))
 %     Your choice is not available here:
 %       lsqvce:fit:notYet          Robust ~= "none" on a NONLINEAR batch problem
 %                                  (x0): IRLS inside Gauss-Newton is not written;
@@ -144,38 +158,27 @@ function R = fitDeclaration(data, opts, nv)
 %       lsqvce:fit:modelKind       Estimate = "noise" on kinds B / C, which have
 %                                  no streams to estimate a law for -- unless
 %                                  kind C is nonlinear with data.groups (WP-170)
-%       lsqvce:fit:badGroups       data.groups is not distinct non-empty names,
-%                                  or comes without x0 (WP-170)
+%       lsqvce:fit:lawOnFixedStructure  estimate "law" on a stream whose
+%                                  sigma is per-row (a fixed structure: level only)
+%       lsqvce:fit:varUnderNoise   a 'var' law under Estimate = "noise": the
+%                                  joint sweep has no vector-AR path
+%     Warnings (the run goes on):
+%       lsqvce:fit:priorNotActive  a prior with from > 1 in a
+%                                  single-pass run is not applied (a common
+%                                  or a local group, WP-128), or its from lies
+%                                  beyond the passes the joint loop ran
+%                                  (WP-131)
+%       lsqvce:fit:priorScaleHeld  a prior group with estimate
+%                                  "scale" in a run that cannot estimate a
+%                                  prior's sigma (Estimate "none", or the
+%                                  kinds A / B / C) is applied with its
+%                                  declared sigma (WP-150)
+%     Your batchFcn is wrong (raised WHILE READING, kind C):
 %       lsqvce:batchSystem:weightMatrix  a batch returned a weight argument that
 %                                  is neither m x 1 nor an m x m SPD matrix. A
 %                                  full SPD P IS accepted on kind C and whitened
 %                                  by its Cholesky factor -- raised
 %                                  by lsqvce.engine.batchSystem
-%       lsqvce:fit:priorNotActive  (warning) a prior with from > 1 in a
-%                                  single-pass run is not applied (a common
-%                                  or a local group, WP-128), or its from lies
-%                                  beyond the passes the joint loop ran
-%                                  (WP-131)
-%       lsqvce:fit:priorScaleHeld  (warning) a prior group with estimate
-%                                  "scale" in a run that cannot estimate a
-%                                  prior's sigma (Estimate "none", or the
-%                                  kinds A / B / C) is applied with its
-%                                  declared sigma (WP-150)
-%       lsqvce:fit:badPrior        data.priors is malformed (unknown
-%                                  field, L not p x nc, sigma not a positive scalar,
-%                                  x0 of the wrong length)
-%       lsqvce:fit:badEstimate     covariance.<type>.estimate is not
-%                                  "none" | "scale" | "law"
-%       lsqvce:fit:lawOnFixedStructure  estimate "law" on a stream whose
-%                                  sigma is per-row (a fixed structure: level only)
-%       lsqvce:fit:varUnderNoise   a 'var' law under Estimate = "noise": the
-%                                  joint sweep has no vector-AR path
-%       lsqvce:fit:badMatrix       kind B shapes disagree (A m x u, l m x 1,
-%                                  p m x 1)
-%       lsqvce:fit:missingField    kind C lacks batchFcn / numBatches, or the
-%                                  linear form lacks numUnknowns
-%       lsqvce:fit:uCount          kind C carries BOTH x0 and numUnknowns --
-%                                  u is stated once (numel(x0))
 %     Your buildDay is wrong (raised WHILE READING, by the engine, ids
 %     unchanged): lsqvce:makeLoader:badDay / dayShape / badArc / buildDay
 %     (your buildDay threw: the day, the stream and your error as the cause) /
@@ -283,6 +286,10 @@ function R = fitDeclaration(data, opts, nv)
 %   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   E-024, B-001, B-007, C-010, A-017): ERRORS regrouped by cause, missingField
+%   once; stale model names and the prior state commented; Koch & Kusche cited.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     data (1,1) struct
     opts (1,1) lsqvce.Options = lsqvce.Options()
@@ -351,14 +358,15 @@ end
             prov = opts.toStruct();  prov.kind = 'stream';
             R = lsqvce.engine.adjustBlock(systems, days, a.nv{:}, 'Provenance', prov, 'Prior', pri);
         otherwise
-            % R5 M4 4b (decision R5-D4): ONE estimator. The three iterative
-            % models are POLICIES of the joint (Ellmer) estimator:
-            %   "ellmer"  per-arc factors on, laws pooled as Options.Pool says
-            %   "vce"     one law per stream (Pool "stream"), no arc factors --
-            %             the successor of the separate mode, whose AR law was
-            %             fitted to the BIASED raw residual ACV (finding H-03)
-            %   "pooled"  one law for all streams (Pool "all"), no arc factors
-            % (the separate-mode engine adjustVCE was deleted in M4 4c)
+            % Estimate "noise": ONE estimator, the joint (Ellmer) estimator
+            % (R5 M4 4b, decision R5-D4). The Options knobs set its policy:
+            %   Pool        which streams share one spectral shape ("stream":
+            %               one law per stream, "obsType": one per observation
+            %               type across systems, "all": one for all streams)
+            %   ArcFactors  per-arc variance factors on or off
+            %   each stream's covariance.<type>.estimate ("none" | "scale" | "law")
+            % (the separate-mode engine adjustVCE, whose AR law was fitted to
+            % the BIASED raw residual ACV -- finding H-03 -- was deleted in M4 4c)
             R = fitEllmer(systems, days, opts, pri, onPassContext(data, systems), priorGroups, froms);
     end
 end
@@ -473,7 +481,7 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
 %   (R5 M5 5b): linear (gls / IRLS) through the batch adapter, nonlinear
 %   through adjustNonlinear; a datum or any regularisation is a declared
 %   prior (data.priors), so the flat drivers have no user-surface caller left.
-    groups = strings(1, 0);
+    groups = strings(1, 0);          % OBSERVATION groups (data.groups), not prior groups
     if isfield(data, 'groups') && ~isempty(data.groups), groups = string(data.groups(:).'); end
     if ~strcmp(opts.Estimate, "none") && isempty(groups)
         error('lsqvce:fit:modelKind', ...
@@ -514,7 +522,9 @@ function R = fitEllmer(systems, days, opts, pri, opc, priorGroups, froms)
     if nargin < 5, opc = struct(); end
     if nargin < 6, priorGroups = []; end
     if nargin < 7, froms = zeros(0, 1); end
-%FITELLMER  Model "ellmer": LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
+%FITELLMER  Estimate "noise" on kind A: LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
+%   (The name is historical: it runs the "noise" path, whatever Pool and
+%   ArcFactors say.)
 %   Two bridges (R4 WP-56c): (1) the accFcn the driver wants -- a fresh
 %   BlockAccumulator per outer pass whose UserOpt carries the current model
 %   through LSQVCE.ENGINE.JOINTMODELOPT for every (system, obsType) stream; (2) the
@@ -527,7 +537,15 @@ function R = fitEllmer(systems, days, opts, pri, opc, priorGroups, froms)
     pool = opts.Pool;  afDefault = opts.ArcFactors;      % R5 M5: explicit policy knobs
     [estMap, afMap] = streamPolicy(systems, specs, streams, isPrior, afDefault);   % R5 M3 3d (R5-D4)
     % R5 M7 7b: prior groups with estimate "scale" get one Helmert step per
-    % pass (from the previous pass's solution) and the prior is re-stacked
+    % pass (from the previous pass's solution) and the prior is re-stacked.
+    % priState is HIDDEN MUTABLE STATE: a containers.Map (a handle) shared by
+    % the accFcn closure below and by the 'PriorDev' handle -- priorFor writes
+    % it on every call of accFcn, i.e. once per pass inside adjustVCEjoint:
+    %   'groups'   the prior groups with their current sigmas
+    %   'rec'      one priorUpdate record per pass that updated them
+    %   'dev'      the largest relative change of that update (PriorDev reads it)
+    %   'pending'  a "scale" group is in this solve but not yet updated
+    %   'pri'      the stacked prior of the last pass -- written, never read
     priState = containers.Map('KeyType', 'char', 'ValueType', 'any');
     priState('groups') = priorGroups;  priState('pri') = pri;  priState('rec') = {};
     priState('dev') = 0;  priState('pending') = false;
@@ -661,7 +679,7 @@ function [pri, groups] = priorsOf(data, nc, spec)
             if isempty(spec)
                 error('lsqvce:fit:badPrior', 'data.priors(%d): a group pattern needs the streaming kind (a commonParams table).', k);
             end
-            L = commonRowsOfPattern(P(k).group, spec);
+            L = commonRowsOfPattern(P(k).group, spec);   % L here: the prior's p x nc matrix, not a loader
             if isempty(L)
                 error('lsqvce:fit:badPrior', 'data.priors(%d): the pattern ''%s'' matches no name in commonParams.', k, char(string(P(k).group)));
             end
@@ -751,7 +769,10 @@ end
 
 function [groups, rec] = priorUpdate(groups, lastSol)
 %PRIORUPDATE  One Helmert / Koch-Kusche step for every prior group with
-%   estimate "scale" (R5 M7 7b): with the previous pass's x, Cxx, s0sq,
+%   estimate "scale" (R5 M7 7b): the iterative variance-component estimate of
+%   a prior's variance of Koch & Kusche (2002), J. Geodesy 76:259-268
+%   (Regularization of geopotential determination from satellite data by
+%   variance components). With the previous pass's x, Cxx, s0sq,
 %     Omega_k = || (L_k x - x0_k) / sigma_k ||^2                 (the group's residual sum)
 %     r_k     = p_k - tr( L_k N^-1 L_k' ) / sigma_k^2,   N^-1 = Cxx / s0sq   (its redundancy)
 %     sigma_k^2 <- sigma_k^2 * Omega_k / r_k                    (the factor on the current sigma)
@@ -800,9 +821,8 @@ function [estMap, afMap] = streamPolicy(systems, specs, streams, isPrior, afDefa
 %STREAMPOLICY  Per-stream 'estimate' / 'arcFactors' from the covariance specs.
 %   R5 M3 3d (WP-83, R5-D4): a stream spec may carry
 %     .estimate    "none" | "scale" | "law"   default "law"
-%     .arcFactors  logical                    default afDefault (the Model's:
-%                                            true for "ellmer", false for "vce"
-%                                            and "pooled" -- R5 M4 4b)
+%     .arcFactors  logical                    default afDefault (Options.ArcFactors;
+%                                            a prior stream never has them)
 %   Returned as containers.Map keyed 'satKey|obsType' for the joint driver.
     estMap = containers.Map('KeyType', 'char', 'ValueType', 'any');
     afMap  = containers.Map('KeyType', 'char', 'ValueType', 'any');

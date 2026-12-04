@@ -91,7 +91,7 @@ function [nOut, varargout] = callUser(fh, minOut, maxOut, ctx, varargin)
         return
     end
 
-    % Rule 1b: probe ONCE, stepping down on the three arity identifiers only.
+    % Rule 1b: probe ONCE, stepping down on the four arity identifiers below only.
     % The four identifiers MATLAB raises for "this call asked for more outputs
     % than the function has": the three generic ones, and deal's own (an
     % anonymous @(k) deal(A, l) is the common batch-source idiom).

@@ -69,8 +69,11 @@ METHODS
                                         the system, or the whole run; &quot;arc&quot; needs
                                         an Arcs schedule on the system or stream
     Valid  [start end] fractional MJD | [] (default: always)   when the row exists
+           (Days and validity windows: MJD, GPS time; see LSQVCE.TASKDEFINITION)
     Info   table, one row per name      your own columns, readable in ctx.Local
-  addStream(sys, name, Name=Value)      an observation stream (one observation type)
+  addStream(sys, name, Name=Value)      an observation stream (one observation type);
+                                        name is the stream name in R&#x27;s stream keys
+                                        &quot;&lt;system Id&gt;|&lt;name&gt;&quot; and in Options.Pool
     Build      @(day, ctx) -&gt; LSQVCE.DAYDATA   required; once per stream and day
     Noise      LSQVCE.NOISE              required; the temporal law and its level
     Estimate   &quot;law&quot; | &quot;scale&quot; | &quot;none&quot;  what Options.Estimate=&quot;noise&quot; may change: the
@@ -90,9 +93,11 @@ INPUT   (addSystem&#x27;s, stored read-only)
   Name      1x1 string     the system&#x27;s name, unique in the task
   Prepare   function_handle | []   @(day, ctx)
   Settings  1x1 struct     your values; ctx.Settings in Prepare and Build
-  Days      1 x D double   the system&#x27;s calendar ([] = the task&#x27;s)
+  Days      1 x D double   the system&#x27;s calendar ([] = the task&#x27;s); MJD, GPS time
+                           (see LSQVCE.TASKDEFINITION)
   Arcs      [] | double | function_handle   the arc schedule
-  Id        [] | number | char   the system&#x27;s identifier</pre>
+  Id        [] | number | char   the system&#x27;s identifier; names the system in R&#x27;s
+                                 stream keys (see LSQVCE.TASKDEFINITION)</pre>
 <h3>Output</h3>
 <pre class="example">sys       1x1 lsqvce.SystemDefinition   a handle: add-calls change the task</pre>
 <h3>Accuracy</h3>
@@ -127,7 +132,10 @@ See also LSQVCE.TASKDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
 Updated 2026-11-02 (CET, UTC+01:00), WP-161: Estimate names the per-row-sigma
-default &quot;scale&quot;. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+default &quot;scale&quot;. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-008):
+Days and Valid refer to the TIME block of LSQVCE.TASKDEFINITION; the stream key is
+named. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

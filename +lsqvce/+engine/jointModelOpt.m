@@ -38,8 +38,22 @@ function uo = jointModelOpt(model, streams, opt)
 %                             .iter    1x1       iteration number -> uo.pass
 %                                      (the local priors' 'from' reads it)
 %                             .rowWeights containers.Map (optional) the robust
-%                                      pass's per-epoch factors -> uo.epochWeights
-%                                      (the loader's nugget, before the law)
+%                                      pass's per-EPOCH factors -> uo.epochWeights
+%                                      (the loader's nugget, before the law). The
+%                                      name is historical: uo.rowWeights is a
+%                                      different quantity, adjustRobust's per-ROW
+%                                      factors applied after the law
+%                             .streamSigma2 containers.Map (optional)
+%                                      'satKey|obsType' -> the stream's variance
+%                                      level; without it every stream takes the
+%                                      mean of .sigma2
+%                             .Estimate containers.Map (optional) the
+%                                      per-stream policy 'satKey|obsType' ->
+%                                      "none" (no override) | "scale" (the
+%                                      level only) | "law" (default)
+%                             .Pool    "stream" | "obsType" | "all" (default
+%                                      "all"): which .Sgroups entry a "law"
+%                                      stream takes
 %                             .arcFactor containers.Map (optional)
 %                                      LSQVCE.UTIL.ROWWEIGHTKEY -> the arc's
 %                                      variance factor RELATIVE to its stream's
@@ -142,6 +156,9 @@ function uo = jointModelOpt(model, streams, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
+%   E-026): model.rowWeights named per-epoch; .streamSigma2, .Estimate, .Pool
+%   documented. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (b) b2: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV

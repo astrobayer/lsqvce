@@ -45,6 +45,7 @@ a { color: #0b5ea8; }
 <div class="purpose">Per-lag redundancies s_n and residual sums Omega_n.</div>
 <h2>Description</h2>
 <pre class="example">out = LSQVCE.KERNEL.REDUNDANCYLAGS(Abar, W, UiZ, ebar, nMaxLag)
+  (nMaxLag is a COUNT of lags, 0..nMaxLag-1, not the highest lag)
 out = LSQVCE.KERNEL.REDUNDANCYLAGS(..., &#x27;Name&#x27;, value, ...)
 
 The per-arc kernel of Ellmer&#x27;s (2018) spectral variance-component estimation.
@@ -67,14 +68,18 @@ Two structural facts make this cheap. (1) V_n is sparse with ones only on the
 no sparse product is ever formed. (2) Rbar is symmetric and V_n = V_n^- +
 (V_n^-)&#x27;, so only the lower half is summed and the result doubled.
 
-MEMORY: the dense N x N Rbar is NEVER formed on the main path. Only the n-th
-sub-diagonals are needed, and each is a row dot-product,
-    Rbar(i+n,i) = row_{i+n}(X).row_i(X) - row_{i+n}(Rt).row_i(Rt),  X = W^-1,
-so the work is O(N*Z) against the N x Z Rtilde plus the triangular X the
-whitener already implies. (FUTURE OPT: for a Toeplitz Sigma the X term has an
-O(N) structured form; exploited since WP-37: Toeplitz arcs go through
-Levinson + Gohberg-Semencul, O(N^2) time / O(N) memory, and no dense
-W^-1 exists outside &#x27;WantRbar&#x27;.) Pass &#x27;WantRbar&#x27; only for testing.</pre>
+MEMORY: the dense N x N Rbar is NEVER formed on the main path. Only the SUM
+over each sub-diagonal of Rbar = Sigma^-1 - Rt*Rt&#x27; enters s_n, and both
+parts are summed without a dense inverse:
+  * Rt*Rt&#x27; (and K*K&#x27; with &#x27;LocalBbar&#x27;): a sub-diagonal sum is the lag-n
+    autocorrelation of the columns, all lags by one FFT per column,
+    O(Z N log N).
+  * Sigma^-1: for a Toeplitz Sigma (checked by a structure probe) by
+    Levinson + Gohberg-Semencul, all lags by FFT, O(N^2) time and O(N)
+    memory (WP-37, WP-155); otherwise from columns of Sigma^-1 in blocks
+    of 256, O(N^3) BLAS-3 time and O(N*256) memory (R7 WP-111); with
+    &#x27;Nugget&#x27; by a Woodbury over the nugget rows.
+No dense W^-1 exists outside &#x27;WantRbar&#x27;. Pass &#x27;WantRbar&#x27; only for testing.</pre>
 <h3>WHY UiZ IS AN INPUT (the key optimisation, Ellmer p. 69)</h3>
 <pre class="example">U comes from the ACCUMULATED normal equations and is therefore IDENTICAL
 for every short arc. So U^-1 Zbar is computed ONCE by the caller and passed
@@ -84,18 +89,23 @@ O(P^3) + O(nArc * N*P*Z).</pre>
 <h3>Input</h3>
 <pre class="example">  Abar     N x P double   the arc&#x27;s DECORRELATED design matrix, Abar = W^-T A
                           (whitened exactly as the accumulator whitened it)
-  W        N x N double   the arc&#x27;s whitening factor with Sigma = W&#x27;*W (upper
-                          triangular, as from chol(Sigma)). (WP-41: the old
-                          &quot;struct with fields .W / &#x27;Solver&#x27;&quot; sentence
-                          described an option that never existed -- removed.)
+  W        N x N double   the UPPER Cholesky factor of the arc&#x27;s Sigma:
+                          W = chol(Sigma), Sigma = W&#x27;*W. It is NOT the
+                          whitener: the whitener (LSQVCE.KERNEL.DECORRFACTOR&#x27;s
+                          W) is chol(Sigma,&#x27;lower&#x27;)^-1 = inv(W&#x27;), and a
+                          whitener passed here gives wrong redundancies
+                          without an error. (WP-41: the old &quot;struct with
+                          fields .W / &#x27;Solver&#x27;&quot; sentence described an
+                          option that never existed -- removed.)
   UiZ      P x Z double   the SHARED U^-1*Zbar block, computed once by the
                           caller from the factored normal matrix N = U&#x27;*U and
                           a Rademacher probe block scaled by 1/sqrt(Z)
   ebar     N x 1 double   the arc&#x27;s decorrelated residual, ebar = W^-T ehat.
                           Pass [] to skip Omega (returns NaN) when only the
                           redundancies are wanted.
-  nMaxLag  1x1 int        number of lags to return (1..N). Lag index runs
-                          n = 0..nMaxLag-1.
+  nMaxLag  1x1 int        number of lags to return, a COUNT (1..N; more
+                          is capped at N), not the highest lag: the lag
+                          index runs n = 0..nMaxLag-1.
 
 OPTIONS (Name/Value)
 (WP-39 stage (b): canonical UpperCamelCase names below; legacy
@@ -175,18 +185,20 @@ HANDOVER 6.1.4 Python mirrors row); Nugget to 1e-9 of s_0
 omegaLaw to 1e-10 (test_lags_whole_law_component_for_any_sigma).
 WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:redundancyLags:badEbar      the mean-residual argument is malformed
-  lsqvce:redundancyLags:badW         the weight argument is malformed
-  lsqvce:redundancyLags:badUiZ       the probe matrix has the wrong shape
+<pre class="example">  lsqvce:redundancyLags:badEbar      ebar (the decorrelated residual) is not
+                                     empty and does not have N elements
+  lsqvce:redundancyLags:badW         W is not N x N (N = rows of Abar)
+  lsqvce:redundancyLags:badUiZ       UiZ does not have P rows (P = columns
+                                     of Abar)
+  lsqvce:redundancyLags:badLocal     LocalBbar does not have N rows, or
+                                     LocalLl is not nl x nl
+  lsqvce:redundancyLags:badNugget    Nugget does not have N entries, or
+                                     LawW is not N x N
   MATLAB:validators:mustBePositive / mustBeInteger  nMaxLag not a
                 positive integer (WP-39: the scalar constraint sits
                 in the typed signature; the old badNMaxLag body check
                 is gone -- cross-argument shape checks below keep
                 their lsqvce: identifiers)
-
-IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-  lsqvce:redundancyLags:badLocal             LocalBbar has X rows but the arc has X.lsqvce:redundancyLags:badLocal...
-  lsqvce:redundancyLags:badNugget            Nugget / LawW do not match the arc (R7 WP-115 part 3b)
 
 See also LSQVCE.ENGINE.COVCOMPONENT, LSQVCE.KERNEL.TOEPLITZCOFACTOR, LSQVCE.KERNEL.DCTI,
          LSQVCE.ENGINE.TRACEESTIMATE, LSQVCE.ENGINE.STREAMCONTRIBUTION
@@ -235,7 +247,12 @@ projector can now absorb the LOCAL parameter block exactly via
 code. With assistance from Claude (Anthropic), model Claude Fable 5.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 WP-64a): the KERNEL tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, A-015, B-006, E-025, E-027):
+W is stated as the upper Cholesky factor of Sigma, not the whitener; nMaxLag
+is a count; MEMORY describes the FFT and Levinson/Gohberg-Semencul sums of
+today; every error id has its plain cause. With assistance from Claude
+(Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

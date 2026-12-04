@@ -21,7 +21,7 @@ classdef verdict
 %         the full-parameter solution (its cofactor as blocks,
 %         LSQVCE.ENGINE.BLOCKCOFACTOR) and the replayable batch source
 %     D = diagnose(dsol, src, Name, Value, ...)
-%         per-observation residuals, redundancy, w / tau, MDB, external
+%         per-observation residuals, redundancy, the test statistic w, MDB, external
 %         reliability, the contamination gauge, conditioning, correlation
 %     [sol, D, REJ] = snoop(dsol, D, src, Name, Value, ...)
 %         iterative data snooping (rank-one downdates of the block cofactor)
@@ -71,6 +71,10 @@ classdef verdict
 %   and ellipse are this class's static methods, their bodies unchanged but
 %   for the renamed references; stat moved to lsqvce.kernel.stat. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, B-005,
+%   E-010): the method list names diagnose's w without the retired tau; the
+%   helper banners name their callers. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
 methods (Static)
 
@@ -143,7 +147,8 @@ function sol = supersede(sol, D, acc)
 %   ran anyway, no data is read again.
 %
 %   INPUT
-%     sol   1x1 struct  the solution (.s0sq .sigma0 .vtv .Cxx)
+%     sol   1x1 struct  the solution (.s0sq .sigma0 .vtv .Cxx): .vtv is its
+%                       v'Pv, .sigma0 = sqrt(.s0sq) the A-POSTERIORI value
 %     D     1x1 struct  its verdict (LSQVCE.ENGINE.VERDICT.FROMACCUMULATOR's D:
 %                       .vPv .s0sq .s0); anything without them leaves sol as is
 %     acc   lsqvce.engine.BlockAccumulator | []  the accumulator that solved it
@@ -168,6 +173,9 @@ function sol = supersede(sol, D, acc)
 %   R.sigma0 = NaN and NaN formal errors after a refused v'Pv, although the
 %   warning said the residual pass supersedes it. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   A-002): sol.vtv is v'Pv and sol.sigma0 the a-posteriori value. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
     if ~isa(acc, 'lsqvce.engine.BlockAccumulator') || isfinite(lsqvce.util.getfielddef(sol, 's0sq', 1)) ...
             || ~all(isfield(D, {'vPv', 's0sq', 's0'})) || ~isfinite(D.s0sq)
         return
@@ -185,7 +193,10 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %   lsqvce.engine.verdict.diagnose / lsqvce.engine.verdict.snoop expect:
 %       diagSol   struct with fields {x, Q, n, u, r, rank, defect, sigma0, s0sq,
 %                 vPv, vPvSource, condR, condN, condIsBound, nBatch, nExcluded,
-%                 datumRows, prior, priorBatch} (n: every replayed row, r: the
+%                 datumRows, prior, priorBatch} (sigma0 = 1: the A-PRIORI sigma0
+%                 of the whitened rows, NOT sol.sigma0; s0sq: the solve's
+%                 a-posteriori s0^2; vPv: the solve's v'Pv, sol.vtv;
+%                 n: every replayed row, r: the
 %                 live rows' redundancy -- n - nExcluded - rank plus a ridge's
 %                 defect sum tr(Q_ll Lambda), WP-133; nExcluded: the rows of
 %                 weight 0, which batchFcn replays with p = 0;
@@ -206,7 +217,7 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %       R   = lsqvce.fit(task, Estimate="noise", Pool="obsType");
 %       acc = R.acc;   sol = R.sol;               % fit did the next three lines
 %       [dsol, src, nB] = lsqvce.engine.verdict.source(acc, sol);   % already: R.source / R.batchFcn / R.nBatch
-%       D = lsqvce.engine.verdict.diagnose(dsol, src, 'nBatch', nB);
+%       D = lsqvce.engine.verdict.diagnose(dsol, src, 'NBatch', nB);
 %       V = lsqvce.report(D);              % the five levels
 %       S = lsqvce.engine.verdict.systematic(D);          % Ljung-Box / runs / covariate
 %
@@ -271,7 +282,7 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %     lsqvce:diagnoseAccum:noSystems     the accumulator carries no systems
 %     lsqvce:diagnoseAccum:needKeepLocal the local blocks were not retained, so
 %                                   the common redundancies cannot be corrected;
-%                                   re-run keeping them
+%                                   construct the accumulator with 'KeepLocal', true
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SNOOP, LSQVCE.REPORT, LSQVCE.ENGINE.REDUNDANCY,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR
@@ -313,6 +324,10 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   A-002, D-006, E-015): diagSol.sigma0 named the a-priori value, s0sq/vPv
+%   the solve's, options UpperCamel, needKeepLocal's remedy. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
     % The bridge needs the per-system Schur blocks (the cofactor's local
     % factors, the back-substitution, the arc replay). They are only retained
@@ -442,15 +457,28 @@ function D = diagnose(sol, batchFcn, opt)
 %
 %   D = LSQVCE.ENGINE.VERDICT.DIAGNOSE(sol, batchFcn) sweeps the observations a second time
 %   and produces, for every observation, the quantities you actually need in
-%   order to judge the adjustment:
+%   order to judge the adjustment. With 'Store','all' these are n x 1 fields:
 %
-%       v      residual
-%       qv     cofactor of the residual, diag(Qvv)
-%       r      redundancy number,  r_i = (Qvv P)_ii
-%       w      normalised residual (Baarda) or studentised (Pope)
-%       mdb    minimal detectable bias in the units of the observation
-%       ext    external reliability: |dx| induced by an undetected MDB,
-%              expressed as a multiple of the parameter's own sigma
+%       D.v    residual v = A*x - l (computed minus observed: the OPPOSITE sign
+%              of LSQVCE.ENGINE.RESIDUALS' v = l - A*x - B*y), on the batch's
+%              rows -- the whitened rows when SOURCE built the batches
+%       D.rNum redundancy number r_i = (Qvv P)_ii (D.r is the TOTAL
+%              redundancy, a scalar)
+%       D.qpp  (P Qvv P)_ii, the denominator of the test (diag(Qvv) when P = I)
+%       D.qv   identical to D.qpp, kept for compatibility; to be removed in 8.0.0
+%       D.w    SIGNED test statistic w_i = (P v)_i / (scale * sqrt((P Qvv P)_ii)),
+%              scale = the A-PRIORI sol.sigma0 (Baarda), s0 (Pope) or the MAD
+%              scale ('mad'); 0 where the observation is uncontrolled
+%              (r_i <= RMin). Not OUTLIERS' unsigned w = |v|/sqrt(r).
+%       D.mdb  minimal detectable bias delta0 * sigma_i / sqrt(r_i), sigma_i =
+%              1/sqrt(p_i) (a correlated batch: delta0 / sqrt((P Qvv P)_ii)),
+%              in the units of the batch's l, not scaled by s0: on SOURCE's
+%              whitened rows (p = 1) a multiple of the observation's a-priori
+%              sigma, not metres; Inf where uncontrolled
+%
+%   External reliability is a scalar summary, not a per-observation field:
+%   D.extMax is the largest |dx| an undetected MDB induces, as a multiple of
+%   that parameter's own sigma (D.extMaxIdx, D.extMaxPar, D.extRatio).
 %
 %   Nothing of size n-by-n, n-by-u or u-by-u is formed: the cofactor of the
 %   FULL parameter set (commons + every system's locals) is sol.Q, an
@@ -462,6 +490,13 @@ function D = diagnose(sol, batchFcn, opt)
 %   INPUTS
 %     sol       the diagnosed solution (R.source; LSQVCE.ENGINE.VERDICT.SOURCE builds
 %               it): x, Q (the block cofactor), n, u, r, sigma0, s0sq, vPv, ...
+%               sol.sigma0 is the A-PRIORI sigma0 of the rows (1 for the
+%               whitened rows SOURCE builds); Baarda divides by it and
+%               D.varRatio / D.backstop compare s0 with it. Do NOT pass the
+%               accumulator's or R.sol's struct: their sigma0 is the
+%               A-POSTERIORI value, and the backstop could never fire. sol.r
+%               is the redundancy r (n - u for a plain full-rank fit), sol.vPv
+%               the v'Pv.
 %     batchFcn  function handle, [A,l,p] = batchFcn(k), k = 1..nBatch.
 %               Must reproduce EXACTLY the batches given to the accumulator,
 %               in the same order. This is checked: a replay that sees a
@@ -469,28 +504,28 @@ function D = diagnose(sol, batchFcn, opt)
 %               and D.sumRRelErr / D.vPvRelDiff report the integrity numbers.
 %
 %   NAME-VALUE
-%     'nBatch'      number of batches (default sol.nBatch)
-%     'alpha'       per-test significance          (default 0.001)
-%     'bonferroni'  correct alpha for n tests      (default true)
-%     'beta'        MDB type-II error              (default 0.20)
-%     'rMin'        redundancy below which an observation is declared
+%     'NBatch'      number of batches (default sol.nBatch)
+%     'Alpha'       per-test significance          (default 0.001)
+%     'Bonferroni'  correct alpha for n tests      (default true)
+%     'Beta'        MDB type-II error              (default 0.20)
+%     'RMin'        redundancy below which an observation is declared
 %                   UNCONTROLLED and its w is not reported (default 0.01,
 %                   the same as Options.Diagnostics.RMin -- R7-35)
-%     'rWeak'       redundancy below which an observation is flagged as
+%     'RWeak'       redundancy below which an observation is flagged as
 %                   weakly controlled                        (default 0.10)
-%     'test'        'auto' | 'pope' | 'baarda' | 'mad'   (default 'auto')
+%     'Test'        'auto' | 'pope' | 'baarda' | 'mad'   (default 'auto')
 %                   'baarda' assumes sigma0 is known a priori; 'pope'
 %                   studentises with the estimated s0. 'auto' picks pope,
 %                   because in practice sigma0 is essentially never known.
-%     'store'       'all' | 'flagged' | 'none'   (default 'all')
+%     'Store'       'all' | 'flagged' | 'none'   (default 'all')
 %                   'flagged' keeps only observations that trip a test plus
 %                   the worst offenders -- use this when n is enormous.
-%     'nWorst'      how many worst-|w| observations to retain under
-%                   'store','flagged'                        (default 1000)
-%     'robustCheck' also form the MAD scale and the contamination gauge
-%                   (in the main pass; 'test','mad' needs the scale first and
+%     'NWorst'      how many worst-|w| observations to retain under
+%                   'Store','flagged'                        (default 1000)
+%     'RobustCheck' also form the MAD scale and the contamination gauge
+%                   (in the main pass; 'Test','mad' needs the scale first and
 %                   sweeps once more; always on for 'mad') (default true)
-%     'progress'    print a progress line every ~2 s     (default false)
+%     'Progress'    print a progress line every ~2 s     (default false)
 %
 %   ON BONFERRONI
 %   -------------
@@ -502,9 +537,13 @@ function D = diagnose(sol, batchFcn, opt)
 %   is the difference between a usable outlier list and a meaningless one.
 %
 %   OUTPUT
-%     D  1x1 struct  residuals, redundancy numbers r_i, leverage h_i, the
-%                    standardised w_i / tau_i, MDB, flagIdx and the
-%                    contamination gauge -- everything LSQVCE.REPORT reads.
+%     D  1x1 struct  the per-observation fields listed at the top (Store
+%                    'all'), the flagged rows (flagIdx, flagW, flagV, flagR,
+%                    flagMDB), the scalars n, u, r (total redundancy), vPv,
+%                    s0sq, s0 (a-posteriori), sigma0 (the input's a-priori
+%                    value), varRatio = s0sq/sigma0^2, the external
+%                    reliability and the contamination gauge -- everything
+%                    LSQVCE.REPORT reads.
 %                    The parameter cofactor is D.Q (D.Q.block(idx) is
 %                    Qxx(idx, idx)); D.sigX / D.qxxDiag its diagonal, and
 %                    D.corrMax / D.corrMaxPar the strongest correlation.
@@ -524,7 +563,7 @@ function D = diagnose(sol, batchFcn, opt)
 %       % Re-diagnose with the ROBUST scale instead of Pope's tau. Do this
 %       % whenever D.contamLevel is 'moderate' or worse: Pope goes BLIND at
 %       % ~10%% contamination because the blunders inflate the s0 it divides by.
-%       Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'nBatch', R.nBatch, 'test', 'mad');
+%       Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'NBatch', R.nBatch, 'Test', 'mad');
 %
 %       % Dm.flagIdx    -> [40 150]
 %       % Dm.quad       -> the (w, r) quadrants; read UNTESTED, not just w
@@ -559,14 +598,14 @@ function D = diagnose(sol, batchFcn, opt)
 %     lsqvce:diagnose:noRobustScale   a robust scale was requested but the
 %                                     residuals cannot support one
 %
+%   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
+%   LSQVCE.ENGINE.BLOCKCOFACTOR.
+%
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
-%   LSQVCE.ENGINE.BLOCKCOFACTOR.
-%
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
 %   N-011): under Test 'mad' delta0 is the Student-t one (nu = r/2), the
 %   non-centrality at which the applied t threshold has power 1 - beta; it
@@ -630,6 +669,12 @@ function D = diagnose(sol, batchFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   A-002, A-003, A-004, D-006, E-010, E-024, E-027): the per-observation fields
+%   as the code sets them (sign of D.v, D.rNum vs D.r, D.qv = D.qpp, the signed
+%   w, mdb's units; no h, tau or per-observation ext), sol.sigma0 the a-priori
+%   value, options UpperCamel, a stamp moved after See also. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -666,7 +711,7 @@ Q  = sol.Q;
 x  = sol.x;
 n  = sol.n;
 u  = sol.u;
-rdf = sol.r;                          % redundancy = n - u
+rdf = sol.r;                          % redundancy r: n - u, less the rows of weight 0, plus a ridge's defect
 
 % -------------------------------------------------------------- test setup
 % WP-127: the datum rows of a prior (r = 0 by construction) are constraints,
@@ -954,7 +999,7 @@ for k = 1:nB
     % Verified exact to 2e-15 against a dense reference.
     %
     % When P_k is diagonal this reduces ALGEBRAICALLY to the familiar
-    %       r_i = 1 - p_i a_i' Qxx a_i,     w_i = v_i / sigma_vi
+    %       r_i = 1 - p_i a_i' Qxx a_i,     w_i = v_i / sigma_vi   (v = A x - l)
     % (verified: the two agree to 4.4e-16), so there is one code path, not two.
     isCorr = ~isempty(pk) && ~isvector(pk);
 
@@ -1271,7 +1316,7 @@ D.vPvRelDiff   = vPvRel;
 D.truncation   = lsqvce.util.getfielddef(sol, 'truncation', 1);
 D.s0sq         = s0sq_direct / D.truncation;
 D.s0           = sqrt(max(D.s0sq, 0));
-D.sigma0       = sol.sigma0;
+D.sigma0       = sol.sigma0;           % the A-PRIORI sigma0 of the input rows (1 from source)
 D.varRatio     = D.s0sq / sol.sigma0^2;
 D.s0Fallback   = s0Fallback;
 
@@ -1486,7 +1531,8 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %   one cholupdate(Rc, x, '-') at O(nc^2) and the observation's own system its
 %   O(nl^2 + nl*nc) local update -- no u x u factor exists. The estimate
 %   follows in closed form, x <- x + p_i v_i Qxx~ a_i (Qxx~ after the
-%   downdate), so no pass over the data is needed to re-solve. Verified
+%   downdate; v_i = a_i'x - l_i, computed minus observed, the sign of D.v),
+%   so no pass over the data is needed to re-solve. Verified
 %   against a dense re-solve to 1e-15 (mirror wp86/blockcofactor.py).
 %
 %   THE vPv UPDATE -- the subtle part
@@ -1510,7 +1556,8 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %   When this was actually TESTED, MATLAB-equivalent cholupdate flagged the
 %   dangerous case correctly (it returned a failure code on a zero-redundancy
 %   downdate rather than silently producing a near-singular factor). So the
-%   post-hoc diag(R) check below is belt-and-braces, not the essential guard I
+%   post-hoc diag(R) check (in LSQVCE.ENGINE.BLOCKCOFACTOR's downdate, which
+%   reports failure as its ok flag) is belt-and-braces, not the essential guard I
 %   first assumed it was. It is kept anyway: it costs O(u), it is the only
 %   thing that would catch a slow degradation over many successive downdates,
 %   and a rollback is far cheaper than a silently corrupted factor.
@@ -1528,19 +1575,20 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %               roll back if either fails.
 %
 %   NAME-VALUE
-%     'maxReject'    cap on rejections (default: max(10, 0.01*n))
-%     'rMinReject'   refuse to reject below this redundancy (default 0.10)
-%     'alpha'        significance per test (default 1e-3)
-%     'bonferroni'   correct for n tests (default true)
-%     'reaccumulate' re-accumulate from scratch at the end to purge downdate
+%     'MaxReject'    cap on rejections (default: max(10, 0.01*n))
+%     'RMinReject'   refuse to reject below this redundancy (default 0.10)
+%     'Alpha'        significance per test (default 1e-3)
+%     'Bonferroni'   correct for n tests (default true)
+%     'Reaccumulate' re-accumulate from scratch at the end to purge downdate
 %                    roundoff and produce a clean final D (default true): the
 %                    original block-arrow structure is rebuilt -- each system
 %                    from its surviving batches, with its own locals
-%     'verbose'      print the rejection sequence (default true)
+%     'Verbose'      print the rejection sequence (default true)
 %
 %   OUTPUT REJ
 %     .idx        indices rejected, in the order they were rejected
-%     .w          their normalised residual at the moment of rejection
+%     .w          their |w| at the moment of rejection (the UNSIGNED studentised
+%                 residual |v_i| / sqrt(s0^2 qv_i), v = A*x - l)
 %     .r          their redundancy number at that moment
 %     .refused    indices that tripped the test but were REFUSED (low r_i)
 %     .nIter      iterations performed
@@ -1560,7 +1608,7 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %       % Under heavy contamination Pope cannot see the blunders at all, so
 %       % this loop would exit having rejected NOTHING and report 'converged'.
 %       % Use the robust scale there:
-%       [sol, D, REJ] = lsqvce.engine.verdict.snoop(R.source, R.diag, R.batchFcn, 'test', 'mad');
+%       [sol, D, REJ] = lsqvce.engine.verdict.snoop(R.source, R.diag, R.batchFcn, 'Test', 'mad');
 %
 %   INPUT
 %     sol       1x1 struct  the solution to start from (R.source): x, Q (its
@@ -1583,8 +1631,9 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %     lsqvce:snoop:correlatedBatch a batch carries a full covariance, so its
 %                                  observations cannot be rejected individually
 %     lsqvce:snoop:tooContaminated the contamination gauge is past the point
-%                                  where tau is meaningful -- switch to
-%                                  'test','mad', or use LSQVCE.ENGINE.ADJUSTROBUST
+%                                  where tau is meaningful (level 'refuse') --
+%                                  switch to 'Test','mad', or use
+%                                  LSQVCE.ENGINE.ADJUSTROBUST ('Force' warns instead)
 %     lsqvce:snoop:breakdown       the contamination level is 'breakdown': fhat
 %                                  collapsed below its clean null while the
 %                                  backstop is large -- the robust scale has
@@ -1594,6 +1643,19 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %                                  tell a captured robust scale from a sigma0
 %                                  declared too small): snoop proceeds under its
 %                                  hard cap (WP-137, user decision)
+%
+%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
+%     lsqvce:snoop:contaminated                  [warning] level 'severe' under Pope's tau: an empty list means nothing
+%     lsqvce:snoop:downdateFailed                [warning] a rejection would make the cofactor singular; refused
+%     lsqvce:snoop:forcedBreakdown               [warning] level 'breakdown', proceeding because Force is set
+%     lsqvce:snoop:forcedContaminated            [warning] level 'refuse', proceeding because Force is set
+%     lsqvce:snoop:forcedOverCap                 [warning] past the MaxRejectFrac cap, proceeding because Force is set
+%     lsqvce:snoop:indeterminate                 [warning] level 'indeterminate' (see WARNINGS above)
+%     lsqvce:snoop:lowRedundancy                 [warning] the worst |w| has r_i < RMinReject; refused, not rejected
+%     lsqvce:snoop:maxReject                     [warning] the MaxReject cap was reached
+%     lsqvce:snoop:rejectFraction                [warning] the MaxRejectFrac cap was reached; snooping stops
+%
+%   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-137: the level 'indeterminate'
 %   (WP-135) has its case -- a warning, lsqvce:snoop:indeterminate, and snoop
@@ -1621,19 +1683,6 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:snoop:contaminated                  [warning] snoop
-%     lsqvce:snoop:downdateFailed                [warning] Removing observation X would make the normal matrix singular (the Cho...
-%     lsqvce:snoop:forcedBreakdown               [warning] snoop
-%     lsqvce:snoop:forcedContaminated            [warning] snoop
-%     lsqvce:snoop:forcedOverCap                 [warning] snoop
-%     lsqvce:snoop:indeterminate                 [warning] snoop
-%     lsqvce:snoop:lowRedundancy                 [warning] Observation X has the largest |w| (X) but its redundancy is only X. T...
-%     lsqvce:snoop:maxReject                     [warning] Reached the rejection cap (X)
-%     lsqvce:snoop:rejectFraction                [warning] STOPPING
-%
-%   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
-%
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   ACCURACY; the re-diagnosis and the candidate floor read D's thresholds
 %   (they restated diagnose's defaults). With assistance from Claude
@@ -1665,6 +1714,11 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-004,
+%   B-005, D-006, E-024, E-025): the sign of v_i, REJ.w unsigned, options
+%   UpperCamel, the stamps after See also, one plain cause per identifier,
+%   where the diag(R) check lives. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -1935,8 +1989,9 @@ end
 function S = systematic(D, opt)
 %LSQVCE.ENGINE.VERDICT.SYSTEMATIC  Detect unmodelled systematic errors in the residuals.
 %
-%   S = LSQVCE.ENGINE.VERDICT.SYSTEMATIC(D) runs three complementary tests on the normalised
-%   residuals from lsqvce.engine.verdict.diagnose. This closes the single largest blind spot
+%   S = LSQVCE.ENGINE.VERDICT.SYSTEMATIC(D) runs three complementary tests on the signed
+%   test statistics D.w of lsqvce.engine.verdict.diagnose (w_i = (P v)_i / (scale *
+%   sqrt((P Qvv P)_ii)), v = A*x - l), controlled data rows only. This closes the single largest blind spot
 %   in the rest of the toolbox.
 %
 %   WHY THIS EXISTS
@@ -1984,33 +2039,32 @@ function S = systematic(D, opt)
 %   warns when u/n > 0.05, and it leads with the binned test, which is exact.
 %
 %   NAME-VALUE
-%     'covariates'  struct: each field is an n x 1 vector to bin against
+%     'Covariates'  1x1 struct: each field is an n x 1 vector to bin against
 %                   (or one entry per DATA row: the priors' pseudo-
 %                   observations, D.priorRows, are no residual sequence and
 %                   are left out of every test -- WP-135).
 %                   e.g. struct('time', t, 'elev', e, 'azim', az)
 %                   THIS IS THE IMPORTANT ONE. Supply everything you have.
-%     'nbins'       bins per covariate (default 10)
-%     'lags'        Ljung-Box lags h (default 10)
-%     'alpha'       significance (default 0.01)
-%     'verbose'     print (default true)
-%
-%   OUTPUT S
-%     .runs      struct(z, p, nRuns, expected)
-%     .ljungBox  struct(Q, p, h, reliable)
-%     .bins      struct array, one per covariate:
-%                (name, z, p, worstBin, worstZ, edges, counts, means)
-%     .detected  true if any test rejects at alpha
-%     .worst     name of the most significant finding
+%     'NBins'       bins per covariate (default 10)
+%     'Lags'        Ljung-Box lags h (default 10)
+%     'Alpha'       significance (default 0.01)
+%     'Verbose'     print (default true)
 %
 %   INPUT
-%     D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE
-%     varargin  Name/Value: 'covariate' (a vector to test against), 'alpha', ...
+%     D         1x1 struct  R.diag, the diagnostics of LSQVCE.ENGINE.VERDICT.DIAGNOSE;
+%                           needs D.w, i.e. Store "all" (also reads D.u, and
+%                           D.rNum / D.rMin / D.priorRows when present)
 %
-%   OUTPUT
-%     S  1x1 struct  .runs, .durbinWatson, .groupOffsets, .verdict -- the
-%                    structure tests that distinguish a MODEL defect from
-%                    scattered blunders
+%   OUTPUT S
+%     .n, .nControlled, .alpha   rows of D.w, the controlled data rows tested,
+%                                the significance used
+%     .runs      struct(z, p, nRuns, expected)
+%     .ljungBox  struct(Q, p, h, reliable, uOverN)
+%     .bins      struct array, one per covariate:
+%                (name, z, p, worstBin, worstZ, edges, counts, means)
+%     .pMin      the smallest p-value over all tests
+%     .detected  true if any test rejects at alpha
+%     .worst     name of the most significant finding
 %
 %   EXAMPLE
 %       % The failure that snooping CANNOT see. A smooth drift produces no
@@ -2020,7 +2074,7 @@ function S = systematic(D, opt)
 %       R = lsqvce.fit(task, Verbose=false);
 %
 %       t = (1:n).';
-%       S = lsqvce.engine.verdict.systematic(R.diag, 'covariates', ...
+%       S = lsqvce.engine.verdict.systematic(R.diag, 'Covariates', ...
 %                              struct('time', t, 'elev', elev));
 %
 %       % S.detected     did anything fire?
@@ -2044,21 +2098,21 @@ function S = systematic(D, opt)
 %     6.1.4). WP-138.
 %
 %   ERRORS
-%     lsqvce:systematic:noResiduals   the diagnostics carry no residuals
-%     lsqvce:systematic:badCovariate  the covariate is not a vector matching the
-%                                     residual length
+%     lsqvce:systematic:noResiduals   D carries no D.w (diagnosed without Store "all")
+%     lsqvce:systematic:badCovariate  a covariate's length is neither n nor the
+%                                     number of data rows
+%
+%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
+%     lsqvce:systematic:lbUnreliable             [warning] u/n > 0.05 or n < 20 h: Ljung-Box is a screen only
+%     lsqvce:systematic:tooFew                   [warning] fewer than 20 controlled data rows; no test run
+%
+%   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.FTEST.
 %
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:systematic:lbUnreliable             [warning] Ljung-Box is anti-conservative here (u/n = X, n = X, h = X)
-%     lsqvce:systematic:tooFew                   [warning] Only X controlled observations
-%
-%   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.FTEST.
-%
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   ACCURACY. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 1): the priors'
@@ -2070,6 +2124,11 @@ function S = systematic(D, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003,
+%   D-006, E-011, E-024, E-025): the second, wrong INPUT/OUTPUT block replaced
+%   by the real INPUT and OUTPUT (D.w, Store "all"; .pMin, .n, .nControlled),
+%   options UpperCamel, sections in place. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2357,36 +2416,43 @@ function F = ftest(solFull, solRed, opt)
 %   does this GROUP of parameters, taken together, earn its keep.
 %
 %   INPUT
-%     solFull  1x1 struct  solution of the FULL model (from lsqvce.engine.adjustBlock /
-%                          Accumulator.solve); uses .vtv (or .vPv), .m/.n,
-%                          .u/.rank, .r (the redundancy; n - rank without
-%                          it) and .sigma0/.s0 as available.
+%     solFull  1x1 struct  solution of the FULL model in the diagnosed form
+%                          (R.source, LSQVCE.ENGINE.VERDICT.SOURCE's diagSol):
+%                          REQUIRED .vPv (its v'Pv), .n (observations) and
+%                          .rank (the field must exist; [] falls back to .u);
+%                          OPTIONAL .u and .r (the redundancy; n - rank
+%                          without it). An accumulator's sol (R.sol) has no
+%                          .vPv, .n or .rank and is refused by MATLAB.
 %     solRed   1x1 struct  solution of the nested REDUCED model, same fields.
 %
 %   NAME-VALUE
-%     'alpha'    significance (default 0.05 -- model selection is not blunder
+%     'Alpha'    significance (default 0.05 -- model selection is not blunder
 %                detection, and 0.001 here would retain almost nothing)
-%     'verbose'  print (default true)
+%     'Verbose'  print (default true)
+%     'CheckD'   [] (default) | a diagnose D or a SYSTEMATIC S: a contamination
+%                level 'moderate' or worse, or S.detected, makes the test
+%                invalid (F.valid false, lsqvce:ftest:invalidPremise)
 %
 %   OUTPUT F
-%     .F, .p, .df1, .df2, .crit
+%     .F, .p, .df1, .df2, .crit, .alpha
 %     .significant   true if the extra parameters are justified
-%     .dvPv          the improvement in vPv
+%     .dvPv          the improvement in v'Pv (.vPvFull, .vPvRed the two v'Pv)
+%     .valid, .validityWarning   the CheckD premise check
 %
 %   EXAMPLE
 %       % Is the extra parameter justified, or is it fitting noise?
 %       Rfull = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices([A extra], l, Weights=p), Verbose=false);
 %       Rred  = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=p), Verbose=false);
 %
-%       F = lsqvce.engine.verdict.ftest(Rfull.sol, Rred.sol);   % = Rfull.compare(Rred)
+%       F = Rfull.compare(Rred);       % the Results route to this test
 %
 %       % F.significant   false for a pure-noise column (measured p = 0.548)
 %       % F.p             the p-value
 %
 %       % The test assumes the REDUCED model is correct. If a systematic error
 %       % is present, both models are wrong and the p-value means nothing --
-%       % pass 'checkD' and it will refuse:
-%       F = lsqvce.engine.verdict.ftest(sF, sR, 'checkD', S);
+%       % pass 'CheckD' and it will refuse:
+%       F = lsqvce.engine.verdict.ftest(sF, sR, 'CheckD', S);
 %
 %   ACCURACY
 %     F = ((vPv_red - vPv_full) / df1) / (vPv_full / df2) is rounding only;
@@ -2405,16 +2471,16 @@ function F = ftest(solFull, solRed, opt)
 %     lsqvce:ftest:noRedundancy     the fuller model has no degrees of freedom left
 %     lsqvce:ftest:zeroVariance     the residual sum of squares is zero
 %
+%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
+%     lsqvce:ftest:invalidPremise                [warning] CheckD shows contamination or a systematic error
+%
+%   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
+%
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:ftest:invalidPremise                [warning]  ... ... ... ... ... 
-%
-%   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
-%
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
 %   N-014, S-001): the critical value is stat.fCrit(alpha), not
 %   fInv(1 - alpha); the roundoff gate on a negative dvPv is relative to
@@ -2435,6 +2501,11 @@ function F = ftest(solFull, solRed, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-002,
+%   D-006, E-012, E-024, E-025): INPUT names the fields read (.vPv, .n, .rank
+%   required), the example uses Rfull.compare(Rred), CheckD documented,
+%   sections in place. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2588,16 +2659,18 @@ function E = ellipse(D, pair, opt)
 %
 %   INPUT
 %     D     1x1 struct  diagnostics from lsqvce.engine.verdict.diagnose (R.diag); uses
-%                       the parameter estimate and the cofactor D.Q plus sigma0/s0.
+%                       the parameter estimate and the cofactor D.Q plus D.sigma0
+%                       (the A-PRIORI sigma0 of the diagnosed rows) / D.s0 (the
+%                       a-posteriori one).
 %     pair  1x2 double  the two parameter indices [i j] to plot the ellipse for.
 %
 %   NAME-VALUE
-%     'conf'     confidence level (default 0.95)
-%     'scale'    'apriori' (use sigma0) | 'aposteriori' (use s0)  [default
+%     'Conf'     confidence level (default 0.95)
+%     'Scale'    'apriori' (use D.sigma0) | 'aposteriori' (use D.s0)  [default
 %                'aposteriori', matching what the report tabulates]. With
 %                the estimated s0 the region is 2 F(2, r) (r = D.r, the
 %                redundancy), with sigma0 chi2(2) -- R7-39
-%     'npts'     points on the returned outline (default 200)
+%     'NPts'     points on the returned outline (default 200)
 %
 %   OUTPUT E
 %     .semiMajor, .semiMinor    axis half-lengths at the requested confidence
@@ -2606,7 +2679,8 @@ function E = ellipse(D, pair, opt)
 %                               the +i axis
 %     .ratio                    semiMajor/semiMinor -- the elongation. Above
 %                               ~10 the parameters are effectively one.
-%     .xy                       2 x npts outline, centred on the estimate
+%     .xy                       NPts x 2 outline, centred on the estimate
+%                               (plot(E.xy(:,1), E.xy(:,2)))
 %     .centre                   [x_i; x_j]
 %     .corr                     the correlation between them
 %     .sigInd                   [sigma_i; sigma_j] -- the misleading numbers
@@ -2640,13 +2714,13 @@ function E = ellipse(D, pair, opt)
 %     lsqvce:ellipse:badPair        the parameter pair is not two valid indices
 %     lsqvce:ellipse:samePair       both indices are the same parameter
 %
+%   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.BLOCKCOFACTOR.
+%
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.BLOCKCOFACTOR.
-%
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   ACCURACY. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the 2 x 2
@@ -2661,6 +2735,10 @@ function E = ellipse(D, pair, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   D-006, E-013, E-024): .xy is NPts x 2, sigma0 a-priori vs s0, options
+%   UpperCamel, a stamp moved after See also. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2748,7 +2826,9 @@ end
 end   % methods (Static)
 end   % classdef
 
-% ---------------------------------------------- source (formerly lsqvce.engine.verdict.source)
+% ---------------------------------------------- local helpers: delta0Of, localDatumOf (diagnose);
+% snoopCrit, toOriginalIndex (snoop); redundancyNumbers (diagnose, snoop); datumRowsOf, batchOf,
+% arcRows, keepBatch, enumerateArcs (source)
 
 %==========================================================================
 function d = delta0Of(testName, alphaEff, beta, rdf)
@@ -2937,7 +3017,7 @@ function index = enumerateArcs(stores)
     end
 end
 
-% ---------------------------------------------- diagnose (formerly lsqvce.engine.verdict.diagnose)
+% ---------------------------------------------- local helper: prctileLocal (diagnose)
 
 function q = prctileLocal(x, pct)
 %PRCTILELOCAL  Percentile without the Statistics Toolbox.
@@ -2961,7 +3041,8 @@ function q = prctileLocal(x, pct)
     end
 end
 
-% ---------------------------------------------- snoop (formerly lsqvce.engine.verdict.snoop)
+% ---------------------------------------------- local helpers of snoop (robustScaleOf also
+% serves diagnose)
 
 %% ======================================================== helpers
 
@@ -3144,10 +3225,10 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
     bestW = 0; bestI = 0; bestR = 0; bestV = 0; bestP = 1;
     vPv = 0; nFlag = 0; nSeen = 0;
 
-    % s0 must come from THIS pass, but we need it to studentise... so do two
-    % sub-passes over the (cheap) scalars: first vPv, then w. In practice we
-    % accumulate the raw v and qv and finish afterwards, which needs one pass
-    % and O(1) memory beyond the batch.
+    % s0 must come from THIS scan, but we need it to studentise, so the data
+    % are read TWICE: pass A forms vPv (and, under 'mad', pools one raw score
+    % per surviving row for the robust scale -- O(n) memory), pass B forms w
+    % with the scale from pass A and keeps the worst candidate.
     cand = struct('w', {}, 'i', {}, 'r', {}, 'v', {}, 'p', {});
 
     % --- pass A: vPv
@@ -3308,7 +3389,7 @@ if ~isempty(rawAll) && complete
             % contamination the MAD locks onto the BLUNDER population and
             % the good data become "the outliers". Every scale-based
             % indicator fails this way, which is why fhat alone is not
-            % enough -- see contamBackstop in diagnose.
+            % enough -- see the backstop D.backstop = s0/sigma0 in diagnose.
             fhat = mean(abs(nz / robustScale) > 2.5);
         end
     end
@@ -3394,7 +3475,7 @@ function [A, l, p] = maskedBatch(batchFcn, k, rejected, edges)
     p = p(:);
 end
 
-% ---------------------------------------------- systematic (formerly lsqvce.engine.verdict.systematic)
+% ---------------------------------------------- local helper of ftest
 
 function s = mark(p, a)
 %MARK  Return a '<<< REJECT' tag when a p-value falls below the level a, else ''.

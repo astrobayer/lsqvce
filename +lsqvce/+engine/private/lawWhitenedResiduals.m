@@ -1,8 +1,8 @@
 function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %LAWWHITENEDRESIDUALS  Law-whitened residuals in sweep order, the IRLS factors
 %   undone (R6 WP-105: lifted from adjustRobust; the joint estimator's robust
-%   pass weights the RAW residual instead -- adjustVCEjoint>epochResiduals --
-%   so this is the Yang-convention half, adjustRobust's).
+%   pass works per EPOCH on Baarda's w instead -- adjustVCEjoint's sweep,
+%   WP-156 -- so this is the Yang-convention half, adjustRobust's).
 %   [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %
 %   The factors of a robust pass ride INSIDE each arc's whitener
@@ -16,8 +16,10 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %     res   1x1 struct   lsqvce.engine.residuals(..., 'Whitened', true,
 %                        'Collect', true): .sys(k).sysID, .sys(k).obs(j)
 %                        with .w (m x 1), .day, .obsType, .arc
-%     W     containers.Map   'sysID|day|obsType|arcId' -> m x 1 factors of the
-%                        pass the residuals were formed under (may be empty)
+%     W     containers.Map   NOT a whitening matrix: the map of the robust
+%                        factors, LSQVCE.UTIL.ROWWEIGHTKEY 'sysID|day|obsType|arcId'
+%                        -> m x 1 factors of the pass the residuals were
+%                        formed under (may be empty)
 %   OUTPUT
 %     vw    n x 1 double   law-whitened residuals, arcs in sweep order
 %     keys  A x 4 cell     {sysID, obsType, day, arc} per arc, in that order
@@ -50,12 +52,11 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %
 %   ERRORS  none of its own.
 %
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-150 (F4): the live mask. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.UTIL.ROWWEIGHTKEY
 %
+%   Updated 2026-10-17 (CEST, UTC+02:00), WP-150 (F4): the live mask. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135): the
 %   prior pseudo-streams are recognised by lsqvce.util.priorStream. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -64,6 +65,10 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %   adjustRobust>collectWhitened, where it lived since R5 M2 2b).
 %   Prior streams excluded 2026-09-20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 5 -- R6 WP-108, issue #110.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005,
+%   E-024): W is the factor map; the joint pass described as it is now; a stamp
+%   moved after See also. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
     vw = [];  keys = cell(0, 4);  sizes = [];  live = true(0, 1);
     for k = 1:numel(res.sys)
         S = res.sys(k);

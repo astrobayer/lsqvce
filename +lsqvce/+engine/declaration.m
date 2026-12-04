@@ -10,11 +10,13 @@ function [spec, systems] = declaration(data, cacheDays)
 %   same expansion plans for the write-back), the scope tokens, the calendar,
 %   the common plan (with validity, R5-D8 round 3) and one lsqvce.engine.makeLoader
 %   per system (with the local plan, priors, processing options).
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   INPUT   data       1x1 struct   the kind-A declaration (the API reference)
 %           cacheDays  1x1 double   resident built days per system (default 1)
 %   OUTPUT  spec       1x1 struct   the validated declaration: .commonParams .days
-%                                   .systems .ids .commonPlan .validityColumns .nc ...
+%                                   .systems .ids .validityColumns .nameColumn
+%                                   .commonPlan (nc is spec.commonPlan.nc)
 %           systems    1xK cell     Loader structs (isLoader true; .plan, .nc, .nl, ...)
 %   ACCURACY
 %           Not applicable: validation and plan construction; the one number it
@@ -60,6 +62,10 @@ function [spec, systems] = declaration(data, cacheDays)
 %   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
 %   contract point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   E-017, B-004): OUTPUT names spec.commonPlan.nc (there is no spec.nc); days
+%   refer to lsqvce.TaskDefinition. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
     if nargin < 2, cacheDays = 1; end
     spec = validateData(data);
     systems = buildSystems(spec, cacheDays);
@@ -387,7 +393,7 @@ function v = idValue(idChar)
     end
 end
 
-%========================================================== kinds B / C
+%========================================================== common validity
 function f = commonValidity(tbl, valCols)
 %COMMONVALIDITY  @(row, day) validity of a commonParams row on a calendar day
 %   (R5-D8 round 3): the loader's rule on the named columns -- the private

@@ -4,7 +4,7 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %   Bind it as a closure over cfg and the satellite, so the accumulator sees
 %   the four-argument signature it expects:
 %
-%       loader = @(d,ot,a,uo) synthLoader(cfg, satID, d, ot, a, uo);
+%       loader = @(d,ot,a,uo) lsqvce.engine.synthLoader(cfg, satID, d, ot, a, uo);
 %       acc.addSystem(satID, nl, loader, days);
 %
 %   COPY THIS FILE as the starting point for a real loader. The structure --
@@ -14,11 +14,12 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %   TWO SUPPORTED WAYS TO USE YOUR COPY (both first-class):
 %     (1) RAW CLOSURE (this file's pattern). Bind it as the 4-arg closure above
 %         and hand it straight to acc.addSystem, or to LSQVCE.ENGINE.ADJUSTBLOCK's
-%         struct-array form (.sysID/.nl/.loader). Simplest; no plot hooks or
-%         parametrisation pipe (the engines guard those with isfield, so their
+%         struct-array form (.sysID/.nl/.loader). Simplest; no
+%         parametrisation pipe (the engines guard it with isfield, so its
 %         absence is safe -- see the Loader contract in LSQVCE.ENGINE.MAKELOADER).
 %     (2) WRAPPED by LSQVCE.ENGINE.MAKELOADER. Keep your buildDay, pass it as
-%         makeLoader(@(d,ot) myBuildDay(...), 'obsTypes',..., 'cov',..., ...)
+%         lsqvce.engine.makeLoader(@(d,ot) myBuildDay(...), 'ObservationTypes',...,
+%         'Covariance',..., 'NumLocal',..., 'NumCommon',...)
 %         to get a full Loader STRUCT with meta/cache plus the optional
 %         'CacheDays', 'Priors', 'Scoped' tables and 'CommonParams'/'LocalParams'/
 %         'ProcessingOptions' features. Use this when you want those conveniences.
@@ -84,14 +85,15 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %     cfg.cov.kbr = struct('type','diag','sigma',0.2);
 %
 %     acc = lsqvce.engine.BlockAccumulator(6, 'Backend','qr');
-%     acc.addSystem(1, 4, @(d,ot,a,uo) synthLoader(cfg,1,d,ot,a,uo), 1:3);
+%     acc.addSystem(1, 4, @(d,ot,a,uo) lsqvce.engine.synthLoader(cfg,1,d,ot,a,uo), 1:3);
 %     sol = acc.solve();
 %     max(abs(sol.x - cfg.x_c))          % recovers the truth
 %
 %   INPUT
 %     cfg      1x1 struct  the synthetic configuration
-%     sysID    1x1         which system to build for
-%     day      1x1         day index
+%     sat      1x1         which system (satellite) to build for
+%     day      1x1         day identifier (days and validity windows: MJD,
+%                          GPS time; see LSQVCE.TASKDEFINITION)
 %     obsType  1xk  char   which stream
 %     arcID    1x1         arc index within the day
 %     opt      1x1 struct  runtime options
@@ -149,6 +151,11 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, Low):
+%   every call is qualified (lsqvce.engine.); makeLoader's current option names;
+%   the retired plot hooks are no longer named; day refers to TaskDefinition;
+%   INPUT names sat as the signature does. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     persistent CACHE
     if isempty(CACHE), CACHE = struct('key', '', 'cfg', [], 'D', []); end

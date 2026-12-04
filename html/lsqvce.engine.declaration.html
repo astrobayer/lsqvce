@@ -53,11 +53,13 @@ lifted out in R5-D8 round 4 so that Results.toTable can reuse the very
 same expansion plans for the write-back), the scope tokens, the calendar,
 the common plan (with validity, R5-D8 round 3) and one lsqvce.engine.makeLoader
 per system (with the local plan, priors, processing options).
+Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 
 INPUT   data       1x1 struct   the kind-A declaration (the API reference)
         cacheDays  1x1 double   resident built days per system (default 1)
 OUTPUT  spec       1x1 struct   the validated declaration: .commonParams .days
-                                .systems .ids .commonPlan .validityColumns .nc ...
+                                .systems .ids .validityColumns .nameColumn
+                                .commonPlan (nc is spec.commonPlan.nc)
         systems    1xK cell     Loader structs (isLoader true; .plan, .nc, .nl, ...)</pre>
 <h3>Accuracy</h3>
 <pre class="example">        Not applicable: validation and plan construction; the one number it
@@ -102,7 +104,11 @@ where these functions lived since R4 Level L2).
 
 Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
 contract point at the API reference. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+(Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+E-017, B-004): OUTPUT names spec.commonPlan.nc (there is no spec.nc); days
+refer to lsqvce.TaskDefinition. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

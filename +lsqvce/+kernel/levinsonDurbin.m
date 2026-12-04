@@ -9,15 +9,18 @@ function [a, s2, refl] = levinsonDurbin(r, p)
 %
 %   INPUT
 %     r    (>=p+1) x 1  autocovariance r(0..p); r(1) = r(0) = variance > 0
-%     p    scalar       AR order, 1 <= p <= numel(r)-1
+%     p    scalar       AR order, 0 <= p <= numel(r)-1 (p = 0: a = 1,
+%                       s2 = r(0), white noise)
 %
 %   OUTPUT
-%     a     1 x (p+1)   AR polynomial [1 a1 ... ap]
-%     s2    scalar      innovation variance
-%     refl  1 x p       reflection coefficients, |refl| < 1 iff r is PD
+%     a     1 x (q+1)   AR polynomial [1 a1 ... aq]; q = p, or the last
+%                       valid order q < p when r is not PD (see NUMERICAL
+%                       BEHAVIOUR)
+%     s2    scalar      innovation variance of that order
+%     refl  1 x q       reflection coefficients, |refl| < 1 iff r is PD
 %
 %   WHY THIS MATTERS
-%     The AR model turns the dense decorrelation W = chol(C)^-1, which costs
+%     The AR model turns the dense decorrelation W = chol(C,'lower')^-1, which costs
 %     O(m^3) and needs the m x m covariance in memory, into an FIR filter of
 %     memory p costing O(m*p) and needing no matrix at all. See LSQVCE.KERNEL.ARMAWHITEN.
 %
@@ -55,8 +58,10 @@ function [a, s2, refl] = levinsonDurbin(r, p)
 %     (T4a/b) recovers an AR(2) to 1e-8 and matches Yule-Walker. WP-139.
 %
 %   ERRORS
-%     lsqvce:levinson:notPD          the autocovariance is not positive definite,
-%                                    so it is not a valid ACV sequence
+%     lsqvce:levinson:notPD          r(0) <= 0: not a variance (error); a
+%                                    reflection coefficient |kappa| >= 1 at
+%                                    some order: r is not PD there, and the
+%                                    model is truncated (warning, see above)
 %     lsqvce:levinson:orderTooHigh   the requested order exceeds the ACV length
 %
 %   See also LSQVCE.KERNEL.ARMAACV, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.CHECKPSD, LSQVCE.KERNEL.PSD2ACV
@@ -69,6 +74,11 @@ function [a, s2, refl] = levinsonDurbin(r, p)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, E-027):
+%   p = 0 is allowed; a and refl have the truncated order q when r is not PD;
+%   notPD names both its error and its warning; the whitener is
+%   chol(C,'lower')^-1. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
 
     narginchk(2,2);
     r = r(:).';

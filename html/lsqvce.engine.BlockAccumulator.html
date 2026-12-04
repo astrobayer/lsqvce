@@ -97,8 +97,10 @@ CONSTRUCTOR
                  Execution strategy for addSystems and for the
                  redundancy/VCE data pass (LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE).
                  &#x27;serial&#x27; is the tested reference. See PARALLELISM below.
+                 Handed to LSQVCE.ENGINE.MAPREDUCE as its &#x27;Mode&#x27;.
   &#x27;ParallelThreshold&#x27;  minimum task count before a parallel schedule is
-                 used (default 8); below it, pool overhead loses.
+                 used (default 8); below it, pool overhead loses. Handed
+                 to LSQVCE.ENGINE.MAPREDUCE as its &#x27;Threshold&#x27;.
   &#x27;DistributeDays&#x27;  false (default). With true and &#x27;Parallel&#x27; active,
                  addSystem distributes the accumulation over DAYS: one raw
                  partial system per day, merged in day order. This is the
@@ -107,7 +109,7 @@ CONSTRUCTOR
                  addSystems ceiling (= nSys) is useless. The QR backend
                  merges compressed triangular factors directly -- no
                  normal-form detour, the conditioning advantage survives
-                 (validation/v5verify.py). addSystems disables it inside
+                 (dev/validation/v5verify.py). addSystems disables it inside
                  its workers: system-level OR day-level, never nested.
   &#x27;UserOpt&#x27;      struct forwarded verbatim to every loader call
 
@@ -120,7 +122,9 @@ METHODS
   res = residuals(sol, ...)                second pass over the data
   tbl = report()                           per-system diagnostics table</pre>
 <h3>The Loader Contract</h3>
-<pre class="example">dataFcn is called with exactly two signatures:
+<pre class="example">dataFcn is called with exactly two signatures (day: one entry of the
+system&#x27;s dayList; days and validity windows are MJD, GPS time -- see
+LSQVCE.TASKDEFINITION):
 
   meta = dataFcn(&#x27;meta&#x27;, day, [], opt)
     .obsTypes  {1 x nOT} cellstr, e.g. {&#x27;pos&#x27;,&#x27;kbr&#x27;}
@@ -166,7 +170,7 @@ BATCH OVERLAP -- THE ONE THING TO GET RIGHT
 PARALLELISM -- WHERE IT PAYS AND WHERE IT DOES NOT
   The block-arrow structure makes the key quantities SUMS of independent
   per-arc / per-system contributions -- a clean reduction, no
-  approximation (proven in validation/v4verify.py). Two places pay:
+  approximation (proven in dev/validation/v4verify.py). Two places pay:
 
     * The redundancy / VCE data pass (LSQVCE.ENGINE.REDUNDANCY), parallel over
       arcs. This is where the hours go at global SH scale: ~4 h/iter at
@@ -179,7 +183,7 @@ PARALLELISM -- WHERE IT PAYS AND WHERE IT DOES NOT
       axis that actually scales for a 2-satellite mission over months.
       Day-partial grouping changes the summation order vs the fused
       loop: agreement to ~1e-13 relative, not bit-identical
-      (measured, v5verify.py tests 2 and 6).
+      (measured, dev/validation/v5verify.py tests 2 and 6).
 
   Deliberately NOT parallelised:
     * batches within an arc: the filter overlap couples them; sequential
@@ -248,7 +252,8 @@ added, the result does not (the merge is ordered). WP-138.</pre>
                                   scalar
 
   A day returned by YOUR buildDay does not fit the declaration
-    lsqvce:accum:badArc           an arc index is outside 1..nArc
+    lsqvce:accum:badArc           the arc struct has no field A or no
+                                  field B (A, B and l are required)
     lsqvce:accum:arcBadNc         the arc&#x27;s A has the wrong column count
     lsqvce:accum:arcBadNl         the arc&#x27;s B has the wrong column count
     lsqvce:accum:arcRowMismatch   A, B and l disagree on their row count
@@ -265,8 +270,10 @@ added, the result does not (the merge is ordered). WP-138.</pre>
                                   definite
 
   Asked for something the accumulator does not have
-    lsqvce:accum:noStore          residuals or diagnostics were requested but
-                                  nothing was retained (&#x27;store&#x27;,&#x27;none&#x27;)
+    lsqvce:accum:noStore          backSubstitute, localCovariance or the
+                                  residuals were requested, but the local
+                                  blocks were not kept: construct the
+                                  accumulator with &#x27;KeepLocal&#x27;, true
     lsqvce:accum:unknownSystem    no system carries the requested sysID
     lsqvce:accum:badX             the estimate handed back has the wrong length
     lsqvce:accum:badCxx           likewise for the covariance
@@ -278,10 +285,18 @@ added, the result does not (the merge is ordered). WP-138.</pre>
                                   local normal matrix couples its blocks:
                                   the dense Schur complement is used (WP-133)
 
-IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-  lsqvce:accum:blockSchurFailed              [warning] A local block of system X is singular; falling back to the dense Schu...
-  lsqvce:accum:localSummarySkipped           [warning] locals[X]
-  lsqvce:accum:pinvFallback                  [warning] System X
+  Warnings raised while eliminating or summarising a local block
+    lsqvce:accum:blockSchurFailed (warning) a block of a LocalBlockSize
+                                  local block is singular: the dense
+                                  Schur complement is used instead
+    lsqvce:accum:pinvFallback     (warning) the local block is still
+                                  singular after regularisation: the
+                                  pseudo-inverse is used; the locals are
+                                  not separately estimable
+    lsqvce:accum:localSummarySkipped  (warning) Verbose detail only: a
+                                  system&#x27;s locals could not be
+                                  back-substituted, so its summary line
+                                  is omitted
 
 See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 
@@ -383,7 +398,13 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-015, E-017, E-025, D-009, Low):
+the loader contract refers to TaskDefinition for days (MJD, GPS time);
+badArc and noStore say what fires them (KeepLocal, true is the remedy); the
+warnings of the local elimination have plain causes; Parallel /
+ParallelThreshold name the MAPREDUCE options they become; validation paths
+under dev/. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

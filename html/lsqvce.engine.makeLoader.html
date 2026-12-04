@@ -51,9 +51,14 @@ day and returning its design matrices, observations and their error
 information -- and makeLoader supplies the protocol the accumulator
 expects: the &#x27;meta&#x27; discovery call, the per-arc slicing, the day cache,
 and the covariance / whitener of every arc through LSQVCE.ENGINE.COVMODEL.
-The result L plugs straight into LSQVCE.ENGINE.ADJUSTBLOCK,
-LSQVCE.ENGINE.ADJUSTROBUST or LSQVCE.ENGINE.BLOCKACCUMULATOR/addSystem;
-LSQVCE.FIT builds one per declared system (LSQVCE.ENGINE.DECLARATION).</pre>
+The result L plugs straight into LSQVCE.ENGINE.ADJUSTBLOCK and
+LSQVCE.ENGINE.ADJUSTROBUST; LSQVCE.ENGINE.BLOCKACCUMULATOR/addSystem takes
+its parts, acc.addSystem(L.sysID, L.nl, L.closure, L.days) -- it refuses
+the struct itself. LSQVCE.FIT builds one per declared system
+(LSQVCE.ENGINE.DECLARATION).
+
+Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION); t is
+seconds on any origin.</pre>
 <h3>The Part You Write</h3>
 <pre class="example">buildDay(day, obsType) -&gt; struct                            (classic)
 buildDay(day, obsType, common, local, procOpt) -&gt; struct    (parameter-driven)
@@ -127,81 +132,88 @@ convention; nc and nl are DERIVED (see &#x27;CommonParams&#x27; / &#x27;LocalPar
   sees procOpt, P would be dropped) and a ProcessingOptions that
   already has a field &#x27;prepared&#x27; (the toolbox never overwrites it).</pre>
 <h3>Input</h3>
-<pre class="example">  buildDay   1x1 function_handle   the day builder above. Required.
-  Name, Value options ([] or omitted -&gt; defaults; canonical UpperCamelCase,
-  lowerCamelCase casings keep matching -- MATLAB NV semantics):
-    &#x27;ObservationTypes&#x27; 1xT cellstr/string  the streams, e.g. {&#x27;pos&#x27;,&#x27;kbr&#x27;}. Required.
-    &#x27;Covariance&#x27;   1x1 struct   .(obsType) = the TEMPORAL law of that stream, a
-                                spec for LSQVCE.ENGINE.COVMODEL (diag | arma | psd |
-                                acf | var | custom; sigma = its LEVEL). One field per
-                                obsType. Required. The per-epoch error information is
-                                NOT declared here -- the day returns it (.Cep).
-    &#x27;Arcs&#x27;         var          the arc SCHEDULE -- which arc ids each day carries.
-                                OPTIONAL since v6 (R6 WP-102): omitted ([]), the arcs
-                                of a day are the cells buildDay returns, ids 1:nArc,
-                                learned by reading the day when the engine&#x27;s &#x27;meta&#x27;
-                                probe asks for it (the day is read right after, so
-                                the cache makes this free). Declared, it is resolved
-                                WITHOUT reading data and cell a is arc ids(a):
-                                  1x1 integer   -&gt; arcs 1:Arcs for every obsType
-                                  1xA vector    -&gt; those arc ids for every obsType
-                                  1x1 struct    -&gt; .(obsType) = any form on this list
-                                  function_handle -&gt; @(day) or @(day,obsType), that
-                                                   day&#x27;s arc ids (a ragged schedule)
-                                and the day must return exactly as many cells as the
-                                schedule names (lsqvce:makeLoader:arcCount); an empty
-                                cell is the data gap of that id. REQUIRED by &#x27;arc&#x27;
-                                template rows and by &#x27;LocalsPerArc&#x27; (nl must be known
-                                before any day is read).                (default [])
-    &#x27;Scoped&#x27;       1x1 logical  v4 contract (L11 WP-75): LocalParams is SCOPED --
-                                column 1 the token &#x27;arc&#x27; | &#x27;day&#x27; | &#x27;system&#x27;, rows are
-                                templates expanded over the calendar (nl DERIVED;
-                                layout per day [arc blocks, sorted ids | &#x27;day&#x27;
-                                block], trailing &#x27;system&#x27; block; a day whose schedule
-                                has no arcs gets no blocks). Default false: free tables.
-    &#x27;CommonPlan&#x27;   1x1 struct   v4: the COMMON scope plan LSQVCE.ENGINE.DECLARATION
-                                builds over the GLOBAL calendar (.nc .commonCount .days
-                                .dayOffset .dayCount .rows); sets nc and the common
-                                slice of buildDay&#x27;s 6th argument.
-    &#x27;ValidityColumns&#x27; [c1 c2]   R5-D8 round 3: the columns of LocalParams holding a
-                                row&#x27;s validity ([MJD sec] or fractional MJD; [] =
-                                always); a &#x27;day&#x27; / &#x27;arc&#x27; row is instantiated only on
-                                the days it overlaps.                (default [])
-    &#x27;Priors&#x27;       1xG struct   R5-D8 rounds 5/6: priors on this system&#x27;s LOCAL
-                                parameters, one struct per group: .group (a regexp on
-                                the name column of LocalParams; L built by the loader)
-                                OR .L (q x nl in the columns of B); .x0 .sigma .from
-                                .name .estimate. Each group rides as its own stream
-                                &#x27;prior_&lt;name&gt;&#x27; (pseudo-observations, unit law).
-    &#x27;NameColumn&#x27;   1x1          the name column of LocalParams        (default 2)
-    &#x27;LocalsPerArc&#x27; var          engine tier (WP-52): a per-arc local count, 1x1 or
-                                @(day,arcId), when arcs carry DIFFERENT counts; nl
-                                derived, offsets handed to buildDay. Needs &#x27;Days&#x27; and
-                                a declared &#x27;Arcs&#x27; schedule.               (default [])
-    &#x27;SystemId&#x27;     1x1          system identifier carried on L (default 1). NUMERIC or a
-                                SINGLE char -- the accumulator indexes systems by
-                                [store.sysID]; a longer label goes in &#x27;Name&#x27;.
-    &#x27;NumLocal&#x27;     1x1          local count when no LocalParams is given (0 is valid:
-                                no local block, B is m x 0). Given with a table, it
-                                must agree.                          (default [])
-    &#x27;NumCommon&#x27;    1x1          common count when no CommonParams / CommonPlan is
-                                given; nc is SHARED by every system. (default [])
-    &#x27;CommonParams&#x27; RxC cell     the common templates, piped to buildDay (3rd arg);
-                                nc derived from the rows (v3) or the plan (v4)
-    &#x27;LocalParams&#x27;  RxC cell     the local templates, piped to buildDay (4th arg)
-    &#x27;ProcessingOptions&#x27; struct  free-form options piped to buildDay (5th arg)
-    &#x27;PrepareDay&#x27;   function_handle  the per-day hook above (WP-141); its result
-                                reaches every buildDay of the day as
-                                procOpt.prepared                 (default [])
-    &#x27;Days&#x27;         1xD          default day list carried on L        (default [])
-    &#x27;Name&#x27;         char/string  display name                         (default &#x27;&#x27;)
-    &#x27;Cache&#x27;        1x1 logical  keep built days resident             (default true)
-    &#x27;CacheDays&#x27;    1x1          resident built DAYS (R5 M4 4d): 1 = the current day
-                                with every one of its streams (R6 WP-102: the slot
-                                count is CacheDays x streams, the key is day|stream),
-                                Inf = the calendar (one build per run); the
-                                PrepareDay result is the current day&#x27;s only, whatever
-                                CacheDays (WP-142)                   (default 1)
+<pre class="example">buildDay   1x1 function_handle   the day builder above. Required.
+Name, Value options ([] or omitted -&gt; defaults; canonical UpperCamelCase,
+lowerCamelCase casings keep matching -- MATLAB NV semantics):
+  &#x27;ObservationTypes&#x27; 1xT cellstr/string  the streams, e.g. {&#x27;pos&#x27;,&#x27;kbr&#x27;}. Required.
+  &#x27;Covariance&#x27;   1x1 struct   .(obsType) = the TEMPORAL law of that stream, a
+                              spec for LSQVCE.ENGINE.COVMODEL (diag | arma | psd |
+                              acf | var | custom; sigma = its LEVEL). One field per
+                              obsType. Required. The per-epoch error information is
+                              NOT declared here -- the day returns it (.Cep).
+  &#x27;Arcs&#x27;         var          the arc SCHEDULE -- which arc ids each day carries.
+                              OPTIONAL since v6 (R6 WP-102): omitted ([]), the arcs
+                              of a day are the cells buildDay returns, ids 1:nArc,
+                              learned by reading the day when the engine&#x27;s &#x27;meta&#x27;
+                              probe asks for it (the day is read right after, so
+                              the cache makes this free). Declared, it is resolved
+                              WITHOUT reading data and cell a is arc ids(a):
+                                1x1 integer   -&gt; arcs 1:Arcs for every obsType
+                                1xA vector    -&gt; those arc ids for every obsType
+                                1x1 struct    -&gt; .(obsType) = any form on this list
+                                function_handle -&gt; @(day) or @(day,obsType), that
+                                                 day&#x27;s arc ids (a ragged schedule)
+                              and the day must return exactly as many cells as the
+                              schedule names (lsqvce:makeLoader:arcCount); an empty
+                              cell is the data gap of that id. REQUIRED by &#x27;arc&#x27;
+                              template rows and by &#x27;LocalsPerArc&#x27; (nl must be known
+                              before any day is read).                (default [])
+  &#x27;Scoped&#x27;       1x1 logical  v4 contract (L11 WP-75): LocalParams is SCOPED --
+                              column 1 the token &#x27;arc&#x27; | &#x27;day&#x27; | &#x27;system&#x27;, rows are
+                              templates expanded over the calendar (nl DERIVED;
+                              layout per day [arc blocks, sorted ids | &#x27;day&#x27;
+                              block], trailing &#x27;system&#x27; block; a day whose schedule
+                              has no arcs gets no blocks). Default false: free tables.
+  &#x27;CommonPlan&#x27;   1x1 struct   v4: the COMMON scope plan LSQVCE.ENGINE.DECLARATION
+                              builds over the GLOBAL calendar (.nc .commonCount .days
+                              .dayOffset .dayCount .rows); sets nc and the common
+                              slice of buildDay&#x27;s 6th argument.
+  &#x27;ValidityColumns&#x27; [c1 c2]   R5-D8 round 3: the columns of LocalParams holding a
+                              row&#x27;s validity ([MJD sec] or fractional MJD; [] =
+                              always); a &#x27;day&#x27; / &#x27;arc&#x27; row is instantiated only on
+                              the days it overlaps.                (default [])
+  &#x27;Priors&#x27;       1xG struct   R5-D8 rounds 5/6: priors on this system&#x27;s LOCAL
+                              parameters, one struct per group: .group (a regexp on
+                              the name column of LocalParams; L built by the loader)
+                              OR .L (q x nl in the columns of B); .x0 .sigma .from
+                              .name .estimate. Each group rides as its own stream
+                              &#x27;prior_&lt;name&gt;&#x27; (pseudo-observations, unit law).
+  &#x27;NameColumn&#x27;   1x1          the name column of LocalParams        (default 2)
+  &#x27;LocalsPerArc&#x27; var          engine tier (WP-52): a per-arc local count, 1x1 or
+                              @(day,arcId), when arcs carry DIFFERENT counts; nl
+                              derived, offsets handed to buildDay. Needs &#x27;Days&#x27; and
+                              a declared &#x27;Arcs&#x27; schedule.               (default [])
+  &#x27;SystemId&#x27;     1x1          system identifier carried on L (default 1). NUMERIC or a
+                              SINGLE char -- the accumulator indexes systems by
+                              [store.sysID]; a longer label goes in &#x27;Name&#x27;.
+  &#x27;NumLocal&#x27;     1x1          local count when no LocalParams is given (0 is valid:
+                              no local block, B is m x 0). Given with a table, it
+                              must agree.                          (default [])
+  &#x27;NumCommon&#x27;    1x1          common count when no CommonParams / CommonPlan is
+                              given; nc is SHARED by every system. (default [])
+  &#x27;CommonParams&#x27; RxC cell     the common templates, piped to buildDay (3rd arg);
+                              nc derived from the rows (v3) or the plan (v4)
+  &#x27;LocalParams&#x27;  RxC cell     the local templates, piped to buildDay (4th arg)
+  &#x27;ProcessingOptions&#x27; struct  free-form options piped to buildDay (5th arg)
+  &#x27;PrepareDay&#x27;   function_handle  the per-day hook above (WP-141); its result
+                              reaches every buildDay of the day as
+                              procOpt.prepared                 (default [])
+  &#x27;Days&#x27;         1xD          default day list carried on L        (default [])
+  &#x27;Name&#x27;         char/string  display name                         (default &#x27;&#x27;)
+  &#x27;Cache&#x27;        1x1 logical  keep built days resident             (default true)
+  &#x27;CacheDays&#x27;    1x1          resident built DAYS (R5 M4 4d): 1 = the current day
+                              with every one of its streams (R6 WP-102: the slot
+                              count is CacheDays x streams, the key is day|stream),
+                              Inf = the calendar (one build per run); the
+                              PrepareDay result is the current day&#x27;s only, whatever
+                              CacheDays (WP-142)                   (default 1)</pre>
+<h3>THE RUNTIME opt (the 4th argument of .closure / .batch)</h3>
+<pre class="example">  A struct the ENGINE hands in on every call -- not the Name-Value options
+  above: the accumulator&#x27;s UserOpt plus .sysID .nc .nl .BatchSize (and
+  .BatchOverlap) that LSQVCE.ENGINE.BLOCKACCUMULATOR sets. The loader
+  reads .sysID (the key of the weight maps and of covOverride.bySys),
+  .pass (the pass number; a Priors group with .from &gt; pass is left out;
+  default 1), and the three fields below; every other field is ignored.
 
 RUNTIME ROBUST FACTORS -- TWO CHANNELS, ONE FACT EACH (R5 M2, R6 WP-105)
   opt.rowWeights   containers.Map &#x27;sysID|day|obsType|arcId&#x27; -&gt; m_arc x 1
@@ -221,8 +233,8 @@ RUNTIME COVARIANCE OVERRIDE (opt.covOverride)
   Every batch merges a runtime override into the base spec, so an outer
   loop can reshape the law per pass WITHOUT rebuilding the loader. Two
   shapes, later wins: opt.covOverride.(obsType) (flat) and
-  opt.covOverride.bySys.(satKey).(obsType) (per system, satKey =
-  matlab.lang.makeValidName of the sysID) -- the shape
+  opt.covOverride.bySys.(satKey).(obsType) (per system, satKey = the
+  system&#x27;s key, matlab.lang.makeValidName of the sysID) -- the shape
   LSQVCE.ENGINE.JOINTMODELOPT emits. The override carries the temporal law
   and a level; the day&#x27;s Cep composes with it unchanged.</pre>
 <h3>Output</h3>
@@ -304,8 +316,8 @@ R6 WP-102), and an arc&#x27;s Cep is its own cell (finding E-01 cannot recur).</
                                    (WP-141, WP-142)
     lsqvce:makeLoader:badDay       a required field (.A .B .l .t) is missing or is not
                                    a 1 x nArc cell, or the day carries a field that is
-                                   not .A .B .l .t .Cep .nAxis (the v5 arcIdx / arcId
-                                   among them)
+                                   not .A .B .l .t .Cep .nAxis .excluded (the v5
+                                   arcIdx / arcId among them)
     lsqvce:makeLoader:dayShape     the cells do not agree in number, or an arc&#x27;s A, B,
                                    l, t do not share a row count
     lsqvce:makeLoader:arcCount     a declared &#x27;Arcs&#x27; schedule names n arcs for the day
@@ -424,7 +436,12 @@ reference was rewritten mechanically by docs_src/refactor_tiers.py.
 
 Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
 contract point at the API reference. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+(Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+E-018, E-026, A-012, B-004, A-019): addSystem takes the parts of L, not L;
+badDay lists .excluded; the runtime opt is documented; days and validity
+refer to lsqvce.TaskDefinition; stale comments corrected. With assistance
+from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

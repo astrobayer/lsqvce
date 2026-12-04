@@ -12,20 +12,27 @@ function c = crossCorr(w, d, opt)
 %   enough.
 %
 %   INPUT
-%     w    m x 1     whitened residuals, EPOCH-MAJOR: [x1 y1 z1 x2 y2 z2 ...];
-%                    whole epochs (m a multiple of d), at least two
+%     w    m x 1     the WHITENED residuals w = F*v (F the stream's whitener,
+%                    F'*F = inv(C); res.sys(k).obs.w of LSQVCE.ENGINE.RESIDUALS),
+%                    not Baarda's w nor a robust standardised residual.
+%                    EPOCH-MAJOR: [x1 y1 z1 x2 y2 z2 ...]; whole epochs (m a
+%                    multiple of d), at least two
 %     d    scalar    number of axes (3 for a 3-D position)
 %
 %   OPTIONS
-%     'maxLag'  default 20 epochs
-%     'alpha'   significance level (default 0.05 -> band 1.96/sqrt(nEpoch - tau))
-%     'plot'    default false
+%     'MaxLag'  the HIGHEST lag in epochs, not a count (default 20; capped at
+%               nEpoch - 2): R holds lags 0..MaxLag
+%     'Alpha'   level of the band c.band (default 0.05 -> 1.96/sqrt(nEpoch -
+%               tau)). The verdict flags a value above 3 x c.band at its lag,
+%               so Alpha scales the threshold, but the verdict's false-alarm
+%               rate is not Alpha
+%     'Plot'    default false
 %
 %   OUTPUT
-%     c.R        (maxLag+1) x d x d   empirical cross-covariance R(tau)
-%     c.Rcorr    (maxLag+1) x d x d   the same as a correlation,
+%     c.R        (MaxLag+1) x d x d   empirical cross-covariance R(tau)
+%     c.Rcorr    (MaxLag+1) x d x d   the same as a correlation,
 %                R(tau)_ij / sqrt(R(0)_ii R(0)_jj) -- what the verdict tests
-%     c.band     (maxLag+1) x 1  significance band per lag of c.Rcorr,
+%     c.band     (MaxLag+1) x 1  significance band per lag of c.Rcorr,
 %                z(1 - alpha/2) / sqrt(nEpoch - tau): lag tau is a mean of
 %                nEpoch - tau products
 %     c.verdict  'ok' | 'cross-axis-zero-lag' | 'ar-order-low' | 'needs-var'
@@ -49,9 +56,10 @@ function c = crossCorr(w, d, opt)
 %     'needs-var'             R(tau>0) has significant OFF-diagonals
 %         Genuine cross-axis TEMPORAL correlation: axis i at epoch k correlates
 %         with axis j at epoch k-tau. Separability FAILS. You need a vector-AR
-%         (VAR) model with matrix coefficients. This toolbox does not implement
-%         that yet -- but this test tells you empirically whether you need it,
-%         rather than assuming either way.
+%         (VAR) model with matrix coefficients: fit it with LSQVCE.KERNEL.WHITTLE
+%         and whiten with LSQVCE.KERNEL.VARWHITEN (the covariance model's 'var'
+%         law). This test tells you empirically whether you need it, rather
+%         than assuming either way.
 %
 %   RUN THIS BEFORE TRUSTING VCE OR OUTLIER DETECTION
 %     Both assume the weighting is right. If R(0) is far from I, both are biased.
@@ -73,7 +81,7 @@ function c = crossCorr(w, d, opt)
 %   EXAMPLE
 %     res = acc.residuals(sol);
 %     w   = vertcat(res.sys(1).obs.w);
-%     c   = lsqvce.kernel.crossCorr(w, 3, 'plot', true);
+%     c   = lsqvce.kernel.crossCorr(w, 3, 'Plot', true);
 %
 %     lsqvce.util.log.msg('%s: %s\n', c.verdict, c.advice);
 %     disp(squeeze(c.Rcorr(1,:,:)))      % R(0) as a correlation -- ~ the identity
@@ -83,9 +91,8 @@ function c = crossCorr(w, d, opt)
 %                                  of d axes, or fewer than two epochs (WP-134:
 %                                  a partial epoch was dropped silently, and
 %                                  one epoch raised an unnamed index error)
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:crossCorr:shortSeries               [warning] Only X epochs for a max lag of X. The cross-covariance estimates will...
+%     lsqvce:crossCorr:shortSeries (warning) fewer than 10*MaxLag epochs:
+%                                  the long-lag estimates are noisy
 %
 %   See also LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.COVMODEL
 %
@@ -118,6 +125,12 @@ function c = crossCorr(w, d, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003, A-015, D-006, E-019, E-025, E-027):
+%   w is defined as the whitened residual F*v; options spelled MaxLag, Alpha,
+%   Plot, MaxLag stated as the highest lag; the verdict's 3 x band margin is
+%   stated; a VAR is fitted by WHITTLE and VARWHITEN, not 'not implemented';
+%   shortSeries has its cause. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
 arguments
     w

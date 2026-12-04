@@ -11,16 +11,16 @@ classdef log
 %   R.meta.warnings, so a run's warnings are a RESULT, not scrollback.
 %
 %   TWO SETTINGS (persistent for the MATLAB session)
-%     logfid   a FILE IDENTIFIER that receives ALL output ("standard output").
+%     'fid'    a FILE IDENTIFIER that receives ALL output ("standard output").
 %              Defaults to 1 (the MATLAB command window). Set it to the fid
 %              returned by fopen(...,'a') to capture to a file, e.g.
 %                  fid = fopen('run.log','a');
 %                  lsqvce.util.log.set('fid', fid, 'screen', false);
 %              Everything the toolbox prints, and every warning it raises, is
 %              then written to run.log.
-%     logflag  a LOGICAL. When true (default), output ALSO appears on screen
-%              (fid 1). When false, output goes ONLY to logfid -- nothing on
-%              screen. If logfid is itself 1, screen output happens regardless
+%     'screen' a LOGICAL. When true (default), output ALSO appears on screen
+%              (fid 1). When false, output goes ONLY to 'fid' -- nothing on
+%              screen. If 'fid' is itself 1, screen output happens regardless
 %              (writing to 1 IS the screen), so set a real file fid when you
 %              want a quiet run.
 %
@@ -31,12 +31,13 @@ classdef log
 %   The msg/warn calls take printf-style format + args, exactly like fprintf and
 %   warning, so converting a call site is a one-token change. warn ALSO raises a
 %   real MATLAB warning (so lastwarn, warning state, and 'error'-on-warning all
-%   keep working) and MIRRORS the text into logfid; it appears on screen only if
-%   logflag is true (when false, warn suppresses the on-screen display but still
+%   keep working) and MIRRORS the text into 'fid'; it appears on screen only if
+%   'screen' is true (when false, warn suppresses the on-screen display but still
 %   registers the warning and writes it to the log file).
 %
 %   CONFIGURE
-%     lsqvce.util.log.set('fid', logfid, 'screen', logflag)   set either/both
+%     lsqvce.util.log.set('fid', fid, 'screen', screen)       set either/both
+%                          (names case-insensitive and may be abbreviated)
 %     [fid, screen] = lsqvce.util.log.get()                   read current state
 %     lsqvce.util.log.reset()                                 back to (1, true)
 %
@@ -88,7 +89,9 @@ classdef log
 %     flag, the worker queue); no number is formed. WP-139.
 %
 %   ERRORS
-%     lsqvce:util:log:badKey        an unknown log option key
+%     lsqvce:util:log:badKey        an unknown internal state key (not reachable
+%                                   through set, whose unknown name raises
+%                                   MATLAB:InputParser:UnmatchedParameter)
 %
 %   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 %     lsqvce:log:noParallelQueue                 [warning] Worker log messages cannot be forwarded to the client (X); they are p...
@@ -109,13 +112,21 @@ classdef log
 %   Claude Opus 5.5.
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022, E-027,
+%   D-013): the two settings carry their option names 'fid' / 'screen'; badKey's
+%   reach and set's name matching stated. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     methods (Static)
 
         function set(varargin)
         %SET  Configure the log file identifier and/or the screen flag.
-        %   lsqvce.util.log.set('fid', logfid, 'screen', logflag)
-        %   Either name/value pair may be given alone.
+        %   lsqvce.util.log.set('fid', fid, 'screen', screen)
+        %   Either name/value pair may be given alone. The names are matched
+        %   case-insensitively and may be abbreviated (inputParser defaults).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022, D-013): option names
+        %   and their matching stated).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             p = inputParser;  p.FunctionName = 'lsqvce.util.log.set';
             p.addParameter('fid',    [], @(v) isnumeric(v) && isscalar(v));
             p.addParameter('screen', [], @(v) islogical(v) && isscalar(v));
@@ -206,10 +217,12 @@ classdef log
         end
 
         function msg(varargin)
-        %MSG  Write a status line to logfid, and to the screen if logflag.
+        %MSG  Write a status line to 'fid', and to the screen if 'screen'.
         %   lsqvce.util.log.msg(fmt, ...)   -- printf-style, like fprintf.
         %   If a parallel sink is installed (startParallel) and this call runs on
         %   a worker, the text is SENT to the client's queue instead of printed.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022): 'fid' / 'screen').
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             txt = lsqvce.util.log.render(varargin{:});
             if lsqvce.util.log.sendToQueue('msg', txt), return, end
             [fid, screen] = lsqvce.util.log.get();
@@ -240,9 +253,11 @@ classdef log
         end
 
         function warn(id, varargin)
-        %WARN  Register a MATLAB warning, mirror its text to logfid, and show it
-        %   on screen only if logflag is true.
+        %WARN  Register a MATLAB warning, mirror its text to 'fid', and show it
+        %   on screen only if 'screen' is true.
         %   lsqvce.util.log.warn(id, fmt, ...)   -- id is a warning identifier.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022): 'fid' / 'screen').
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             lsqvce.util.log.raise(id, false, varargin{:});
         end
 
@@ -256,8 +271,10 @@ classdef log
         %
         %   The warning is always RAISED in the warning system (so lastwarn, the
         %   warning state, and error-on-warning keep working) and always written
-        %   to logfid. Whether it also appears on SCREEN follows logflag, exactly
-        %   like msg: logflag=false => file only, nothing on screen.
+        %   to 'fid'. Whether it also appears on SCREEN follows 'screen', exactly
+        %   like msg: 'screen' false => file only, nothing on screen.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022): 'fid' / 'screen').
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             txt = lsqvce.util.log.render(varargin{:});
             lsqvce.util.log.state('fired', id);       % R5 M1: the run inventory
 
@@ -278,7 +295,7 @@ classdef log
 
             % Raise the real warning so lastwarn / state / error-on-warning work.
             % MATLAB prints it to the command window when warnings are displayed;
-            % to honour logflag we temporarily turn DISPLAY off (verbose/backtrace
+            % to honour 'screen' we temporarily turn DISPLAY off (verbose/backtrace
             % state), which does NOT affect lastwarn or an 'error' state.
             showOnScreen = screen || (fid == 1);   % fid==1 IS the screen
             if showOnScreen

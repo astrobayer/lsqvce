@@ -39,7 +39,8 @@ function lsqvce_setup(action, opts)
 %                                  e.g. toolboxInstaller, passes it by name:
 %                                  lsqvce_setup("install", Save=tf).)
 %   OUTPUT  none (prints a report)
-%   ERRORS  lsqvce:setup:badAction   an unknown action word
+%   ERRORS  lsqvce:setup:badAction   an unknown action word, or (install) an
+%                                    expected folder (root, examples/) missing
 %   WARNINGS lsqvce:setup:savepath   Save=true and savepath failed (pathdef.m not
 %                                    writable); the current session has the change
 %
@@ -57,6 +58,9 @@ function lsqvce_setup(action, opts)
 %   model Claude Fable 5.1: install / check / uninstall as one entry point.
 %   Option Save added 2026-11-28 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 (WP-171).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-002, D-013):
+%   badAction's second cause (a missing folder) stated. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 arguments
     action (1,1) string = "install"
     opts.Save (1,1) logical = true

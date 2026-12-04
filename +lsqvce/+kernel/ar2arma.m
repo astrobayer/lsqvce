@@ -70,11 +70,13 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %                                ARMA(p,q); at least 4*(p+q+1) is needed
 %     lsqvce:ar2arma:degenerate  aHi(1) = 0, or the Hankel system of the
 %                                reduction is underdetermined
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:ar2arma:degenerateMA                [warning] The MA fit is degenerate; falling back to the AR model
-%     lsqvce:ar2arma:unstable                    [warning] The ARMA reduction produced a non-stationary AR part (max |root| = X)
-%     lsqvce:ar2arma:nonInvertibleMA             [warning] The ARMA reduction produced a non-invertible MA part
+%     The three warnings below each return the input AR (a = aHi, b = 1):
+%     lsqvce:ar2arma:degenerateMA    (warning) the filtered impulse response
+%                                    starts at ~0: no MA part can be fitted
+%     lsqvce:ar2arma:unstable        (warning) the reduced AR part has a root
+%                                    of roots(a) on or outside the unit circle
+%     lsqvce:ar2arma:nonInvertibleMA (warning) the fitted MA part has a root
+%                                    of roots(b) on or outside the unit circle
 %
 %   See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAACV, LSQVCE.ENGINE.CHECKPSD
 %
@@ -93,6 +95,9 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
+%   the three warnings sit under ERRORS with plain causes. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(3,4);
     if nargin < 4 || isempty(opt), opt = struct(); end

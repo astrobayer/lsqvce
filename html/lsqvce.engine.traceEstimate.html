@@ -52,9 +52,10 @@ Estimates trace(M) WITHOUT forming or touching all of M, by probing it with
 random vectors. This is the estimator specified in Ellmer (2018, TU Graz,
 section 6.5.6, eqs. 6.5.39-6.5.43) for the redundancy trace tr(N^-1 N_g) in
 GRACE variance-component estimation, where forming N^-1 explicitly is
-prohibitive. It is the ACV-domain workhorse behind the empirical stochastic
-model: the same estimator computes tr(R Vn) for every lag and the
-geophysical redundancy, reusing one probe set.</pre>
+prohibitive. No library code calls it today: the toolbox&#x27;s streamed
+Hutchinson path (LSQVCE.ENGINE.STREAMCONTRIBUTION, behind REDUNDANCY&#x27;s and
+VCE&#x27;s &#x27;TraceMethod&#x27;,&#x27;hutchinson&#x27;) has its own loop; this function is the
+stand-alone, tested form of the same estimator for a matrix or an operator.</pre>
 <h3>THE ESTIMATOR (Hutchinson 1990; Ellmer 2018 eqs. 6.5.39-6.5.43)</h3>
 <pre class="example">  For a P x P matrix X and Z random probe vectors z (entries +1/-1, each
   with probability 1/2 -- RADEMACHER, eq. 6.5.40),
@@ -78,28 +79,32 @@ MATRIX-FREE FORM (the reason this exists)
   trace(Zbar&#x27; U^-T N_g U^-1 Zbar) = trace(Ubar&#x27; N_g Ubar) = sum(sum(Ubar .*
   (N_g Ubar))). Pass M as a FUNCTION HANDLE @(Zbar)-&gt;M*Zbar to exploit this:
   the estimator then only needs the action of M on the P x Z probe block, not
-  M itself. Supplying the shared Ubar via &#x27;probes&#x27; is what makes the whole
+  M itself. Supplying the shared Ubar via &#x27;Probes&#x27; is what makes the whole
   redundancy sweep O(Z) solves instead of O(P^3).</pre>
 <h3>Input</h3>
 <pre class="example">  M   P x P double  (symmetric or not), OR
       function_handle  @(Z) -&gt; M*Z, the ACTION of M on a P x Z probe block
-                       (matrix-free). If a handle, give P via &#x27;size&#x27;.
+                       (matrix-free). If a handle, give P via &#x27;Size&#x27;.
 
 OPTIONS (Name/Value)
-  &#x27;probes&#x27;   P x Z double   a FIXED probe block to use (already the RAW +1/-1
+  &#x27;Probes&#x27;   P x Z double   a FIXED probe BLOCK to use (already the RAW +1/-1
                             Rademacher matrix, NOT normalised -- normalisation
-                            is applied here). Overrides &#x27;numProbes&#x27;/&#x27;size&#x27;/
-                            &#x27;seed&#x27;. This is how a caller reuses one probe set
-                            (or a pre-solved U^-1*Zbar) across many traces.
-  &#x27;numProbes&#x27; 1x1 int       Z, number of probes (default 100, Ellmer&#x27;s value).
-  &#x27;size&#x27;      1x1 int       P, required when M is a function handle (ignored
-                            when M is an explicit matrix or &#x27;probes&#x27; is given).
-  &#x27;seed&#x27;      1x1 int|[]    RNG seed for reproducible probes (default []: one
+                            is applied here). NOTE: here &#x27;Probes&#x27; is a P-by-Z
+                            MATRIX; the probe COUNT is &#x27;NumProbes&#x27;. In
+                            REDUNDANCY, VCE and STREAMCONTRIBUTION &#x27;Probes&#x27; is
+                            the count Z. Overrides &#x27;NumProbes&#x27; and &#x27;Seed&#x27;; P
+                            is its row count (a handle&#x27;s &#x27;Size&#x27;, if given,
+                            must agree). This is how a caller reuses one probe
+                            set (or a pre-solved U^-1*Zbar) across many traces.
+  &#x27;NumProbes&#x27; 1x1 int       Z, number of probes (default 100, Ellmer&#x27;s value).
+  &#x27;Size&#x27;      1x1 int       P, required when M is a function handle and no
+                            &#x27;Probes&#x27; are given (ignored for an explicit M).
+  &#x27;Seed&#x27;      1x1 int|[]    RNG seed for reproducible probes (default []: one
                             draw from the package-private session stream).
                             Either way the global RNG state is untouched
                             (WP-36; WP-134: the help still said &quot;the global
                             stream&quot;).
-  &#x27;distribution&#x27; char       &#x27;rademacher&#x27; (default) | &#x27;gaussian&#x27;. Ellmer uses
+  &#x27;Distribution&#x27; char       &#x27;rademacher&#x27; (default) | &#x27;gaussian&#x27;. Ellmer uses
                             rademacher; gaussian is offered for comparison.</pre>
 <h3>Output</h3>
 <pre class="example">t    1x1 double   the trace estimate (unbiased).
@@ -109,7 +114,8 @@ info 1x1 struct
                  q_z = z&#x27;Mz are the per-probe quadratic forms. Use this to
                  judge convergence: the true trace lies within ~2*se of t
                  with ~95% confidence. NaN if Z &lt; 2.
-     .relse      se / |t|  (relative standard error), NaN if t == 0.
+     .relse      se / |t|  (relative standard error), NaN if t == 0
+                 (the same quantity REDUNDANCY calls .relSE).
      .perProbe   1 x Z     the per-probe quadratic forms z&#x27;Mz (UN-normalised
                            by Z), i.e. the summands of eq. 6.5.39.
      .Z          the number of probes actually used.
@@ -135,7 +141,7 @@ ACCURACY, AND WHEN NOT TO TRUST IT
 
 EXAMPLE 1 -- explicit matrix, check against the exact trace
   A  = randn(500); M = A&#x27;*A;
-  te = lsqvce.engine.traceEstimate(M, &#x27;numProbes&#x27;, 200, &#x27;seed&#x27;, 1);
+  te = lsqvce.engine.traceEstimate(M, &#x27;NumProbes&#x27;, 200, &#x27;Seed&#x27;, 1);
   fprintf(&#x27;exact %.3f  est %.3f\n&#x27;, trace(M), te);
 
 EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
@@ -144,7 +150,7 @@ EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
   Ubar = U \ raw;                        % ONE triangular solve = U^-1*raw,
                                          % shared across ALL groups
   for g = 1:nGroup                      % tr(N^-1 N_g) = tr(Ubar&#x27; N_g Ubar),
-      t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, &#x27;probes&#x27;, Ubar, &#x27;size&#x27;, size(N,1));
+      t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, &#x27;Probes&#x27;, Ubar, &#x27;Size&#x27;, size(N,1));
   end
   % (U^-1 U^-T = N^-1, so tr(U^-T N_g U^-1) = tr(N^-1 N_g). The estimator
   %  normalises the supplied probes by 1/sqrt(Z) internally.)</pre>
@@ -155,11 +161,13 @@ EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
 Ellmer, M. (2018). Contributions to GRACE Gravity Field Recovery.
   Doctoral thesis, TU Graz. doi:10.3217/978-3-85125-646-8 (section 6.5.6).</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:traceEstimate:badOperator  the operator handle is not callable
-  lsqvce:traceEstimate:needSize     the operator is a handle, so its size
-                                    must be given explicitly
-  lsqvce:traceEstimate:notSquare    the operator is not square
-  lsqvce:traceEstimate:sizeMismatch the probe dimension disagrees
+<pre class="example">  lsqvce:traceEstimate:badOperator  the handle returned a block not of the
+                                    probe block&#x27;s size
+  lsqvce:traceEstimate:needSize     M is a handle and neither &#x27;Size&#x27; nor
+                                    &#x27;Probes&#x27; gives P
+  lsqvce:traceEstimate:notSquare    the explicit matrix M is not square
+  lsqvce:traceEstimate:sizeMismatch &#x27;Size&#x27; disagrees with the &#x27;Probes&#x27; row
+                                    count (handle M)
 
 See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.DECORRFACTOR
 
@@ -184,7 +192,11 @@ Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
+D-006, E-019): &#x27;Probes&#x27; stated as a P-by-Z probe BLOCK, options UpperCamel,
+the &quot;workhorse&quot; claim replaced by who calls it, ERRORS causes from the code.
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

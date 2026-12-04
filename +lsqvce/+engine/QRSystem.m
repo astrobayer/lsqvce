@@ -82,6 +82,8 @@ classdef QRSystem < handle
 %     lsqvce:qr:rankDeficient  R is rank deficient and no datum was supplied
 %     lsqvce:qr:singularR      a pivot of the factor is below RankTol (relative):
 %                              a parameter or combination is not determined
+%     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
+%                              reproduces the data exactly by construction)
 %
 %   WARNINGS
 %     lsqvce:qr:cancellation   the residual mass was destroyed by
@@ -107,8 +109,6 @@ classdef QRSystem < handle
 %     rank decision is unit-free (WP-183): commons [1 t t^2 t^3], t in
 %     seconds of a day, solve to 1e-6 formal sd of the equilibrated solve
 %     (testQrRankDecisionIsUnitFree).
-%     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
-%                              reproduces the data exactly by construction)
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
@@ -150,6 +150,9 @@ classdef QRSystem < handle
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-024):
+%   noRedundancy moved from ACCURACY to ERRORS. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     properties (Dependent, SetAccess = private)
         R                       % triangular factor of [A l] (pending rows factored first, WP-178)
@@ -173,7 +176,8 @@ classdef QRSystem < handle
     end
 
     properties (Constant)
-        RankTol = 1e3 * eps     % R7-16: refuse a pivot below RankTol * max|diag R|
+        RankTol = 1e3 * eps     % R7-16, WP-183: refuse a pivot whose column-relative ratio
+                                % |R(k,k)| / |R(:,k)| (relPivots) is <= RankTol * the largest ratio
     end
 
     methods (Static)
@@ -259,8 +263,11 @@ classdef QRSystem < handle
         %   Ra1'*Ra1 + Rb1'*Rb1 and preserves column norms, so N, n AND the
         %   l'*l bookkeeping merge exactly -- including each factor's residual
         %   row, which carries the mass that keeps sigma0 honest. Validated:
-        %   validation/v5verify.py tests 2-4 (equality with the fused loop to
+        %   dev/validation/v5verify.py tests 2-4 (equality with the fused loop to
         %   ~5e-13, order independence, and the sigma0 guard).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
+        %   the validation path is dev/validation. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.QRSystem') || other.dim ~= o.dim
                 error('lsqvce:qr:badMerge', ...
                       'mergeRaw needs an lsqvce.engine.QRSystem of dimension %d.', o.dim);
@@ -282,11 +289,18 @@ classdef QRSystem < handle
             o.m = o.m - k;  o.mExcl = o.mExcl + k;
         end
 
-        function [Nll,Nlc,Ncc,nl,nc,ltl,m] = blocks(o, ic, il)        %BLOCKS  Recover the normal-equation blocks from R.
+        function [Nll,Nlc,Ncc,nl,nc,ltl,m] = blocks(o, ic, il)
+        %BLOCKS  Recover the normal-equation blocks from R.
         %   N = R1'*R1 and n = R1'*r -- in normal form, for the local block's
         %   diagnostics, its regularisation and the back-substitution store.
         %   NOT the route of the common solution (R7 WP-112, R7-03: reducedRows
         %   and merge keep that square-root; this method squares cond).
+        %   OUTPUT nl, nc are the right-hand-side VECTORS n(il), n(ic) (B'Pl
+        %   and A'Pl), NOT the local and common counts that nl and nc name
+        %   elsewhere; ltl = l'Pl, m the observation count.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
+        %   nl and nc outputs are right-hand-side vectors, not counts. With assistance
+        %   from Claude (Anthropic), model Claude Opus 5.5.
             d  = o.dim;
             R1 = zeros(d, d);
             r  = zeros(d, 1);
@@ -432,21 +446,14 @@ classdef QRSystem < handle
             % supersedes it. A dof-free contribution legitimately carries
             % rho2 ~ 0 and is exempt.
             if red.dof > 0
-                % Threshold 15, MEASURED at three anchors (2026-08-20,
-                % pf50 r1/r1b): the 30/1e-4 block fixture folds at
-                % digitsLost = 13.4 (ltl_red 7.19e16 / rho2 3.06e3) and its
-                % sigma0 was measured GOOD to 8e-5 -- the eps*10^dl bound
-                % is ~50x pessimistic here; the WP-49 deep probe sits at
-                % ~19 digits with rho2 driven NEGATIVE (destroyed); the
-                % first pin at 13 knife-edged the proven-good fixture.
-                % 15 leaves 1.6 digits above measured-good and ~4 below
-                % measured-destroyed. The normal route's 8 does NOT
-                % transfer: its error is kappa^2-amplified, this one's not.
+                % History (2026-08-20 to WP-183): the threshold was 15 digits
+                % lost against ltl_red, measured on the pf50 fixtures; WP-183
+                % replaced it by the 8 digits below.
                 % R5 M5 5b': a contribution with NO residual mass at all
-                % (ltl_red = 0: an exact zero right-hand side) carries
+                % (mass = 0: an exact zero right-hand side) carries
                 % rho2 = 0 legitimately -- nothing was there to lose; only a
-                % nonzero mass that came out <= 0 or 15 digits smaller was
-                % destroyed.
+                % nonzero mass that came out <= 0 or more than 8 digits
+                % smaller was destroyed.
                 % WP-183 (N-004): against the mass BEFORE the local
                 % elimination, as WP-151 did on the normal backend, and with
                 % its 8 digits: this fold is normal-form arithmetic (ltl_red =

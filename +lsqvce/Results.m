@@ -11,7 +11,9 @@ classdef Results < handle
 %
 %   PROPERTIES (read-only)
 %     x          nc x 1   double   Common-parameter estimate (the field).
-%     sigma0     1x1      double   A-posteriori variance factor (global).
+%     sigma0     1x1      double   A-posteriori standard deviation of unit
+%                                  weight, sqrt(sol.s0sq) (global; a std, not
+%                                  a variance).
 %     stopReason 1x1      string   Why the loop stopped: "single" |
 %                                  "converged" | "maxPasses" | "userStop" |
 %                                  "diverged" (Gauss-Newton) | "noiseFloor"
@@ -24,16 +26,24 @@ classdef Results < handle
 %                                  solve; set by the iterative engines.)
 %     diag       1x1      struct   Per-observation diagnostics (LSQVCE.ENGINE.VERDICT.DIAGNOSE):
 %                                  redundancy, leverage, w-tests, MDB, ...
-%     history    1xI      struct   Per-iteration record (empty for a single
-%                                  solve; filled by LSQVCE.ENGINE.ADJUSTVCEJOINT:
-%                                  .maxDev .binRatio .xStep .S .streams
-%                                  .sigma .white .whitePval per pass,
-%                                  .skips, .nIter, and
-%                                  under Robust the per-pass .robustScale (one
-%                                  column per stream) .nDown .nZero;
-%                                  by LSQVCE.ENGINE.ADJUSTROBUST: .scale .dx
-%                                  .nDown .nZero and, on the last pass, .factor
-%                                  .keys).
+%     history    struct           Per-iteration record, in one of TWO shapes:
+%                                  empty for a single solve;
+%                                  1x1 under Estimate "noise"
+%                                  (LSQVCE.ENGINE.ADJUSTVCEJOINT): one row per
+%                                  pass inside each field -- .maxDev .levelDev
+%                                  .binRatio .xStep (nPass x 1), .S (nPass x bins),
+%                                  .sigma .white .whitePval (nPass x streams,
+%                                  columns in the order of .streams), .skips,
+%                                  .nIter, and under Robust the per-pass
+%                                  .robustScale (one column per stream) .nDown
+%                                  .nZero;
+%                                  1 x nPass, one element per pass, for the
+%                                  stand-alone IRLS (LSQVCE.ENGINE.ADJUSTROBUST:
+%                                  .pass .scale .dx .nDown .nZero, and .factor
+%                                  .keys on the last pass) and for Gauss-Newton
+%                                  (LSQVCE.ENGINE.ADJUSTNONLINEAR: .pass .vPv
+%                                  .dxRel .lambda .accepted, rejected steps
+%                                  included).
 %     noise      1x1      struct   Fitted noise models per stream (empty until
 %                                  the variance-component loop populates it):
 %                                  .stream (keys) .model{k} (.sigma the level,
@@ -45,7 +55,11 @@ classdef Results < handle
 %                                  .robust (.influence, .scale per stream,
 %                                  .streams, .factor ONE PER EPOCH in sweep
 %                                  order, .keys, .truncation, .frozen; empty
-%                                  fields under "none").
+%                                  fields under "none"). The stand-alone IRLS
+%                                  (Robust without Estimate "noise") fills
+%                                  .influence .scale .floorSigma at the TOP
+%                                  level instead (R.noise.influence, not
+%                                  R.noise.robust.influence).
 %     sol        1x1      struct   Raw output of acc.solve() (.x, .sigma0, ...).
 %     acc        1x1      lsqvce.engine.BlockAccumulator   The accumulator (drop here
 %                                  to re-solve, inspect blocks, get residuals).
@@ -75,7 +89,8 @@ classdef Results < handle
 %     V = R.report(Name,Value,...)   Print/return the level-0..4 verdict
 %                                    (LSQVCE.REPORT); options pass straight through.
 %     r = R.redundancy()             Total redundancy sum(r_i) = n - u.
-%     res = R.residuals(Name,Value)  Whitened/raw residuals (acc.residuals).
+%     res = R.residuals(Name,Value)  Raw and whitened residuals by a second data
+%                                    pass (options and fields: R.residuals help).
 %     C = R.contributions()          Every (system, day)'s reduced contribution under
 %                                    the run's final weights, for
 %                                    LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
@@ -90,6 +105,12 @@ classdef Results < handle
 %     E = R.ellipse(i, j, ...)       Confidence ellipse of the parameter pair (i, j).
 %     fh = R.plot(kind)              "residuals" | "contribution" | "psd" | "convergence"
 %                                    (one figure per question, nothing exported).
+%   STREAM KEYS. A stream is named "<system key>|<stream name>": the system
+%   key is x<Id> for a numeric Id, the character itself for a character Id,
+%   x<k> for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
+%   the stream name is the addStream name. R.plot("residuals", Stream=)
+%   matches the key EXACTLY; R.convergence(Stream=) and R.plot("convergence",
+%   Stream=) keep every key that CONTAINS the text.
 %     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
 %                                    System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
 %     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -121,7 +142,8 @@ classdef Results < handle
 %     lsqvce:Results:noCovariance   coefficients() on a Results whose sol
 %                                   carries no Cxx
 %     lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
-%                                   without an accumulator (fit kinds B / C)
+%                                   built without an accumulator (by hand;
+%                                   every task kind of lsqvce.fit carries one)
 %     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
 %                                   kept no per-observation vectors
 %     lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
@@ -142,7 +164,9 @@ classdef Results < handle
 %     backend refused as cancelled is the verdict's residual pass,
 %     LSQVCE.ENGINE.VERDICT.SUPERSEDE),
 %     report() is lsqvce.report on .diag, coefficients() is arithmetic on x
-%     and diag(Cxx) with z(0.05) = 1.959963984540054 in closed form.
+%     and diag(Cxx) with the two-sided Student-t critical value on sol.dof
+%     (lsqvce.kernel.stat.tCrit; the normal z only without a positive
+%     sol.dof), t(0.975, 5) to 1e-12 relative (R.coefficients help).
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
 %            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
@@ -269,6 +293,11 @@ classdef Results < handle
 %   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-008,
+%   A-011, E-007, D-010): sigma0 is a std; both R.history shapes, R.noise's two
+%   influence places, the stream keys and their matching, the Student-t bounds and
+%   the noAccumulator reach stated. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         x
@@ -387,13 +416,21 @@ classdef Results < handle
         %   ShowSeconds / ExportDir): nothing is exported by the toolbox --
         %   the figure handle is returned; saveas / exportgraphics are yours.
         %
-        %   INPUT   kind 1x1 string as above;  Stream '' | 'satKey|obsType'
-        %           (residuals only);  Visible logical (default true)
+        %   INPUT   kind 1x1 string as above;  Stream '' | '<system key>|<stream name>'
+        %           (STREAM KEYS in the class help): "residuals" matches it
+        %           EXACTLY, "convergence" keeps the keys that CONTAIN it (as
+        %           R.convergence); the other kinds ignore it;  Visible logical
+        %           (default true)
         %   OUTPUT  fh 1x1 matlab.ui.Figure
-        %   ERRORS  lsqvce:Results:badPlotKind   an unknown kind
+        %   ERRORS  lsqvce:Results:badPlotKind   an unknown kind, or a Stream
+        %                                        that matches no stream ("residuals")
         %           lsqvce:Results:noHistory     "psd"/"convergence" on a single solve
         %           lsqvce:Results:noAccumulator "residuals"/"contribution" on a Results
         %                                        without an accumulator
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, D-010):
+        %   the Stream key and its exact matching stated. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
         arguments
             obj
             kind (1,1) string
@@ -467,7 +504,38 @@ classdef Results < handle
         end
 
         function res = residuals(obj, varargin)
-        %RESIDUALS  Collected residuals from the accumulator (acc.residuals).
+        %RESIDUALS  Raw and whitened residuals of this fit, by a second data pass.
+        %   res = R.residuals()
+        %   res = R.residuals(Whitened=false, Collect=false, Verbose=false)
+        %   Forwards to the accumulator (R.acc.residuals, LSQVCE.ENGINE.RESIDUALS)
+        %   with this fit's solution; the loader is replayed, so Build must
+        %   return the same data as during the fit.
+        %
+        %   OPTIONS
+        %     Whitened  logical (true)   also return w, the whitened residual
+        %                                (false drops w from the series only)
+        %     Collect   logical (true)   return the per-observation series
+        %                                (false: the sums only, memory-light)
+        %     Verbose   logical (true)   progress messages
+        %   OUTPUT  res 1x1 struct
+        %     .sys(k)       one per system: .sysID (the system Id), .y and .Cyy
+        %                   (local estimates and their covariance), .vtv (v'Pv
+        %                   of the system), .m (observations, rows of weight 0
+        %                   not counted), .rms (sqrt(vtv/m), in units of
+        %                   sigma0), .obs(j)
+        %     .sys(k).obs(j) one per arc: .obsType (the stream name) .day .arc
+        %                   .t .v (l - A x - B y, raw, coloured) .w (whitened,
+        %                   unit variance, same sign) .nAxis .Cep .excluded
+        %     .vtv .dof .s0sq .sigma0   recomputed globally (sigma0 the
+        %                   a-posteriori value), common prior included
+        %     .prior        [] | .nk .vtv, the common prior's share
+        %     .supersedesSol  logical, these sums replace sol's (WP-49)
+        %     .obsType(k)   per stream name: .obsType .m .vtv .rms (quick look)
+        %   ERRORS  lsqvce:Results:noAccumulator   a Results without an accumulator
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-010):
+        %   options and output fields listed. With assistance from Claude (Anthropic),
+        %   model Claude Opus 5.5.
             obj.requireAccumulator('residuals');
             res = obj.acc.residuals(obj.sol, varargin{:});
         end
@@ -742,13 +810,16 @@ classdef Results < handle
 
         function requireAccumulator(obj, caller)
         %REQUIREACCUMULATOR  Refuse cleanly when this Results has no accumulator
-        %   (the in-memory / batched kinds of LSQVCE.FIT, R4 WP-56b): the second
-        %   data pass and the information shares need the streaming engine; the
-        %   per-observation residuals of those kinds are already in .diag.v.
+        %   (one built by hand; every task kind of LSQVCE.FIT carries one since
+        %   R4 WP-56b): the second data pass and the information shares need it;
+        %   the per-observation residuals are also in .diag.v.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-011):
+        %   which Results lack an accumulator. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
             if isempty(obj.acc)
                 error('lsqvce:Results:noAccumulator', ...
-                    ['%s() needs the streaming engine (R.acc); this Results came ' ...
-                     'from the in-memory / batched kind -- read R.diag.v instead.'], caller);
+                    ['%s() needs the accumulator R.acc, which this Results does not ' ...
+                     'carry (every lsqvce.fit result has one) -- read R.diag.v instead.'], caller);
             end
         end
 
@@ -770,13 +841,18 @@ classdef Results < handle
         %   T = R.convergence('Plot', true) also draws two stacked panels:
         %   max|sigma - 1| per pass (the stream levels) and the
         %   per-stream Ljung-Box whiteness p-value per pass (the whiteness
-        %   criterion), with the WhiteAlpha threshold marked. Returns [T, fh]
-        %   with the figure handle.
+        %   criterion), with the fixed Ljung-Box level 0.05 marked. Returns
+        %   [T, fh] with the figure handle.
         %
         %   NAME-VALUE
         %     'Plot'   1x1 logical  draw the panels (default false).
-        %     'Stream' char/string  restrict the printed/plotted streams to those
-        %                           whose key CONTAINS this text (default '': all).
+        %     'Stream' char/string  restrict the PLOTTED streams (the whiteness
+        %                           panel; the table always covers every stream)
+        %                           to those whose key CONTAINS this text
+        %                           (default '': all; no match draws all) --
+        %                           unlike R.plot's exact match (STREAM KEYS in
+        %                           the class help; R.plot("convergence")
+        %                           matches like this one).
         %
         %   OUTPUT
         %     T   table  one row per iteration, with columns:
@@ -816,6 +892,10 @@ classdef Results < handle
         %   (Anthropic), model Claude Opus 4.8. Moved here from
         %   LSQVCE.ENGINE.ADJUSTVCEJOINT: it is a POST-RUN READER of R.history and needed
         %   the builder object only to draw one threshold line.
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-007, D-010):
+        %   the threshold is the fixed 0.05 (no WhiteAlpha); the Stream substring rule
+        %   and its reach stated. With assistance from Claude (Anthropic), model Claude Opus 5.5.
             % WP-39 c2: typed `arguments` signature (canonical Plot/Stream).
         arguments
             obj
@@ -874,7 +954,8 @@ classdef Results < handle
         %
         %   OUTPUT
         %     T   table  one row per stream, with columns:
-        %                stream   string   'satKey|obsType'
+        %                stream   string   '<system key>|<stream name>' (STREAM
+        %                                  KEYS in the class help)
         %                sigma    double   final level: sqrt of the stream's mean
         %                                  arc variance factor (want ~1; WP-135:
         %                                  it said "variance factor")
@@ -898,6 +979,10 @@ classdef Results < handle
         %
         %   Created 2026-07-19 (CEST, UTC+02:00) with assistance from Claude
         %   (Anthropic), model Claude Opus 4.8.
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008):
+        %   the stream key in user-tier words. With assistance from Claude (Anthropic),
+        %   model Claude Opus 5.5.
             h = obj.requireHistory('summary');
             streams = string(h.streams(:));
             nS = numel(streams);
@@ -1029,7 +1114,8 @@ classdef Results < handle
             opt.Std (1,1) double {mustBeInteger, mustBePositive} = 10
         end
             if isempty(obj.acc)
-                error('lsqvce:Results:noAccumulator', 'toTable needs a streaming (kind A) Results.');
+                error('lsqvce:Results:noAccumulator', ...
+                      'toTable needs a Results with an accumulator (every lsqvce.fit result has one).');
             end
             [spec, systems] = lsqvce.engine.declaration(data);
             cp = spec.commonPlan;  T = spec.commonParams;
@@ -1155,9 +1241,9 @@ classdef Results < handle
 
     methods (Access = private, Static)
         function fh = plotConvergence(h, streamFilter)
-        %PLOTCONVERGENCE  Two stacked panels: the variance-factor criterion
-        %   (max|sigma^2-1| per pass) and the whiteness criterion (per-stream
-        %   Ljung-Box p-value per pass, with the WhiteAlpha threshold).
+        %PLOTCONVERGENCE  Two stacked panels: the stream levels (max|sigma - 1|
+        %   per pass, a reading) and the whiteness criterion (per-stream
+        %   Ljung-Box p-value per pass, with the fixed level 0.05 marked).
         %
         %   INPUT
         %     h             1x1  struct  the iteration history
@@ -1166,6 +1252,10 @@ classdef Results < handle
         %                                all rather than drawing an empty axes)
         %   OUTPUT
         %     fh            1x1  figure handle
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-007):
+        %   max|sigma - 1| and the fixed 0.05 level, as plotted. With assistance from
+        %   Claude (Anthropic), model Claude Opus 5.5.
             nPass = size(h.sigma, 1);
             passes = 1:nPass;
 
@@ -1208,7 +1298,7 @@ classdef Results < handle
             grid(ax2, 'on');  hold(ax2, 'off');
             xlabel(ax2, 'iteration');
             ylabel(ax2, 'Ljung-Box p-value');
-            title(ax2, 'Stochastic model (streams whiten when p > WhiteAlpha)');
+            title(ax2, 'Stochastic model (streams whiten when p > 0.05)');
         end
     end
 end

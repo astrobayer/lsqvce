@@ -62,6 +62,7 @@ classdef NormalEqSystem < handle
 %     Accumulation:
 %       lsqvce:normalEq:badWidth      a block's column count disagrees with
 %                                     the first
+%       lsqvce:normalEq:sizeMismatch  A and l disagree on their row count
 %       lsqvce:normalEq:badMerge      merging two systems of different widths
 %     Solve:
 %       lsqvce:normalEq:noData        solve() before anything was added
@@ -75,9 +76,6 @@ classdef NormalEqSystem < handle
 %                                     (The former 'negativeVtv' identifier in
 %                                     this namespace was RETIRED in WP-49 --
 %                                     breaking: one failure mode, one name.)
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:normalEq:sizeMismatch               A has X rows but l has X elements.*A; o.n = o.n + A
 %
 %   See also LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
@@ -101,6 +99,9 @@ classdef NormalEqSystem < handle
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
+%   sizeMismatch is listed under ERRORS with its plain cause. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         N                       % dim x dim normal matrix
@@ -145,6 +146,12 @@ classdef NormalEqSystem < handle
 
         function [Nll,Nlc,Ncc,nl,nc,ltl,m] = blocks(o, ic, il)
         %BLOCKS  Partition into common (ic) and local (il) index sets.
+        %   OUTPUT nl, nc are the right-hand-side VECTORS n(il), n(ic) (B'Pl
+        %   and A'Pl), NOT the local and common counts that nl and nc name
+        %   elsewhere; ltl = l'Pl, m the observation count.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
+        %   nl and nc outputs are right-hand-side vectors, not counts. With assistance
+        %   from Claude (Anthropic), model Claude Opus 5.5.
             Nll = o.N(il,il);   Nlc = o.N(il,ic);   Ncc = o.N(ic,ic);
             nl  = o.n(il);      nc  = o.n(ic);
             ltl = o.ltl;        m   = o.m;
@@ -163,8 +170,11 @@ classdef NormalEqSystem < handle
         %MERGERAW  Fold in another RAW system of the same dimension (v4.1).
         %
         %   The reduction behind day-distributed accumulation: partial sums of
-        %   N, n, l'l, m add exactly (validation/v5verify.py test 6: the
+        %   N, n, l'l, m add exactly (dev/validation/v5verify.py test 6: the
         %   summation-order gap vs the fused loop is ~1e-14 relative).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
+        %   the validation path is dev/validation. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.NormalEqSystem') || other.dim ~= o.dim
                 error('lsqvce:normalEq:badMerge', ...
                       'mergeRaw needs an lsqvce.engine.NormalEqSystem of dimension %d.', o.dim);

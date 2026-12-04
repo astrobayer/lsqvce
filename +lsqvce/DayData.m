@@ -33,16 +33,21 @@ classdef DayData < handle
 %                                  columns in addCommon order (Scope="day" commons at
 %                                  ctx.cols(names))
 %     l         m x 1 double       observed minus computed
-%     t         m x 1 double       epoch of each row in SECONDS
+%     t         m x 1 double       epoch of each row in SECONDS, any origin (only lags
+%                                  enter the noise law; Days and t: see
+%                                  LSQVCE.TASKDEFINITION)
 %   NAME-VALUE (addArc)
 %     Local     n x 2 cell         {names, partials} rows (default: none)
 %     B         m x nl double      the local design as one matrix (default: none)
-%     Sigma     e x 1 | e x d | e x d x d double   the per-epoch accuracy: standard
-%                                  deviations per epoch, per axis, or covariances
-%                                  (e = m / d epochs); relative to the law's sigma
-%                                  (default: none, D = I)
-%     Excluded  m x 1 logical      rows of weight 0, zero in A, B and l, kept for their
-%                                  index (default: none)
+%     Sigma     e x 1 | e x d | e x d x d double   the per-epoch accuracy, a
+%                                  dimensionless scale relative to the law's sigma:
+%                                  standard deviations per epoch or per axis, or a
+%                                  relative covariance when e x d x d (e = m / d
+%                                  epochs) (default: none, D = I)
+%     Excluded  m x 1 logical      rows of weight 0, kept for their index; YOU set
+%                                  them to zero in A, B and l (fit refuses a marked
+%                                  row that is not zero, lsqvce:makeLoader:badDay)
+%                                  (default: none)
 %     Arc       scheduled arc id   place this arc (default: the next scheduled one)
 %   OUTPUT
 %     out       1x1 lsqvce.DayData   a handle: addArc adds to it
@@ -75,6 +80,9 @@ classdef DayData < handle
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
+%   E-027): t, Sigma and Excluded state their unit, frame and duty. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Day double = []

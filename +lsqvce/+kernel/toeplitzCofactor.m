@@ -47,7 +47,7 @@ function out = toeplitzCofactor(c, opt)
 %   EXAMPLE
 %     c = [1 0.5 0.2 0.05].';
 %     Q = lsqvce.kernel.toeplitzCofactor(c);            % 4x4 symmetric Toeplitz
-%     W = lsqvce.kernel.decorrFactor(Q);                % whitener chol(Q)^-1
+%     W = lsqvce.kernel.decorrFactor(Q);                % whitener chol(Q,'lower')^-1
 %     % long arc, matrix-free:
 %     q = lsqvce.kernel.toeplitzCofactor(c, 'Form','apply');
 %     y = q(randn(4, 8));                        % = Q * X, never forms Q
@@ -62,10 +62,10 @@ function out = toeplitzCofactor(c, opt)
 %
 %   ERRORS
 %     lsqvce:toeplitzCofactor:empty  the autocovariance is empty
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:toeplitzCofactor:badVariance        [warning] C^0 = c(1) = X is not positive; a cofactor matrix needs a positive la...
-%     lsqvce:toeplitzCofactor:notACV             [warning] |c(n)| exceeds c(1) at some lag; a valid autocovariance peaks at lag 0
+%     lsqvce:toeplitzCofactor:badVariance  (warning, with 'Check') c(1) <= 0:
+%                                    no positive lag-0 variance
+%     lsqvce:toeplitzCofactor:notACV (warning, with 'Check') |c(n)| > c(1) at
+%                                    some lag: not a valid autocovariance
 %
 %   See also LSQVCE.ENGINE.COVCOMPONENT, LSQVCE.KERNEL.DCTI, LSQVCE.KERNEL.DECORRFACTOR,
 %            LSQVCE.KERNEL.PSD2ACV
@@ -83,6 +83,10 @@ function out = toeplitzCofactor(c, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, E-025):
+%   the example names the whitener chol(Q,'lower')^-1; the two warnings sit
+%   under ERRORS with plain causes. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
     % WP-39 stage (c) c1: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV

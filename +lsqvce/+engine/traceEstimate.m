@@ -9,9 +9,10 @@ function [t, info] = traceEstimate(M, opt)
 %   random vectors. This is the estimator specified in Ellmer (2018, TU Graz,
 %   section 6.5.6, eqs. 6.5.39-6.5.43) for the redundancy trace tr(N^-1 N_g) in
 %   GRACE variance-component estimation, where forming N^-1 explicitly is
-%   prohibitive. It is the ACV-domain workhorse behind the empirical stochastic
-%   model: the same estimator computes tr(R Vn) for every lag and the
-%   geophysical redundancy, reusing one probe set.
+%   prohibitive. No library code calls it today: the toolbox's streamed
+%   Hutchinson path (LSQVCE.ENGINE.STREAMCONTRIBUTION, behind REDUNDANCY's and
+%   VCE's 'TraceMethod','hutchinson') has its own loop; this function is the
+%   stand-alone, tested form of the same estimator for a matrix or an operator.
 %
 %   THE ESTIMATOR (Hutchinson 1990; Ellmer 2018 eqs. 6.5.39-6.5.43)
 %     For a P x P matrix X and Z random probe vectors z (entries +1/-1, each
@@ -36,29 +37,33 @@ function [t, info] = traceEstimate(M, opt)
 %     trace(Zbar' U^-T N_g U^-1 Zbar) = trace(Ubar' N_g Ubar) = sum(sum(Ubar .*
 %     (N_g Ubar))). Pass M as a FUNCTION HANDLE @(Zbar)->M*Zbar to exploit this:
 %     the estimator then only needs the action of M on the P x Z probe block, not
-%     M itself. Supplying the shared Ubar via 'probes' is what makes the whole
+%     M itself. Supplying the shared Ubar via 'Probes' is what makes the whole
 %     redundancy sweep O(Z) solves instead of O(P^3).
 %
 %   INPUT
 %     M   P x P double  (symmetric or not), OR
 %         function_handle  @(Z) -> M*Z, the ACTION of M on a P x Z probe block
-%                          (matrix-free). If a handle, give P via 'size'.
+%                          (matrix-free). If a handle, give P via 'Size'.
 %
 %   OPTIONS (Name/Value)
-%     'probes'   P x Z double   a FIXED probe block to use (already the RAW +1/-1
+%     'Probes'   P x Z double   a FIXED probe BLOCK to use (already the RAW +1/-1
 %                               Rademacher matrix, NOT normalised -- normalisation
-%                               is applied here). Overrides 'numProbes'/'size'/
-%                               'seed'. This is how a caller reuses one probe set
-%                               (or a pre-solved U^-1*Zbar) across many traces.
-%     'numProbes' 1x1 int       Z, number of probes (default 100, Ellmer's value).
-%     'size'      1x1 int       P, required when M is a function handle (ignored
-%                               when M is an explicit matrix or 'probes' is given).
-%     'seed'      1x1 int|[]    RNG seed for reproducible probes (default []: one
+%                               is applied here). NOTE: here 'Probes' is a P-by-Z
+%                               MATRIX; the probe COUNT is 'NumProbes'. In
+%                               REDUNDANCY, VCE and STREAMCONTRIBUTION 'Probes' is
+%                               the count Z. Overrides 'NumProbes' and 'Seed'; P
+%                               is its row count (a handle's 'Size', if given,
+%                               must agree). This is how a caller reuses one probe
+%                               set (or a pre-solved U^-1*Zbar) across many traces.
+%     'NumProbes' 1x1 int       Z, number of probes (default 100, Ellmer's value).
+%     'Size'      1x1 int       P, required when M is a function handle and no
+%                               'Probes' are given (ignored for an explicit M).
+%     'Seed'      1x1 int|[]    RNG seed for reproducible probes (default []: one
 %                               draw from the package-private session stream).
 %                               Either way the global RNG state is untouched
 %                               (WP-36; WP-134: the help still said "the global
 %                               stream").
-%     'distribution' char       'rademacher' (default) | 'gaussian'. Ellmer uses
+%     'Distribution' char       'rademacher' (default) | 'gaussian'. Ellmer uses
 %                               rademacher; gaussian is offered for comparison.
 %
 %   OUTPUT
@@ -69,7 +74,8 @@ function [t, info] = traceEstimate(M, opt)
 %                      q_z = z'Mz are the per-probe quadratic forms. Use this to
 %                      judge convergence: the true trace lies within ~2*se of t
 %                      with ~95% confidence. NaN if Z < 2.
-%          .relse      se / |t|  (relative standard error), NaN if t == 0.
+%          .relse      se / |t|  (relative standard error), NaN if t == 0
+%                      (the same quantity REDUNDANCY calls .relSE).
 %          .perProbe   1 x Z     the per-probe quadratic forms z'Mz (UN-normalised
 %                                by Z), i.e. the summands of eq. 6.5.39.
 %          .Z          the number of probes actually used.
@@ -96,7 +102,7 @@ function [t, info] = traceEstimate(M, opt)
 %
 %   EXAMPLE 1 -- explicit matrix, check against the exact trace
 %     A  = randn(500); M = A'*A;
-%     te = lsqvce.engine.traceEstimate(M, 'numProbes', 200, 'seed', 1);
+%     te = lsqvce.engine.traceEstimate(M, 'NumProbes', 200, 'Seed', 1);
 %     fprintf('exact %.3f  est %.3f\n', trace(M), te);
 %
 %   EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
@@ -105,7 +111,7 @@ function [t, info] = traceEstimate(M, opt)
 %     Ubar = U \ raw;                        % ONE triangular solve = U^-1*raw,
 %                                            % shared across ALL groups
 %     for g = 1:nGroup                      % tr(N^-1 N_g) = tr(Ubar' N_g Ubar),
-%         t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, 'probes', Ubar, 'size', size(N,1));
+%         t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, 'Probes', Ubar, 'Size', size(N,1));
 %     end
 %     % (U^-1 U^-T = N^-1, so tr(U^-T N_g U^-1) = tr(N^-1 N_g). The estimator
 %     %  normalises the supplied probes by 1/sqrt(Z) internally.)
@@ -118,11 +124,13 @@ function [t, info] = traceEstimate(M, opt)
 %       Doctoral thesis, TU Graz. doi:10.3217/978-3-85125-646-8 (section 6.5.6).
 %
 %   ERRORS
-%     lsqvce:traceEstimate:badOperator  the operator handle is not callable
-%     lsqvce:traceEstimate:needSize     the operator is a handle, so its size
-%                                       must be given explicitly
-%     lsqvce:traceEstimate:notSquare    the operator is not square
-%     lsqvce:traceEstimate:sizeMismatch the probe dimension disagrees
+%     lsqvce:traceEstimate:badOperator  the handle returned a block not of the
+%                                       probe block's size
+%     lsqvce:traceEstimate:needSize     M is a handle and neither 'Size' nor
+%                                       'Probes' gives P
+%     lsqvce:traceEstimate:notSquare    the explicit matrix M is not square
+%     lsqvce:traceEstimate:sizeMismatch 'Size' disagrees with the 'Probes' row
+%                                       count (handle M)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.DECORRFACTOR
 %
@@ -148,6 +156,10 @@ function [t, info] = traceEstimate(M, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
+%   D-006, E-019): 'Probes' stated as a P-by-Z probe BLOCK, options UpperCamel,
+%   the "workhorse" claim replaced by who calls it, ERRORS causes from the code.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     M

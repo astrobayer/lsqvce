@@ -26,7 +26,9 @@ classdef DayContext
 %   commons or locals, not both.
 %
 %   PROPERTIES (read-only)
-%     Day        1x1 double     the day being built (an entry of the calendar)
+%     Day        1x1 double     the day being built (an entry of the calendar; Days
+%                               and validity windows: MJD, GPS time, see
+%                               LSQVCE.TASKDEFINITION)
 %     System     1x1 string     the system's name
 %     Stream     1x1 string     the stream's name ("" in Prepare)
 %     Settings   1x1 struct     the system's Settings
@@ -79,6 +81,9 @@ classdef DayContext
 %   Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): Day
+%   refers to the TIME block of LSQVCE.TASKDEFINITION. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Day double = []

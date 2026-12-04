@@ -21,8 +21,9 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %                    'rank-deficient'  -> tsvd
 %
 %   INPUT
-%     Nll  nl x nl  local normal matrix
-%     nl   nl x 1   local right-hand side
+%     Nll  k x k    local normal matrix (k local parameters)
+%     nl   k x 1    local right-hand-side VECTOR B'Pl -- NOT the local count
+%                   that nl names elsewhere in the engine
 %     dg   struct   from LSQVCE.ENGINE.LOCALDIAGNOSTICS
 %     opt  struct   .Reg, .RegLambda, .RegMatrix, .TruncTol
 %     mObs 1x1      rows of the system (whitened observations) -- GCV's m
@@ -86,14 +87,16 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %     LSQVCE.ENGINE.GCVLAMBDA's (see its ACCURACY). WP-139.
 %
 %   ERRORS
-%     lsqvce:applyReg:badLambda     lambda is not a non-negative scalar
-%     lsqvce:applyReg:badRegMatrix  the regularisation matrix has the wrong size
-%     lsqvce:applyReg:notPD         the regularised normal matrix is not
-%                                   positive definite
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:applyReg:sizeMismatch               Nll is XxX but nl has X elements.RegMatrix
-%     lsqvce:applyReg:unknown                    Unknown regularisation 'X'. Valid
+%     lsqvce:applyReg:badLambda     'tikhonov' with a VECTOR RegLambda whose
+%                                   length is not the row count of RegMatrix
+%                                   (a negative or non-finite scalar is
+%                                   refused by validateattributes)
+%     lsqvce:applyReg:badRegMatrix  RegMatrix's column count is not k
+%     lsqvce:applyReg:notPD         'tsvd': the local block has no positive
+%                                   eigenvalue, so there is nothing to keep
+%     lsqvce:applyReg:sizeMismatch  nl does not have k entries
+%     lsqvce:applyReg:unknown       opt.Reg is none of 'none', 'tikhonov',
+%                                   'tsvd', 'lm', 'auto'
 %
 %   See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
@@ -117,6 +120,10 @@ function [Nr, nr, dg] = applyRegularisation(Nll, nl, dg, opt, mObs, ltl)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013, E-025, E-027):
+%   nl is the right-hand-side vector, not a count; every error id has the plain
+%   cause the code tests. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
 
     narginchk(6,6);
 
