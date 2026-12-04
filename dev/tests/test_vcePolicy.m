@@ -1582,6 +1582,7 @@ function testHuberUnderNoiseIsRobust(tc)
     lv = @(R, st) (R.noise.model{find(strcmp(R.noise.stream, st), 1)}.sigma * R.sigma0)^2;
     Rc = lsqvce.engine.fitDeclaration(redFixture(0.9, 1, [0 0]), lsqvce.Options(base{:}));
     dirty = redFixture(0.9, 1, [0.02 10]);
+    muteWarn(tc, 'lsqvce:adjustVCEjoint:levelVaries');   % the plain run on blunders: its arcs' levels scatter (gate rule 7)
     Rp = lsqvce.engine.fitDeclaration(dirty, lsqvce.Options(base{:}));
     Rh = lsqvce.engine.fitDeclaration(dirty, lsqvce.Options(base{:}, 'Robust', "huber"));
     tc.verifyTrue(Rh.converged, 'the Huber loop converges');

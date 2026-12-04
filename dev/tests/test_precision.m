@@ -1218,8 +1218,8 @@ function testWinsorDeficitMakesEveryLagConsistent(tc)
 % s_n - du_n at lags 0..2, and the whole law's pair t - dt. ~18 % of a clean
 % sample is clipped at c = 1.345, so this is the statistic of every arc.
 % The mirror (dev/validation/wp182_winsor_mirror.py) measured the exact form
-% within 1 se on five laws; the first-order form (H diagonal) misses lag 0
-% by 4 % at phi 0.9.
+% within 1 se on five laws and on two axes with exclusions (the
+% winsorisation runs on the whitened residual since the WP-182 review round).
     m = 64;  nArc = 3000;  c = 1.345;
     B = [ones(m, 1), ((1:m).' - (m+1)/2) / m];
     for phi = [0 0.9]
@@ -1251,8 +1251,9 @@ end
 
 function testWinsorDeficitClipsOneEpochExactly(tc)
 % categories: precision, reference
-% One blunder on a white arc, the rest well inside c: the shift moves that
-% epoch's Baarda w to exactly c (the residual moves along R e_i alone) and
+% One blunder on a white arc (C = I: the innovations are Baarda's w), the
+% rest well inside c: the shift moves that epoch's w to exactly c (the
+% residual moves along R e_i alone) and
 % v'Pv by psi^2 - w^2; every other epoch is untouched. Excluded rows keep a
 % zero shift and leave the law exactly (a row excluded on every axis).
     m = 48;  B = ones(m, 1);  P = eye(m);
@@ -1324,16 +1325,17 @@ end
 
 function testWinsorDeficitIsUnitFree(tc)
 % categories: metamorphic, precision
-% The eigenvalue cut runs on the Jacobi-scaled normal matrix (the N-006
-% analogue): locals [1 t t^2] with t in seconds of day give the shift and
-% the deficit of the equilibrated design.
+% The projector comes from a pivoted QR of the whitened, Jacobi-scaled
+% design (the N-006 analogue): locals [1 t t^2] with t in seconds of day
+% give the shift and the deficit of the equilibrated design.
     m = 128;  Sig = toeplitz(0.9 .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);
     rs = RandStream('mt19937ar', 'Seed', 5);
     e = chol(Sig, 'lower') * randn(rs, m, 1);  e(50) = e(50) + 8;
     t = 43200 + 5 * (0:m-1).';  X = [ones(m, 1), t, t.^2];  Xs = X ./ vecnorm(X);
     [D1, du1, dt1] = lsqvce.kernel.winsorDeficit(P, e, {X}, false(m, 1), 1.345, 1, 4);
     [D0, du0, dt0] = lsqvce.kernel.winsorDeficit(P, e, {Xs}, false(m, 1), 1.345, 1, 4);
-    % tol: 1e-7 of the largest shift -- mirror 4.6e-10 (the unscaled cut: 1.4e-4)
+    % tol: 1e-7 of the largest shift -- mirror 1.8e-12 (QR of the whitened
+    % design; C^-T R C^-1 gave 8.3e-7, the unscaled eig cut 1.4e-4)
     tc.verifyLessThan(max(abs(D1 - D0)) / max(abs(D0)), 1e-7, 'the shift does not see units');
     tc.verifyEqual(du1, du0, 'RelTol', 1e-6, 'nor du');   % tol: R as above, through h
     tc.verifyEqual(dt1, dt0, 'RelTol', 1e-6, 'nor dt');   % tol: as above

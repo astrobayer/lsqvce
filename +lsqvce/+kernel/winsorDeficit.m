@@ -34,8 +34,10 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   the law, (1 - k2) n - sum_{i ~= j} H_ij rho_ij (W is a projector).
 %   Subtracting them from the redundancy makes every lag -- the law, its
 %   level and sigma0 -- consistent for ANY law, exactly in expectation for
-%   Gaussian data (Huber clips ~18 % of a clean sample at c = 1.345, so the
-%   first-order form, H diagonal, is not enough). h(rho) = E[g(u_i)
+%   Gaussian data. Huber clips ~18 % of a clean sample at c = 1.345; the
+%   innovations correlate only through the design's projector, so H's
+%   off-diagonal terms are small (the first-order form, H diagonal, is
+%   within 2 se in the mirror) -- they are kept. h(rho) = E[g(u_i)
 %   g(u_j)] is tabulated on 801 points of [-1, 1] from the clipped-normal
 %   mean and interpolated (pchip). The arc is d single-axis series sharing
 %   the temporal law; every axis is winsorised on its own innovations and
@@ -81,10 +83,13 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     mirror, dev/validation/wp182_winsor_mirror.py: within 1 se for white,
 %     AR(1) phi 0.5 .. 0.98, an AR(2), and two axes with exclusions). h is
 %     interpolated to ~1e-6 absolute (pchip on 801 points, mirrored against
-%     direct quadrature). The eigenvalue cut of the local projection runs on
-%     the Jacobi-scaled normal matrix: locals in raw units (t in s of day)
-%     give the equilibrated D to 5e-10 relative (testWinsorDeficitIsUnitFree;
-%     unscaled 1.4e-4).
+%     direct quadrature). The projector is W = I - Q Q' from a column-
+%     pivoted QR of the whitened, Jacobi-scaled design C X (rank cut at
+%     sqrt(1e3 eps) of the largest pivot, the 1e3-eps cut on the normal
+%     matrix): no R is formed, which C^-T R C^-1 would amplify by cond(C)^2
+%     (8.3e-7 relative, measured). Locals in raw units (t in s of day) give
+%     the equilibrated D to 1.8e-12 relative in the mirror
+%     (testWinsorDeficitIsUnitFree).
 %
 %   ERRORS
 %     lsqvce:winsorDeficit:badSize    E, X or excl do not match P
@@ -125,7 +130,6 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
     ng = find(~gone);
     if isempty(ng), return, end
     Cu = chol(full(PD(ng, ng) + PD(ng, ng).') / 2);    % PD = Cu' Cu on the epochs that remain
-    Ci = Cu \ eye(numel(ng));                      % z = Cu e: the whitened residual
     k1 = erf(c / sqrt(2));                                      % E[psi']
     k2 = k1 - 2 * c * nPdf(c) + 2 * c^2 * erfc(c / sqrt(2)) / 2;   % E[psi^2]
     [rhoGrid, hGrid] = hTable(c, k1, k2);           % cached per c: once per run, not per arc
@@ -134,31 +138,26 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
         Xk = [full(sparse(part, 1:numel(part), 1, m, numel(part))), X{k}];
         Xk(gone, :) = 0;
         Xk = Xk(:, any(Xk ~= 0, 1));
-        R = PD;
+        W = eye(numel(ng));                             % the projector of the whitened residual
         if ~isempty(Xk)
-            G = PD * Xk;
-            N = (Xk.' * G + G.' * Xk) / 2;
-            dn = diag(N);  dc = ones(size(dn));  dc(dn > 0) = 1 ./ sqrt(dn(dn > 0));
-            Ns = N .* dc .* dc.';                           % Jacobi-scaled: the cut sees no units
-            [U, S] = eig((Ns + Ns.') / 2);
-            s = diag(S);
-            keep = s > 1e3 * eps * max([s; 0]);
-            T = (G .* dc.') * (U(:, keep) ./ sqrt(s(keep)).');
-            R = R - T * T.';
+            Cx = Cu * full(Xk(ng, :));                  % the whitened design: W = I - Q Q'
+            cs = vecnorm(Cx);  cs(cs == 0) = 1;         % Jacobi-scaled: the cut sees no units
+            [Qf, Rq, ~] = qr(Cx ./ cs, 0);              % column-pivoted, economy
+            rd = abs(diag(Rq));
+            r = nnz(rd > sqrt(1e3 * eps) * max([rd; 0]));   % the 1e3-eps cut on the normal matrix
+            W = W - Qf(:, 1:r) * Qf(:, 1:r).';
         end
-        R = (R + R.') / 2;
-        Rn = R(ng, ng);
-        W = Ci.' * Rn * Ci;  W = (W + W.') / 2;                 % the projector of the whitened residual
+        W = (W + W.') / 2;
         live = find(diag(W) > 1e3 * eps);
         if isempty(live), continue, end
         dW = sqrt(diag(W(live, live)));
-        z = Ci.' * (Rn * E(ng, k));                             % W Cu e = Cu e for a residual
+        z = W * (Cu * E(ng, k));                                % W C e = C e for a residual
         u = z(live) ./ dW / scale;                              % in units of the scale
         delta = zeros(numel(ng), 1);
         delta(live) = (min(max(u, -c), c) - u) * scale ./ dW;   % to psi(u), one innovation at a time
-        D(ng, k) = Ci * delta;
-        Zn = Rn * (Ci(:, live) ./ dW.');                        % Cu' W D_W^-1/2 = R Cu^-1 D_W^-1/2
-        Z = zeros(m, numel(live));  Z(ng, :) = Zn;
+        D(ng, k) = Cu \ delta;
+        Z = zeros(m, numel(live));
+        Z(ng, :) = Cu.' * (W(:, live) ./ dW.');                 % R C^-1 D_W^-1/2 = C' W D_W^-1/2
         rho = (W(live, live) ./ dW) ./ dW.';
         H = reshape(interp1(rhoGrid, hGrid, min(max(rho(:), -1), 1), 'pchip'), size(rho));
         H(1:numel(live) + 1:end) = 1 - 2 * k1 + k2;

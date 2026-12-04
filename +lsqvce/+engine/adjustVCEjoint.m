@@ -164,7 +164,9 @@ function out = adjustVCEjoint(accFcn, opt)
 %              every factor to 1 -- "huber" returned the plain answer (level
 %              x 13.2, x 6 sd off). Now the sweep WINSORISES: every arc's
 %              residual is whitened under its law (z = C e, P = C'C), each
-%              standardised innovation beyond c (the scale as above) is moved
+%              standardised innovation beyond c in units of that law -- whose
+%              level the loop estimates from the same winsorised pair,
+%              Huber's Proposal 2 -- is moved
 %              to +-c by a pseudo-observation shift, and the deficit this
 %              costs the redundancy enters lag by lag
 %              (LSQVCE.KERNEL.WINSORDEFICIT; on Baarda's w, whose neighbours
@@ -1161,7 +1163,8 @@ function rc = robustContext(rob, W, lvl)
 %   truly 0.5) and one pass snooped 13 % of the epochs -- measured, the level
 %   then read 6-11 % low and nearly every run froze a cycle.
 %   .winsor (WP-182): Huber's c once a scale exists, else [] -- the sweep then
-%   winsorises every arc's w at c (LSQVCE.KERNEL.WINSORDEFICIT).
+%   winsorises every arc's standardised innovations at c in units of the
+%   arc's law (LSQVCE.KERNEL.WINSORDEFICIT).
     if isempty(lvl), lvl = containers.Map('KeyType', 'char', 'ValueType', 'double'); end
     rc = struct('on', rob.on && rob.frozen == 0, 'thr', Inf, 'scale', rob.scale, 'level', lvl, ...
                 'W', W, 'tauBar', [], 'winsor', []);
@@ -1824,10 +1827,12 @@ function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l
 %                  robust pass has rejected (rc.tauBar), on the epochs the
 %                  arcs were weighted with: rc.W's zeros deleted
 %     D   m_E x d  WP-182, under Huber (rc.winsor): the shift that winsorises
-%                  every epoch's w at c (lsqvce.kernel.winsorDeficit), in
-%                  the descaled residual's units -- the caller adds it to l
-%                  before the component update; du / dt are then ITS deficit
-%                  (Huber rejects nothing: no truncation). [] otherwise.
+%                  every standardised innovation of the arc at c in units of
+%                  the arc's law, whose level the loop estimates (Huber's
+%                  Proposal 2; lsqvce.kernel.winsorDeficit), in the descaled
+%                  residual's units -- the caller adds it to l before the
+%                  component update; du / dt are then ITS deficit (Huber
+%                  rejects nothing: no truncation). [] otherwise.
 %   The robust zeros and the data's exclusions both reach the arc as
 %   arc.excluded (WP-133); rc.W tells them apart. A local prior group's
 %   pseudo-arc is never re-weighted (WP-134): zE = [], no deficit.
@@ -1856,7 +1861,12 @@ function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l
         zE = lsqvce.kernel.wSnoop(P, E, X, dataEx, rc.thr, s / sqrt(L));   % w units: w ~ 1 / sqrt(L)
     end
     if ~isempty(rc.winsor) && isKey(rc.scale, sk)
-        [D, du, dt] = lsqvce.kernel.winsorDeficit(P, E, X, dataEx | rr, rc.winsor, s / sqrt(L), nL);
+        % WP-182 review round: Huber's Proposal 2 -- the scale of the clip is
+        % the stream's own level, which the loop estimates from this same
+        % winsorised pair (scale 1 under the arc's law); the MAD of w as a
+        % second scale fed back through the law and the joint loop cycled
+        % with period 2 on a red stream (MAD 2.6 <-> 3.1, measured)
+        [D, du, dt] = lsqvce.kernel.winsorDeficit(P, E, X, dataEx | rr, rc.winsor, 1, nL);
         return
     end
     if ~isempty(rc.tauBar)

@@ -34,7 +34,7 @@ whitened kernel and the red-arc comparison the same day (WP-182 review round).
 import numpy as np
 from scipy import integrate
 from scipy.interpolate import PchipInterpolator
-from scipy.linalg import solve_triangular, toeplitz
+from scipy.linalg import qr, solve_triangular, toeplitz
 from scipy.special import erf, erfc
 
 
@@ -120,7 +120,9 @@ def winsor_pointwise(P, E, X, excl, c, scale, nL, first_order=False):
 
 
 def winsor_deficit(P, E, X, excl, c, scale, nL, first_order=False):
-    """The kernel: the standardised innovations u of z = C e (P = C'C) winsorised."""
+    """The kernel: the standardised innovations u of z = C e (P = C'C) winsorised.
+    W = I - Q Q', Q an orthonormal basis of the whitened design C X (pivoted QR of
+    its Jacobi-scaled columns): no R is formed, so nothing is amplified by C."""
     m, d = E.shape
     D = np.zeros((m, d))
     du = np.zeros(nL)
@@ -135,7 +137,6 @@ def winsor_deficit(P, E, X, excl, c, scale, nL, first_order=False):
         PD[g, :] = 0
     ng = np.flatnonzero(~gone)
     Cu = np.linalg.cholesky(PD[np.ix_(ng, ng)]).T
-    Ci = solve_triangular(Cu, np.eye(ng.size), lower=False)
     for k in range(d):
         part = np.flatnonzero(excl[:, k] & ~gone)
         I = np.zeros((m, part.size))
@@ -143,26 +144,24 @@ def winsor_deficit(P, E, X, excl, c, scale, nL, first_order=False):
         Xk = np.hstack([I, X[k]])
         Xk[gone, :] = 0
         Xk = Xk[:, np.any(Xk != 0, axis=0)]
-        R = PD.copy()
+        W = np.eye(ng.size)
         if Xk.size:
-            G = PD @ Xk
-            s, U = np.linalg.eigh((Xk.T @ G + G.T @ Xk) / 2)
-            keep = s > 1e3 * np.finfo(float).eps * max(s.max(), 0)
-            T = G @ (U[:, keep] / np.sqrt(s[keep]))
-            R = R - T @ T.T
-        R = (R + R.T) / 2
-        Rn = R[np.ix_(ng, ng)]
-        W = Ci.T @ Rn @ Ci
-        W = (W + W.T) / 2
+            Cx = Cu @ Xk[ng, :]
+            cs = np.linalg.norm(Cx, axis=0)
+            cs[cs == 0] = 1
+            Qf, Rq, _ = qr(Cx / cs, mode='economic', pivoting=True)
+            rd = np.abs(np.diag(Rq))
+            r = int(np.sum(rd > np.sqrt(1e3 * np.finfo(float).eps) * max(rd.max(), 0)))
+            W = W - Qf[:, :r] @ Qf[:, :r].T
         live = np.flatnonzero(np.diag(W) > 1e3 * np.finfo(float).eps)
         dW = np.sqrt(np.diag(W)[live])
-        z = Ci.T @ (Rn @ E[ng, k])
+        z = W @ (Cu @ E[ng, k])
         u = z[live] / dW / scale
         delta = np.zeros(ng.size)
         delta[live] = (np.clip(u, -c, c) - u) * scale / dW
-        D[ng, k] = Ci @ delta
+        D[ng, k] = solve_triangular(Cu, delta, lower=False)
         Z = np.zeros((m, live.size))
-        Z[ng, :] = Rn @ (Ci[:, live] / dW)
+        Z[ng, :] = Cu.T @ (W[:, live] / dW)
         rho = W[np.ix_(live, live)] / np.outer(dW, dW)
         H = HI(np.clip(rho, -1, 1))
         if first_order:
@@ -176,7 +175,6 @@ def winsor_deficit(P, E, X, excl, c, scale, nL, first_order=False):
         np.fill_diagonal(off, 0)
         dt += (1 - K2) * live.size - off.sum()
     return D, du, dt
-
 
 def lag_sums(v, nL):
     return np.array([v @ v] + [2 * v[n:] @ v[:-n] for n in range(1, nL)])
