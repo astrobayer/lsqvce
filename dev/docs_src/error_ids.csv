@@ -323,6 +323,8 @@ lsqvce:traceEstimate:needSize,engine.traceEstimate,error,v4.0
 lsqvce:traceEstimate:notSquare,engine.traceEstimate,error,v4.0
 lsqvce:traceEstimate:sizeMismatch,engine.traceEstimate,error,v4.0
 lsqvce:truncationDeficit:badSize,kernel.truncationDeficit,error,v6.34.0
+lsqvce:winsorDeficit:badSize,kernel.winsorDeficit,error,v7.5.2
+lsqvce:winsorDeficit:badTuning,kernel.winsorDeficit,error,v7.5.2
 lsqvce:util:log:badKey,util.log,error,v4.0
 lsqvce:varACV:badA,kernel.varACV,error,v4.0
 lsqvce:varACV:notStationary,kernel.varACV,error,v4.0

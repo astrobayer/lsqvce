@@ -4964,38 +4964,42 @@ kernels</h2>
 <td>the redundancy a robust sample loses to its truncation</td>
 </tr>
 <tr class="odd">
+<td><code>winsorDeficit</code></td>
+<td>Huber’s winsorisation of an arc and the redundancy it costs</td>
+</tr>
+<tr class="even">
 <td><code>wSnoop</code></td>
 <td>Baarda’s w per epoch with iterative data snooping</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>separableWhiten</code></td>
 <td>separable (temporal x axis) whitening</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>stat</code></td>
 <td>distributions and test thresholds, base MATLAB only</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>toeplitzCofactor</code></td>
 <td>Toeplitz cofactor construction</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>varACV</code></td>
 <td>VAR autocovariance</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>varWhiten</code></td>
 <td>VAR whitening</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>whitenessCorr</code></td>
 <td>whiteness (Ljung-Box) statistic</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>whittle</code></td>
 <td>multichannel Levinson (Whittle) VAR fit</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>robustWeights</code></td>
 <td>IRLS weight factors from standardised residuals</td>
 </tr>
@@ -7006,6 +7010,18 @@ the cause.</p>
 <td>kernel.truncationDeficit</td>
 <td>error</td>
 <td>v6.34.0</td>
+</tr>
+<tr class="odd">
+<td><code>lsqvce:winsorDeficit:badSize</code></td>
+<td>kernel.winsorDeficit</td>
+<td>error</td>
+<td>v7.5.2</td>
+</tr>
+<tr class="even">
+<td><code>lsqvce:winsorDeficit:badTuning</code></td>
+<td>kernel.winsorDeficit</td>
+<td>error</td>
+<td>v7.5.2</td>
 </tr>
 <tr class="odd">
 <td><code>lsqvce:util:log:badKey</code></td>

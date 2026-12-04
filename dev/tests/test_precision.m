@@ -1209,6 +1209,105 @@ function testRobustKernelRefusesMismatchedSizes(tc)
         'lsqvce:truncationDeficit:badSize');
 end
 
+%% ================================================== WP-181: Huber's winsorisation under noise
+function testWinsorDeficitMakesEveryLagConsistent(tc)
+% categories: precision, robustness, reference
+% lsqvce.kernel.winsorDeficit's consistency claim (numerics review of 7.5.0,
+% N-001): Huber-winsorised arcs, the law known, white and AR(1) phi 0.9 --
+% the per-lag Omega of the winsorised residual R (e + D) has the expectation
+% s_n - du_n at lags 0..2, and the whole law's pair t - dt. ~18 % of a clean
+% sample is clipped at c = 1.345, so this is the statistic of every arc.
+% The mirror (dev/validation/wp181_winsor_mirror.py) measured the exact form
+% within 1 se on five laws; the first-order form (H diagonal) misses lag 0
+% by 4 % at phi 0.9.
+    m = 64;  nArc = 3000;  c = 1.345;
+    B = [ones(m, 1), ((1:m).' - (m+1)/2) / m];
+    for phi = [0 0.9]
+        Sig = toeplitz(phi .^ (0:m-1));  L = chol(Sig, 'lower');  P = lsqvce.kernel.lawInverse(Sig);
+        G = P * B;  R = P - G * ((B.' * P * B) \ G.');
+        s = [trace(R); 2 * sum(diag(R, -1)); 2 * sum(diag(R, -2))];
+        [~, du, dt] = lsqvce.kernel.winsorDeficit(P, zeros(m, 1), {B}, false(m, 1), c, 1, 3);
+        rs = RandStream('mt19937ar', 'Seed', 23);
+        OM = zeros(nArc, 3);  Q = zeros(nArc, 1);
+        for a = 1:nArc
+            e = L * randn(rs, m, 1);
+            D = lsqvce.kernel.winsorDeficit(P, e, {B}, false(m, 1), c, 1, 3);
+            et = R * (e + D);
+            OM(a, :) = [et.' * et, 2 * (et(2:end).' * et(1:end-1)), 2 * (et(3:end).' * et(1:end-2))];
+            Q(a) = et.' * Sig * et;
+        end
+        se = std(OM) / sqrt(nArc) / s(1);
+        dev = (mean(OM) - (s - du).') / s(1);
+        % tol: four Monte Carlo standard errors per lag (~0.002 / 0.004 / 0.004
+        % of s_0 at 3000 arcs; the mirror: within 1 se)
+        tc.verifyLessThan(abs(dev), 4 * se, sprintf(['phi %.1f: E[Omega_n] = s_n - du_n at lags 0..2 ' ...
+            '(off by %s of s_0, se %s)'], phi, mat2str(dev, 2), mat2str(se, 2)));
+        tL = trace(R * Sig) - dt;
+        % tol: four standard errors of the mean of q
+        tc.verifyEqual(mean(Q) / tL - 1, 0, 'AbsTol', 4 * std(Q) / sqrt(nArc) / tL, ...
+            sprintf('phi %.1f: E[q] = t - dt, the whole law''s pair', phi));
+    end
+end
+
+function testWinsorDeficitClipsOneEpochExactly(tc)
+% categories: precision, reference
+% One blunder on a white arc, the rest well inside c: the shift moves that
+% epoch's Baarda w to exactly c (the residual moves along R e_i alone) and
+% v'Pv by psi^2 - w^2; every other epoch is untouched. Excluded rows keep a
+% zero shift and leave the law exactly (a row excluded on every axis).
+    m = 48;  B = ones(m, 1);  P = eye(m);
+    rs = RandStream('mt19937ar', 'Seed', 7);
+    e = 0.2 * randn(rs, m, 1);  e(17) = e(17) + 30;
+    D = lsqvce.kernel.winsorDeficit(P, e, {B}, false(m, 1), 1.345, 1, 3);
+    R = P - B * B.' / m;  dR = sqrt(diag(R));
+    w0 = (R * e) ./ dR;  w1 = (R * (e + D)) ./ dR;
+    tc.verifyEqual(find(D ~= 0), 17, 'only the blunder is shifted');
+    % tol: 1e-12 -- one division and one product
+    tc.verifyEqual(w1(17), 1.345, 'AbsTol', 1e-12, 'its w lands on c');
+    tc.verifyEqual(w1([1:16 18:m]), w0([1:16 18:m]) - (w0(17) - 1.345) * R([1:16 18:m], 17) ./ dR([1:16 18:m]) / dR(17), ...
+        'AbsTol', 1e-12, 'the others move along R e_17 only');   % tol: as above
+    q0 = e.' * R * e;  q1 = (e + D).' * R * (e + D);
+    % tol: 1e-10 relative -- a quadratic form of a 30-sigma blunder
+    tc.verifyEqual(q1 - q0, 1.345^2 - w0(17)^2, 'RelTol', 1e-10, 'v''Pv changes by psi^2 - w^2');
+    ex = false(m, 2);  ex(5, :) = true;  ex(9, 1) = true;
+    E = [e, 0.2 * randn(rs, m, 1)];  E(5, :) = 1e3;  E(9, 1) = -1e3;
+    [D2, du2] = lsqvce.kernel.winsorDeficit(P, E, {B, B}, ex, 1.345, 1, 3);
+    tc.verifyEqual(D2(5, :), [0 0], 'a row excluded on every axis is never shifted');
+    tc.verifyEqual(D2(9, 1), 0, 'nor a row excluded on its axis');
+    tc.verifyTrue(all(isfinite(du2)), 'the exclusions leave a finite deficit');
+end
+
+function testWinsorDeficitIsScaleEquivariant(tc)
+% categories: metamorphic
+% A level is a scale, never a statistic: residuals x k with the scale x k
+% give the shift x k and the same deficit (it depends on the law alone).
+    m = 64;  Sig = toeplitz(0.8 .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);
+    rs = RandStream('mt19937ar', 'Seed', 5);
+    e = chol(Sig, 'lower') * randn(rs, m, 1);  e(30) = e(30) + 8;
+    X = {[ones(m, 1), (1:m).' / m]};  k = 7.3;
+    [D1, du1, dt1] = lsqvce.kernel.winsorDeficit(P, e, X, false(m, 1), 1.345, 1, 4);
+    [D2, du2, dt2] = lsqvce.kernel.winsorDeficit(P, k * e, X, false(m, 1), 1.345, k, 4);
+    % tol: 1e-12 relative -- a rescale's rounding
+    tc.verifyEqual(D2, k * D1, 'RelTol', 1e-12);
+    tc.verifyEqual(du2, du1, 'RelTol', 1e-12);   % tol: the same arithmetic
+    tc.verifyEqual(dt2, dt1, 'RelTol', 1e-12);   % tol: the same arithmetic
+end
+
+function testWinsorDeficitRefusesWhatItCannotUse(tc)
+% categories: contract
+% Pieces that do not match the law, and a tuning constant or scale that is
+% not a positive finite scalar, are refused by name.
+    P = eye(8);
+    tc.verifyError(@() lsqvce.kernel.winsorDeficit(P, zeros(7, 1), {zeros(7, 0)}, false(7, 1), 1.345, 1, 3), ...
+        'lsqvce:winsorDeficit:badSize');
+    tc.verifyError(@() lsqvce.kernel.winsorDeficit(P, zeros(8, 2), {zeros(8, 0)}, false(8, 2), 1.345, 1, 3), ...
+        'lsqvce:winsorDeficit:badSize');
+    tc.verifyError(@() lsqvce.kernel.winsorDeficit(P, zeros(8, 1), {zeros(8, 0)}, false(8, 1), 0, 1, 3), ...
+        'lsqvce:winsorDeficit:badTuning');
+    tc.verifyError(@() lsqvce.kernel.winsorDeficit(P, zeros(8, 1), {zeros(8, 0)}, false(8, 1), 1.345, Inf, 3), ...
+        'lsqvce:winsorDeficit:badTuning');
+end
+
 %% ================================================== WP-155: speed without loss of precision
 function testDenseLawWhitensBySolvingNotByInverting(tc)
 % categories: precision, reference

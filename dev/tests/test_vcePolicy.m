@@ -1568,6 +1568,64 @@ function testRobustCatchesSmallBlundersOnARedStream(tc)
     tc.verifyEqual(Cr(2) / Cr(1), Cc(2) / Cc(1), 'AbsTol', 0.02, 'the red stream''s colour survives the blunders');
 end
 
+function testHuberUnderNoiseIsRobust(tc)
+% categories: robustness, reference
+    % WP-181 (numerics review of 7.5.0, N-001): Huber rejects nothing, so the
+    % sweep deleted nothing and the final solution was hard -- every factor 1
+    % -- and Robust "huber" under Estimate "noise" returned the plain answer:
+    % the level x 13.2 and x 6 sd off (review probe H1). Now the sweep
+    % winsorises every epoch's w at c with its deficit in the redundancy
+    % (lsqvce.kernel.winsorDeficit) and the final solve keeps Huber's factors.
+    % 2 % blunders of 10 marginal sigma on both streams, phi_b 0.9; the
+    % reference is the plain run on the same data without them.
+    base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 30, 'Verbose', false};
+    lv = @(R, st) (R.noise.model{find(strcmp(R.noise.stream, st), 1)}.sigma * R.sigma0)^2;
+    Rc = lsqvce.engine.fitDeclaration(redFixture(0.9, 1, [0 0]), lsqvce.Options(base{:}));
+    dirty = redFixture(0.9, 1, [0.02 10]);
+    Rp = lsqvce.engine.fitDeclaration(dirty, lsqvce.Options(base{:}));
+    Rh = lsqvce.engine.fitDeclaration(dirty, lsqvce.Options(base{:}, 'Robust', "huber"));
+    tc.verifyTrue(Rh.converged, 'the Huber loop converges');
+    sx = sqrt(diag(Rc.sol.Cxx));  nc = 4;
+    lvl = [lv(Rh, 'x1|a') / lv(Rc, 'x1|a'), lv(Rh, 'x1|b') / lv(Rc, 'x1|b')] - 1;
+    dx = max(abs(Rh.x(1:nc) - Rc.x(1:nc)) ./ sx(1:nc));
+    tc.assertGreaterThan(lv(Rp, 'x1|a') / lv(Rc, 'x1|a'), 1.5, 'the fixture bites: the plain level is inflated');
+    % tol: 5 % on each stream's variance -- Huber keeps c / |w| of a
+    % blunder's weight in the solution (the review's bar for H1 was 20 %)
+    tc.verifyLessThan(abs(lvl), 0.05, sprintf('the levels are the clean ones (%s %%)', mat2str(100 * lvl, 3)));
+    % tol: one formal sd of the clean run
+    tc.verifyLessThan(dx, 1, sprintf('x is the clean one (max %.2f sd)', dx));
+    % tol: 5 % -- sigma0^2 is the winsorised Helmert pair, not v'Pv of the blunders
+    tc.verifyEqual(Rh.sigma0^2, Rc.sigma0^2, 'RelTol', 0.05, 'sigma0 is the clean one');
+    res = Rh.residuals('Verbose', false);
+    % tol: 1e-8 relative -- the residual pass divides its v'Pv by the same ratio
+    tc.verifyEqual(res.s0sq, Rh.sol.s0sq, 'RelTol', 1e-8, 'the residual pass agrees with the solve');
+end
+
+function testHuberKeepsTheCleanLevel(tc)
+% categories: robustness, reference
+    % WP-181: on CLEAN data Huber clips ~18 % of the epochs at c = 1.345; the
+    % deficit of the winsorisation (lsqvce.kernel.winsorDeficit, exact in
+    % expectation for any law) keeps each stream's variance and sigma0^2 the
+    % plain run's, paired per seed. The bar is the IGG3 one widened for the
+    % larger share Huber changes.
+    base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 30, 'Verbose', false};
+    lv = @(R, st) (R.noise.model{find(strcmp(R.noise.stream, st), 1)}.sigma * R.sigma0)^2;
+    nSeed = 4;  r = nan(nSeed, 2);  rs = nan(nSeed, 1);
+    for sd = 1:nSeed
+        data = redFixture(0.9, sd, [0 0]);
+        Rp = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}));
+        Rh = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'Robust', "huber"));
+        tc.verifyTrue(Rh.converged, sprintf('seed %d: the Huber loop converges', sd));
+        r(sd, :) = [lv(Rh, 'x1|a') / lv(Rp, 'x1|a'), lv(Rh, 'x1|b') / lv(Rp, 'x1|b')] - 1;
+        rs(sd) = (Rh.sigma0 / Rp.sigma0)^2 - 1;
+    end
+    % tol: 1 % on the mean variance ratio over 8 stream-seeds
+    tc.verifyEqual(mean(r(:)), 0, 'AbsTol', 0.01, sprintf(['the Huber levels are the plain ones ' ...
+        '(mean %+.3f %%; white %s, red %s %%)'], 100 * mean(r(:)), mat2str(100 * r(:, 1).', 2), mat2str(100 * r(:, 2).', 2)));
+    % tol: 1 % on sigma0^2
+    tc.verifyEqual(mean(rs), 0, 'AbsTol', 0.01, sprintf('sigma0^2 is the plain one (mean %+.3f %%)', 100 * mean(rs)));
+end
+
 function testRobustFreezesARejectedSetThatCycles(tc)
 % categories: robustness, contract
     % WP-156 (user decision 2026-10-18): w depends on the law the loop is

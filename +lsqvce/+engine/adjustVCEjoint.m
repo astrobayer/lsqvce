@@ -159,7 +159,22 @@ function out = adjustVCEjoint(accFcn, opt)
 %              out.robust.frozen). tau = F_{d+2}(q_k) / F_d(q_k), P(chi2_d >
 %              q_k) = P(|N(0,1)| > kReject), is 0.9733 for IGG3's k1 = 3 at d
 %              = 1 and 1 for Huber, which rejects nothing.
-%              The RETURNED solution is hard: after the loop one
+%              HUBER (WP-181, numerics review of 7.5.0, N-001): with nothing
+%              rejected the sweep saw every blunder and the hard solution set
+%              every factor to 1 -- "huber" returned the plain answer (level
+%              x 13.2, x 6 sd off). Now the sweep WINSORISES: every epoch's w
+%              beyond c (the scale as above) is moved to +-c by a pseudo-
+%              observation shift, and the deficit this costs the redundancy
+%              enters lag by lag (LSQVCE.KERNEL.WINSORDEFICIT, exact in
+%              expectation for any law: ~18 % of a clean sample is clipped,
+%              so the cross terms between clipped epochs count). The
+%              returned solution keeps Huber's partial factors (it is the
+%              IRLS solution), and its sigma0^2 is the winsorised Helmert
+%              pair of the last pass under the final levels (1 where every
+%              level is estimated); out.sol.truncation carries the ratio to
+%              that solve's v'Pv. Cxx = sigma0^2 Q, without Huber's
+%              asymptotic efficiency factor (1.010 for white noise).
+%              The RETURNED solution of a rejecting influence is hard: after the loop one
 %              accumulation with the rejected epochs deleted and every
 %              partial factor 1, its sigma0 / Cxx corrected for the rejected
 %              rows and the truncation -- exact for the total under w
@@ -175,7 +190,8 @@ function out = adjustVCEjoint(accFcn, opt)
 %              keeps its factor and the bins' stop test reads the change of
 %              shape (WP-152). Prior streams are never re-weighted. Prefer
 %              "igg3" / "bisquare" for gross blunders: Huber keeps c/|u| of
-%              their weight. "none" is bitwise the plain estimator.
+%              their weight in x (bounded, never deleted). "none" is bitwise
+%              the plain estimator.
 %     'Tuning'    [] | 1xK   tuning constants of the influence (its defaults)
 %     'Verbose'   logical    per-iteration banner (default false)
 %     'StepSchedule' 'none' (default) | 'decay'.  WP-40 r2 (F-15): the
@@ -293,7 +309,11 @@ function out = adjustVCEjoint(accFcn, opt)
 %     relative, the nugget route the general one to 1e-9 of s_0
 %     (test_ellmer). The levels and laws are statistical estimates: their
 %     measured sampling error and bias are stated with the options above
-%     (R7-12, HANDOVER 12.43). WP-138.
+%     (R7-12, HANDOVER 12.43). WP-138. Under Robust "huber" (WP-181) the
+%     levels and sigma0^2 are the clean run's within 5 % under 2 % blunders
+%     of 10 sigma, x within one formal sd, and the plain run's within 1 % on
+%     clean data (test_vcePolicy testHuberUnderNoiseIsRobust,
+%     testHuberKeepsTheCleanLevel).
 %
 %   ERRORS
 %     lsqvce:adjustVCEjoint:needCfcn  the joint mode needs a cross-covariance
@@ -356,8 +376,14 @@ function out = adjustVCEjoint(accFcn, opt)
 %     13-47 % smaller than under the stream-mean weighting (16 seeds).
 %
 %   See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
-%            LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE
+%            LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE,
+%            LSQVCE.KERNEL.WINSORDEFICIT
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
+%   N-001): under Huber the sweep winsorises every epoch's w at c with its
+%   deficit in the redundancy (lsqvce.kernel.winsorDeficit), the final solve
+%   keeps Huber's partial factors and sigma0^2 is the winsorised Helmert
+%   pair. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
 %   2026-10-18): the robust pass rejects on Baarda's w per epoch, formed and
 %   snooped in the sweep (the separate residual pass is gone), the kept
@@ -895,7 +921,7 @@ end
             [W, fac, rkeys, rscale, rstreams, nDown, nZero, tauMap, hardFix, rob] = ...
                 robustSweep(robS, o, size(sol.x, 1), rob);
             [W, fac, nZero, hardFix, rob] = freezeCycle(W, fac, rkeys, robS, hardFix, rob, it, v);
-            hist.robustFrozen = rob.frozen;
+            hist.robustFrozen = rob.frozen;  hardFix = winsorSigma0(hardFix, rob, qa, ta, s2Applied, s2Map, keys);
         end
         if robust
             hist.robustScale(it,1:numel(rscale)) = rscale;       %#ok<AGROW>  one scale per stream (w units)
@@ -990,7 +1016,7 @@ end
                         'streamSigma2', streamMeans(pinnedStream, sigma2), ...
                         'arcFactor', arcFactorMap(pinnedStream, pinnedRow, sigma2, o), ...   % R7-13
                         'Sgroups', Smap, 'Cgroups', Cmap, 'Pool', char(o.Pool), 'Estimate', o.Estimate, ...
-                        'lastSol', lastSol, 'rowWeights', hardWeights(W), 'final', true);
+                        'lastSol', lastSol, 'rowWeights', finalWeights(W, rob), 'final', true);
         accF = accFcn(modelF);
         solF = hardSolution(accF.solve(), hardFix, accF.excludedRows());
     end
@@ -1101,12 +1127,17 @@ function rob = robustState(robust, o)
 %   w statistic (empty before pass 0's MAD), .active (a robust pass has
 %   rejected: the sweep subtracts the truncation deficit), .frozen (the pass
 %   a period-2 cycle was frozen at, 0 none) and .zeroSets (the last two
-%   rejected sets, freezeCycle).
-    kRej = Inf;
+%   rejected sets, freezeCycle). .winsor is Huber's c (WP-181: the sweep
+%   winsorises, LSQVCE.KERNEL.WINSORDEFICIT), [] for every other influence.
+    kRej = Inf;  winsor = [];
     if robust
         [~, ~, ~, ~, kRej] = lsqvce.kernel.robustWeights(linspace(-2, 2, 41).', o.Influence, o.Tuning);
+        if strcmp(o.Influence, "huber")
+            winsor = 1.345;
+            if ~isempty(o.Tuning), winsor = o.Tuning(1); end
+        end
     end
-    rob = struct('on', robust, 'kRej', kRej, 'tau', @(d) truncationFactor(kRej, d), ...
+    rob = struct('on', robust, 'kRej', kRej, 'tau', @(d) truncationFactor(kRej, d), 'winsor', winsor, ...
                  'scale', containers.Map('KeyType', 'char', 'ValueType', 'double'), ...
                  'active', false, 'frozen', 0, 'zeroSets', {{}});
 end
@@ -1126,10 +1157,13 @@ function rc = robustContext(rob, W, lvl)
 %   from the declared to the estimated one: 4 x for a stream declared 1 and
 %   truly 0.5) and one pass snooped 13 % of the epochs -- measured, the level
 %   then read 6-11 % low and nearly every run froze a cycle.
+%   .winsor (WP-181): Huber's c once a scale exists, else [] -- the sweep then
+%   winsorises every arc's w at c (LSQVCE.KERNEL.WINSORDEFICIT).
     if isempty(lvl), lvl = containers.Map('KeyType', 'char', 'ValueType', 'double'); end
     rc = struct('on', rob.on && rob.frozen == 0, 'thr', Inf, 'scale', rob.scale, 'level', lvl, ...
-                'W', W, 'tauBar', []);
+                'W', W, 'tauBar', [], 'winsor', []);
     if rob.scale.Count > 0, rc.thr = rob.kRej; end
+    if rob.on && rob.scale.Count > 0, rc.winsor = rob.winsor; end
     if rob.on && rob.active && isfinite(rob.kRej), rc.tauBar = @(d) 1 - rob.tau(d); end
 end
 
@@ -1294,6 +1328,44 @@ function sol = hardSolution(sol, hardFix, nExcl)
     sol.sigma0 = sqrt(sol.s0sq);
     sol.Cxx = sol.Cxx * f;
     sol.truncation = hardFix.tau;
+    % WP-181: Huber keeps its partial factors in the final solve, so its
+    % v'Pv is not robust (a blunder adds c |w| instead of w^2); s0^2 is the
+    % winsorised Helmert pair of the last pass (winsorSigma0), and truncation
+    % carries the ratio for lsqvce.engine.residuals' and the verdict's v'Pv
+    if isfield(hardFix, 's0rob') && isfinite(hardFix.s0rob) && hardFix.s0rob > 0 && ...
+            isfinite(sol.s0sq) && sol.s0sq > 0
+        g = hardFix.s0rob / sol.s0sq;
+        sol.s0sq = hardFix.s0rob;
+        sol.sigma0 = sqrt(sol.s0sq);
+        sol.Cxx = sol.Cxx * g;
+        sol.truncation = sol.truncation / g;
+    end
+end
+
+function H = finalWeights(W, rob)
+%FINALWEIGHTS  The factor map of the returned solution: Huber's partial
+%   factors as they are (WP-181: it rejects nothing, so the hard map would
+%   be the plain solution, x 6 sd off under blunders -- numerics review of
+%   7.5.0, N-001), every other influence's hard map (hardWeights).
+    H = W;
+    if isempty(rob.winsor), H = hardWeights(W); end
+end
+
+function hardFix = winsorSigma0(hardFix, rob, qa, ta, s2Applied, s2Map, keys)
+%WINSORSIGMA0  WP-181: hardFix.s0rob, sigma0^2 of a Huber run (rob.winsor;
+%   hardFix unchanged for every other influence), the pooled Helmert pair
+%   sum_m q_m / sum_m t_m of the last pass's winsorised sweep (qa / ta,
+%   their deficit subtracted: LSQVCE.KERNEL.WINSORDEFICIT), each arc's q
+%   carried from the factor it was weighted with (s2Applied) to the final
+%   one (s2Map) -- the variance factor of the final solution, robust and
+%   consistent for any law. Where every level is estimated it is 1 up to
+%   rounding (each stream's level IS its pooled pair); a fixed level
+%   contributes its own ratio.
+    if ~rob.on || isempty(rob.winsor) || isempty(hardFix), return, end
+    s2New = cellfun(@(k) s2Map(k), keys(:));            % the final factor of every column
+    q = qa(:) .* s2Applied(:) ./ s2New;  t = ta(:);
+    ok = isfinite(q) & isfinite(t) & t > 0;
+    hardFix.s0rob = sum(q(ok)) / sum(t(ok));
 end
 
 function [gamma2, sigma2, pooled] = arcLevels(avk, s2Applied)
@@ -1662,6 +1734,10 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
         rej0 = false(mE, 1);
         if ~isempty(q), rej0 = q(:) > 1e11; end
         exAx = excludedAxes(a, mE, nAx);
+        % WP-156 / WP-181: the robust statistic on the raw residual, and under
+        % Huber the winsorising shift D, which the component update sees
+        [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, Ad, Bd, ld, x, ySys, exAx, mE);
+        if ~isempty(D), ld = ld + reshape(D.', [], 1); end      % rows epoch-major
         om = zeros(mE, 1);  sn = zeros(mE, 1);  r = Sig(:, 1);
         rejW = [];
         for k = 1:nAx
@@ -1683,7 +1759,6 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
             qw = qw + rl.omegaLaw;  tw = tw + rl.sLaw;      % WP-132: the whole law
             wsum = wsum + whiteLagSums(ebar);  wm = wm + lagPairs(numel(ebar));
         end
-        [zE, du, dt] = arcRobust(rc, sk, st, obsType, day, arc, Sig, Ad, Bd, ld, x, ySys, exAx, numel(sn));
         sn = sn - du;  tw = tw - dt;  dE = nAx;
         return
     end
@@ -1713,6 +1788,9 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
               string(day), string(arc));
     end
 
+    [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x, ySys, excludedAxes(a, m, 1), m);
+    if ~isempty(D), l = l + D; end                       % WP-181: Huber's winsorisation
+
     % Step 7 with the FULL Table-6.2 vector: subtract B*y, reduce the common
     % design (Atil = A - B G) so the shared probe matches the factored N, and
     % hand the exact local block to the projector (WP-33, fixes F-03).
@@ -1725,11 +1803,10 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
     r  = Sig(:, 1);
     qw = rl.omegaLaw;  tw = rl.sLaw;                    % WP-132: the whole law
     wsum = whiteLagSums(ebar);  wm = lagPairs(numel(ebar));
-    [zE, du, dt] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x, ySys, excludedAxes(a, m, 1), numel(sn));
     sn = sn - du;  tw = tw - dt;
 end
 
-function [zE, du, dt] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x, y, exAx, nL)
+function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x, y, exAx, nL)
 %ARCROBUST  WP-156 (design F): what the robust pass needs from one arc, on the
 %   law Sig the arc's sweep uses (temporal, over epochs) and its explicit
 %   inverse (lsqvce.kernel.lawInverse, O(m^2) for a Toeplitz law):
@@ -1743,11 +1820,17 @@ function [zE, du, dt] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x
 %                  whole law's pair (lsqvce.kernel.truncationDeficit), once a
 %                  robust pass has rejected (rc.tauBar), on the epochs the
 %                  arcs were weighted with: rc.W's zeros deleted
+%     D   m_E x d  WP-181, under Huber (rc.winsor): the shift that winsorises
+%                  every epoch's w at c (lsqvce.kernel.winsorDeficit), in
+%                  the descaled residual's units -- the caller adds it to l
+%                  before the component update; du / dt are then ITS deficit
+%                  (Huber rejects nothing: no truncation). [] otherwise.
 %   The robust zeros and the data's exclusions both reach the arc as
 %   arc.excluded (WP-133); rc.W tells them apart. A local prior group's
 %   pseudo-arc is never re-weighted (WP-134): zE = [], no deficit.
-    zE = [];  du = zeros(nL, 1);  dt = 0;
-    if ~(rc.on || ~isempty(rc.tauBar)) || lsqvce.util.priorStream.is(char(string(obsType))), return, end
+    zE = [];  du = zeros(nL, 1);  dt = 0;  D = [];
+    if ~(rc.on || ~isempty(rc.tauBar) || ~isempty(rc.winsor)) || ...
+            lsqvce.util.priorStream.is(char(string(obsType))), return, end
     [mE, nAx] = size(exAx);
     key = lsqvce.util.rowWeightKey(st.sysID, day, obsType, arc);
     rr = false(mE, 1);
@@ -1764,10 +1847,14 @@ function [zE, du, dt] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x
         X{k} = full(B(rows, act));
     end
     P = lsqvce.kernel.lawInverse(Sig);
+    s = 1;  if isKey(rc.scale, sk), s = rc.scale(sk); end
+    L = 1;  if isKey(rc.level, sk), L = rc.level(sk); end
     if rc.on
-        s = 1;  if isKey(rc.scale, sk), s = rc.scale(sk); end
-        L = 1;  if isKey(rc.level, sk), L = rc.level(sk); end
         zE = lsqvce.kernel.wSnoop(P, E, X, dataEx, rc.thr, s / sqrt(L));   % w units: w ~ 1 / sqrt(L)
+    end
+    if ~isempty(rc.winsor) && isKey(rc.scale, sk)
+        [D, du, dt] = lsqvce.kernel.winsorDeficit(P, E, X, dataEx | rr, rc.winsor, s / sqrt(L), nL);
+        return
     end
     if ~isempty(rc.tauBar)
         [du, dt] = lsqvce.kernel.truncationDeficit(P, X, dataEx, rr, rc.tauBar(nAx), nL);

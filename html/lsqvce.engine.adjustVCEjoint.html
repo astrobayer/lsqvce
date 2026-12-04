@@ -199,7 +199,22 @@ OPTIONS (Name/Value)
            out.robust.frozen). tau = F_{d+2}(q_k) / F_d(q_k), P(chi2_d &gt;
            q_k) = P(|N(0,1)| &gt; kReject), is 0.9733 for IGG3&#x27;s k1 = 3 at d
            = 1 and 1 for Huber, which rejects nothing.
-           The RETURNED solution is hard: after the loop one
+           HUBER (WP-181, numerics review of 7.5.0, N-001): with nothing
+           rejected the sweep saw every blunder and the hard solution set
+           every factor to 1 -- &quot;huber&quot; returned the plain answer (level
+           x 13.2, x 6 sd off). Now the sweep WINSORISES: every epoch&#x27;s w
+           beyond c (the scale as above) is moved to +-c by a pseudo-
+           observation shift, and the deficit this costs the redundancy
+           enters lag by lag (LSQVCE.KERNEL.WINSORDEFICIT, exact in
+           expectation for any law: ~18 % of a clean sample is clipped,
+           so the cross terms between clipped epochs count). The
+           returned solution keeps Huber&#x27;s partial factors (it is the
+           IRLS solution), and its sigma0^2 is the winsorised Helmert
+           pair of the last pass under the final levels (1 where every
+           level is estimated); out.sol.truncation carries the ratio to
+           that solve&#x27;s v&#x27;Pv. Cxx = sigma0^2 Q, without Huber&#x27;s
+           asymptotic efficiency factor (1.010 for white noise).
+           The RETURNED solution of a rejecting influence is hard: after the loop one
            accumulation with the rejected epochs deleted and every
            partial factor 1, its sigma0 / Cxx corrected for the rejected
            rows and the truncation -- exact for the total under w
@@ -215,7 +230,8 @@ OPTIONS (Name/Value)
            keeps its factor and the bins&#x27; stop test reads the change of
            shape (WP-152). Prior streams are never re-weighted. Prefer
            &quot;igg3&quot; / &quot;bisquare&quot; for gross blunders: Huber keeps c/|u| of
-           their weight. &quot;none&quot; is bitwise the plain estimator.
+           their weight in x (bounded, never deleted). &quot;none&quot; is bitwise
+           the plain estimator.
   &#x27;Tuning&#x27;    [] | 1xK   tuning constants of the influence (its defaults)
   &#x27;Verbose&#x27;   logical    per-iteration banner (default false)
   &#x27;StepSchedule&#x27; &#x27;none&#x27; (default) | &#x27;decay&#x27;.  WP-40 r2 (F-15): the
@@ -330,7 +346,11 @@ closed-loop alternation, F-15). The per-lag sums it consumes
 relative, the nugget route the general one to 1e-9 of s_0
 (test_ellmer). The levels and laws are statistical estimates: their
 measured sampling error and bias are stated with the options above
-(R7-12, HANDOVER 12.43). WP-138.</pre>
+(R7-12, HANDOVER 12.43). WP-138. Under Robust &quot;huber&quot; (WP-181) the
+levels and sigma0^2 are the clean run&#x27;s within 5 % under 2 % blunders
+of 10 sigma, x within one formal sd, and the plain run&#x27;s within 1 % on
+clean data (test_vcePolicy testHuberUnderNoiseIsRobust,
+testHuberKeepsTheCleanLevel).</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:adjustVCEjoint:needCfcn  the joint mode needs a cross-covariance
                                   function and none was supplied
@@ -391,8 +411,14 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
   13-47 % smaller than under the stream-mean weighting (16 seeds).
 
 See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
-         LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE
+         LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE,
+         LSQVCE.KERNEL.WINSORDEFICIT
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
+N-001): under Huber the sweep winsorises every epoch&#x27;s w at c with its
+deficit in the redundancy (lsqvce.kernel.winsorDeficit), the final solve
+keeps Huber&#x27;s partial factors and sigma0^2 is the winsorised Helmert
+pair. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
 2026-10-18): the robust pass rejects on Baarda&#x27;s w per epoch, formed and
 snooped in the sweep (the separate residual pass is gone), the kept

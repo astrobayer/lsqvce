@@ -16,6 +16,7 @@
 %   lawInverse           - explicit inverse of an arc's covariance law
 %   redundancyLags       - redundancy per lag without the dense W^-1
 %   truncationDeficit    - the redundancy a robust sample loses to its truncation
+%   winsorDeficit        - Huber's winsorisation of an arc and the redundancy it costs
 %   wSnoop               - Baarda's w per epoch with iterative data snooping
 %   separableWhiten      - separable (temporal x axis) whitening
 %   stat                 - distributions and test thresholds, base MATLAB only
