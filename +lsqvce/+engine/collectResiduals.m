@@ -5,18 +5,21 @@ function x = collectResiduals(res, satId, obsType, field)
 %
 %   Walks the collected-residual structure returned by
 %   LSQVCE.ENGINE.BLOCKACCUMULATOR/residuals and vertically concatenates one field of
-%   every arc that matches obsType (and satId, unless satId is empty).
+%   every arc that matches obsType (and the system satId, unless satId is empty).
 %
 %   INPUT
 %     res      1x1   struct   Residual structure with res.sys(:).sysID and
 %                             res.sys(:).obs(:).{obsType, v, w}. Required.
-%     satId    1x1   char|string|numeric|[]   Satellite id to select, or [] to
-%                             pool across ALL satellites. Required (may be []).
+%     satId    1x1   char|string|numeric|[]   System identifier (the sysID of
+%                             res.sys(k).sysID; a satellite in GRACE) to select,
+%                             or [] to pool across ALL systems. Required (may be []).
 %     obsType  1xk   char|string   Observation type to select, e.g. 'pos'.
 %                             Required.
 %     field    1xk   char|string   Which per-arc field to stack:
-%                             'w' whitened residuals | 'v' raw residuals.
-%                             (default 'w')
+%                             'w' whitened residuals W*v (unit variance) |
+%                             'v' raw residuals v = l - A*x - B*y (observed
+%                             minus computed, original metric), as
+%                             LSQVCE.ENGINE.RESIDUALS defines them (default 'w')
 %
 %   OUTPUT
 %     x        Mx1   double   Concatenation of the selected field over all
@@ -24,7 +27,7 @@ function x = collectResiduals(res, satId, obsType, field)
 %
 %   EXAMPLE
 %     w = lsqvce.engine.collectResiduals(res, 'C', 'pos');       % GRACE-C, whitened
-%     vAll = lsqvce.engine.collectResiduals(res, [], 'rr', 'v'); % raw, both satellites
+%     vAll = lsqvce.engine.collectResiduals(res, [], 'rr', 'v'); % raw, all systems
 %
 %   ACCURACY
 %     Not applicable: the selected field's values are copied unchanged into
@@ -33,8 +36,8 @@ function x = collectResiduals(res, satId, obsType, field)
 %     (testCollectResidualsFilters). WP-139.
 %
 %   ERRORS
-%     lsqvce:collectResiduals:badRes  the residual field is absent or the wrong
-%                                   shape
+%     lsqvce:collectResiduals:badRes  res is not a struct with .sys, or its
+%                                   arcs carry no such field
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.KERNEL.WHITENESSCORR
 %
@@ -49,6 +52,10 @@ function x = collectResiduals(res, satId, obsType, field)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003, A-004,
+%   A-012): satId described as the system identifier; w and v defined with their
+%   sign; badRes' causes from the code. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
     narginchk(3, 4);
     if nargin < 4 || isempty(field), field = 'w'; end
     field = char(field);

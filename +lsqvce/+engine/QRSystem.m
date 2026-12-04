@@ -262,6 +262,9 @@ classdef QRSystem < handle
         %   row, which carries the mass that keeps sigma0 honest. Validated:
         %   dev/validation/v5verify.py tests 2-4 (equality with the fused loop to
         %   ~5e-13, order independence, and the sigma0 guard).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
+        %   the validation path is dev/validation. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.QRSystem') || other.dim ~= o.dim
                 error('lsqvce:qr:badMerge', ...
                       'mergeRaw needs an lsqvce.engine.QRSystem of dimension %d.', o.dim);
@@ -292,6 +295,9 @@ classdef QRSystem < handle
         %   OUTPUT nl, nc are the right-hand-side VECTORS n(il), n(ic) (B'Pl
         %   and A'Pl), NOT the local and common counts that nl and nc name
         %   elsewhere; ltl = l'Pl, m the observation count.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
+        %   nl and nc outputs are right-hand-side vectors, not counts. With assistance
+        %   from Claude (Anthropic), model Claude Opus 5.5.
             d  = o.dim;
             R1 = zeros(d, d);
             r  = zeros(d, 1);

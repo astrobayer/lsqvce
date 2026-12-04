@@ -71,17 +71,24 @@ function out = streamContribution(acc, sol, opt)
 %   casings still match -- MATLAB NV semantics -- and enum VALUES are
 %   case-sensitive lowercase.)
 %     'GroupBy'   char | function_handle  'arc' | 'obsType' | 'system' | 'day', or
-%                                         a predicate @(sat,obsType,arc,day)->key
-%                                         (default 'system'). Same spec as
-%                                         LSQVCE.ENGINE.REDUNDANCY / LSQVCE.ENGINE.VCE.
+%                                         a handle @(sysID,obsType,arc,day)->key
+%                                         -- argument ORDER (sysID, obsType, arc,
+%                                         day), unlike OUTLIERS' out.mask (day
+%                                         before arc) -- (default 'system'). Same
+%                                         spec as LSQVCE.ENGINE.REDUNDANCY /
+%                                         LSQVCE.ENGINE.VCE.
 %     'Groups'    1xG cell | []           pin the group order (keys as returned by
 %                                         GroupBy). [] discovers them in sweep
 %                                         order (default []).
-%     'Probes'    1x1 int                 Z, number of Hutchinson probes (default
-%                                         100, Ellmer's value).
+%     'Probes'    1x1 int                 Z, number of Hutchinson probes, a COUNT
+%                                         (default 100, Ellmer's value). In
+%                                         TRACEESTIMATE and SHAREDPROBE 'Probes'
+%                                         is a P-by-Z probe BLOCK instead.
 %     'Seed'      1x1 int | []            RNG seed for reproducible probes
 %                                         (default []: private stream, no global
-%                                         side effect). Uses one FIXED probe block
+%                                         side effect; REDUNDANCY and VCE pass
+%                                         their 'TraceSeed' here, one quantity
+%                                         under two names). Uses one FIXED probe block
 %                                         across all groups so the group-sum
 %                                         invariants hold on the SAME probes.
 %     'WantDiag'  1x1 logical             also return the per-parameter diagonal
@@ -93,12 +100,15 @@ function out = streamContribution(acc, sol, opt)
 %     out   1x1 struct with fields
 %       .group    1xG struct   per group, in the pinned/discovered order:
 %                   .key    the group key (as GroupBy returns it)
-%                   .trace  1x1     estimate of tr(N^-1 N_g^cc)
+%                   .trace  1x1     estimate of tr(N^-1 N_g^cc) (the
+%                                   quantity REDUNDANCY computes exactly as
+%                                   red.group(k).tcc)
 %                   .diag   nc x 1  estimate of diag(N^-1 N_g^cc), or [] if
 %                                   'WantDiag' is false
 %                   .se     1x1     Monte-Carlo standard error of .trace (NaN
 %                                   for one probe -- WP-134, it read 0)
-%                   .relSE  1x1     .se / |.trace|  (NaN if .trace == 0)
+%                   .relSE  1x1     .se / |.trace|  (NaN if .trace == 0;
+%                                   TRACEESTIMATE calls it info.relse)
 %                   .n      1x1     observation rows in the group (exact count
 %                                   from the same sweep)
 %                   .localAbsorbed 1x1  EXACT local leverage of the group,
@@ -126,7 +136,8 @@ function out = streamContribution(acc, sol, opt)
 %                            sanity check)
 %       .seedUsed 1x1        the probe seed (the given Seed, or the one the
 %                            private stream drew -- passing it back replays the
-%                            run; WP-134)
+%                            run; WP-134). VCE returns the same quantity as
+%                            vc.traceSeedUsed.
 %       .note     char       provenance string
 %
 %   COST
@@ -154,15 +165,14 @@ function out = streamContribution(acc, sol, opt)
 %     stays the authority. WP-139.
 %
 %   ERRORS
-%     lsqvce:streamContribution:badSol      the solution struct is not from this
-%                                           accumulator
+%     lsqvce:streamContribution:badSol      sol is not a struct carrying sol.x
 %     lsqvce:makeKeyFcn:badGroupBy  the grouping key is unknown (WP-38:
 %                   the one shared key resolver)
-%     lsqvce:streamContribution:noStore     nothing was retained; re-run with
-%                                           'store','all'
-%     lsqvce:streamContribution:noArcs      a system declares no arcs
-%     lsqvce:streamContribution:cNotPD      a contribution block is not positive
-%                                           definite
+%     lsqvce:streamContribution:noStore     nothing was retained; construct the
+%                                           accumulator with 'KeepLocal', true
+%     lsqvce:streamContribution:noArcs      the sweep enumerated no arcs at all
+%     lsqvce:streamContribution:cNotPD      the reduced common normal matrix N is
+%                                           not positive definite (datum defect)
 %
 %   See also LSQVCE.ENGINE.CONTRIBUTION, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR,
 %            LSQVCE.ENGINE.TRACEESTIMATE, LSQVCE.ENGINE.VCE
@@ -212,6 +222,11 @@ function out = streamContribution(acc, sol, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
+%   D-003, E-015): 'Probes' stated as a count, GroupBy's argument order, the name
+%   pairs (.trace/tcc, .relSE/relse, Seed/TraceSeed) and the ERRORS causes and
+%   noStore's remedy from the code. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 arguments
     acc
     sol

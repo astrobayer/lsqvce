@@ -37,8 +37,10 @@ classdef verbosity
 %     Every public 'verbose' option still accepts a LOGICAL, and RESOLVE maps it:
 %     false -> 0 (SILENT) and true -> 1 (PROGRESS). Those are exactly the two
 %     behaviours the boolean used to select, so existing calls, tests and demos
-%     keep their meaning. Levels 2 and 3 are new capability, reachable only by
-%     passing a number.
+%     keep their meaning. Level 2 (DETAIL) is the new capability, reachable
+%     only by passing a number to a function that resolves it here; lsqvce.fit
+%     passes logical(Options.Verbose) to its drivers, so through fit 2 behaves
+%     as 1 (LSQVCE.OPTIONS, Verbose).
 %
 %   THE STAGE LABELS (why they are centralised, and why they are words)
 %     Labels were written by hand at ~30 call sites and had drifted. The MATLAB
@@ -62,7 +64,8 @@ classdef verbosity
 %     sits under the stage it belongs to -- so case was a second, weaker signal
 %     for the same thing, and a log with mixed capitalisation just reads as
 %     inconsistent. BANNER still preserves whatever case it is given; the
-%     convention is enforced by the call sites, not by this function.
+%     convention is enforced by the call sites, not by this function. Every
+%     label is a plain word padded to one column, without brackets.
 %
 %   EXAMPLE
 %     v = lsqvce.util.verbosity.resolve(2);          % or true / false / 0..2
@@ -94,6 +97,10 @@ classdef verbosity
 %   (Anthropic), model Claude Opus 5.5.
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-021): one
+%   statement of the levels 0..2 (2 not reachable through fit) and of the label
+%   style (capitalised words, no brackets). With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     properties (Constant)
         SILENT   = 0   % nothing
@@ -106,7 +113,7 @@ classdef verbosity
         EXTRACOL  = 14   % width of the optional middle column (counts)
         STREAMCOL = 38   % width of the '"type" of "system"' column
         WIDTH = 21       % label column width; widen freely if a label needs it
-                         % (longest today: 'variance components')
+                         % (longest today: 'Variance components')
     end
 
     methods (Static)
@@ -207,12 +214,12 @@ classdef verbosity
         %   structure without either fault, and the column can simply be widened
         %   when a longer label is genuinely needed.
         %
-        %   CASE STILL CARRIES MEANING and is preserved, not normalised:
-        %     Capitalised  an outer-loop stage    'Variance components'
-        %     lowercase    detail beneath a stage 'residuals', 'redundancy'
+        %   CASE is preserved, not normalised. The convention (THE STAGE LABELS
+        %   above) is that every label is capitalised; the hierarchy is carried
+        %   by indentation, not by case.
         %
         %   INPUT
-        %     tag  1xN char | string   e.g. 'Variance components', 'residuals'
+        %     tag  1xN char | string   e.g. 'Variance components', 'Residuals'
         %   OUTPUT
         %     s    1xM char            the label padded to the common width
         %
@@ -255,8 +262,8 @@ classdef verbosity
             end
         end
 
-        % ---- multi-line stage detail (level 2/3 layout) -------------------
-        % The banner style above is a FLAT log: one bracketed tag per line, good
+        % ---- multi-line stage detail (level 2 layout) ---------------------
+        % The banner style above is a FLAT log: one padded label per line, good
         % for scanning a long run. The helpers below render the INDENTED,
         % NUMBERED form the user actually reads when following a single day:
         %
