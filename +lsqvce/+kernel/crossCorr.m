@@ -18,14 +18,16 @@ function c = crossCorr(w, d, opt)
 %
 %   OPTIONS
 %     'maxLag'  default 20 epochs
-%     'alpha'   significance level (default 0.05 -> band 1.96/sqrt(nEpoch))
+%     'alpha'   significance level (default 0.05 -> band 1.96/sqrt(nEpoch - tau))
 %     'plot'    default false
 %
 %   OUTPUT
 %     c.R        (maxLag+1) x d x d   empirical cross-covariance R(tau)
 %     c.Rcorr    (maxLag+1) x d x d   the same as a correlation,
 %                R(tau)_ij / sqrt(R(0)_ii R(0)_jj) -- what the verdict tests
-%     c.band     significance band per element of c.Rcorr
+%     c.band     (maxLag+1) x 1  significance band per lag of c.Rcorr,
+%                z(1 - alpha/2) / sqrt(nEpoch - tau): lag tau is a mean of
+%                nEpoch - tau products
 %     c.verdict  'ok' | 'cross-axis-zero-lag' | 'ar-order-low' | 'needs-var'
 %     c.advice   what to do about it
 %
@@ -57,8 +59,12 @@ function c = crossCorr(w, d, opt)
 %   ACCURACY
 %     c.R is a plain mean of lag products and c.Rcorr its normalisation by
 %     the lag-0 standard deviations: no approximation of their own. The
-%     verdict is statistical, its band z(1 - alpha/2)/sqrt(nEpoch) that of
-%     white residuals: on simulated series of 4000-6000 epochs white noise
+%     verdict is statistical, its band z(1 - alpha/2)/sqrt(nEpoch - tau)
+%     that of white residuals at lag tau (WP-185, review of 7.5.0 R-001: one
+%     band z/sqrt(nEpoch) for every lag judged the long lags of a short
+%     series on a few products -- white noise, d = 3, read non-ok in 52 % of
+%     20-epoch series; per lag 0 of 200, test_vceMath
+%     testCrossCorrWhiteShortSeriesIsOK). On series of 4000-6000 epochs white noise
 %     reads 'ok' at sigma 1 and 2 and each of the three departures is named
 %     (test_vceMath (testCrossCorrWhiteIsOK, testCrossCorrVerdictIsScaleFree,
 %     testCrossCorrDetectsCrossAxis, testCrossCorrDetectsARTooLow,
@@ -83,6 +89,9 @@ function c = crossCorr(w, d, opt)
 %
 %   See also LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.COVMODEL
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+%   R-001): the band is per lag, z/sqrt(nEpoch - tau); c.band is a column.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the 2026-08-19 stamp that
 %   sat between the example and the error list moved after See also. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -151,7 +160,7 @@ end
     end
 
     zcrit = norminvApprox(1 - o.alpha/2);
-    band  = zcrit / sqrt(nE);
+    band  = zcrit ./ sqrt(nE - (0:mx).');      % R-001: lag tau averages nE - tau products
 
     % WP-131: the band z/sqrt(nE) is that of a CORRELATION; the verdict tested
     % the covariance R, so its false-alarm rate and power scaled with the
@@ -164,26 +173,27 @@ end
     R0     = reshape(Rn(1,:,:), d, d);
     cross0 = max(max(abs(R0 - diag(diag(R0)))));
 
-    diagT  = 0;  crossT = 0;
+    diagT  = 0;  crossT = 0;  diagZ = 0;  crossZ = 0;   % Z: in units of the lag's band
     for t = 2:mx+1
         Rt     = reshape(Rn(t,:,:), d, d);
-        diagT  = max(diagT,  max(abs(diag(Rt))));
-        crossT = max(crossT, max(max(abs(Rt - diag(diag(Rt))))));
+        dg = max(abs(diag(Rt)));  cr = max(max(abs(Rt - diag(diag(Rt)))));
+        diagT  = max(diagT, dg);   diagZ  = max(diagZ, dg / band(t));
+        crossT = max(crossT, cr);  crossZ = max(crossZ, cr / band(t));
     end
 
     % ---- verdict, in priority order --------------------------------------
     verdict = 'ok';
     advice  = 'the separable model is adequate';
 
-    if cross0 > 3*band
+    if cross0 > 3*band(1)
         verdict = 'cross-axis-zero-lag';
         advice  = ['the axes are correlated at the same epoch -- supply the ' ...
                    'full d x d per-epoch covariance instead of a diagonal sigma'];
-    elseif crossT > 3*band
+    elseif crossZ > 3
         verdict = 'needs-var';
         advice  = ['genuine cross-axis temporal correlation -- separability ' ...
                    'fails, a vector-AR (VAR) model is required'];
-    elseif diagT > 3*band
+    elseif diagZ > 3
         verdict = 'ar-order-low';
         advice  = 'leftover temporal correlation -- raise the AR order';
     end
@@ -203,7 +213,7 @@ end
             for j = 1:d
                 subplot(d, d, (i-1)*d + j);
                 stem(0:mx, squeeze(Rn(:,i,j)), '.'); hold on
-                yline([-1 1]*band, 'r--');
+                plot(0:mx, band, 'r--', 0:mx, -band, 'r--');
                 grid on;  ylim([-1 1]*max(0.3, 1.2*max(abs(squeeze(Rn(:,i,j))))));
                 title(sprintf('R_{%d%d}', i, j));
                 if i == d, xlabel('lag [epochs]'); end

@@ -42,7 +42,10 @@ function K = hatACV(L, m, X)
 %   ACCURACY
 %     Closed form; against quadrature of the hat spectra 9e-8 (the quadrature's
 %     own error, mirrors/wp111/positive_components.py). The projection form
-%     agrees with K' * X to rounding (the FFT's, ~1e-15 of sum |X|).
+%     agrees with K' * X to rounding (the FFT's, ~1e-15 of sum |X|). The
+%     envelope is formed as 2 sin^2(w d / 2), not 1 - cos(w d): the latter
+%     lost digits as d shrinks (lag 1 at L 20000: 4.1e-9 relative; now
+%     ~eps, test_precision testHatAcvEnvelopeHasNoCancellation).
 %   EXAMPLE
 %     K = lsqvce.kernel.hatACV(60, 256);
 %     r = K * ones(60, 1);          % white: r(1) = 1, r(2:end) ~ 0
@@ -52,6 +55,9 @@ function K = hatACV(L, m, X)
 %
 %   Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- R7 WP-111 part 3 (R7-02).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+%   N-015): the envelope as 2 sin^2, without 1 - cos's cancellation. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     L (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(L, 2)}
     m (1,1) double {mustBeInteger, mustBePositive}
@@ -59,7 +65,7 @@ arguments
 end
     d   = 1 / (2 * (L - 1));
     w   = 2 * pi * (0:m-1).';
-    env = (1 - cos(w * d)) ./ (d * w.^2);
+    env = 2 * sin(w * d / 2).^2 ./ (d * w.^2);   % 1 - cos without its cancellation (N-015)
     env(1) = d / 2;
     c = 2 * ones(1, L);  c([1 L]) = 1;
     if nargin < 3

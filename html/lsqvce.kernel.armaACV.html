@@ -69,8 +69,11 @@ METHOD
   any n, and one FFT of nh + n - 1 points (no wrap) gives every lag.
   COST: O((nh + n) log(nh + n)) -- linear-logarithmic in n.</pre>
 <h3>Accuracy</h3>
-<pre class="example">r(0) to a few eps relative while the response decays within 2^20
-samples (|root| below about 0.99998); beyond, the truncation is
+<pre class="example">r(0) to 1e-13 relative while |root| &lt;= 0.999 (measured 63 eps at
+0.999), to 2e-12 while the response decays within 2^20 samples
+(|root| below about 0.99998; measured 6.1e-13 at 0.99997, the FFT&#x27;s
+roundoff on a sum of ~1e5 terms; test_precision
+testArmaAcvNearTheUnitRootMeetsItsClaim); beyond, the truncation is
 rho^(2^21) of r(0), rho the largest root modulus, and it is reported
 (lsqvce:armaACV:truncated). Lags beyond the decay length are below
 eps * r(0) absolute (the FFT&#x27;s roundoff floor).</pre>
@@ -88,7 +91,8 @@ r0 = (1 + 2*0.9*0.5 + 0.5^2)/(1 - 0.9^2);   % = 9.7368
 r1 = 0.9*r0 + 0.5;                          % = 9.2632
 assert(abs(r(1)-r0)/r0 &lt; 1e-8 &amp;&amp; abs(r(2)-r1)/r1 &lt; 1e-8)</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:armaACV:zeroLeadingAR  the AR polynomial does not start with 1
+<pre class="example">  lsqvce:armaACV:zeroLeadingAR  a(1) is 0: there is no AR polynomial
+  lsqvce:armaACV:notNormalised  a(1) or b(1) is not 1
   lsqvce:armaACV:nonStationary  the AR part has a root on or inside the unit
                                 circle, so no stationary ACV exists
 WARNINGS
@@ -98,6 +102,11 @@ WARNINGS
 
 See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.KERNEL.PSD2ACV
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+N-012, N-013): an unnormalised a or b is refused (normalising them apart
+changed the process by (b1/a1)^2), and ACCURACY states the measured r(0)
+near the unit root. With assistance from Claude (Anthropic), model
+Claude Opus 5.5.
 Updated 2026-10-13 (CEST, UTC+02:00), WP-134: the response length follows
 its decay alone (from 512, doubling to the 2^20 cap for any n -- the old
 loop stopped at 65 536 for n &lt;= 128), one FFT of nh + n - 1 points, and

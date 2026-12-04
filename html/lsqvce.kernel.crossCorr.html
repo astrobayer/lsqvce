@@ -57,13 +57,15 @@ enough.</pre>
 d    scalar    number of axes (3 for a 3-D position)</pre>
 <h3>Options</h3>
 <pre class="example">&#x27;maxLag&#x27;  default 20 epochs
-&#x27;alpha&#x27;   significance level (default 0.05 -&gt; band 1.96/sqrt(nEpoch))
+&#x27;alpha&#x27;   significance level (default 0.05 -&gt; band 1.96/sqrt(nEpoch - tau))
 &#x27;plot&#x27;    default false</pre>
 <h3>Output</h3>
 <pre class="example">  c.R        (maxLag+1) x d x d   empirical cross-covariance R(tau)
   c.Rcorr    (maxLag+1) x d x d   the same as a correlation,
              R(tau)_ij / sqrt(R(0)_ii R(0)_jj) -- what the verdict tests
-  c.band     significance band per element of c.Rcorr
+  c.band     (maxLag+1) x 1  significance band per lag of c.Rcorr,
+             z(1 - alpha/2) / sqrt(nEpoch - tau): lag tau is a mean of
+             nEpoch - tau products
   c.verdict  &#x27;ok&#x27; | &#x27;cross-axis-zero-lag&#x27; | &#x27;ar-order-low&#x27; | &#x27;needs-var&#x27;
   c.advice   what to do about it
 
@@ -94,8 +96,12 @@ RUN THIS BEFORE TRUSTING VCE OR OUTLIER DETECTION
 <h3>Accuracy</h3>
 <pre class="example">c.R is a plain mean of lag products and c.Rcorr its normalisation by
 the lag-0 standard deviations: no approximation of their own. The
-verdict is statistical, its band z(1 - alpha/2)/sqrt(nEpoch) that of
-white residuals: on simulated series of 4000-6000 epochs white noise
+verdict is statistical, its band z(1 - alpha/2)/sqrt(nEpoch - tau)
+that of white residuals at lag tau (WP-185, review of 7.5.0 R-001: one
+band z/sqrt(nEpoch) for every lag judged the long lags of a short
+series on a few products -- white noise, d = 3, read non-ok in 52 % of
+20-epoch series; per lag 0 of 200, test_vceMath
+testCrossCorrWhiteShortSeriesIsOK). On series of 4000-6000 epochs white noise
 reads &#x27;ok&#x27; at sigma 1 and 2 and each of the three departures is named
 (test_vceMath (testCrossCorrWhiteIsOK, testCrossCorrVerdictIsScaleFree,
 testCrossCorrDetectsCrossAxis, testCrossCorrDetectsARTooLow,
@@ -118,6 +124,9 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 
 See also LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.COVMODEL
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+R-001): the band is per lag, z/sqrt(nEpoch - tau); c.band is a column.
+With assistance from Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the 2026-08-19 stamp that
 sat between the example and the error list moved after See also. With
 assistance from Claude (Anthropic), model Claude Opus 5.5.

@@ -1627,6 +1627,21 @@ function testHuberKeepsTheCleanLevel(tc)
     tc.verifyEqual(mean(rs), 0, 'AbsTol', 0.01, sprintf('sigma0^2 is the plain one (mean %+.3f %%)', 100 * mean(rs)));
 end
 
+function testTightRejectionPointIsWarned(tc)
+% categories: contract, robustness | tags: diagnostics
+    % WP-184 (numerics review of 7.5.0, N-008): the truncation deficit is
+    % first-order in the truncation; at a rejection point below 3 a red
+    % stream's level reads high (AR(1) phi 0.9: +1.1 % at 2.5, +4.2 % at 2).
+    % The joint estimator says so; the defaults (IGG3 3, bisquare 4.685) do not.
+    muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % two passes: the warning is read, not the run
+    base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 2, 'Verbose', false, 'Robust', "igg3"};
+    data = redFixture(0.9, 1, [0 0]);
+    tc.verifyWarning(@() lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, ...
+        'RobustOpts', struct('Tuning', [1.5 2.5]))), 'lsqvce:adjustVCEjoint:tightRejection');
+    tc.verifyWarningFree(@() lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:})), ...
+        'IGG3''s default rejection point is not warned');
+end
+
 function testRobustFreezesARejectedSetThatCycles(tc)
 % categories: robustness, contract
     % WP-156 (user decision 2026-10-18): w depends on the law the loop is

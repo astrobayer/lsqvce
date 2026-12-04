@@ -77,9 +77,10 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     |u| is within 1.38 c (median 1.03 c: the design's leverage moves the
 %     clipped innovations a little) and every |w| within 1.42 c over 200
 %     arcs of the mirror; the shift epoch by epoch on w left 9.9 .. 22 c
-%     (testWinsorDeficitClipsARedArc: 20 arcs, both within 1.5 c). The expected Omega of 3000 AR(1) arcs (phi 0.9) and white
-%     arcs equals s - du within four Monte Carlo standard errors at lags
-%     0..2 (test_precision testWinsorDeficitMakesEveryLagConsistent; the
+%     (testWinsorDeficitClipsARedArc: 20 arcs, both within 1.5 c). The
+%     expected Omega of 3000 AR(1) arcs (phi 0.9) and white arcs equals
+%     s - du within four Monte Carlo standard errors at lags 0..2
+%     (test_precision testWinsorDeficitMakesEveryLagConsistent; the
 %     mirror, dev/validation/wp182_winsor_mirror.py: within 1 se for white,
 %     AR(1) phi 0.5 .. 0.98, an AR(2), and two axes with exclusions). h is
 %     interpolated to ~1e-6 absolute (pchip on 801 points, mirrored against

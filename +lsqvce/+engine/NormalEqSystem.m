@@ -53,7 +53,10 @@ classdef NormalEqSystem < handle
 %     blocks were eliminated (WP-151): the Schur step subtracts first, and a
 %     signal the locals absorbed (1e7 sigma) cost 7.8 % of vtv, 1e8 sigma
 %     1000 %, while the reduced l'Pl showed nothing (test_precision
-%     (testSchurCancellationIsGuarded)).
+%     (testSchurCancellationIsGuarded)). Since WP-183 the mass includes
+%     n'x's own error bound eps || |R| |x| ||^2, which a signal in N's weak
+%     directions amplifies by cond(N): at cond(A) 3e6 vtv was 18.6 % off
+%     with no warning (test_precision testNormalGuardSeesTheConditioning).
 %
 %   ERRORS
 %     Accumulation:
@@ -78,6 +81,10 @@ classdef NormalEqSystem < handle
 %
 %   See also LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   N-003): the cancellation guard adds n'x's own error, eps || |R| |x| ||^2,
+%   which cond(N) amplifies. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-151 (review 12.84, S2): the
 %   cancellation guard counts the digits lost against ltlMass, the l'Pl before
 %   the local elimination. With assistance from Claude (Anthropic), model
@@ -219,8 +226,13 @@ classdef NormalEqSystem < handle
             % WP-49; error identifiers are names and get no aliases).
             % WP-151 (S2): the digits against the mass BEFORE the local
             % elimination -- the Schur step subtracted first (ltlMass >= ltl)
+            % WP-183 (N-003): + n'x's own error. Cholesky's backward error
+            % (|E| <= c eps |R'||R|) puts eps || |R| |x| ||^2 on n'x, which a
+            % signal in N's weak directions amplifies by up to cond(N): at
+            % cond(A) 3e6 vtv was 18.6 % off and l'Pl showed nothing. The
+            % bound is invariant to column scaling, O(dim^2).
             poisoned = vtv < 0;
-            mass = max(o.ltl, o.ltlMass);
+            mass = max([o.ltl, o.ltlMass, norm(abs(R) * abs(x))^2]);
             if ~poisoned && mass > 0
                 poisoned = log10(max(mass / max(vtv, realmin), 1)) > 8;
             end

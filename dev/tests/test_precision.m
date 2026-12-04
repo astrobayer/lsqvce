@@ -147,6 +147,48 @@ function testSteadyStateRowsAreTheARCoefficients(tc)
     end
 end
 
+function testArmaAcvNearTheUnitRootMeetsItsClaim(tc)
+% categories: precision, reference
+% WP-185 (review of 7.5.0, N-013, probe C_armaACVAR1): the help claimed r(0)
+% to "a few eps" up to |root| 0.99998; measured 63 eps at 0.999 and 2757 eps
+% (6.1e-13) at 0.99997. It states those now. Reference, AR(1): r(0) =
+% 1/((1 - phi)(1 + phi)), 1 - phi exact (Sterbenz).
+    for row = [0.999 1e-13; 0.99997 2e-12].'
+        phi = row(1);
+        r = lsqvce.kernel.armaACV([1 -phi], 1, 1);
+        % tol: the stated claim, 1e-13 to 0.999 and 2e-12 beyond (measured
+        % 1.4e-14 and 6.1e-13 in the review's run)
+        tc.verifyEqual(r, 1 / ((1 - phi) * (1 + phi)), 'RelTol', row(2), sprintf('phi %g', phi));
+    end
+end
+
+function testPsd2acvSmallArgumentSeriesMeetsItsClaim(tc)
+% categories: precision, reference
+% WP-185 (review of 7.5.0, L-005): on a fine grid every segment's x = 2 pi
+% tau h is below 1e-2 at short lags, where (sin x - x cos x)/x^2 is its
+% series x/3 - x^3/30; dropping the cubic term moved r by 1.4e-10 of r(0)
+% unnoticed. Reference: hatACV's closed form of the same piecewise-linear
+% law (one-sided ordinates 2 S), which shares no formula with psd2acv.
+    L = 1001;  f = linspace(0, 0.5, L);  S = 1 ./ (1 + (f / 0.01).^2) + 0.01;  n = 8;
+    r = lsqvce.kernel.psd2acv(f, 2 * S, 1, n);
+    rh = lsqvce.kernel.hatACV(L, n) * S.';
+    % tol: 1e-12 of r(0) -- the mirror 3.4e-16; the claim 1e-11; the dropped
+    % cubic 1.4e-10
+    tc.verifyLessThan(max(abs(r - rh)) / rh(1), 1e-12, 'the small-x series is exact');
+end
+
+function testHatAcvEnvelopeHasNoCancellation(tc)
+% categories: precision, reference
+% WP-185 (review of 7.5.0, N-015, probe A5): the envelope (1 - cos(w d)) /
+% (d w^2) cancelled as d shrinks -- lag 1 at L 20000 4.1e-9 relative. It is
+% 2 sin^2(w d / 2) now. Reference, the series: at lag 1, y = 2 pi d,
+% K(1, 1) = 2 d (1/2 - y^2/24 + y^4/720) to O(y^6) ~ 1e-25.
+    L = 20000;  d = 1 / (2 * (L - 1));  y = 2 * pi * d;
+    K = lsqvce.kernel.hatACV(L, 2);
+    % tol: 1e-14 relative -- a few eps of one sin and one division
+    tc.verifyEqual(K(2, 1), 2 * d * (1/2 - y^2/24 + y^4/720), 'RelTol', 1e-14);
+end
+
 function testDecorrFactorIsExact(tc)
 % categories: precision
     r = lsqvce.kernel.armaACV([1 -0.9], 1, 120);
@@ -937,6 +979,142 @@ function testSchurCancellationIsGuarded(tc)
     tc.verifyEqual(solQ.vtv, vtvTrue, 'RelTol', 1e-6);
 end
 
+%% ================================================== WP-183: guards and rank decisions, unit-free
+function testNormalGuardSeesTheConditioning(tc)
+% categories: precision, robustness | tags: diagnostics
+% WP-183 (numerics review of 7.5.0, N-003): vtv = l'Pl - n'x on the normal
+% backend; n'x carries Cholesky's error eps || |R| |x| ||^2, amplified by
+% cond(N) when the signal lies in N's weak directions. At cond(A) 3e6 vtv
+% was 18.6 % off (sigma0 1.0735 against 0.9856) and l'Pl showed nothing:
+% the guard counted digits against l'Pl alone. The oracle is the QR
+% residual sum.
+    rs = RandStream('mt19937ar', 'Seed', 5);  m = 2000;  n = 6;
+    [U, ~] = qr(randn(rs, m, n), 0);  [V, ~] = qr(randn(rs, n, n));
+    for kap = [1e2 3e6 1e7]
+        sv = logspace(0, -log10(kap), n);  A = U * diag(sv) * V.';
+        l = A * (V(:, end) * 1e3 / sv(end)) + randn(rs, m, 1);
+        vref = sum((l - A * (A \ l)).^2);
+        L = lsqvce.engine.batchSystem(n, @(k) deal(A, l), 1);
+        acc = lsqvce.engine.BlockAccumulator(n, 'Backend', 'normal', 'Verbose', false);
+        acc.addSystem(L.sysID, 0, L.closure, 1);
+        if kap == 1e2
+            so = tc.verifyWarningFree(@() acc.solve(), 'a benign condition is not refused');
+            % tol: 1e-6 relative -- the guard's promise for a value it lets through
+            tc.verifyEqual(so.vtv, vref, 'RelTol', 1e-6);
+        else
+            so = tc.verifyWarning(@() acc.solve(), 'lsqvce:normalEq:cancellation');
+            tc.verifyTrue(isnan(so.vtv), sprintf('cond(A) %.0e: refused, not a plausible wrong vtv', kap));
+        end
+    end
+end
+
+function testQrRidgeFoldGuardSeesTheLocalMass(tc)
+% categories: precision, robustness | tags: diagnostics
+% WP-183 (N-004): a regularised local block is folded in normal form, rho^2 =
+% ltl_red - |rhs|^2, and ltl_red = l'l - z'z was itself formed by
+% subtraction upstream. The guard measured the digits against ltl_red: a
+% local signal of S sigma under a ridge cost 8.6e-5 of vtv at S = 1e6, 4 %
+% at 1e7, 77 % at 1e8, unguarded. Against the l'Pl before the elimination
+% (8 digits, the normal backend's rule) S >= 1e6 is refused; S = 1e3 passes
+% to 1e-6. The oracle is the residual sum of the back-substituted locals.
+    m = 2000;  rs = RandStream('mt19937ar', 'Seed', 7);
+    A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
+    t = linspace(0, 1, m).';  B = [ones(m, 1) t];
+    for S = [1e3 1e6 1e7 1e8]
+        l = A * [1; -2; 0.5; 3] + B * [S; S/3] + e;
+        L = lsqvce.engine.batchSystem(4, @(k) deal([A B], l), 1, 'LocalColumns', 5:6);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Reg', 'tikhonov', ...
+                                             'RegLambda', 1e-3 / S^2, 'Verbose', false);
+        run = @() addThenSolve(acc, L);
+        if S == 1e3
+            s = tc.verifyWarningFree(run, 'a modest local signal is not refused');
+            y = acc.backSubstitute(L.sysID, s.x);  v = l - A * s.x - B * y;
+            % tol: 1e-6 relative -- the guard's promise for a value it lets through
+            tc.verifyEqual(s.vtv, v.' * v, 'RelTol', 1e-6);
+        else
+            s = tc.verifyWarning(run, 'lsqvce:qr:cancellation');
+            tc.verifyTrue(isnan(s.vtv), sprintf('S %.0e: refused, not a plausible wrong vtv', S));
+        end
+    end
+end
+
+function s = addThenSolve(acc, L)
+%ADDTHENSOLVE  One system added, then solved (the fold warns while merging).
+    acc.addSystem(L.sysID, 2, L.closure, 1);
+    s = acc.solve();
+end
+
+function testQrRankDecisionIsUnitFree(tc)
+% categories: precision, reference, robustness
+% WP-183 (N-005, R-002): QR's rank decisions were on RAW pivots, so units
+% decided them. Commons [1 t t^2 t^3], t in seconds over one day (pivot
+% ratio < 2.2e-13), were refused as "not determined by the data" -- the
+% normal backend solved them to 8e-12 sd; and dayContributions refused
+% locals [1 t^2] at t = 2e7 s that the fit itself solved. The pivots are
+% relative to their column's norm now (WP-151's test for the locals). The
+% oracle is the column-equilibrated dense least squares.
+    t = (0:10:86390).';  m = numel(t);  A = [ones(m, 1) t t.^2 t.^3];
+    rs = RandStream('mt19937ar', 'Seed', 3);  l = A * [1; 1e-4; 1e-9; 1e-14] + randn(rs, m, 1);
+    c = sqrt(sum(A.^2));  ref = ((A ./ c) \ l) ./ c.';
+    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % the normal backend may refuse vtv here; x is what is read
+    for be = ["qr", "normal"]
+        L = lsqvce.engine.batchSystem(4, @(k) deal(A, l), 1);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', be, 'Verbose', false);
+        acc.addSystem(L.sysID, 0, L.closure, 1);
+        s = acc.solve();
+        % tol: 1e-6 formal sd -- both against the equilibrated solve (measured
+        % 8e-12 on the normal backend)
+        tc.verifyLessThan(max(abs(s.x - ref) ./ sqrt(diag(s.Cxx))), 1e-6, sprintf('%s: the commons are solved', be));
+    end
+    m = 2000;  rs = RandStream('mt19937ar', 'Seed', 11);  A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
+    for tmax = [2e4 2e7]
+        t = linspace(0, tmax, m).';  B = [ones(m, 1) t.^2];
+        l = A * [1; -2; 0.5; 3] + B * [3; 4 / tmax^2] + e;
+        L = lsqvce.engine.batchSystem(4, @(k) deal([A B], l), 1, 'LocalColumns', 5:6);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Verbose', false);
+        acc.addSystem(L.sysID, 2, L.closure, 1);
+        s = acc.solve();
+        M = [A B];  c = sqrt(sum(M.^2));  ref = ((M ./ c) \ l) ./ c.';
+        % tol: 1e-6 formal sd, as above
+        tc.verifyLessThan(max(abs(s.x - ref(1:4)) ./ sqrt(diag(s.Cxx))), 1e-6, sprintf('t %g: the fit solves', tmax));
+        tc.verifyWarningFree(@() acc.dayContributions(), sprintf('t %g: its days are not refused', tmax));
+    end
+    % a common column the locals absorb whole (a common offset under one local
+    % offset per day: a datum) is rounding noise after the elimination, and
+    % against its own reduced norm its pivot read O(1) -- solved, not refused
+    % (demo_priors). Each pivot is measured against the column as ADDED.
+    rs = RandStream('mt19937ar', 'Seed', 17);  T = rand(rs, 50, 3);  Y = randn(rs, 50, 3);
+    L = lsqvce.engine.batchSystem(2, @(k) deal([0.37 * ones(50, 1), 1.3 * T(:, k), ones(50, 1)], Y(:, k)), 3, ...
+                                  'LocalColumns', 3);
+    acc = lsqvce.engine.BlockAccumulator(2, 'Backend', 'qr', 'Verbose', false);
+    acc.addSystem(L.sysID, 1, L.closure, 1:3);
+    tc.verifyError(@() acc.solve(), 'lsqvce:qr:singularR', 'the absorbed common column is refused');
+end
+
+function testQrRotationGuardFiresAtItsThreshold(tc)
+% categories: contract, robustness | tags: diagnostics
+% WP-183 (L-003): the QR solve's rotation guard (vtv refused once the
+% quadratic mass exceeds it by 24 digits) was reached by no test -- disabling
+% it went unseen. A signal 1e13 x the noise puts the mass ~27 digits above
+% vtv: refused; 1e9 x (~19 digits) passes, as the rotation route is exact far
+% beyond the normal backend's 8.
+    m = 2000;  rs = RandStream('mt19937ar', 'Seed', 13);
+    A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
+    for S = [1e9 1e13]
+        l = A * (S * [1; -2; 0.5; 3]) + e;
+        L = lsqvce.engine.batchSystem(4, @(k) deal(A, l), 1);
+        acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Verbose', false);
+        acc.addSystem(L.sysID, 0, L.closure, 1);
+        if S == 1e9
+            s = tc.verifyWarningFree(@() acc.solve());
+            tc.verifyTrue(isfinite(s.vtv) && s.vtv > 0, '19 digits: the rotation route keeps vtv');
+        else
+            s = tc.verifyWarning(@() acc.solve(), 'lsqvce:qr:cancellation');
+            tc.verifyTrue(isnan(s.vtv), '27 digits: refused');
+        end
+    end
+end
+
 %% ================================================== WP-50: honest vtv, QR
 function testQrMergeFoldKeepsTheResidualMass(tc)
 % categories: contract, robustness | tags: diagnostics
@@ -1115,6 +1293,81 @@ function testSnoopingFindsSmallBlundersOnARedStream(tc)
     % tol: 0.27 % of the 10040 clean epochs is 27; four Poisson sd either side
     tc.verifyLessThanOrEqual(abs(nFa - 0.0027 * nClean), 4 * sqrt(0.0027 * nClean), ...
         sprintf('clean epochs rejected: %d of %d', nFa, nClean));
+end
+
+function testWSnoopMatchesTheDenseOracleWithExclusions(tc)
+% categories: precision, reference, robustness
+% WP-184 (L-001): wSnoop's exclusion paths -- a row excluded on one axis (a
+% unit column projected out of that axis alone), a row excluded on every
+% axis (out of the law), a snooped epoch (projected out of both) -- were
+% reached by no test, and two injected faults went unseen. The oracle
+% deletes those rows from the dense system and forms each axis's w = (R e)_i
+% / sqrt(R_ii) directly; the epoch statistic as the kernel's (one live axis:
+% w; two: the chi2_2 tail mapped to a normal deviate).
+    m = 96;  Sig = toeplitz(0.8 .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);
+    t = (1:m).' / m;  X = {[ones(m, 1), t], [ones(m, 1), t]};
+    rs = RandStream('mt19937ar', 'Seed', 17);
+    E = chol(Sig, 'lower') * randn(rs, m, 2);  E(40, :) = E(40, :) + 12;
+    excl = false(m, 2);  excl(10, 1) = true;  excl(70, :) = true;
+    [z, ~, del] = lsqvce.kernel.wSnoop(P, E, X, excl, 5, 1);
+    tc.verifyTrue(del(40), 'the 12-sigma epoch is snooped');
+    tc.verifyTrue(isinf(z(40)) && isnan(z(70)), 'snooped: +-Inf; excluded on every axis: NaN');
+    W = nan(m, 2);
+    for k = 1:2
+        K = ~excl(:, k) & ~del;
+        PK = inv(Sig(K, K));  Xk = X{k}(K, :);  G = PK * Xk;
+        R = PK - G * ((Xk.' * G) \ G.');
+        W(K, k) = (R * E(K, k)) ./ sqrt(diag(R));
+    end
+    zo = nan(m, 1);
+    for i = find(~del & ~all(excl, 2)).'
+        w = W(i, ~excl(i, :));
+        if isscalar(w)
+            zo(i) = w;
+        else
+            sg = sign(sum(w));  if sg == 0, sg = 1; end
+            zo(i) = sg * min(sqrt(2) * erfcinv(exp(-sum(w.^2) / 2)), 40);
+        end
+    end
+    ok = isfinite(zo);
+    % tol: 1e-9 -- dense inverses of an 95-epoch AR(1) law against the kernel's
+    % projections; the claim is 1e-10 relative on v'Pv
+    tc.verifyEqual(z(ok), zo(ok), 'AbsTol', 1e-9, 'every live epoch''s statistic is the dense one');
+    tc.verifyEqual(z(10), W(10, 2), 'AbsTol', 1e-9, 'a row excluded on one axis is judged on the other alone');   % tol: as above
+end
+
+function testWSnoopAndTheDeficitAreUnitFree(tc)
+% categories: precision, reference, metamorphic
+% WP-184 (N-006, N-007): both kernels project the arc's parameters out
+% through an eigenvalue cut of Z' P Z, relative to its largest eigenvalue;
+% with locals [1 t t^2] in seconds of day the cut dropped the snooped
+% epoch's own unit column -- its neighbour's w read -10.65 against -1.07,
+% and truncationDeficit's du moved 3.8e-5 against the equilibrated design.
+% Jacobi-scaled first, the cut reads angles. Oracle: the reduced GLS with
+% the snooped epoch deleted (equilibrated QR); the deficit is invariant to
+% column scaling.
+    m = 256;  phi = 0.9;  j = 100;
+    Sig = toeplitz(phi .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);  Lc = chol(Sig, 'lower');
+    for t0 = [0 43200]
+        t = t0 + 5 * (0:m-1).';  X = [ones(m, 1), t, t.^2];
+        rs = RandStream('mt19937ar', 'Seed', 1);
+        e = Lc * randn(rs, m, 1);  e(j) = e(j) + 6;
+        Xw = Lc \ X;  sc = vecnorm(Xw);  b = ((Xw ./ sc) \ (Lc \ e)) ./ sc.';  v = e - X * b;
+        z = lsqvce.kernel.wSnoop(P, v, {X}, false(m, 1), 12, 1);
+        K = setdiff(1:m, j);  Mi = chol(Sig(K, K), 'lower') \ eye(m - 1);
+        Xk = Mi * X(K, :);  [Q, ~] = qr(Xk ./ vecnorm(Xk), 0);  R = Mi.' * (Mi - Q * (Q.' * Mi));
+        wo = (R * v(K)) ./ sqrt(diag(R));
+        tc.verifyTrue(isinf(z(j)), sprintf('t0 %g: the 6-sigma epoch is snooped', t0));
+        % tol: 1e-6 -- the review's bar; mirror: 2e-14 at t0 = 0, 9e-9 at 43200 (raw cut: 9.4)
+        tc.verifyLessThan(max(abs(z(K) - wo)), 1e-6, sprintf('t0 %g: every w is the oracle''s', t0));
+    end
+    t = 43200 + 5 * (0:m-1).';  X = [ones(m, 1), t, t.^2];  Xs = X ./ vecnorm(X);
+    del = false(m, 1);  del(100) = true;
+    [du, dt] = lsqvce.kernel.truncationDeficit(P, {X}, false(m, 1), del, 0.9733, 10);
+    [du0, dt0] = lsqvce.kernel.truncationDeficit(P, {Xs}, false(m, 1), del, 0.9733, 10);
+    % tol: 1e-8 relative -- the scaled cut on a design of cond ~1e4 (was 3.8e-5)
+    tc.verifyLessThan(max(abs(du - du0)) / max(abs(du0)), 1e-8, 'du does not depend on the units');
+    tc.verifyEqual(dt, dt0, 'RelTol', 1e-8, 'nor dt');   % tol: as above
 end
 
 function testTruncationDeficitMatchesDenseForm(tc)

@@ -202,11 +202,16 @@ OPTIONS (Name/Value)
            HUBER (WP-182, numerics review of 7.5.0, N-001): with nothing
            rejected the sweep saw every blunder and the hard solution set
            every factor to 1 -- &quot;huber&quot; returned the plain answer (level
-           x 13.2, x 6 sd off). Now the sweep WINSORISES: every epoch&#x27;s w
-           beyond c (the scale as above) is moved to +-c by a pseudo-
-           observation shift, and the deficit this costs the redundancy
-           enters lag by lag (LSQVCE.KERNEL.WINSORDEFICIT, exact in
-           expectation for any law: ~18 % of a clean sample is clipped,
+           x 13.2, x 6 sd off). Now the sweep WINSORISES: every arc&#x27;s
+           residual is whitened under its law (z = C e, P = C&#x27;C), each
+           standardised innovation beyond c in units of that law -- whose
+           level the loop estimates from the same winsorised pair,
+           Huber&#x27;s Proposal 2 -- is moved
+           to +-c by a pseudo-observation shift, and the deficit this
+           costs the redundancy enters lag by lag
+           (LSQVCE.KERNEL.WINSORDEFICIT; on Baarda&#x27;s w, whose neighbours
+           correlate, the shift did not clip a red stream&#x27;s blunders;
+           exact in expectation for any law: ~18 % of a clean sample is clipped,
            so the cross terms between clipped epochs count). The
            returned solution keeps Huber&#x27;s partial factors (it is the
            IRLS solution), and its sigma0^2 is the winsorised Helmert
@@ -389,7 +394,10 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
                                              arcs&#x27; levels scatter beyond their sampling
                                              error (WP-154, M3)
   lsqvce:adjustVCEjoint:memoryVsArc          [warning] a law&#x27;s correlation time above
-                                             half its median arc (WP-154, M4)</pre>
+                                             half its median arc (WP-154, M4)
+  lsqvce:adjustVCEjoint:tightRejection       [warning] a robust rejection point below 3,
+                                             where the truncation deficit is first-order
+                                             and a red stream&#x27;s level reads high (WP-184)</pre>
 <h3>WHAT eq. 6.5.28 MULTIPLIES, AND WHY IT MATTERS (R6 WP-98, finding F-01)</h3>
 <pre class="example">  gamma2_m = alpha2_m * sigma2_m is correct only when sigma2_m is the factor
   the WEIGHTING used. Since 6.1.6 (R7-13) that IS the per-arc factor for a
@@ -419,6 +427,9 @@ N-001): under Huber the sweep winsorises every epoch&#x27;s w at c with its
 deficit in the redundancy (lsqvce.kernel.winsorDeficit), the final solve
 keeps Huber&#x27;s partial factors and sigma0^2 is the winsorised Helmert
 pair. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
+N-008): a rejection point below 3 is warned (tightRejection). With
+assistance from Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
 2026-10-18): the robust pass rejects on Baarda&#x27;s w per epoch, formed and
 snooped in the sweep (the separate residual pass is gone), the kept

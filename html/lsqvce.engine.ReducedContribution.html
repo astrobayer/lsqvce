@@ -66,10 +66,18 @@ PROPERTIES
                  them and never touches N (R7 WP-112, R7-03); N, n, ltl
                  are then derived from them, for the normal backend and
                  the diagnostics.
+  colMass nc x 1 | []  each common column&#x27;s sum of squares BEFORE the
+                 reduction (WP-183): the scale of QRSystem&#x27;s rank
+                 decision. A common column the locals absorb whole (a
+                 datum) is rounding noise after the reduction, and its
+                 pivot measured against that noise reads O(1). [] when the
+                 producer does not know it (QRSystem then uses the rows&#x27;
+                 own mass)
 
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof)
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof, [], ltlMass)
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], dof, Rows)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(..., Rows, ltlMass, colMass)
 
 ltl IS NOT OPTIONAL
   It carries the residual sum of squares of the pre-eliminated system. Both
@@ -96,6 +104,10 @@ WP-139, WP-140.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+N-005): property colMass, the common columns&#x27; mass before the reduction,
+for QRSystem&#x27;s unit-free rank decision. With assistance from Claude
+(Anthropic), model Claude Opus 5.5.
 Updated 2026-10-18 (CEST, UTC+02:00), WP-151 (review 12.84, S2): property
 ltlMass, the unreduced l&#x27;l, for the normal backend&#x27;s cancellation guard.
 With assistance from Claude (Anthropic), model Claude Opus 5.5.
