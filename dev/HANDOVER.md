@@ -14273,3 +14273,47 @@ unit.
 
 **Closes the readability review of 7.5.1** (scratchpad report, 2026-12-04): T in WP-187,
 E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.
+
+### 12.128 WP-195 — dead code and help that is wrong (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 195 | Dead code and wrong help (8.0.0 fixes): fitDeclaration>fitNoiseModel's dead `pri` argument removed; jointModelOpt's convention 3 names whose default `'ar'` is; adjustBlock documents `'Diagnostics'`; dctI's `inv` -> `doInverse`; BlockAccumulator.reduceDay's right-hand-side locals `rhsL`/`rhsC`; truncationDeficit's broken sentence repaired; adjustVCEjoint's EXAMPLE loader is `loader`; covModel -> ar2arma checked, no change. No behaviour change, no test point | 192 | **DONE** (2026-12-04, PR #249; no version) |
+
+Eight candidates, traced by reading (no MATLAB in the session; the gate runs on CI).
+
+1. **fitNoiseModel's `pri`: dead, not a bug.** Its only use was `priState('pri') = pri`, and
+   the key `'pri'` was never read (priorFor wrote it again, nothing read it either). The prior
+   of every pass is `priorFor(priState, model)`, which re-stacks `priState('groups')` =
+   `priorGroups` with the pass's activation (`stackPriors(groups, pass)`). The removed `pri`
+   was itself `stackPriors(priorGroups)` (priorsOf) -- a function of the same groups -- so the
+   noise path never ignored the priors: it rebuilds them per pass, which it must (from, scale).
+   Removed: the argument (signature, its one call, the nargin defaults renumbered) and the dead
+   key in both writers (fitNoiseModel's initialisation, priorFor's last line).
+2. **jointModelOpt psdMode: help fix.** The code default `"toeplitz"` (arguments block) is
+   right: it is Options.NoiseEstimation.Whitener's default and what the OPTIONS line already
+   said. Convention 3 said "the default is 'ar'" -- true of LSQVCE.ENGINE.COVMODEL's fallback
+   (`getfielddef(opt, 'psdMode', 'ar')`) for a UserOpt WITHOUT psdMode, wrong as read for this
+   function. The sentence now names covModel's fallback and says this function emits
+   'toeplitz' by default.
+3. **adjustBlock 'Diagnostics': documented.** `opt.Diagnostics cell = {}` is forwarded verbatim
+   to verdict.fromAccumulator -> verdict.diagnose (Alpha, Bonferroni, Beta, RMin, RWeak, Test,
+   RobustCheck, Store, NWorst, Progress; NBatch is set there), after the solve: it shapes
+   R.diag only. `{}` = diagnose's defaults; fit passes `Options.diagnoseNV()`.
+4. **dctI `inv`**: renamed `doInverse` (two lines; the builtin is no longer shadowed).
+5. **reduceDay `nll`/`ncc`**: the locals are the right-hand-side vectors of loc.blocks; renamed
+   `rhsL`/`rhsC`. The struct FIELD `it.nll` stays: solveContributions reads it.
+6. **truncationDeficit**: "... and T = inv(P) is the temporal law itself. and the estimator's
+   expectation ..." -> "... and T = inv(P) the temporal law itself. The estimator's expectation
+   of Omega_n is therefore s_n - du_n, not s_n."
+7. **adjustVCEjoint EXAMPLE**: the loader `L` (L is NumLags in the help) is `loader`; the
+   example is otherwise unchanged (the help-example gate test runs it).
+8. **covModel -> ar2arma: no change.** WP-192 (ce9e1d8) dropped covModel's `opt` from the
+   `ar2arma(a, s2, q)` call (ArmaP/ArmaN take ar2arma's defaults 10 / 4096). No documented
+   option reached it: covModel's OPTIONS list psdMode, arOrder, maOrder, psdFloor, psdRidge,
+   whitenMode, BatchSize/BatchOverlap; `armaP`/`ArmaP` appears only in ar2arma's own help,
+   its html page, its tests, RELEASE_NOTES' ar2arma rename and a validation mirror -- never in
+   covModel, Noise, Options or the Manual.
+
+Audit: clean but for the four [docdrift] pages of the changed help blocks (adjustBlock,
+adjustVCEjoint, jointModelOpt, truncationDeficit), which the lead rebuilds.

@@ -97,7 +97,7 @@ arguments
     opt.Inverse (1,1) logical = false
 end
 
-    inv = logical(opt.Inverse);
+    doInverse = logical(opt.Inverse);
 
     wasRow = isrow(x);
     if wasRow, x = x(:); end
@@ -108,7 +108,7 @@ end
     end
 
     X = dctIMatrix(N, opt.Norm);
-    if inv
+    if doInverse
         if strcmpi(opt.Norm, 'ortho')
             A = X;                       % orthonormal: X^-1 = X
         else
