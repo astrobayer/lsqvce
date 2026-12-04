@@ -26,8 +26,11 @@ classdef SystemDefinition < handle
 %                                           the system, or the whole run; "arc" needs
 %                                           an Arcs schedule on the system or stream
 %       Valid  [start end] fractional MJD | [] (default: always)   when the row exists
+%              (Days and validity windows: MJD, GPS time; see LSQVCE.TASKDEFINITION)
 %       Info   table, one row per name      your own columns, readable in ctx.Local
-%     addStream(sys, name, Name=Value)      an observation stream (one observation type)
+%     addStream(sys, name, Name=Value)      an observation stream (one observation type);
+%                                           name is the stream name in R's stream keys
+%                                           "<system Id>|<name>" and in Options.Pool
 %       Build      @(day, ctx) -> LSQVCE.DAYDATA   required; once per stream and day
 %       Noise      LSQVCE.NOISE              required; the temporal law and its level
 %       Estimate   "law" | "scale" | "none"  what Options.Estimate="noise" may change: the
@@ -47,9 +50,11 @@ classdef SystemDefinition < handle
 %     Name      1x1 string     the system's name, unique in the task
 %     Prepare   function_handle | []   @(day, ctx)
 %     Settings  1x1 struct     your values; ctx.Settings in Prepare and Build
-%     Days      1 x D double   the system's calendar ([] = the task's)
+%     Days      1 x D double   the system's calendar ([] = the task's); MJD, GPS time
+%                              (see LSQVCE.TASKDEFINITION)
 %     Arcs      [] | double | function_handle   the arc schedule
-%     Id        [] | number | char   the system's identifier
+%     Id        [] | number | char   the system's identifier; names the system in R's
+%                                    stream keys (see LSQVCE.TASKDEFINITION)
 %   OUTPUT
 %     sys       1x1 lsqvce.SystemDefinition   a handle: add-calls change the task
 %
@@ -88,6 +93,9 @@ classdef SystemDefinition < handle
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
 %   Updated 2026-11-02 (CET, UTC+01:00), WP-161: Estimate names the per-row-sigma
 %   default "scale". With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-008):
+%   Days and Valid refer to the TIME block of LSQVCE.TASKDEFINITION; the stream key is
+%   named. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Name (1,1) string = ""

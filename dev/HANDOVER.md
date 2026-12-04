@@ -2490,12 +2490,15 @@ looking (already §6.2.2).
 ### 6.3 Coding standards
 The MATLAB coding standards linked in §0 rule 9, plus the house rules v1
 paid for: gate behaviour on the structural reason, never a literal false;
-public Name/Value options lowerCamelCase through a case-insensitive parser
-with PartialMatching OFF; struct field access is case-sensitive — never rely
-on parser case-folding for internal structs; no aliases; one name per thing;
-`error`/`warn` only through `util.log`; verbosity only through
-`util.verbosity`; no function longer than ~400 lines without a written
-justification in this handover.
+public Name/Value options UpperCamelCase (the interface since WP-39) through a
+case-insensitive parser with PartialMatching OFF; struct field access is
+case-sensitive — never rely on parser case-folding for internal structs; no
+aliases; one name per thing; warnings and printing only through `util.log`,
+errors through `error(id, ...)` with an id `lsqvce:<unit>:<reason>`;
+verbosity only through `util.verbosity`; no function longer than ~400 lines
+without a written justification in this handover. (Amended 2026-12-04, WP-187,
+readability review C-012: the rule said lowerCamelCase and "`error` through
+`util.log`", which no code did since WP-39 and util.log has no error path.)
 
 ---
 

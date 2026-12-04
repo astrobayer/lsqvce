@@ -25,26 +25,33 @@ classdef TaskDefinition < handle
 %   METHODS
 %     addCommon(task, names, Name=Value)    common parameters (every system sees them)
 %       Scope  "common" (default) | "day"   constant over the run, or one per calendar day
-%       Valid  [start end] fractional MJD | [] (default: always)   when a "day" row exists
+%       Valid  [start end] fractional MJD (GPS time) | [] (default: always)   when a "day"
+%              row exists: on day d when start < d + 1 and end > d (see TIME below)
 %       Info   table, one row per name      your own columns, readable in ctx.Common
 %     sys = addSystem(task, name, Name=Value)   an observing system (LSQVCE.SYSTEMDEFINITION)
 %       Prepare  @(day, ctx) -> anything    once per system and day; result = ctx.Prepared
 %       Settings struct                     paths, models, thresholds; ctx.Settings
-%       Days     integer row vector         the system's calendar (default: the task's)
+%       Days     integer row vector         the system's calendar (default: the task's;
+%                                           see TIME below)
 %       Arcs     count | id vector | @(day, stream) -> ids   the arc schedule; needed by
 %                                           Scope="arc" locals (default: none, the arcs
 %                                           are what Build returns)
-%       Id       number | single character  an identifier (give every system one, or none)
+%       Id       number | single character  an identifier (give every system one, or none);
+%                                           it names the system in R's stream keys
+%                                           "<sys>|<stream>": x<Id> for a number, the
+%                                           character itself; without Id, x<k> for the
+%                                           k-th system
 %     addPrior(task, name, Name=Value)      a prior group on the common parameters
 %       On       regular expression on parameter names (give On or L)
 %       L        q x nc operator in the columns task.layout() announces
 %       Value    a-priori value, scalar or q x 1 (default 0)
-%       Sigma    one standard deviation for the group (required)
+%       Sigma    one standard deviation for the group, absolute, in the unit of the
+%                parameters (required; not the relative Sigma of DayData.addArc)
 %       Estimate "none" (default) | "scale"   estimate the group's sigma
 %       From     pass at which the group becomes active (default 1)
 %     lay = layout(task)                    the columns of A and B, with names
 %     data = declaration(task)              the engine-tier declaration struct
-%   STATIC CONSTRUCTORS (in-memory tasks; both take addPrior with L only)
+%   STATIC CONSTRUCTORS (in-memory tasks, no Days; both take addPrior with L only)
 %     fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
 %     fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)   [A, l, p] = batchFcn(k)
 %     fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)
@@ -56,8 +63,15 @@ classdef TaskDefinition < handle
 %                              the factors with their redundancies (both
 %                              Estimate values)
 %
+%   TIME  (the one statement; every other help refers here)
+%     Days   integer MJD in GPS time; day d covers [d, d+1) (fractional MJD, GPS
+%            time, in Valid). Any distinct integers work when no Valid window is
+%            used -- the EXAMPLE's Days=1:3 is such a case.
+%     t      seconds on any origin (DayData.addArc); only lags enter the noise
+%            law; psd/arma laws assume uniform sampling within an arc.
+%
 %   INPUT
-%     Days  1 x D double   integer day identifiers (e.g. MJD), each once
+%     Days  1 x D double   integer day identifiers, each once (MJD, GPS time; see TIME)
 %     Name  1x1 string     a label for the run (default "")
 %   OUTPUT
 %     task  1x1 lsqvce.TaskDefinition   the declaration, empty until filled
@@ -113,9 +127,13 @@ classdef TaskDefinition < handle
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
+%   A-008, A-011): the TIME block states Days, Valid and t once; Id names the stream key; prior Sigma is
+%   absolute. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
-        Kind (1,1) string = "streaming"   % "streaming" | "matrices" | "batched"
+        Kind (1,1) string = "streaming"   % "streaming" (the constructor) | "matrices"
+                                          % (fromMatrices) | "batched" (fromBatches)
         Days double = []                  % the default calendar (1 x D)
         Name (1,1) string = ""            % the run label
     end
@@ -410,7 +428,7 @@ classdef TaskDefinition < handle
         end
 
         function data = streamingDeclaration(obj)
-            % STREAMINGDECLARATION  The kind-A struct: commonParams, days, systems, paramColumns.
+            % STREAMINGDECLARATION  The streaming declaration: commonParams, days, systems, paramColumns.
             if isempty(obj.Commons) || isempty(obj.Systems)
                 error('lsqvce:TaskDefinition:incomplete', ...
                       'A task needs at least one addCommon and one addSystem before it can be fitted.');
