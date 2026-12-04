@@ -510,6 +510,29 @@ function testFtestMatchesTheClosedFormOfF2(tc)
     tc.verifyEqual(F.crit, (r / 2) * (0.05^(-2 / r) - 1), 'RelTol', 1e-10);
 end
 
+function testFtestRoundoffGateIsRelative(tc)
+% categories: metamorphic, robustness
+    % WP-180 (numerics review of 7.5.0, S-001): a reduced model that fits
+    % BETTER than the full one is refused (notNested) unless the difference is
+    % roundoff. The gate read abs(dvPv) < 1e-8 * max(vPv, 1): its floor of 1
+    % made every difference below 1e-8 "roundoff" when v'Pv itself is small
+    % (data in small units with unit weights), and a reduced model 1 % better
+    % passed as nested. The gate is relative to v'Pv now.
+    s = @(u, n, v) struct('rank', u, 'u', u, 'n', n, 'vPv', v);
+    verifyError(tc, @() lsqvce.engine.verdict.ftest(s(4, 30, 1e-6), s(2, 30, 0.99e-6), 'Verbose', false), ...
+                'lsqvce:ftest:notNested');
+    % roundoff still passes, as zero improvement
+    F0 = lsqvce.engine.verdict.ftest(s(4, 30, 1e-6), s(2, 30, 1e-6 * (1 - 1e-12)), 'Verbose', false);
+    tc.verifyEqual(F0.dvPv, 0);
+    % metamorphic: F, p and crit do not depend on the unit of v'Pv
+    F1 = lsqvce.engine.verdict.ftest(s(4, 30, 20), s(2, 30, 26), 'Verbose', false);
+    F2 = lsqvce.engine.verdict.ftest(s(4, 30, 20e-12), s(2, 30, 26e-12), 'Verbose', false);
+    % tol: 1e-13 relative -- the same ratio, rounding only
+    tc.verifyEqual(F2.F, F1.F, 'RelTol', 1e-13);
+    tc.verifyEqual(F2.p, F1.p, 'RelTol', 1e-12);   % tol: as above, through betainc
+    tc.verifyEqual(F2.crit, F1.crit);
+end
+
 function testFtestContract(tc)
 % categories: contract
     s = @(u, n, v) struct('rank', u, 'u', u, 'n', n, 'vPv', v);

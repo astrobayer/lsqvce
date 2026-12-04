@@ -1300,11 +1300,15 @@ function testCoefficientsTable(tc)
     % tol: exact -- the same arithmetic on the same numbers
     tc.verifyEqual(T.estimate, R.x);
     tc.verifyEqual(T.se, sqrt(max(diag(R.sol.Cxx), 0)));
-    % tol: 1e-12 -- z(0.05) = 1.959963984540054 in closed form (16 digits)
-    tc.verifyEqual((T.upper - T.estimate) ./ T.se, 1.959963984540054 * ones(cfg.nc, 1), 'RelTol', 1e-12);
-    T1 = R.coefficients(Alpha = 1 - erf(1/sqrt(2)));     % P(|Z| > 1): one-sigma bounds
-    % tol: 1e-12 -- erfc / erfcinv round trip, z = 1 exactly in exact arithmetic
-    tc.verifyEqual(T1.upper - T1.estimate, T1.se, 'RelTol', 1e-12);
+    % WP-180: the multiplier is Student t on sol.dof (it was the normal z)
+    k95 = lsqvce.kernel.stat.tCrit(0.05, R.sol.dof);
+    % tol: 1e-12 -- the same tCrit on the same dof; tCrit itself is pinned in test_lsqvce
+    tc.verifyEqual((T.upper - T.estimate) ./ T.se, k95 * ones(cfg.nc, 1), 'RelTol', 1e-12);
+    tc.verifyGreaterThan(k95, 1.959963984540054, 'Student t lies above the normal z');
+    a1 = 1 - erf(1/sqrt(2));                              % P(|Z| > 1)
+    T1 = R.coefficients(Alpha = a1);
+    % tol: as above
+    tc.verifyEqual(T1.upper - T1.estimate, lsqvce.kernel.stat.tCrit(a1, R.sol.dof) * T1.se, 'RelTol', 1e-12);
     tc.verifyTrue(all(T.lower < T.estimate & T.estimate < T.upper));
     ok = false;
     try
@@ -1316,6 +1320,22 @@ function testCoefficientsTable(tc)
     sol = rmfield(R.sol, 'Cxx');                          % a Results without a covariance
     R2 = lsqvce.Results(sol, R.diag, R.acc, R.source, R.batchFcn, R.nBatch, R.systems);
     tc.verifyEqual(idOf(@() R2.coefficients()), 'lsqvce:Results:noCovariance');
+end
+
+function testCoefficientsUseStudentT(tc)
+% categories: precision, reference
+    % WP-180 (numerics review of 7.5.0, N-010): the bounds used the normal z
+    % on the premise "redundancy in the thousands", which nothing checked. A
+    % quadratic through 8 points has dof 5: z = 1.96 gave "95 %" bounds that
+    % covered 89 %. Reference: scipy.stats.t.ppf(0.975, 5).
+    rs = RandStream('mt19937ar', 'Seed', 1);
+    n = 8;  A = [ones(n, 1), (1:n).', ((1:n).').^2];
+    l = A*[1; 2; 3] + randn(rs, n, 1);
+    R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
+    tc.verifyEqual(R.sol.dof, 5);
+    T = R.coefficients();
+    % tol: 1e-12 relative -- tCrit's beta form at dof 5 inverts to ~1e-15
+    tc.verifyEqual((T.upper - T.estimate) ./ T.se, 2.570581835636316 * ones(3, 1), 'RelTol', 1e-12);
 end
 
 %% ================================================================ helpers
@@ -2246,8 +2266,8 @@ function testSnoopReDiagnosisKeepsTheCallersStorage(tc)
     % WP-135 (review 3, lane 1): snoop's re-diagnosis forwarded only alpha /
     % Bonferroni / test / thresholds: Store "flagged" came back "all" (five
     % n-sized vectors at the scale "flagged" exists for). And under Test "mad"
-    % the report labels the MDB as the Baarda value (user decision): it is the
-    % normal delta0, and the bias that hides from the t(r/2) threshold is larger.
+    % the report labelled the MDB as the Baarda value (user decision); since
+    % WP-180 delta0 is the Student-t one (nu = r/2) and the note says so.
     rs = RandStream('mt19937ar', 'Seed', 5);
     pairs = repmat([1 2; 2 3; 3 4; 4 1; 1 3; 2 4], 7, 1);  m = size(pairs, 1);
     A = zeros(m, 4);  A(sub2ind(size(A), (1:m).', pairs(:, 1))) = -1;
@@ -2264,7 +2284,10 @@ function testSnoopReDiagnosisKeepsTheCallersStorage(tc)
     codes = cellfun(@(f) f.code, V.findings, 'UniformOutput', false);
     k = find(strcmp(codes, 'REL_HEAD'), 1);
     tc.assertNotEmpty(k);
-    tc.verifyTrue(contains(V.findings{k}.msg, 'Baarda'), 'the MDB under the MAD test is labelled');
+    tc.verifyTrue(contains(V.findings{k}.msg, 'MAD test''s threshold'), 'the MDB under the MAD test is labelled');
+    % tol: 1e-12 relative -- the same kernel call on the same arguments
+    tc.verifyEqual(Rm.diag.delta0, lsqvce.kernel.stat.delta0(Rm.diag.alphaEff, Rm.diag.beta, ...
+        Rm.diag.r / 2), 'RelTol', 1e-12, 'delta0 under Test "mad" is the Student-t one');
 end
 
 function testMadScaleLeavesTheDatumRowsOut(tc)

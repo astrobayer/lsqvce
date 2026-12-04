@@ -19,8 +19,10 @@ classdef stat
 %                           a MAD (Student t, nu = r/2; WP-128)
 %     tCrit(alpha,nu)       two-sided Student-t critical value (upper tail)
 %     normCrit(alpha)       two-sided normal critical value
-%     delta0(alpha,beta)    MDB non-centrality parameter
+%     delta0(alpha,beta)    MDB non-centrality parameter (normal statistic)
+%     delta0(alpha,beta,nu) the same for a Student-t statistic (WP-180)
 %     fInv(p,d1,d2)         F quantile
+%     fCrit(alpha,d1,d2)    upper-tail F critical value, P(F > x) = alpha
 %
 %   All functions are elementwise where it makes sense and validate inputs.
 %   The two-sided critical values (normCrit, tCrit, tauCrit, madCrit) are
@@ -44,6 +46,12 @@ classdef stat
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE.
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-180 (numerics review of 7.5.0,
+%   N-009, N-011, N-014): tCrit from the Cornish-Fisher expansion for
+%   nu >= 1e4 (the beta form was 1.5e-2 off at nu = 3e7), tInv through
+%   tCrit; delta0 for a Student-t statistic; fInv forms 1 - xb as its own
+%   inverse; fCrit, the upper-tail F critical value. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
 %   in full, lsqvce.kernel.stat, as HANDOVER 6.2.1 asks (it read the bare
 %   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -207,11 +215,12 @@ end
 
 %% -------------------------------------------------------------- Student t
 function t = tInv(p, nu)
-    %TINV  Student-t quantile via inversion of the symmetric beta form.
+    %TINV  Student-t quantile: the two-sided critical value of the tail mass,
+    %   with the sign of p - 1/2 (WP-180).
     %
-    %   For p >= 1/2 :  x = betaincinv(2*(1-p), nu/2, 1/2)  gives
-    %                   t = sqrt(nu*(1-x)/x).
-    %   Symmetry handles p < 1/2.  betaincinv is base MATLAB.
+    %   For p >= 1/2 the upper-tail mass q = 2*(1-p) (exact in floating point
+    %   by Sterbenz) gives t = tCrit(q, nu); symmetry handles p < 1/2. One
+    %   route for both: tCrit holds the large-nu form.
 
     lsqvce.kernel.stat.mustBeProb(p, 'tInv');
     if any(nu(:) <= 0)
@@ -231,10 +240,7 @@ function t = tInv(p, nu)
     q(up)  = 2 .* (1 - pa(up));      % upper tail mass, in (0,1]
     q(~up) = 2 .* pa(~up);
 
-    xb = betaincinv(q, na ./ 2, 0.5);
-    xb = min(max(xb, realmin), 1);   % keep the sqrt real
-    tt = sqrt(na .* (1 - xb) ./ xb);
-
+    tt = lsqvce.kernel.stat.tCrit(q, na);
     tt(~up) = -tt(~up);
     t(act)  = tt;
 end
@@ -244,14 +250,37 @@ function t = tCrit(alpha, nu)
     %   upper tail (WP-135): P(|T| > t) = I_x(nu/2, 1/2), x = nu/(nu + t^2),
     %   so x = betaincinv(alpha, nu/2, 1/2) -- no 1 - alpha/2, which rounds to
     %   1 below alpha ~ 1.1e-16 (tInv then returned Inf, and Pope's tau NaN).
+    %
+    %   From nu >= 1e4 on (WP-180) the Cornish-Fisher expansion in the normal
+    %   critical value z = normCrit(alpha) (Abramowitz & Stegun 26.7.5, four
+    %   terms) replaces the beta form: x -> 1 there, 1 - x cancels, and
+    %   betaincinv(alpha, nu/2, 1/2) itself is inaccurate (review of 7.5.0,
+    %   N-009: 1.5e-2 relative at nu = 3e7 and 1e9). The expansion agrees with
+    %   50-digit values to 3e-16 relative for nu >= 1e5 and alpha in
+    %   [1e-30, 0.5], and to 3.3e-14 at nu = 1e4, alpha = 1e-30
+    %   (dev/validation/wp180_tcrit_mirror.py); the beta form holds the
+    %   claimed 1e-9 below.
     lsqvce.kernel.stat.mustBeProb(alpha, 'tCrit');
     if any(nu(:) <= 0)
         error('lsqvce:stat:badDof', 'tCrit: degrees of freedom must be > 0.');
     end
     [alpha, nu] = lsqvce.kernel.stat.expand(alpha, nu);
-    xb = betaincinv(alpha, nu ./ 2, 0.5);
-    xb = min(max(xb, realmin), 1);   % keep the sqrt real
-    t  = sqrt(nu .* (1 - xb) ./ xb);
+    t = zeros(size(alpha));
+    big = nu >= 1e4;
+    if any(big(:))
+        z  = lsqvce.kernel.stat.normCrit(alpha(big));
+        v  = nu(big);
+        g1 = (z.^3 + z) / 4;
+        g2 = (5*z.^5 + 16*z.^3 + 3*z) / 96;
+        g3 = (3*z.^7 + 19*z.^5 + 17*z.^3 - 15*z) / 384;
+        g4 = (79*z.^9 + 776*z.^7 + 1482*z.^5 - 1920*z.^3 - 945*z) / 92160;
+        t(big) = z + (g1 + (g2 + (g3 + g4 ./ v) ./ v) ./ v) ./ v;
+    end
+    if any(~big(:))
+        xb = betaincinv(alpha(~big), nu(~big) ./ 2, 0.5);
+        xb = min(max(xb, realmin), 1);   % keep the sqrt real
+        t(~big) = sqrt(nu(~big) .* (1 - xb) ./ xb);
+    end
 end
 
 %% ------------------------------------------------------------- Pope's tau
@@ -305,29 +334,51 @@ function k = madCrit(alpha, r)
 end
 
 %% ------------------------------------------------------------------- MDB
-function d = delta0(alpha, beta)
+function d = delta0(alpha, beta, nu)
     %DELTA0  Non-centrality parameter for the minimal detectable bias.
     %
-    %   Solves, for delta:
-    %       power = 1 - Phi(k - delta) + Phi(-k - delta) = 1 - beta,
-    %       k = normCrit(alpha).
+    %   d = delta0(alpha, beta)      normal statistic (Baarda), k = normCrit
+    %   d = delta0(alpha, beta, nu)  Student-t statistic with nu degrees of
+    %                                freedom, k = tCrit(alpha, nu) (WP-180)
     %
-    %   The lower-tail term Phi(-k-delta) is utterly negligible for the alphas
-    %   in use but is retained so the identity is exact rather than "close".
+    %   Solves, for delta:
+    %       power = P(|Z + delta| > k S) = 1 - beta,
+    %   S = 1 (normal) or S^2 = chi2_nu / nu independent of Z (the scale of a
+    %   t statistic; the power is the noncentral t's). The lower-tail term is
+    %   negligible for the alphas in use but kept, so the identity is exact.
     %   Solved by bisection: monotone in delta, so this cannot fail.
     %
-    %   delta0(0.001, 0.20) = 4.1321  (the textbook 4.13).
+    %   Why nu: under Test "mad" the critical value is Student t with
+    %   nu = r/2 (madCrit, WP-128). A delta0 from the normal law then
+    %   understates the MDB (review of 7.5.0, N-011: n 30, u 10 gave 4.99
+    %   where the t power needs 8.47, so the "80 %" MDB was found 15 % of the
+    %   time). The power is the integral over y = log(S^2) of the normal
+    %   power, self-normalised (tPower), checked against
+    %   Monte Carlo (2e6 draws) to 1.2 se for nu = 1 .. 1e6
+    %   (dev/validation/wp180_tcrit_mirror.py).
+    %
+    %   delta0(0.001, 0.20)            = 4.1321  (the textbook 4.13)
+    %   delta0(1e-3/30, 0.20, 10)      = 8.4682
 
-    [alpha, beta] = lsqvce.kernel.stat.expand(alpha, beta);
+    if nargin < 3, nu = Inf; end
+    [alpha, beta, nu] = lsqvce.kernel.stat.expand(alpha, beta, nu);
     lsqvce.kernel.stat.mustBeProb(alpha, 'delta0');
     lsqvce.kernel.stat.mustBeProb(beta,  'delta0');
+    if any(nu(:) <= 0)
+        error('lsqvce:stat:badDof', 'delta0: degrees of freedom must be > 0.');
+    end
 
     d = zeros(size(alpha));
     for i = 1:numel(alpha)
-        k    = lsqvce.kernel.stat.normCrit(alpha(i));
         want = 1 - beta(i);
-        pow  = @(dd) 1 - lsqvce.kernel.stat.normCdf(k - dd) ...
-                       + lsqvce.kernel.stat.normCdf(-k - dd) - want;
+        if isinf(nu(i))
+            k   = lsqvce.kernel.stat.normCrit(alpha(i));
+            pow = @(dd) 1 - lsqvce.kernel.stat.normCdf(k - dd) ...
+                          + lsqvce.kernel.stat.normCdf(-k - dd) - want;
+        else
+            k   = lsqvce.kernel.stat.tCrit(alpha(i), nu(i));
+            pow = @(dd) lsqvce.kernel.stat.tPower(dd, k, nu(i)) - want;
+        end
 
         loB = 0;  hiB = 1;
         while pow(hiB) < 0 && hiB < 1e6
@@ -342,14 +393,64 @@ function d = delta0(alpha, beta)
     end
 end
 
+function p = tPower(dd, k, nu)
+%TPOWER  P(|Z + dd| > k S), Z standard normal, S^2 = chi2_nu / nu (WP-180).
+%   The power of the two-sided t test at non-centrality dd, integrated over
+%   y = log(S^2): the density of y is exp((nu/2) (y - expm1(y))) up to a
+%   constant, which cancels in the ratio -- smooth, peak 1 at y = 0, no
+%   endpoint singularity for small nu. Limits: beyond them the density is
+%   below exp(-69) = 1e-30 of its peak (y - expm1(y) <= -y^2/(2e) on
+%   [-1, 0] and <= y + 1 below; expm1(y) - y >= y^2/2 above 0).
+%   INPUT   dd, k, nu  1x1 double   non-centrality, critical value, dof
+%   OUTPUT  p          1x1 double   the power, in [0, 1]
+    g = @(y) exp((nu/2) .* (y - expm1(y)));
+    h = @(y) g(y) .* (lsqvce.kernel.stat.normCdf(dd - k .* exp(y/2)) ...
+                    + lsqvce.kernel.stat.normCdf(-k .* exp(y/2) - dd));
+    a = sqrt(276 / nu);
+    if 1.7 * a <= 1, lo = -1.7 * a; else, lo = -(1 + 138 / nu); end
+    hi = a;
+    I = @(fun) integral(fun, lo, 0, 'AbsTol', 0, 'RelTol', 1e-10) ...
+             + integral(fun, 0, hi, 'AbsTol', 0, 'RelTol', 1e-10);
+    p = I(h) / I(g);
+end
+
 %% --------------------------------------------------------------------- F
 function x = fInv(p, d1, d2)
-    %FINV  F quantile via the inverse incomplete beta.
+    %FINV  F quantile, P(F <= x) = p, via the inverse incomplete beta.
+    %   x = (d2/d1) xb / (1 - xb), I_xb(d1/2, d2/2) = p. WP-180: 1 - xb is
+    %   computed as its own inverse, betaincinv(p, d2/2, d1/2, 'upper')
+    %   (I_x(a,b) = 1 - I_{1-x}(b,a)), wherever xb > 1/2; it used to be
+    %   formed by subtraction and clamped at eps (F(1,1) at 1 - 1e-9 was 99 %
+    %   off, review of 7.5.0, N-014). A critical value from a small upper
+    %   tail is fCrit's: 1 - alpha already rounds.
     lsqvce.kernel.stat.mustBeProb(p, 'fInv');
     [p, d1, d2] = lsqvce.kernel.stat.expand(p, d1, d2);
     xb = betaincinv(p, d1 ./ 2, d2 ./ 2);
-    xb = min(max(xb, 0), 1 - eps);
-    x  = (d2 ./ d1) .* xb ./ (1 - xb);
+    xc = 1 - xb;
+    hi = xb > 0.5;
+    if any(hi(:))
+        xc(hi) = betaincinv(p(hi), d2(hi) ./ 2, d1(hi) ./ 2, 'upper');
+    end
+    x = (d2 ./ d1) .* xb ./ xc;
+end
+
+function x = fCrit(alpha, d1, d2)
+    %FCRIT  Upper-tail F critical value, P(F > x) = alpha (WP-180).
+    %   P(F > x) = I_y(d2/2, d1/2), y = d2/(d2 + d1 x), so y comes from the
+    %   tail mass itself and x = (d2/d1) (1 - y) / y -- no 1 - alpha, which
+    %   rounds (fInv(1 - 1e-9, 1, 1) was 99 % off before WP-180; it is the
+    %   argument, not the inversion, that cannot be repaired there). 1 - y
+    %   is its own inverse wherever y > 1/2, as in fInv. Oracle: F(1,1) is
+    %   a squared Cauchy, x = cot(pi alpha / 2)^2.
+    lsqvce.kernel.stat.mustBeProb(alpha, 'fCrit');
+    [alpha, d1, d2] = lsqvce.kernel.stat.expand(alpha, d1, d2);
+    y  = betaincinv(alpha, d2 ./ 2, d1 ./ 2);
+    yc = 1 - y;
+    hi = y > 0.5;
+    if any(hi(:))
+        yc(hi) = betaincinv(alpha(hi), d1(hi) ./ 2, d2(hi) ./ 2, 'upper');
+    end
+    x = (d2 ./ d1) .* yc ./ y;
 end
 
 %% ----------------------------------------------------------------- checks
