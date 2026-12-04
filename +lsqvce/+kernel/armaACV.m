@@ -67,25 +67,6 @@ function r = armaACV(a, b, n)
 %
 %   See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.KERNEL.PSD2ACV
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
-%   N-012, N-013): an unnormalised a or b is refused (normalising them apart
-%   changed the process by (b1/a1)^2), and ACCURACY states the measured r(0)
-%   near the unit root. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134: the response length follows
-%   its decay alone (from 512, doubling to the 2^20 cap for any n -- the old
-%   loop stopped at 65 536 for n <= 128), one FFT of nh + n - 1 points, and
-%   a truncation at the cap is reported. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: the impulse response stops
-%   on the energy of its last max(p,q)+1 samples, not on one sample (a sparse
-%   AR polynomial is exactly 0 there long before it has decayed). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
-%   WP-64a): the KERNEL tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-006, A-015):
 %   the example's r0 and r1 recomputed (11.3158, 10.6842); nonStationary is a
 %   root of roots(a) on or outside the unit circle; n is a count of lags. With

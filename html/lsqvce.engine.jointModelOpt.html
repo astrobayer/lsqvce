@@ -159,41 +159,8 @@ test_jointModelOpt_psd_is_a_shape)). WP-139.</pre>
 
 See also LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.MAKELOADER
 
-Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-accuracy, every number traced to the test that pins it. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-134: the pass number and the
-robust factors ride on the UserOpt here (uo.pass, uo.epochWeights), the one
-place for every caller; LSQVCE.FIT&#x27;s withPass is gone. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3 (R7-02): the law
-arrives as the bin spectrum model.S / .Sgroups and leaves as the &#x27;psd&#x27;
-spec with ordinates 2 S on fNorm = f_j -- exactly the hat-basis law, with
-no cosine transform of a truncated ACF and no floor (badC -&gt; badS). With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 2 (R7-13): the
-per-arc factors reach the loader (covOverride.byArc, a relative standard
-deviation per arc on top of the stream&#x27;s level), so they weight the
-solve. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: the &#x27;Separable&#x27; option
-and the AR form of the law retired -- the loader composes the PSD law
-with the arc&#x27;s Cep. With assistance from Claude (Anthropic), model
-Claude Fable 5.1.
-Updated 2026-09-01 (CEST, UTC+02:00), R4 G-08 (Level L3): the acf lookup
-converts covModel&#x27;s TIME lags to SAMPLE lags with dt taken from the
-batch&#x27;s own lag matrix; before, dt ~= 1 s gave a wrongly sampled, then
-truncated (indefinite) covariance. With assistance from Claude
-(Anthropic), model Claude Fable 5.
-Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-typed `arguments` signature, canonical UpperCamelCase option names
-(legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-case-sensitive lowercase). With assistance from Claude (Anthropic),
-model Claude Fable 5.
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
 E-026): model.rowWeights named per-epoch; .streamSigma2, .Estimate, .Pool
 documented. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>

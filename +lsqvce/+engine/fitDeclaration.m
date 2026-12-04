@@ -192,100 +192,10 @@ function R = fitDeclaration(data, opts, nv)
 %            LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTNONLINEAR
 %
-%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): kind C with x0
-%   takes data.groups, and Estimate "noise" estimates one variance factor per
-%   group. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the body of lsqvce.fit moved
-%   here, to the engine tier, with the struct declaration (D1); lsqvce.fit
-%   takes a lsqvce.TaskDefinition only. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-160: fit takes a
-%   lsqvce.TaskDefinition and fits its compiled declaration. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-29 (CET, UTC+01:00), WP-159: OUTPUT lists every method
-%   of Results. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-154 (review 12.84, M2-M5): R.noise
-%   carries the joint estimator's model checks (.checks); ACCURACY states the
-%   formal errors' plug-in optimism. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-144 (A6): a prior group with
-%   estimate "scale" is updated also when the normal backend refuses a
-%   cancelled v'Pv (N^-1 from the cofactor). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-142: prepareDay runs once per
-%   build of a day, not once per day of the run. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-141: the help names the system's
-%   optional prepareDay (once per day, its result procOpt.prepared) and its
-%   identifiers. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ERRORS name lsqvce:fit:badDays and lsqvce:fit:mixedIdTypes; the prior
-%   streams are marked from their obsType (lsqvce.util.priorStream), not
-%   parsed out of the stream key; ACCURACY. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-136: the help says where buildDay
-%   goes (one handle per system; a setup through processingOptions or a
-%   closure). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 4): the closing
-%   solve updates a common prior group activated on the last pass (from <= pass
-%   on model.final; it was never scaled); Noise.Whitener reaches the joint path
-%   lowercased; ERRORS: duplicateDay, badValidity, the id-kind rule, buildDay's
-%   cause, badArcId (never raised) removed. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (review 3 finding 1): a common
-%   prior group with estimate "scale" is in the joint loop's stop rule (its
-%   change, and no convergence while it is in the solve but not yet updated)
-%   -- it was outside, and a loop that settled on pass 1 never estimated it.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: lsqvce:fit:priorNotActive also
-%   when the joint loop ends before a group's from. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-128: lsqvce:fit:priorNotActive also
-%   counts a late LOCAL group (data.systems(k).priors). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-114 (R7-05): priorsOf notes
-%   that a datum's covariance is weight-independent too. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3: R.noise carries
-%   the law as the bin spectrum (.S, .Sgroups) next to its ACV (.C,
-%   .Cgroups); .Shat is gone. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 2 (R7-23): the
-%   warning inventory is reset once, before anything can warn, for every
-%   kind. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34, R7-37):
-%   ERRORS lists badParamColumns; the joint seed recorded is the one used.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 1: a 'var' law under Estimate = "noise" is refused by
-%   name (lsqvce:fit:varUnderNoise, R7-07). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%
 %   Created 2026-08-31 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Fable 5 -- R4 Level L2, WP-56 (decision R4-D4).
 %   Help rewritten 2026-09-04 for v5.2 (R5 M5 / R5-D8), model Claude Fable 5.1:
 %   the v5 surface (Estimate, priors, paramColumns, OnPass, layout, toTable).
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-105: Robust together with
-%   Estimate "noise" runs (the robust pass inside the joint loop; the notYet
-%   refusal stays for x0 problems only). With assistance from Claude
-%   (Anthropic), model Claude Fable 5.1.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): the day contract is
-%   ONE CELL PER ARC and the arc schedule is optional. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.1.
-%   Updated 2026-09-08 (CEST, UTC+02:00), R6 WP-99: R.noise.model{k}.C is the
-%   law of the stream's pool group and EMPTY where no law was estimated, instead
-%   of falling back to another stream's fitted spectrum. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: the error information
-%   travels with the day (D.Cep); epochCovariance retired; the See also on
-%   the units that exist. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.1.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: development history taken
-%   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
-%   references point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
 %   E-024, B-001, B-007, C-010, A-017): ERRORS regrouped by cause, missingField
 %   once; stale model names and the prior state commented; Koch & Kusche cited.

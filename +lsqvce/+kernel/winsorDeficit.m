@@ -102,11 +102,6 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   See also LSQVCE.KERNEL.TRUNCATIONDEFICIT, LSQVCE.KERNEL.WSNOOP,
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.KERNEL.REDUNDANCYLAGS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 review round: the
-%   winsorisation runs on the whitened residual (C e, P = C'C), whose
-%   innovations are independent; the shift on Baarda's w did not clip a
-%   red stream's blunders. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 %   N-001).

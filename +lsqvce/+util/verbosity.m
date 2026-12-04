@@ -92,9 +92,6 @@ classdef verbosity
 %
 %   See also LSQVCE.UTIL.LOG, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-021): one

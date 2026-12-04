@@ -60,15 +60,11 @@ function [nOut, varargout] = callUser(fh, minOut, maxOut, ctx, varargin)
 %
 %   See also NARGOUT, LSQVCE.ENGINE.MAKELOADER
 %
+%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.1 -- R5 Level M1, WP-80.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
 %   in full, lsqvce.util.callUser, as HANDOVER 6.2.1 asks (it read the bare
 %   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 4): the
-%   probe's limitation documented (a body raising an arity identifier is
-%   called twice). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.1 -- R5 Level M1, WP-80.
 
     if ~isa(fh, 'function_handle')
         error('lsqvce:callUser:badHandle', ...

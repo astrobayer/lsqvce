@@ -81,26 +81,6 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
 %
 %   See also LSQVCE.ENGINE.APPLYREGULARISATION
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135): its
-%   errors under the one segment of its warnings, lsqvce:gcv:badData and
-%   lsqvce:gcv:nullUnobserved (they were lsqvce:gcvLambda:*). With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-137: ACCURACY states the
-%   measured and the worst-case error and cites its HANDOVER 6.1.4 row. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3 finding 16): the
-%   GCV of the local least-squares problem (it minimised ||f.*b||^2/(sum
-%   f)^2 of N y = n, as if N were the design: |y - y_true| 9 to 2770 times the
-%   GCV choice's), with m and l'l from the pre-elimination; the standard form
-%   for a RegMatrix with a null space (the eps ridge put the whole grid above
-%   1e3 |N| and corrupted the finite eigenvalues); the QZ fallback is gone
-%   (one symmetric eig). With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
 %   the three warnings sit under ERRORS with plain causes. With assistance from
 %   Claude (Anthropic), model Claude Opus 5.5.

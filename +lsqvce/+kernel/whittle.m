@@ -45,21 +45,6 @@ function [A, Sigma, info] = whittle(G, p)
 %
 %   See also LSQVCE.KERNEL.VARACV, LSQVCE.KERNEL.VARWHITEN, LSQVCE.KERNEL.LEVINSONDURBIN
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the 'Moved ... into
-%   +lsqvce/+engine' line below is history: R5 M2 (WP-82, 2026-09-02) moved
-%   whittle on into +lsqvce/+kernel, unstamped until now. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34): the
-%   deleted SELECTARORDER reference removed. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-027, Low):
 %   badG names the cross-ACV G, not a periodogram; the mirror's path is
 %   dev/validation. With assistance from Claude (Anthropic), model Claude Opus

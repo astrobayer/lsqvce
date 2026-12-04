@@ -66,29 +66,10 @@ function out = demo_fit(opt)
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %            LSQVCE.REPORT, DEMO_GRAVITY_DATALOADER, DEMO_GRAVITY
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: kinds B and C declared through lsqvce.TaskDefinition. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the USER-tier census names
-%   the fifth name (lsqvce.layout, not exercised here), the stale gravity
-%   figures give way to the counted reference, and a free network's datum is
-%   demonstrated as a declared prior.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): the nonlinear batched declaration derives u = numel(x0)
-%   (numUnknowns dropped there); the streaming declaration comes from
-%   demo_gravity_dataLoader's [cfg, data] v4 form. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5 -- R4 Level L7, WP-67.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: kinds B and C declared through lsqvce.TaskDefinition. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     opt.Verbose (1,1) logical = true
 end

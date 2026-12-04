@@ -22,13 +22,10 @@ function key = arcKey(sysID, obsType, day, arc)
 %   See also LSQVCE.UTIL.STREAMKEY, LSQVCE.UTIL.ROWWEIGHTKEY,
 %            LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
+%   Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Opus 5.5 -- R7 WP-115 part 4 (R7-43).
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
 %   in full, lsqvce.util.arcKey, as HANDOVER 6.2.1 asks (it read the bare
 %   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Opus 5.5 -- R7 WP-115 part 4 (R7-43).
     key = sprintf('s%s_%s_d%s_a%s', string(sysID), string(obsType), string(day), string(arc));
 end

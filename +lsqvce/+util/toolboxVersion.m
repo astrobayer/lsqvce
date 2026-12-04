@@ -9,10 +9,6 @@ function v = toolboxVersion()
 %   ACCURACY
 %           Not applicable: the version is read as text from Contents.m.
 %           WP-139.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%
 %   Created 2026-09-04 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Fable 5.1 -- v5.2 docs level (lifted from runMeta).
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, low item): the

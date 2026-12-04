@@ -111,107 +111,24 @@ function out = adjustVCEjoint(accFcn, opt)
 %     'Seed'      1x1 | []   RNG seed for reproducible probes (default []: one
 %                            seed is pinned for the run and returned, out.seed)
 %     'Influence' string     "none" (default) | "huber" | "igg3" | "bisquare"
-%              R6 WP-105: the ROBUST PASS INSIDE THE LOOP, in the KOCH
-%              convention -- the weight is a statement about the
-%              OBSERVATION. Every pass's sweep forms ONE statistic per epoch
-%              (below: Baarda's w since WP-156), which goes through
-%              LSQVCE.KERNEL.ROBUSTWEIGHTS per stream, and the factors
-%              enter the NEXT pass as an additive NUGGET on the temporal
-%              covariance (model.rowWeights -> UserOpt.epochWeights ->
-%              covModel's cm.nugget, q = 1/w - 1), i.e. BEFORE the temporal
-%              law: the epoch's variance becomes Sigma_ee / w, its
-%              covariances with the neighbours stay the law's (R7 WP-115
-%              part 3b, user decision (b) on R7-10: the former FOLD into Cep,
-%              sigma / sqrt(w), scaled those too, and a zero-weight epoch
-%              stayed a phantom observation under a correlated law --
-%              formal/true sd 0.31 at phi 0.9, measured). MEASURED
-%              (rounds 4-8): weighting the law-whitened INNOVATION instead
-%              (Yang 1994, adjustRobust's convention) neutralises the
-%              filter's whole tail around every blunder and the colour of a
-%              blunder-laden stream crawled 0.006 -> 0.054 in 16 passes;
-%              with the same blunders declared through Cep the plain
-%              estimator recovered it. NOT Ellmer (2018): he screens outliers in
-%              preprocessing and down-weights whole ARCS through the variance
-%              factors; this is Koch's iterated re-weighting inside a VCE.
-%              THE LEVEL (R7-12, measured at tier A, HANDOVER 12.43): with
-%              the factors inside the component update the level of a CLEAN
-%              stream came back 14-19 % LOW (20 seeds, IGG3) -- the influence
-%              selects the epochs with large residuals, which no redundancy
-%              count undoes. So (user decision 2026-10-11) the component
-%              update (the sweep) sees only the REJECTED epochs, factor 0, as
-%              nuggets (deleted); partial factors weight the solution only.
-%              THE STATISTIC AND THE TRUNCATION (WP-156, design F, user
-%              decision 2026-10-18; HANDOVER 12.91). Deleting epoch i removes
-%              exactly w_i^2 = (R v)_i^2 / R_ii from v'Pv (R = P Qvv P), Baarda's
-%              w for CORRELATED observations; the raw residual rejected on
-%              until then correlates with it only by sqrt(c_i / Sigma_ii), so
-%              on a coloured stream the kept epochs were truncated in the
-%              wrong direction (review 12.84 N3: the level 1-2.5 % high) and a
-%              red stream's blunders went unseen (2 % x 2 sigma at phi 0.98:
-%              35 % caught, the level 3.6 x). Now: (1) the statistic is w per
-%              epoch on the arc's law (LSQVCE.KERNEL.WSNOOP; a d-axis epoch
-%              the sum of its axes' w^2, mapped to a normal deviate as R7-08),
-%              in units of ONE SCALE PER STREAM, the previous pass's MAD of the
-%              final system (never the estimated level: perStreamWeights says
-%              why); (2) every arc is snooped -- the largest |w| beyond the
-%              rejection point deleted, the arc recomputed, until none is left
-%              -- rebuilt from the data's own exclusions every pass (pass 0,
-%              whose scale is not known, rejects simultaneously); (3) the kept
-%              epochs' truncation enters the REDUNDANCY lag by lag
-%              (LSQVCE.KERNEL.TRUNCATIONDEFICIT: s_n - (1 - tau) [R D^-1 R]_n,
-%              and the whole law's pair), so the law, its level and sigma0
-%              are consistent for any law -- the level is no longer divided
-%              by tau, which is exact for the total only (a red stream's
-%              variance read +2.4 %); (4) a rejected set that cycles with
-%              period 2 is frozen at the union of the two (freezeCycle;
-%              out.robust.frozen). tau = F_{d+2}(q_k) / F_d(q_k), P(chi2_d >
-%              q_k) = P(|N(0,1)| > kReject), is 0.9733 for IGG3's k1 = 3 at d
-%              = 1 and 1 for Huber, which rejects nothing.
-%              HUBER (WP-182, numerics review of 7.5.0, N-001): with nothing
-%              rejected the sweep saw every blunder and the hard solution set
-%              every factor to 1 -- "huber" returned the plain answer (level
-%              x 13.2, x 6 sd off). Now the sweep WINSORISES: every arc's
-%              residual is whitened under its law (z = C e, P = C'C), each
-%              standardised innovation beyond c in units of that law -- whose
-%              level the loop estimates from the same winsorised pair,
-%              Huber's Proposal 2 -- is moved
-%              to +-c by a pseudo-observation shift, and the deficit this
-%              costs the redundancy enters lag by lag
-%              (LSQVCE.KERNEL.WINSORDEFICIT; on Baarda's w, whose neighbours
-%              correlate, the shift did not clip a red stream's blunders;
-%              exact in expectation for any law: ~18 % of a clean sample is clipped,
-%              so the cross terms between clipped epochs count). The
-%              returned solution keeps Huber's partial factors (it is the
-%              IRLS solution), and its sigma0^2 is the winsorised Helmert
-%              pair of the last pass under the final levels (1 where every
-%              level is estimated); out.sol.truncation carries the ratio to
-%              that solve's v'Pv. Cxx = sigma0^2 Q, without Huber's
-%              asymptotic efficiency factor (1.010 for white noise).
-%              The law update is RELAXED under Huber (step 0.5 from pass 2
-%              on): the plain step two-cycles there -- the clipped set
-%              moves with the shape, maxDev alternated 1.25 / 1.89 for 30
-%              passes on a red stream with blunders -- and a step of 0.5
-%              maps that eigenvalue -1 to 0 with the same fixed point
-%              (converged in 10 passes; the decaying step 2/(2+it) froze
-%              the shape early and moved a clean red level by -10 %).
-%              The RETURNED solution of a rejecting influence is hard: after the loop one
-%              accumulation with the rejected epochs deleted and every
-%              partial factor 1, its sigma0 / Cxx corrected for the rejected
-%              rows and the truncation -- exact for the total under w
-%              (out.robust.truncation; measured: with the partial factors in
-%              that solve, sigma*sigma0 stayed 0.83). MEASURED (HANDOVER
-%              12.91, 20 seeds paired against "none"): a red stream's variance
-%              -0.24 / -0.10 / -0.11 % at phi 0.5 / 0.9 / 0.98 (the raw rule
-%              +0.3 / +1.4 / +1.0 %), sigma0^2 -0.08 %, x unchanged; 2 % x 2
-%              sigma blunders at phi 0.9: phi_b 0.900 (the raw rule 0.843).
-%              Cost: one explicit law inverse per arc (O(m^2) for a Toeplitz
-%              law, LSQVCE.KERNEL.LAWINVERSE) and the deficit's lag sums
-%              (O(m^2 log m)), against the sweep's O(m^3) factor. A HELD arc
-%              keeps its factor and the bins' stop test reads the change of
-%              shape (WP-152). Prior streams are never re-weighted. Prefer
-%              "igg3" / "bisquare" for gross blunders: Huber keeps c/|u| of
-%              their weight in x (bounded, never deleted). "none" is bitwise
-%              the plain estimator.
+%              The robust pass inside the loop, in Koch's convention (the
+%              weight is a statement about the OBSERVATION; not Ellmer, who
+%              screens in preprocessing). Each pass forms one statistic per
+%              epoch, Baarda's w on the arc's law (LSQVCE.KERNEL.WSNOOP), in
+%              units of one MAD scale per stream; the factors enter the next
+%              pass as a nugget on the temporal covariance (model.rowWeights
+%              -> UserOpt.epochWeights), q = 1/w - 1, BEFORE the law.
+%              A rejecting influence ("igg3", "bisquare") snoops every arc and
+%              deletes epochs beyond the rejection point; the sweep sees only
+%              the rejected epochs, and their truncation enters the redundancy
+%              lag by lag (LSQVCE.KERNEL.TRUNCATIONDEFICIT). The returned
+%              solution is hard: rejected epochs deleted, every other factor 1.
+%              "huber" rejects nothing; the sweep winsorises in units of the
+%              arc's law (Proposal 2, LSQVCE.KERNEL.WINSORDEFICIT), the law
+%              update is relaxed (0.5 from pass 2) and the solution keeps the
+%              partial factors. Measured bias and cost: HANDOVER 12.43, 12.91
+%              and WP-182. Prior streams are never re-weighted; "none" is
+%              bitwise the plain estimator.
 %     'Tuning'    [] | 1xK   tuning constants of the influence (its defaults)
 %     'Verbose'   logical    per-iteration banner (default false)
 %     'StepSchedule' 'none' (default) | 'decay'.  WP-40 r2 (F-15): the
@@ -439,179 +356,8 @@ function out = adjustVCEjoint(accFcn, opt)
 %            LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE,
 %            LSQVCE.KERNEL.WINSORDEFICIT
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 (numerics review of 7.5.0,
-%   N-001): under Huber the sweep winsorises every epoch's w at c with its
-%   deficit in the redundancy (lsqvce.kernel.winsorDeficit), the final solve
-%   keeps Huber's partial factors and sigma0^2 is the winsorised Helmert
-%   pair. Review round: the w are whitened under the arc's law (Proposal 2,
-%   scale 1) and the law update is relaxed (0.5). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
-%   N-008): a rejection point below 3 is warned (tightRejection). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
-%   2026-10-18): the robust pass rejects on Baarda's w per epoch, formed and
-%   snooped in the sweep (the separate residual pass is gone), the kept
-%   epochs' truncation enters the redundancy lag by lag (no division of the
-%   level by tau), a cycling rejected set is frozen at its union
-%   (history.robustFrozen, out.robust.frozen); N3 retired. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-157: Pool defaults to "stream", as
-%   lsqvce.Options does. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-154 (review 12.84, M2-M4): out.checks
-%   and three warnings for the assumptions the data can contradict -- one law
-%   for a pool group's spectra, one level for a stream's arcs, a memory short
-%   against the arcs (modelChecks); the sweep keeps the arcs' raw lag
-%   statistics (projectLags). With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-152 (review 12.84, N1/N2/N4): the
-%   bins' stop test reads the change of shape (a robust run's every bin
-%   settles at tau, so IGG3 never converged on clean data); a held arc is not
-%   divided by tau (it grew 2.7 % per pass); the sweep deletes an arc's
-%   EXCLUDED rows by the nugget it deletes rejected epochs with, per axis (a
-%   'diag' stream with 10 % excluded rows read its level 5 % low). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-149: a robust hard solution
-%   carries its truncation tau and dof also when the backend refused v'Pv, so
-%   the residual pass that replaces the NaN (lsqvce.engine.verdict.supersede)
-%   divides by tau. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-144 (A6): model.lastSol carries
-%   Ninv (the commons' cofactor) when the backend refused a cancelled v'Pv,
-%   so a prior's "scale" step does not divide by NaN. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-147: a spectral bin has settled
-%   when it moved by at most Tol max(1, sqrt(200 / r_j)) -- at the default
-%   Tol a tenth of its own standard error where that exceeds Tol;
-%   .history carries binRatio (the stop quantity) and xStep, and the
-%   not-converged warning names the bins that still move and the solution's
-%   last step. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135): the
-%   prior pseudo-streams are recognised by lsqvce.util.priorStream on their
-%   obsType (the stream key was parsed for '|prior_'); ACCURACY. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 4): the closing
-%   accumulation's model carries .final = true, so an accFcn that updates its
-%   own components (fit's prior groups) knows .lastSol is the last pass's own
-%   solve. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review, findings 1, 7,
-%   15 and lows): PriorDev puts the accFcn's own components (fit's prior
-%   groups) into the stop rule; the shared probe uses acc.commonFactor(),
-%   not chol of the squared normals (notPD on cond(A) ~ 3e8 the QR solve
-%   accepts); SkipThreshold is per stream and checked before noArcs; the
-%   robust sweep leaves the prior pseudo-arcs out (they counted as live
-%   epochs); Sigma2_0 values validated; AvgTail averages every pool group.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133 (review 3 finding 18): the
-%   hard solution's rejected rows leave sol.dof through the loader's
-%   arc.excluded, and sol.truncation carries tau, so lsqvce.engine.residuals
-%   cross-checks against the same number (sigma0Mismatch fired on every
-%   igg3 / bisquare noise run). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-132: Sigma2_0 weights pass 1 per
-%   arc (the arcs are enumerated and pinned first); the arc factor's Helmert
-%   pair takes the whole law as its component in closed form (redundancyLags
-%   .omegaLaw / .sLaw), no longer r'Omega / r's, which assumed it Toeplitz.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-127: a local prior arc before its
-%   group's from pass is inactive, not a skip; the per-pass record has one
-%   column per pinned stream (a stream absent in one pass broke it). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3 (R7-01, R7-02,
-%   R7-20; user decision 2026-10-11): the law is a positive spectrum S on L
-%   bins (state .S / .Sgroups, start 'S0' = white); every bin's component is
-%   PSD and exact at every lag (sweepArcs projects the arc's full lag sums on
-%   LSQVCE.KERNEL.HATACV, scaled by the arc's own variance), the arc factor is
-%   the Helmert factor of the arc's whole covariance; 'C0' and 'Norm' are
-%   retired with the DCT. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-115 part 4 (R7-43): stream
-%   and arc keys from lsqvce.util.streamKey / arcKey; the stream of an arc is
-%   carried (out.arcStreams), the regex that parsed it back is gone. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-115 part 3b (R7-10, R7-12;
-%   user decisions (b) and 2026-10-11): the robust factors are an additive
-%   nugget (no longer folded into Cep); the component update sees only the
-%   rejected epochs and the level is divided by the rejection point's
-%   Gaussian truncation factor (out.robust.truncation). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 2 (R7-38): the per-
-%   stream Ljung-Box statistic divides by the pooled pair counts N_k;
-%   Noise.MeanType / 'MeanType' retired (user decision 2026-10-10). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34, R7-35,
-%   R7-37): the separable-driver history rewritten; Pool / Estimate /
-%   ArcFactors / OnPass / OnPassContext documented; an unseeded run pins and
-%   returns its probe seed (out.seed). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 2 (R7-13): the per-arc
-%   factors weight the solve (model.arcFactor -> jointModelOpt byArc) and eq.
-%   6.5.28 multiplies by them; the factors are the absolute gamma2_m -- the
-%   6.1.5 per-stream form counted the level twice on a stream whose arcs
-%   differ. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 1: gamma-bar per stream with
-%   the stream's absolute level (R7-09); a stop rule that also needs the levels
-%   and arc factors to settle, and the returned solution accumulated under the
-%   returned model (R7-11); 'Smooth' / 'FreezeRedundancy' reach psdVCE (R7-22). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-115: the collapsed refusal
-%   and its ERRORS line no longer claim "beyond the breakdown point" (R7-25:
-%   the claim WP-110 retired from adjustRobust survived here, line-wrapped
-%   past audit check 28) and count EPOCHS, which is what the guard compares;
-%   the "level is UNBIASED" claim is withdrawn to an open question (R7-12).
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-105: the robust pass inside
-%   the loop ('Influence', 'Tuning', model.rowWeights, out.robust, the
-%   collapsed refusal) -- the one-loop composition of IRLS and the joint
-%   estimator. With assistance from Claude (Anthropic), model Claude Fable 5.1.
-%   Updated 2026-09-08 (CEST, UTC+02:00), R6 WP-98 (finding F-01 FIXED): eq.
-%   6.5.28 now multiplies alpha2_m by the factor the WEIGHTING used -- the
-%   per-stream level -- instead of the per-arc factor, which alpha2 cancels
-%   and therefore never responded to. The arc-factor ratio settles instead of
-%   growing 8.4x a pass; runs with arcFactors = false are unchanged, because
-%   there the two numbers are identical. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-08 (CEST, UTC+02:00), R6 WP-97 (finding F-01): the loop
-%   records the SPREAD of every arc-factor stream pass by pass and warns
-%   (arcFactorsDiverging) when one keeps growing -- the per-arc factors are
-%   estimated but never fed back into the weighting, so they compound. The
-%   guard reports; it does not correct, because the mechanism is not yet
-%   established. With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: the per-axis descale runs
-%   for every arc that carries a per-epoch Cep (scalar streams included); the
-%   noCep refusal is retired. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.1.
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (a) (F-07): typed
-%   `arguments` signature replaces inputParser. Option names were already
-%   UpperCamelCase and are UNCHANGED. NOTE (premise corrected round a1-2,
-%   measured on CI): MATLAB matches comma-syntax Name-Value NAMES
-%   case-insensitively even under arguments blocks, so legacy casings
-%   keep working; what tightened are the typed constraints, unknown-name
-%   rejection, and enum VALUE casing (StepSchedule accepts exactly
-%   "none"/"decay" -- strcmpi used to take 'Decay'). With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-40 r2 (F-15): optional
-%   stabilised alternation -- 'StepSchedule','decay' (Robbins-Monro damped
-%   psdVCE update) and 'AvgTail' (Polyak tail average of the returned
-%   spectrum); defaults are bitwise the old path. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-34 (fixes F-02, CRITICAL): arc
-%   factors are matched by KEY (s<sys>_<obsType>_d<day>_a<arc>, pinned on
-%   the pass-1 enumeration), never by position; skipped arcs keep their
-%   previous factor and are counted in out.skips; a changed key set raises
-%   arcMismatch. New outputs .arcKeys/.skips; Sigma2_0 aligns to .arcKeys.
-%   With assistance from Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-18 (CEST, UTC+02:00), WP-33 (fixes F-03, CRITICAL): step
-%   7 subtracts the per-system local fit B*y (recovered once per pass as
-%   redundancy does) and the per-lag projector absorbs the local block
-%   exactly -- shared implementation jointArcParts + redundancyLags
-%   'LocalBbar'/'LocalLl'; evidence v10review.py T3. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
 %   A-016, B-002, B-008, D-007, E-017, E-024, E-025, E-026): model and history
 %   fields, Smooth and FreezeRedundancy documented; ERRORS and WARNINGS in their

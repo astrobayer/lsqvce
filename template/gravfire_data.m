@@ -99,22 +99,13 @@ function task = gravfire_data(commonData, myOptions, systemsData, opt)
 %            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.FIT, LSQVCE.OPTIONS,
 %            dev/GRAVFIRE_INTERFACE.md
 %
+%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.1 -- R5 Level M0 close-out (§12.8).
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: returns the task only (the
 %   compiled struct is task.declaration()); a position stream declares level 1,
 %   because iSpp is absolute and travels as Sigma (user decision 2026-11-03: the
 %   bundle's sqrt(variance) on top counted the level twice in an Estimate "none"
 %   solve). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition
-%   (addCommon / addSystem / addLocal / addStream / addPrior, the GRAVFIRE columns as
-%   Info); one Build per stream adds the pieces as arcs; DesignFcn is f(o, day, ctx);
-%   returns the task, and data = task.declaration() as a second output. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): THE CELLS ARE THE
-%   ARCS -- buildGravfireDay returns one cell per piece (A, B, l, t, Cep),
-%   the arc schedule (STEP 5, arcsFcn) is gone: the locals are 'day'-scoped,
-%   so no plan needs the piece count before a read, and the toolbox learns
-%   the pieces of a day from its cells. With assistance from Claude
-%   (Anthropic), model Claude Fable 5.1.
 %
 %   VERIFIED 2026-09-02 on the user's testdata.mat (R2026a): the declaration
 %   passes every declaration check of fit; DryRun + Estimate="none" accumulates 2 days x 16
@@ -122,30 +113,6 @@ function task = gravfire_data(commonData, myOptions, systemsData, opt)
 %   templates, Cep accepted, in 2.0 s. Estimate="noise", Pool="stream", ArcFactors=false runs
 %   (62 s, 2 passes). R5 M3 made the 3-axis pieces fast on the joint estimator (38.6 s for both
 %   days at 2160 lags, HANDOVER §12.5 round 3c).
-%
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the v5 data contract is
-%   named as such, STEP 6 emits ONE prior struct per label with the member
-%   rows stacked into L (no 'group' beside L), and STEP 7 documents the
-%   declared data.systems.priors instead of the retired priorDay handle.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: the positions declare
-%   the temporal law only and return D.Cep with the day (no 'separable'
-%   type, no axis count in the spec). With assistance from Claude
-%   (Anthropic), model Claude Fable 5.1.
-%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.1 -- R5 Level M0 close-out (§12.8).
-%
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-148: the flagged epochs stay on
-%   the grid with weight 0 (D.excluded) instead of being removed -- a removed
-%   epoch left a gap a 'psd' law took for one step. DesignFcn returns the rows
-%   of every epoch. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-144 (A4): the members of a
-%   labelled LOCAL group must share fromPass and the a-priori value too (a
-%   later member's were dropped). With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
 
 arguments
     commonData  (1,1) struct

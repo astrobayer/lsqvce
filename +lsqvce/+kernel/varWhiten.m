@@ -67,20 +67,6 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %
 %   See also LSQVCE.KERNEL.WHITTLE, LSQVCE.KERNEL.VARACV, LSQVCE.KERNEL.SEPARABLEWHITEN, LSQVCE.KERNEL.ARMAWHITEN
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: one input block: there were
-%   two, and the first one's details now sit in the second. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
-%   WP-64a): the KERNEL tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
-%
-%   Sparse blocks: 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Opus 5.5 -- WP-123.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, D-014, Low):
 %   the call form names its argument groups; the operator is chol(C,'lower')^-1,
 %   the lower factor's inverse; mirror paths under dev/validation. With

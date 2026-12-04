@@ -22,20 +22,12 @@ function key = rowWeightKey(sysID, day, obsType, arcId)
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.MAKELOADER
 %
+%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
 %   in full, lsqvce.util.rowWeightKey, as HANDOVER 6.2.1 asks (it read the
 %   bare name). With assistance from Claude (Anthropic), model Claude Opus
 %   5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-115 (finding R7-06): numbers
-%   were printed with %g, which keeps six significant digits, so day ids of
-%   seven or more digits (YYYYMMDD, Julian Day Numbers) collapsed onto one
-%   key and one day's robust factors were applied to another. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
     key = sprintf('%s|%s|%s|%s', asText(sysID), asText(day), char(obsType), asText(arcId));
 end
 

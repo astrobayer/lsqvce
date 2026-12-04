@@ -76,9 +76,6 @@ classdef DayContext
 %
 %   See also LSQVCE.DAYDATA, LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: ArcIds in Prepare are the
-%   system's scheduled arcs of the day (they were empty). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): Day

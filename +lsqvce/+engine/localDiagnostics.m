@@ -81,18 +81,6 @@ function dg = localDiagnostics(Nll, opt)
 %   status and nullDir read the Jacobi-equilibrated block, so a block in mixed
 %   units is not classified ill-conditioned (and 'auto' does not regularise it).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 1): rankDef
-%   counts eigenvalues at or below TruncTol * max(lambda_max, 0) -- an all-zero
-%   block read 0 deficient directions while its status said rank-deficient. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 
     narginchk(2,2);
     validateattributes(Nll, {'double'}, {'2d','square','nonempty'}, mfilename, 'Nll', 1);

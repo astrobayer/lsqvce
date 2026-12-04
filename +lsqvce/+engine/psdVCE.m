@@ -108,31 +108,12 @@ function out = psdVCE(Q, T, Sprior, opt)
 %   See also LSQVCE.KERNEL.HATACV, LSQVCE.KERNEL.REDUNDANCYLAGS,
 %            LSQVCE.ENGINE.ARCVARIANCEFACTORS, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
+%   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
+%   model Claude Opus 4.8.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-152 (review 12.84, N1): .dev and
 %   .maxDev measure the change of the shape, alpha2 / abar; a held bin takes
 %   abar and keeps its share of the shape; output .abar. With assistance from
 %   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-147: .dev and .redundancy per
-%   bin, for the joint loop's stop rule. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: with Smooth > 0 maxDev
-%   measures the change of the spectrum's shape, so a smoothed loop can
-%   converge. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3 (R7-02, R7-20):
-%   REWRITTEN for positive components -- the inputs are per-bin statistics
-%   (K' Omega, K' s), the prior is the bin spectrum; the DCT ('Norm'), the
-%   absolute floor ('MinAmplitude'), 'ZeroFreqRule' and the degenerate-start
-%   check ('AllowDegenerate') are gone with the indefinite components that
-%   needed them. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 1: 'FreezeRedundancy'.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-40 r2 (F-15): optional damped
-%   update 'Gamma'. With assistance from Claude (Anthropic), model Claude Fable 5.
-%   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
-%   model Claude Opus 4.8.
 arguments
     Q (:,:) double
     T (:,:) double

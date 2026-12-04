@@ -142,57 +142,8 @@ every pass it circled.</pre>
 See also LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.KERNEL.ROBUSTWEIGHTS,
          LSQVCE.ENGINE.RESIDUALS, LSQVCE.FIT
 
-Updated 2026-11-30 (CET, UTC+01:00), WP-174: &#x27;Stall&#x27;, the noise-floor
-stop. The rounding floor of WP-150 covers each parameter&#x27;s OWN rounding,
-not the rounding the residuals carry into the weights: a 6.4e6 intercept
-jittering by 2 ulp moved the slope by 1e-4 of its sigma on every pass,
-and on one platform the default run went to MaxIter with a warning while
-another landed on an exact fixed point. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-17 (CEST, UTC+02:00), WP-150: the stop rule per parameter
-in its own formal sigma (F2), and the rows the declaration excluded out
-of the MAD scale and the counts (F4). With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-133: each pass writes its
-factors into a new map, so the returned accumulator keeps the weights its
-solve used; rejected rows (factor 0) leave the degrees of freedom
-(makeLoader marks them excluded). With assistance from Claude (Anthropic),
-model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-132: history(end).factor holds
-the weights the RETURNED solve used (read back from the arc map), not the
-next pass&#x27;s -- R.x is the weighted solution on them at every stop. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-12 (CEST, UTC+02:00), WP-125: &#x27;PsdMode&#x27; -- how a declared
-psd law whitens (fit passes Options.Noise.Whitener). With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 4: the verdict comes
-from lsqvce.engine.verdict.fromAccumulator (diagnoseAccum + diagnose
-absorbed). With assistance from Claude (Anthropic), model Claude Opus
-5.5.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34, R7-35):
-the ACCURACY note no longer cites the deleted flat driver; Prior /
-Diagnostics / OnPass / OnPassContext documented. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-115 (finding R7-17): the stop
-rule&#x27;s absolute floor of 1 on max|x| made it unit-dependent -- the same
-fit in SH units (1e-9) stopped at pass 2 about one formal sigma from the
-fixed point while reporting &quot;converged&quot;. It is now relative to the
-larger of max|x| and the largest formal sigma. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-09-21 (CEST, UTC+02:00), R6 WP-110: the collapsed error said
-it detected &quot;more than half the data discrepant, beyond the breakdown
-point&quot;. It does not, and the measurement is in HANDOVER 12.34: nAlive
-tracks the CLEAN count, so the guard is reached by a bodily residual
-offset or by near-total contamination, not at 50 %. The message and this
-help now say what it detects. No behaviour changed -- the threshold is
-the user&#x27;s to set, and 12.34 puts that decision. With assistance from
-Claude (Anthropic), model Claude Opus 5.
-Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-105: collectWhitened became
-the engine-private lawWhitenedResiduals, the ONE definition this driver
-and the joint estimator&#x27;s robust pass share. With assistance from
-Claude (Anthropic), model Claude Fable 5.1.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
 D-003): the calendar refers to lsqvce.TaskDefinition; the key order is
 commented. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>

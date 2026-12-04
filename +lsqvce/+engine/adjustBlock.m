@@ -114,42 +114,8 @@ function R = adjustBlock(systems, days, opt)
 %            LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.VERDICT.DIAGNOSE,
 %            LSQVCE.REPORT
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-125: 'PsdMode' -- how a declared
-%   psd law whitens (fit passes Options.Noise.Whitener). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 4: the verdict comes
-%   from lsqvce.engine.verdict.fromAccumulator (diagnoseAccum + diagnose
-%   absorbed). With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-35): Prior
-%   documented; ShowSeconds / ExportDir, documented but never accepted,
-%   removed. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), R4 WP-62 (Level L4): 'DistributeDays'
-%   and 'ParallelThreshold' exposed (pass-through to the accumulator; the
-%   engine's own defaults). With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (a) (F-07): typed
-%   `arguments` signature; option names are UpperCamelCase (Backend, Reg,
-%   RegLambda, RegMatrix, Parallel, Verbose, ShowSeconds, ExportDir) with
-%   case-insensitive NAME matching kept (MATLAB NV semantics, measured
-%   round a1-2), and enum VALUES are case-sensitive lowercase
-%   (mustBeMember; strcmpi used to accept any casing) -- release note in
-%   HANDOVER §9 WP-39. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-07-17 (CEST, UTC+02:00): added the postSolve plot-hook seam
-%   ('showSeconds'/'exportDir'), entry-point parity with adjustVCE.
-%   Renamed 2026-07-17 from RECOVER -> ADJUSTBLOCK (block-arrow adjustment;
-%   pairs with LSQVCE.ENGINE.ADJUST and LSQVCE.ENGINE.ADJUSTVCEJOINT). The old name was REMOVED on
-%   2026-07-18 along with every other alias (pre-release; one name per thing).
-%   Claude (Anthropic), model Claude Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, D-009, Low):
 %   days refer to TaskDefinition (MJD, GPS time); the example calls MAKELOADER
 %   with its current option names; the spec names are mapped to the

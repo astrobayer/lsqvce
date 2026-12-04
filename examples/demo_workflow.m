@@ -35,31 +35,6 @@
 %   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
 %   an example leaves the caller's session alone. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: points at the three tutorials
-%   (demo_tutorialMatrix / Batch / Streaming). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as lsqvce.TaskDefinition, one Build per group. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the contract is named v5,
-%   locals are the SCOPED localParams table, robust IRLS runs on every kind, and
-%   Section 4 returns the per-observation accuracy with the day (D.Cep).
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-17 (CEST, UTC+02:00).  Rewritten from the old "how to read an
-%   adjustment" walk-through into a build-your-own-case guide (HANDOVER item 1b).
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): USER surface only -- every run is lsqvce.fit on a data struct;
-%   the engine names remain as the MAP of what fit dispatches to. With
-%   assistance from Claude (Anthropic), model Claude Fable 5.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
 
 %% ------------------------------------------------------------------------
 % SECTION 0.  What lsqvce needs from you: a lsqvce.TaskDefinition.

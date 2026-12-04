@@ -157,48 +157,6 @@ function red = redundancy(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (review 3 lows): the
-%   'hutchinson' check compares the streamed per-group traces with the exact
-%   ones (it estimated tr(I)); red.smallGroups reports the small groups
-%   without Verbose. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: rows of weight 0
-%   (arc.excluded) carry no redundancy and no count; the identity adds the
-%   ridge's defect of a regularised local block. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-130: the identity's u counts a
-%   rank-deficient local block by its rank (BlockAccumulator.localRankOf). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-125: group(k).tcc, the common trace
-%   tr(inv(N) N_g^cc) of the group. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-114 (R7-15): the identity counts a common
-%   prior (red.priorRedundancy). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): the
-%   leverage comes from lsqvce.engine.BlockCofactor -- one commons factor
-%   broadcast, not one per system (leverage / leverageBlocks retired). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) (F-07): typed
-%   `arguments` signature, canonical UpperCamelCase option names (legacy
-%   casings keep matching; enum VALUES case-sensitive lowercase). With
-%   assistance from Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-38 (fixes F-08): the key
-%   presets and the batch-and-whiten skeleton live in the ONE private
-%   makeKeyFcn / arcBatchWhiten (byte-identical numerics; the GroupBy
-%   error id is now lsqvce:makeKeyFcn:badGroupBy). With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-37: the arc-task enumeration
-%   caches the meta calls and PREALLOCATES the task array (the old
-%   tasks(end+1) growth copied O(nTask^2)). With assistance from Claude
-%   (Anthropic), model Claude Fable 5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
 %   A-004, A-018, D-001, D-002, E-015, E-019, E-025): per-group sigma0, v'Pv, the
 %   sign of v, MinRedundancy's scope, the Hutchinson path and the remedy stated;

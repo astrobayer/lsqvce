@@ -112,47 +112,12 @@ classdef QRSystem < handle
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
-%   N-004, N-005): the rank decision is on column-scaled pivots (unit-free;
-%   the column as added, colMass);
-%   the regularised fold counts the digits lost against the l'Pl before the
-%   local elimination, 8 digits as the normal backend. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-03 (CET, UTC+01:00), WP-178 (numerics review of 7.5.0):
-%   add() buffers its rows to dim+1 before it re-factors [R ; rows]; R is
-%   read through a getter that factors what is pending. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: discount(k) takes k rows of
-%   weight 0 out of the count m (mExcl keeps them; merge adds them); the
-%   factor is kept full whatever the batch. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-19 (CEST, UTC+02:00), WP-158 (issue #183): reducedRowsOf,
-%   the local elimination for any set of local columns (a day's raw partial
-%   system). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-128: reducedRows also returns the
-%   local block's coupling R12 and right-hand side r1. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-112 (R7-03, R7-16):
-%   reducedRows (local elimination on the factor), merge takes square-root
-%   rows, the rank decision is RankTol on the pivots. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24):
-%   squareRoot, the parameter columns' triangular factor
-%   (BlockAccumulator.commonFactor). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-20 (CEST, UTC+02:00), WP-50: honest vtv on both QR
-%   loss paths (merge-fold cancellation guard + rotation-round-off
-%   guard) -> NaN + lsqvce:qr:cancellation; vtvPoisoned property. With
-%   assistance from Claude (Anthropic), model Claude Fable 5.
-%
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-024):
 %   noRedundancy moved from ACCURACY to ERRORS. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%
+%   Generated with assistance from Claude (Anthropic), model Claude
+%   Opus 4.8.
 
     properties (Dependent, SetAccess = private)
         R                       % triangular factor of [A l] (pending rows factored first, WP-178)

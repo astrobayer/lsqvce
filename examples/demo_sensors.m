@@ -58,40 +58,6 @@ function demo_sensors()
 %   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
 %   an example leaves the caller's session alone. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, one Build per sensor. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-154: the bad-day run (the event in
-%   the data on purpose) switches the poolNotWhite check off for that run only.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-147: the level run settles in
-%   6 passes under the new stop rule (ACCURACY). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: the bad day is found
-%   (per-arc factors) BEFORE the variance components, which are estimated
-%   without it and shown against the truth stream by stream; Noise.Grid 8;
-%   both runs converge. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the declaration is named
-%   the v5 data struct (help block and the STEP 2 banner).
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74; v5 R5 M5): USER surface only -- the v1 combine/batch machinery is gone; the
-%   multi-system fit is lsqvce.fit on the one accumulator, replaced
-%   by the declarative hierarchy (systems x covariance fields x days), one
-%   lsqvce.fit per question (gls for the symptom, Estimate="noise", Pool="stream", ArcFactors=false for the
-%   weights), R.residuals() for the attribution. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the declaration is the data
-%   struct of the API reference (it was called "v5"; since v6 a day is one
-%   cell per arc). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
 
 rs = RandStream('mt19937ar', 'Seed', 2026);
 

@@ -91,8 +91,6 @@ classdef SystemDefinition < handle
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: Estimate names the per-row-sigma
-%   default "scale". With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-008):
 %   Days and Valid refer to the TIME block of LSQVCE.TASKDEFINITION; the stream key is
 %   named. With assistance from Claude (Anthropic), model Claude Opus 5.5.

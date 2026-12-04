@@ -68,41 +68,10 @@ function R = demo_grace(varargin)
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %   DEMO_GRACE_DATALOADER
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's lsqvce.TaskDefinition. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3: R.noise.S names
-%   the estimated spectrum. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: v5 vocabulary -- the
-%   declaration is the v5 data struct (the API reference), the demo's own
-%   knob is 'maxPasses' (it sets Options.MaxPasses, the ONE budget), and the
-%   noise fit is described as one estimated spectral shape and one level per
-%   stream instead of an AR order per stream and a component per obsType.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): USER surface only -- the run is lsqvce.fit over the v4 data
-%   struct; the engine builder chain, the plot-hook wiring and the
-%   empiricalStochastic walkthrough (ENGINE tier) are gone from the
-%   example. With assistance from Claude (Anthropic), model Claude Fable 5.
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: the run converges
-%   (Noise.Smooth 1, budget 10, settles in 4; it stopped unconverged on 6),
-%   the settled values measured. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the declaration is the data
-%   struct of the API reference (it was called "v5"; since v6 a day is one
-%   cell per arc). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's lsqvce.TaskDefinition. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('maxPasses', 10);
