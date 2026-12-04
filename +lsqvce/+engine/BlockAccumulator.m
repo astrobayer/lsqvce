@@ -362,6 +362,12 @@ classdef BlockAccumulator < handle
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-015, E-017, E-025, D-009, Low):
+%   the loader contract refers to TaskDefinition for days (MJD, GPS time);
+%   badArc and noStore say what fires them (KeepLocal, true is the remedy); the
+%   warnings of the local elimination have plain causes; Parallel /
+%   ParallelThreshold name the MAPREDUCE options they become; validation paths
+%   under dev/. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         nc                          % number of common parameters
@@ -453,6 +459,10 @@ classdef BlockAccumulator < handle
         %
         %   Systems are independent: the order in which they are added changes
         %   only the floating-point rounding, not the result.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-018):
+        %   dayList refers to TaskDefinition (MJD, GPS time); a MAKELOADER Loader is
+        %   passed as L.closure. With assistance from Claude (Anthropic), model Claude
+        %   Opus 5.5.
 
             narginchk(5,5);
             % R4 G-07 (user decision 2026-08-31): nl = 0 is VALID -- a system
@@ -494,7 +504,7 @@ classdef BlockAccumulator < handle
         %               .dayList   vector of day identifiers (MJD, GPS time;
         %                          see LSQVCE.TASKDEFINITION)
         %
-        %   NAMES (D-009): LSQVCE.ENGINE.ADJUSTBLOCK's system spec says
+        %   NAMES: LSQVCE.ENGINE.ADJUSTBLOCK's system spec says
         %   .loader where this says .dataFcn (a Loader's L.closure), and .days
         %   where this says .dayList; adjustBlock maps them (private
         %   normalizeSystems) before calling addSystems.
@@ -520,6 +530,10 @@ classdef BlockAccumulator < handle
         %
         %   'spmd' is not meaningful across a handful of systems and is run
         %   as 'parfor'.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, D-009):
+        %   dayList refers to TaskDefinition; the spec names of ADJUSTBLOCK (.loader,
+        %   .days) are mapped to .dataFcn, .dayList. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
 
             narginchk(2,2);
             need = {'sysID','nl','dataFcn','dayList'};
@@ -621,6 +635,9 @@ classdef BlockAccumulator < handle
         %     that factor: sigma0 = 2 means the noise is twice what you told
         %     the accumulator. A sigma0 well below 1 usually means the same
         %     observation was accumulated twice, or the weights are too loose.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-012):
+        %   every sol field listed; sol is not an FTEST input, Results.compare is the
+        %   comparison. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             if isempty(obj.diag)
                 error('lsqvce:accum:noSystems', 'No systems were added.');

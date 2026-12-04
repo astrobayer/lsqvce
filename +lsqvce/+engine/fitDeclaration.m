@@ -354,14 +354,15 @@ end
             prov = opts.toStruct();  prov.kind = 'stream';
             R = lsqvce.engine.adjustBlock(systems, days, a.nv{:}, 'Provenance', prov, 'Prior', pri);
         otherwise
-            % R5 M4 4b (decision R5-D4): ONE estimator. The three iterative
-            % models are POLICIES of the joint (Ellmer) estimator:
-            %   "ellmer"  per-arc factors on, laws pooled as Options.Pool says
-            %   "vce"     one law per stream (Pool "stream"), no arc factors --
-            %             the successor of the separate mode, whose AR law was
-            %             fitted to the BIASED raw residual ACV (finding H-03)
-            %   "pooled"  one law for all streams (Pool "all"), no arc factors
-            % (the separate-mode engine adjustVCE was deleted in M4 4c)
+            % Estimate "noise": ONE estimator, the joint (Ellmer) estimator
+            % (R5 M4 4b, decision R5-D4). The Options knobs set its policy:
+            %   Pool        which streams share one spectral shape ("stream":
+            %               one law per stream, "obsType": one per observation
+            %               type across systems, "all": one for all streams)
+            %   ArcFactors  per-arc variance factors on or off
+            %   each stream's covariance.<type>.estimate ("none" | "scale" | "law")
+            % (the separate-mode engine adjustVCE, whose AR law was fitted to
+            % the BIASED raw residual ACV -- finding H-03 -- was deleted in M4 4c)
             R = fitEllmer(systems, days, opts, pri, onPassContext(data, systems), priorGroups, froms);
     end
 end
@@ -476,7 +477,7 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
 %   (R5 M5 5b): linear (gls / IRLS) through the batch adapter, nonlinear
 %   through adjustNonlinear; a datum or any regularisation is a declared
 %   prior (data.priors), so the flat drivers have no user-surface caller left.
-    groups = strings(1, 0);
+    groups = strings(1, 0);          % OBSERVATION groups (data.groups), not prior groups
     if isfield(data, 'groups') && ~isempty(data.groups), groups = string(data.groups(:).'); end
     if ~strcmp(opts.Estimate, "none") && isempty(groups)
         error('lsqvce:fit:modelKind', ...
@@ -517,7 +518,9 @@ function R = fitEllmer(systems, days, opts, pri, opc, priorGroups, froms)
     if nargin < 5, opc = struct(); end
     if nargin < 6, priorGroups = []; end
     if nargin < 7, froms = zeros(0, 1); end
-%FITELLMER  Model "ellmer": LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
+%FITELLMER  Estimate "noise" on kind A: LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
+%   (The name is historical: it runs the "noise" path, whatever Pool and
+%   ArcFactors say.)
 %   Two bridges (R4 WP-56c): (1) the accFcn the driver wants -- a fresh
 %   BlockAccumulator per outer pass whose UserOpt carries the current model
 %   through LSQVCE.ENGINE.JOINTMODELOPT for every (system, obsType) stream; (2) the
@@ -530,7 +533,15 @@ function R = fitEllmer(systems, days, opts, pri, opc, priorGroups, froms)
     pool = opts.Pool;  afDefault = opts.ArcFactors;      % R5 M5: explicit policy knobs
     [estMap, afMap] = streamPolicy(systems, specs, streams, isPrior, afDefault);   % R5 M3 3d (R5-D4)
     % R5 M7 7b: prior groups with estimate "scale" get one Helmert step per
-    % pass (from the previous pass's solution) and the prior is re-stacked
+    % pass (from the previous pass's solution) and the prior is re-stacked.
+    % priState is HIDDEN MUTABLE STATE: a containers.Map (a handle) shared by
+    % the accFcn closure below and by the 'PriorDev' handle -- priorFor writes
+    % it on every call of accFcn, i.e. once per pass inside adjustVCEjoint:
+    %   'groups'   the prior groups with their current sigmas
+    %   'rec'      one priorUpdate record per pass that updated them
+    %   'dev'      the largest relative change of that update (PriorDev reads it)
+    %   'pending'  a "scale" group is in this solve but not yet updated
+    %   'pri'      the stacked prior of the last pass -- written, never read
     priState = containers.Map('KeyType', 'char', 'ValueType', 'any');
     priState('groups') = priorGroups;  priState('pri') = pri;  priState('rec') = {};
     priState('dev') = 0;  priState('pending') = false;
@@ -664,7 +675,7 @@ function [pri, groups] = priorsOf(data, nc, spec)
             if isempty(spec)
                 error('lsqvce:fit:badPrior', 'data.priors(%d): a group pattern needs the streaming kind (a commonParams table).', k);
             end
-            L = commonRowsOfPattern(P(k).group, spec);
+            L = commonRowsOfPattern(P(k).group, spec);   % L here: the prior's p x nc matrix, not a loader
             if isempty(L)
                 error('lsqvce:fit:badPrior', 'data.priors(%d): the pattern ''%s'' matches no name in commonParams.', k, char(string(P(k).group)));
             end
@@ -754,7 +765,10 @@ end
 
 function [groups, rec] = priorUpdate(groups, lastSol)
 %PRIORUPDATE  One Helmert / Koch-Kusche step for every prior group with
-%   estimate "scale" (R5 M7 7b): with the previous pass's x, Cxx, s0sq,
+%   estimate "scale" (R5 M7 7b): the iterative variance-component estimate of
+%   a prior's variance of Koch & Kusche (2002), J. Geodesy 76:259-268
+%   (Regularization of geopotential determination from satellite data by
+%   variance components). With the previous pass's x, Cxx, s0sq,
 %     Omega_k = || (L_k x - x0_k) / sigma_k ||^2                 (the group's residual sum)
 %     r_k     = p_k - tr( L_k N^-1 L_k' ) / sigma_k^2,   N^-1 = Cxx / s0sq   (its redundancy)
 %     sigma_k^2 <- sigma_k^2 * Omega_k / r_k                    (the factor on the current sigma)
@@ -803,9 +817,8 @@ function [estMap, afMap] = streamPolicy(systems, specs, streams, isPrior, afDefa
 %STREAMPOLICY  Per-stream 'estimate' / 'arcFactors' from the covariance specs.
 %   R5 M3 3d (WP-83, R5-D4): a stream spec may carry
 %     .estimate    "none" | "scale" | "law"   default "law"
-%     .arcFactors  logical                    default afDefault (the Model's:
-%                                            true for "ellmer", false for "vce"
-%                                            and "pooled" -- R5 M4 4b)
+%     .arcFactors  logical                    default afDefault (Options.ArcFactors;
+%                                            a prior stream never has them)
 %   Returned as containers.Map keyed 'satKey|obsType' for the joint driver.
     estMap = containers.Map('KeyType', 'char', 'ValueType', 'any');
     afMap  = containers.Map('KeyType', 'char', 'ValueType', 'any');

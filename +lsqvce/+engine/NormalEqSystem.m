@@ -145,6 +145,9 @@ classdef NormalEqSystem < handle
 
         function [Nll,Nlc,Ncc,nl,nc,ltl,m] = blocks(o, ic, il)
         %BLOCKS  Partition into common (ic) and local (il) index sets.
+        %   OUTPUT nl, nc are the right-hand-side VECTORS n(il), n(ic) (B'Pl
+        %   and A'Pl), NOT the local and common counts that nl and nc name
+        %   elsewhere; ltl = l'Pl, m the observation count.
             Nll = o.N(il,il);   Nlc = o.N(il,ic);   Ncc = o.N(ic,ic);
             nl  = o.n(il);      nc  = o.n(ic);
             ltl = o.ltl;        m   = o.m;
@@ -163,7 +166,7 @@ classdef NormalEqSystem < handle
         %MERGERAW  Fold in another RAW system of the same dimension (v4.1).
         %
         %   The reduction behind day-distributed accumulation: partial sums of
-        %   N, n, l'l, m add exactly (validation/v5verify.py test 6: the
+        %   N, n, l'l, m add exactly (dev/validation/v5verify.py test 6: the
         %   summation-order gap vs the fused loop is ~1e-14 relative).
             if ~isa(other, 'lsqvce.engine.NormalEqSystem') || other.dim ~= o.dim
                 error('lsqvce:normalEq:badMerge', ...
