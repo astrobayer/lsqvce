@@ -150,7 +150,8 @@ function results = run_all_lsqvce(root, skip)
         fullfile(root,'dev','tests','test_metamorphic.m'), ...
         fullfile(root,'dev','tests','test_speedBudget.m'), ...
         fullfile(root,'dev','tests','test_examples.m'), ...
-        fullfile(root,'dev','tests','test_taskDefinition.m') };   % WP-160
+        fullfile(root,'dev','tests','test_taskDefinition.m'), ...  % WP-160
+        fullfile(root,'dev','tests','test_helpExamples.m') };      % WP-189
     % Note: test_speed.m is a benchmark, not a pass/fail suite; run it manually.
 
     % WP-173: 'suite/point' entries leave single points to the speed tier.
