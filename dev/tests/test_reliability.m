@@ -10,7 +10,7 @@ function tests = test_reliability
 %
 %   See also TEST_PRECISION, TEST_SPEED, TEST_LSQACCUM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-194 ('lm' takes one scalar RegLambda).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (an accumulator sysID must be one value: badId).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-137 (code review of WP-135): the
 %   GCV test on deterministic data, no muted id, its tolerance at its source;
@@ -628,6 +628,23 @@ function testAccumulatorRefusesMixedIdsAndRepeatedDays(tc)
     tc.verifyError(@() acc.addSystem(67, cfg.nl, binder(cfg, 1), 1:2), 'lsqvce:BlockAccumulator:mixedIdTypes');
     specs.sysID = 67;
     tc.verifyError(@() acc.addSystems(specs), 'lsqvce:BlockAccumulator:mixedIdTypes');
+end
+
+function testAccumulatorRefusesAnIdThatIsNotOneValue(tc)
+% categories: contract
+    % WP-196: the declaration door refuses a vector or a word as an id
+    % (lsqvce:fit:badId); this door took it -- a first system [1 2] was
+    % stored as a vector, and later ids met [obj.diag.sysID] == sysID element
+    % by element (a size error, or a duplicate on one matching element).
+    cfg = tc.TestData.cfg;
+    acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose', false);
+    for bad = {[1 2], 'CD', "CD", NaN, Inf, 1+2i, []}
+        tc.verifyError(@() acc.addSystem(bad{1}, cfg.nl, binder(cfg, 1), 1:2), ...
+            'lsqvce:BlockAccumulator:badId', sprintf('addSystem(%s)', class(bad{1})));
+        specs = struct('sysID', {bad{1}}, 'nl', cfg.nl, 'dataFcn', binder(cfg, 1), 'dayList', 1:2);
+        tc.verifyError(@() acc.addSystems(specs), ...
+            'lsqvce:BlockAccumulator:badId', sprintf('addSystems(%s)', class(bad{1})));
+    end
 end
 
 function testStaticArcIdsAreChecked(tc)

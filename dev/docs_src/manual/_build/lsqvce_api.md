@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 8.0.1 — API Reference"
+title: "lsqvce 8.0.2 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -2045,8 +2045,8 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
   the stream name is the addStream name. R.plot("residuals", Stream=)
   matches the key EXACTLY; R.convergence(Stream=) and R.plot("convergence",
   Stream=) keep every key that CONTAINS the text. A Stream that matches no
-  key is refused (lsqvce:Results:unknownStream, or badPlotKind for
-  "residuals"), never widened to every stream.
+  key is refused (lsqvce:Results:unknownStream), never widened to every
+  stream.
     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
                                    System, Name, Scope, Day, Arc, Estimate, Std
     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -2083,10 +2083,11 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
                                   every task kind of lsqvce.fit carries one)
     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
                                   kept no per-observation vectors
-    lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
-                                  that matches no stream ("residuals")
-    lsqvce:Results:unknownStream  convergence() / plot("convergence") with a
-                                  Stream contained in no stream key
+    lsqvce:Results:badPlotKind    plot() with an unknown kind
+    lsqvce:Results:unknownStream  a Stream that matches no stream key:
+                                  convergence() / plot("convergence") (no key
+                                  contains it, WP-193), plot("residuals") (no
+                                  key equals it, WP-196)
     lsqvce:Results:tableMismatch  toTable() with a declaration that is not
                                   the one this Results came from
     lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights
@@ -2443,6 +2444,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:BlockAccumulator:arcNotFinite` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:BlockAccumulator:arcRowMismatch` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:BlockAccumulator:badArc` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badId` | engine.BlockAccumulator | error | v8.0.2 |
 | `lsqvce:BlockAccumulator:badCxx` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:BlockAccumulator:badLoader` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:BlockAccumulator:badMeta` | engine.BlockAccumulator | error | v8.0.0 |
