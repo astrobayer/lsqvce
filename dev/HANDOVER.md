@@ -14121,3 +14121,23 @@ feeds only the never-read 'pri' key; jointModelOpt's help names 'ar' as the psdM
 default, its own default is 'toeplitz'.
 
 **Gates.** Audit CLEAN and its self-test passes; ci_gate on CI (no MATLAB in the container).
+
+### 12.121 WP-188 — help history: Created and the latest Updated stamp (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 188 | Readability review E-023 (owner decision 2026-12-04): every help block keeps its Created stamp and its latest Updated stamp; 2640 stamp lines in 99 files deleted by a script proven on a scratch copy (multiset check: only stamp and blank comment lines removed); adjustVCEjoint's 'Influence' entry 100 -> 19 lines; three stale long_functions.csv rows deleted. No behaviour change; no test point; no version | 187 | **DONE** (2026-12-04, PR #244; no version) |
+
+**The rule from here on.** A help block carries `Created ...` and ONE `Updated ...` stamp,
+the latest. A WP that touches a help block REPLACES its Updated stamp with its own (it does
+not append); the history of a unit is its HANDOVER notes and RELEASE_NOTES.md. This
+supersedes the "append a stamp" reading of CLAUDE.md's stamp rule for help blocks.
+
+**How.** `trim_stamps.py` (session scratch, not committed): a run is consecutive comment
+lines of one indentation, so a code comment below a help block is never absorbed; a stanza
+runs from `Created|Updated|Moved YYYY-MM-DD` to the next stanza, a blank comment line or
+the run's end; the latest Updated is the maximum of (date, WP number); text after the
+stamps that is not a stamp (CommonPrior's and QRSystem's "Generated with", gravfire_data's
+VERIFIED paragraph) is kept, below the stamps, after one blank line. The three dated
+"Sparse blocks: 2026-10-12 ... WP-123" lines of the whiteners went by hand. The trim itself
+adds no stamp: a WP-188 stamp would have become "the latest Updated" in every file.
