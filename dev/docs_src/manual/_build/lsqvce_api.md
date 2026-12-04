@@ -2389,6 +2389,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:adjustVCEjoint:levelVaries` | engine.adjustVCEjoint | warning | v6.32.0 |
 | `lsqvce:adjustVCEjoint:memoryVsArc` | engine.adjustVCEjoint | warning | v6.32.0 |
 | `lsqvce:adjustVCEjoint:poolNotWhite` | engine.adjustVCEjoint | warning | v6.32.0 |
+| `lsqvce:adjustVCEjoint:tightRejection` | engine.adjustVCEjoint | warning | v7.5.2 |
 | `lsqvce:applyReg:badLambda` | engine.applyRegularisation | error | v4.0 |
 | `lsqvce:applyReg:badRegMatrix` | engine.applyRegularisation | error | v4.0 |
 | `lsqvce:applyReg:notPD` | engine.applyRegularisation | error | v4.0 |

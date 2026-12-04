@@ -334,6 +334,9 @@ function out = adjustVCEjoint(accFcn, opt)
 %                                                error (WP-154, M3)
 %     lsqvce:adjustVCEjoint:memoryVsArc          [warning] a law's correlation time above
 %                                                half its median arc (WP-154, M4)
+%     lsqvce:adjustVCEjoint:tightRejection       [warning] a robust rejection point below 3,
+%                                                where the truncation deficit is first-order
+%                                                and a red stream's level reads high (WP-184)
 %
 %   WHAT eq. 6.5.28 MULTIPLIES, AND WHY IT MATTERS (R6 WP-98, finding F-01)
 %     gamma2_m = alpha2_m * sigma2_m is correct only when sigma2_m is the factor
@@ -358,6 +361,9 @@ function out = adjustVCEjoint(accFcn, opt)
 %   See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
 %            LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
+%   N-008): a rejection point below 3 is warned (tightRejection). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
 %   2026-10-18): the robust pass rejects on Baarda's w per epoch, formed and
 %   snooped in the sweep (the separate residual pass is gone), the kept
@@ -1105,6 +1111,15 @@ function rob = robustState(robust, o)
     kRej = Inf;
     if robust
         [~, ~, ~, ~, kRej] = lsqvce.kernel.robustWeights(linspace(-2, 2, 41).', o.Influence, o.Tuning);
+        if kRej < 3
+            % WP-184 (N-008): the deficit is first-order in the truncation
+            lsqvce.util.log.warn('lsqvce:adjustVCEjoint:tightRejection', ...
+                ['The rejection point of %s is %.3g < 3. The truncation deficit of the noise ' ...
+                 'estimate (lsqvce.kernel.truncationDeficit) is first-order in the truncation and ' ...
+                 'is measured unbiased at 3 and above; below it a red stream''s level reads high ' ...
+                 '(AR(1) phi 0.9: +1.1 %% at 2.5, +4.2 %% at 2). Prefer a rejection point >= 3 ' ...
+                 '(RobustOpts.Tuning) when the noise is estimated.'], char(o.Influence), kRej);
+        end
     end
     rob = struct('on', robust, 'kRej', kRej, 'tau', @(d) truncationFactor(kRej, d), ...
                  'scale', containers.Map('KeyType', 'char', 'ValueType', 'double'), ...

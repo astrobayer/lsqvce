@@ -216,6 +216,101 @@ function test_critical_values_hold_in_the_far_tail(tc)
     verifyEqual(tc, lsqvce.kernel.stat.normCrit(1e-3), 3.2905267314918945, 'RelTol', 1e-14);
 end
 
+function test_tCrit_holds_at_large_dof(tc)
+% categories: precision, reference
+    % WP-181 (numerics review of 7.5.0, N-009): the beta form
+    % betaincinv(alpha, nu/2, 1/2) lost 1 - x to cancellation and was itself
+    % inaccurate for large nu: 1.5e-2 relative at nu = 3e7 .. 1e12, 0.22 at
+    % alpha 1e-17 -- Pope's tau inherited it. From nu = 1e4 on, tCrit is the
+    % Cornish-Fisher expansion in the normal critical value (four terms).
+    % Reference: 50-digit mpmath roots of I_x(nu/2, 1/2) = alpha
+    % (dev/validation/wp181_tcrit_mirror.py).
+    T = [1e-3  1e4   3.2914999659416046741
+         1e-10 1e4   6.4738805419911057602
+         1e-3  3e7   3.2905270558162792662
+         1e-10 3e7   6.466953394943419337
+         1e-3  1e9   3.2905267412216254768
+         0.05  1e9   1.9599639869123254449
+         1e-17 1e9   8.5739442364374237759
+         1e-3  1e12  3.290526731501624518];
+    for i = 1:size(T, 1)
+        % tol: 1e-13 relative -- the expansion is exact to 3.3e-14 at nu 1e4,
+        % 3e-16 from 1e5 (mirror); erfcinv adds rounding
+        verifyEqual(tc, lsqvce.kernel.stat.tCrit(T(i, 1), T(i, 2)), T(i, 3), 'RelTol', 1e-13, ...
+            sprintf('tCrit(%g, %g)', T(i, 1), T(i, 2)));
+    end
+    % below the switch the beta form: nu = 9999 against the same reference
+    % tol: 1e-9 relative -- the claim (verdict ACCURACY); betaincinv measured
+    % 6e-11 at nu 1e6 in the review, better below
+    verifyEqual(tc, lsqvce.kernel.stat.tCrit(1e-3, 9999), 3.2915000633009318498, 'RelTol', 1e-9);
+    % tInv is tCrit with a sign
+    % tol: 1e-13 -- as above
+    verifyEqual(tc, lsqvce.kernel.stat.tInv(1 - 5e-4, 1e9), 3.2905267412216254768, 'RelTol', 1e-13);
+    verifyEqual(tc, lsqvce.kernel.stat.tInv(5e-4, 1e9), -3.2905267412216254768, 'RelTol', 1e-13);
+    % Pope's tau at r = 1e9 + 1 tends to the same value (it was 1.5e-2 off)
+    % tol: 1e-8 -- tau = t sqrt(r/(r - 1 + t^2)) differs from t by t^2/(2r)
+    verifyEqual(tc, lsqvce.kernel.stat.tauCrit(1e-3, 1e9 + 1), 3.2905267412216254768, 'RelTol', 1e-8);
+end
+
+function test_delta0_under_student_t(tc)
+% categories: precision, reference, metamorphic
+    % WP-181 (numerics review of 7.5.0, N-011): under Test "mad" the threshold
+    % is Student t (nu = r/2), and delta0 must be the non-centrality at which
+    % THAT test has power 1 - beta. The normal value (4.99 at n 30, u 10)
+    % made the "80 %" MDB a 15 % one. Reference: the mirror's integral,
+    % checked against 2e6 Monte Carlo draws to 0.7 se
+    % (dev/validation/wp181_tcrit_mirror.py).
+    % tol: 1e-7 absolute -- integral RelTol 1e-10 over a power slope ~0.3
+    verifyEqual(tc, lsqvce.kernel.stat.delta0(1e-3/30, 0.20, 10), 8.468213551484805, 'AbsTol', 1e-7);
+    verifyEqual(tc, lsqvce.kernel.stat.delta0(0.05, 0.20, 3), 4.255898686515593, 'AbsTol', 1e-7);   % tol: as above
+    verifyEqual(tc, lsqvce.kernel.stat.delta0(1e-3, 0.20, 100), 4.2473921865753255, 'AbsTol', 1e-7); % tol: as above
+    % tol: 1e-6 relative -- nu = 1: the MDB is 200x the normal one
+    verifyEqual(tc, lsqvce.kernel.stat.delta0(1e-3, 0.20, 1), 815.8614014438331, 'RelTol', 1e-6);
+    % metamorphic: nu -> Inf is the normal law; nu omitted is nu = Inf
+    % tol: 1e-8 relative -- the gap at nu = 1e9 is 2.7e-9 (mirror)
+    verifyEqual(tc, lsqvce.kernel.stat.delta0(1e-3, 0.20, 1e9), lsqvce.kernel.stat.delta0(1e-3, 0.20), 'RelTol', 1e-8);
+    verifyEqual(tc, lsqvce.kernel.stat.delta0(1e-3, 0.20, Inf), lsqvce.kernel.stat.delta0(1e-3, 0.20));
+    % and it lies above the normal value at every finite nu
+    for nu = [2 10 1e3 1e5]
+        verifyGreaterThan(tc, lsqvce.kernel.stat.delta0(1e-3, 0.20, nu), lsqvce.kernel.stat.delta0(1e-3, 0.20));
+    end
+    ok = false;
+    try
+        lsqvce.kernel.stat.delta0(1e-3, 0.20, 0);
+    catch e
+        ok = strcmp(e.identifier, 'lsqvce:stat:badDof');
+    end
+    verifyTrue(tc, ok, 'nu <= 0 is refused');
+end
+
+function test_fCrit_and_fInv_on_the_squared_cauchy(tc)
+% categories: precision, reference
+    % WP-181 (numerics review of 7.5.0, N-014): fInv clamped xb at 1 - eps and
+    % formed 1 - xb by subtraction; F(1,1) at 1 - 1e-9 came back 99 % off.
+    % fCrit takes the upper tail itself (verdict.ftest's critical value), and
+    % fInv forms 1 - xb as its own inverse. Oracle: F(1,1) is a squared
+    % Cauchy, P(F > x) = 1 - (2/pi) atan(sqrt(x)), so the upper-tail critical
+    % value is cot(pi alpha / 2)^2 and the quantile tan(pi p / 2)^2.
+    for a = [1e-3 1e-5 1e-7 1e-9 1e-12 1e-15]
+        % tol: 1e-10 relative -- betaincinv in the far tail; cot is exact to rounding
+        verifyEqual(tc, lsqvce.kernel.stat.fCrit(a, 1, 1), cot(pi*a/2)^2, 'RelTol', 1e-10, ...
+            sprintf('fCrit(%g, 1, 1)', a));
+    end
+    for p = [0.1 0.5 0.9 1 - 2^-30]
+        % the oracle as cot(pi (1 - p) / 2)^2 above the median: 1 - p is exact
+        % there (Sterbenz), while tan(pi p / 2) at 1 - 2^-30 sits 1.5e-9 from
+        % its pole and the rounding of pi p / 2 alone costs 1.2e-8
+        ref = tan(pi*p/2)^2;  if p > 0.5, ref = cot(pi*(1 - p)/2)^2; end
+        % tol: 1e-10 relative -- as above; 1 - 2^-30 is exact, so the argument costs nothing
+        verifyEqual(tc, lsqvce.kernel.stat.fInv(p, 1, 1), ref, 'RelTol', 1e-10, ...
+            sprintf('fInv(%g, 1, 1)', p));
+    end
+    % the two are one quantile where 1 - alpha is exact
+    % tol: 1e-12 relative -- two routes through betaincinv
+    verifyEqual(tc, lsqvce.kernel.stat.fCrit(0.25, 3, 40), lsqvce.kernel.stat.fInv(0.75, 3, 40), 'RelTol', 1e-12);
+    verifyEqual(tc, lsqvce.kernel.stat.fCrit(0.5, 7, 2), lsqvce.kernel.stat.fInv(0.5, 7, 2), 'RelTol', 1e-12);  % tol: as above
+end
+
 %% ================================================ accumulator
 function test_redundancy_sum_identity(tc)
 % categories: precision

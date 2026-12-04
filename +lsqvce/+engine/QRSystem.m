@@ -21,7 +21,13 @@ classdef QRSystem < handle
 %   full-rank problems refused from 1e8.5 (mirror, HANDOVER 12.45).
 %
 %   THE RANK DECISION (R7-16) is this class's own: a pivot of the final
-%   factor with |R(k,k)| <= RankTol * max|diag R| is refused. RankTol =
+%   factor relative to its column's norm (|R(k,k)| / |R(:,k)|, the sine of
+%   the column's angle to the ones before it -- unit-free since WP-183) at
+%   or below RankTol times the largest such ratio is refused. The norm is
+%   the column's as ADDED (colMass, carried through every local
+%   elimination): a common column the locals absorb whole is rounding noise
+%   after the elimination, and against that its pivot would read O(1) --
+%   demo_priors' datum solved instead of refused. RankTol =
 %   1e3 eps: a free levelling network leaves pivot ratios <= 5e-16 (2000
 %   random networks), a full-rank problem of cond(A) = 1e12 keeps >= 1.9e-12.
 %   Before, the decision fell to LAPACK -- chol in merge succeeded or not on
@@ -95,12 +101,23 @@ classdef QRSystem < handle
 %     residual row, so this holds through merge() too; only a contribution
 %     whose local block was REGULARISED is still folded in normal form and
 %     recovers rho2 by subtraction (the WP-50 guard: NaN, never a wrong
-%     plausible number).
+%     plausible number; since WP-183 counted against the l'Pl before the
+%     local elimination: a ridge solve 4 % off at a 1e7-sigma local signal is
+%     refused, test_precision testQrRidgeFoldGuardSeesTheLocalMass). The
+%     rank decision is unit-free (WP-183): commons [1 t t^2 t^3], t in
+%     seconds of a day, solve to 1e-6 formal sd of the equilibrated solve
+%     (testQrRankDecisionIsUnitFree).
 %     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
 %                              reproduces the data exactly by construction)
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   N-004, N-005): the rank decision is on column-scaled pivots (unit-free;
+%   the column as added, colMass);
+%   the regularised fold counts the digits lost against the l'Pl before the
+%   local elimination, 8 digits as the normal backend. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-03 (CET, UTC+01:00), WP-178 (numerics review of 7.5.0):
 %   add() buffers its rows to dim+1 before it re-factors [R ; rows]; R is
 %   read through a getter that factors what is pending. With assistance from
@@ -148,6 +165,8 @@ classdef QRSystem < handle
         m   = 0                 % observation count (weight-0 rows out, WP-133)
         mExcl = 0               % rows of weight 0 discounted from m (WP-133)
         dim                     % parameter count
+        colMass                 % dim x 1  sum of squares of each column as ADDED, before any
+                                % local elimination (WP-183): the scale of the rank decision
         vtvPoisoned = false     % WP-50: a merge() fold destroyed the residual
                                 % mass by cancellation; solve() returns
                                 % vtv/s0sq = NaN, never a plausible number
@@ -157,6 +176,22 @@ classdef QRSystem < handle
         RankTol = 1e3 * eps     % R7-16: refuse a pivot below RankTol * max|diag R|
     end
 
+    methods (Static)
+        function p = relPivots(R, mass)
+        %RELPIVOTS  |diag R| relative to each column's norm (WP-183): the
+        %   larger of the column norm of R and sqrt(mass), the column's sum
+        %   of squares before any local elimination; a zero column keeps its
+        %   raw pivot. INPUT R k x n upper triangular, mass n x 1 (or []);
+        %   OUTPUT p k x 1.
+            cn2 = full(sum(R.^2, 1)).';
+            if ~isempty(mass), cn2 = max(cn2, mass(:)); end
+            k = min(size(R));  cn2 = cn2(1:k);
+            p = full(abs(diag(R)));
+            ok = isfinite(cn2) & cn2 > 0;
+            p(ok) = p(ok) ./ sqrt(cn2(ok));
+        end
+    end
+
     methods
         function o = QRSystem(dim)
         %QRSYSTEM  Construct a dim x dim QR solver (running [R z] triangular factor).
@@ -164,6 +199,7 @@ classdef QRSystem < handle
                                'lsqvce.engine.QRSystem', 'dim', 1);
             o.dim = double(dim);
             o.Rf  = zeros(0, o.dim+1);
+            o.colMass = zeros(o.dim, 1);
         end
 
         function R = get.R(o)
@@ -194,6 +230,7 @@ classdef QRSystem < handle
             % (flush). WP-178: the rows wait until dim+1 of them are pending;
             % then one QR of [R ; pending] (a block that large goes at once)
             o.pending{end+1} = [A, l(:)];
+            o.colMass = o.colMass + full(sum(A.^2, 1)).';
             o.nPending = o.nPending + numel(l);
             o.m = o.m + numel(l);
             if o.nPending >= o.dim + 1
@@ -234,6 +271,7 @@ classdef QRSystem < handle
             o.Rf = Rn(1:k, :);
             o.m = o.m + other.m;
             o.mExcl = o.mExcl + other.mExcl;
+            o.colMass = o.colMass + other.colMass;
         end
 
         function discount(o, k)
@@ -345,6 +383,7 @@ classdef QRSystem < handle
                 k   = min(size(Rn,1), o.dim+1);
                 o.Rf = Rn(1:k, :);
                 o.m = o.m + red.dof;
+                o.colMass = o.colMass + massOf(red, sum(red.Rows(:, 1:end-1).^2, 1).');
                 return
             end
         %
@@ -408,17 +447,23 @@ classdef QRSystem < handle
                 % rho2 = 0 legitimately -- nothing was there to lose; only a
                 % nonzero mass that came out <= 0 or 15 digits smaller was
                 % destroyed.
-                destroyed = red.ltl > 0 && (rho2 <= 0 || ...
-                    log10(max(red.ltl / max(rho2, realmin), 1)) > 15);
+                % WP-183 (N-004): against the mass BEFORE the local
+                % elimination, as WP-151 did on the normal backend, and with
+                % its 8 digits: this fold is normal-form arithmetic (ltl_red =
+                % ltl - z'z was formed upstream), and against ltl_red a local
+                % signal of 1e7 sigma under a ridge cost 4 % of vtv unguarded.
+                mass = max(red.ltl, red.ltlMass);
+                destroyed = mass > 0 && (rho2 <= 0 || ...
+                    log10(max(mass / max(rho2, realmin), 1)) > 8);
                 if destroyed
                     lsqvce.util.log.warn('lsqvce:qr:cancellation', ...
                         ['The residual mass of a pre-eliminated contribution ' ...
                          'was destroyed by cancellation in the normal-form ' ...
-                         'fold (ltl_red = %.6e, rho^2 = %.6e, dof = %d). ' ...
+                         'fold (l''Pl = %.6e before the local elimination, rho^2 = %.6e, dof = %d). ' ...
                          'vtv/s0sq of this system will be NaN, never a ' ...
                          'plausible number; lsqvce.engine.residuals() recomputes ' ...
                          'them honestly and SUPERSEDES them.'], ...
-                         red.ltl, rho2, red.dof);
+                         mass, rho2, red.dof);
                     o.vtvPoisoned = true;
                 end
             end
@@ -434,6 +479,7 @@ classdef QRSystem < handle
             k   = min(size(Rn,1), o.dim+1);
             o.Rf = Rn(1:k, :);
             o.m = o.m + red.dof;
+            o.colMass = o.colMass + massOf(red, diag(red.N));
         end
 
         function [x, Cxx, s0sq, dof, vtv] = solve(o)
@@ -453,7 +499,17 @@ classdef QRSystem < handle
             R1 = o.R(1:d, 1:d);
             r  = o.R(1:d, end);
 
-            dR = abs(diag(R1));
+            % WP-183 (N-005): each pivot relative to its COLUMN's norm -- the
+            % sine of the column's angle to the ones before it, which no
+            % choice of units moves (WP-151's test for the locals). Raw
+            % pivots refused commons [1 t t^2 t^3], t in seconds over a day,
+            % as "not determined by the data"; the normal backend solved
+            % them to 8e-12 sd. Householder QR is columnwise backward stable,
+            % so a dependent column's pivot is eps times ITS norm -- the norm
+            % as ADDED: a common column the locals absorb whole (a datum) is
+            % rounding noise after the elimination, and against that noise
+            % its pivot reads O(1) (relPivots)
+            dR = lsqvce.engine.QRSystem.relPivots(R1, o.colMass);
             % R5 M4 4b (finding H-16, confirmed regime-dependent on the CI
             % runner): the rank test must NOT sit at the roundoff boundary. A
             % Householder QR of a rank-deficient block leaves a trailing pivot
@@ -467,7 +523,7 @@ classdef QRSystem < handle
                 [~, k] = min(dR);
                 error('lsqvce:qr:singularR', ...
                     ['The triangular factor is singular at parameter %d ' ...
-                     '(|R(%d,%d)| = %.3e vs max %.3e, tolerance %.3e). That parameter, ' ...
+                     '(|R(%d,%d)| / its column norm = %.3e vs max %.3e, tolerance %.3e). That parameter, ' ...
                      'or a combination involving it, is not determined by the data. ' ...
                      'Add a datum constraint or remove it.'], k, k, k, dR(k), max(dR), rtol);
             end
@@ -540,4 +596,12 @@ classdef QRSystem < handle
             m = o.m;
         end
     end
+end
+
+function c = massOf(red, fallback)
+%MASSOF  A contribution's column mass before its local elimination
+%   (ReducedContribution.colMass), else the mass of its own rows -- a lower
+%   bound that leaves the rank decision as it was before WP-183.
+    c = red.colMass(:);
+    if isempty(c), c = full(fallback(:)); end
 end
