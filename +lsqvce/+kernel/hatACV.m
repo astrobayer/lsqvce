@@ -55,7 +55,7 @@ function K = hatACV(L, m, X)
 %
 %   Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- R7 WP-111 part 3 (R7-02).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
 %   N-015): the envelope as 2 sin^2, without 1 - cos's cancellation. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments

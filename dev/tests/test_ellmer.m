@@ -529,7 +529,7 @@ function test_psdVCE_freeze_redundancy_holds_weak_bins(tc)
 end
 function test_psdVCE_end_bins_weigh_as_r0_does(tc)
 % categories: precision, reference
-    % WP-184 (review of 7.5.0, L-004): abar weighs the free bins as r(0) does
+    % WP-185 (review of 7.5.0, L-004): abar weighs the free bins as r(0) does
     % (hatACV: c_j = 2 inside, 1 at both ends); an end weight of 2 went
     % undetected. Both ends free, two inner bins held: abar by hand is
     % (1*2 + 2*3 + 2*3 + 1*6) / (1 + 2 + 2 + 1) = 10/3 (with 2 at the ends: 3.5).

@@ -108,7 +108,7 @@ end
 
 function testArmaAcvRefusesAnUnnormalisedPolynomial(tc)
 % categories: contract
-% WP-184 (review of 7.5.0, N-012, probe A3): a and b were normalised apart,
+% WP-185 (review of 7.5.0, N-012, probe A3): a and b were normalised apart,
 % which changed the process by (b1/a1)^2 -- [2 -1.8] gave 4x the literal
 % process's r(0), b = [2 1] 1/4 of it, without a word. The help asks for
 % a(1) = b(1) = 1; anything else is refused by name.

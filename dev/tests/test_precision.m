@@ -149,7 +149,7 @@ end
 
 function testArmaAcvNearTheUnitRootMeetsItsClaim(tc)
 % categories: precision, reference
-% WP-184 (review of 7.5.0, N-013, probe C_armaACVAR1): the help claimed r(0)
+% WP-185 (review of 7.5.0, N-013, probe C_armaACVAR1): the help claimed r(0)
 % to "a few eps" up to |root| 0.99998; measured 63 eps at 0.999 and 2757 eps
 % (6.1e-13) at 0.99997. It states those now. Reference, AR(1): r(0) =
 % 1/((1 - phi)(1 + phi)), 1 - phi exact (Sterbenz).
@@ -164,7 +164,7 @@ end
 
 function testPsd2acvSmallArgumentSeriesMeetsItsClaim(tc)
 % categories: precision, reference
-% WP-184 (review of 7.5.0, L-005): on a fine grid every segment's x = 2 pi
+% WP-185 (review of 7.5.0, L-005): on a fine grid every segment's x = 2 pi
 % tau h is below 1e-2 at short lags, where (sin x - x cos x)/x^2 is its
 % series x/3 - x^3/30; dropping the cubic term moved r by 1.4e-10 of r(0)
 % unnoticed. Reference: hatACV's closed form of the same piecewise-linear
@@ -179,7 +179,7 @@ end
 
 function testHatAcvEnvelopeHasNoCancellation(tc)
 % categories: precision, reference
-% WP-184 (review of 7.5.0, N-015, probe A5): the envelope (1 - cos(w d)) /
+% WP-185 (review of 7.5.0, N-015, probe A5): the envelope (1 - cos(w d)) /
 % (d w^2) cancelled as d shrinks -- lag 1 at L 20000 4.1e-9 relative. It is
 % 2 sin^2(w d / 2) now. Reference, the series: at lag 1, y = 2 pi d,
 % K(1, 1) = 2 d (1/2 - y^2/24 + y^4/720) to O(y^6) ~ 1e-25.

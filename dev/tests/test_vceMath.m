@@ -507,7 +507,7 @@ end
 
 function testCrossCorrWhiteShortSeriesIsOK(tc)
 % categories: precision, contract | tags: diagnostics
-% WP-184 (review of 7.5.0, R-001, probe A2): lag tau is a mean of nE - tau
+% WP-185 (review of 7.5.0, R-001, probe A2): lag tau is a mean of nE - tau
 % products, so its band is z/sqrt(nE - tau); one band z/sqrt(nE) for every
 % lag read white noise as non-ok in 52 % of 20-epoch series (d = 3, the
 % default MaxLag 20 capped at nE - 2). The mirror: 0 of 4000 per lag.

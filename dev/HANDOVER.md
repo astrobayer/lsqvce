@@ -13716,13 +13716,13 @@ rasterised and read.
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
 
-### 12.117 WP-184 — the spectral kernels: armaACV's scale, hatACV's envelope, crossCorr's band per lag (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+### 12.118 WP-185 — the spectral kernels: armaACV's scale, hatACV's envelope, crossCorr's band per lag (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 184 | armaACV refuses an unnormalised a or b (lsqvce:armaACV:notNormalised) and states its measured accuracy near the unit root; hatACV's envelope as 2 sin^2(w d/2); crossCorr's band per lag z/sqrt(nE - tau), c.band a column; psd2acv's small-x series and psdVCE's end-bin weight under test. Six test points (the review probes A2, A3, A5, C_armaACVAR1 and the L-004/L-005 fault injections); no version | 179 | **DONE** (2026-12-04, PR #241; no version) |
+| 185 | armaACV refuses an unnormalised a or b (lsqvce:armaACV:notNormalised) and states its measured accuracy near the unit root; hatACV's envelope as 2 sin^2(w d/2); crossCorr's band per lag z/sqrt(nE - tau), c.band a column; psd2acv's small-x series and psdVCE's end-bin weight under test. Six test points (the review probes A2, A3, A5, C_armaACVAR1 and the L-004/L-005 fault injections); no version | 179 | **DONE** (2026-12-04, PR #241; no version) |
 
-**The request.** "Fix all" (§12.113). This WP takes the spectral and diagnostic kernels:
+**The request.** "Fix all" (§12.114). This WP takes the spectral and diagnostic kernels:
 N-013 (High by rule: a refuted claim), N-012, L-004, L-005, R-001 (Medium), N-015 (Low).
 
 **Findings and fixes.**
