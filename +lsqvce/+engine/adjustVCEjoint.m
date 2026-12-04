@@ -1058,6 +1058,17 @@ function [W, fac, rkeys, rscale, rstreams, nDown, nZero, tauMap, hardFix, rob] =
 %   breakdown warning as before.
     uEp = robS.u;  rkeys = robS.keys;  sizes = robS.sizes;  dEp = robS.d;
     [fac, rscale, rstreams, kReject, rowsOf] = perStreamWeights(uEp, rkeys, sizes, o.Influence, o.Tuning);
+    if ~isempty(rob.winsor)
+        % WP-182 review round: Huber's factors on w in units of the arc's law
+        % (Proposal 2, as the winsorisation): psi(w) / w at c, no MAD. The
+        % MAD of a red stream's correlated w under blunders moved 2.7 <-> 3.0
+        % from pass to pass and the joint loop never settled (measured).
+        for si = 1:numel(rstreams)
+            r = rowsOf{si};  r = r(isfinite(uEp(r)));
+            fac(r) = min(1, rob.winsor ./ max(abs(uEp(r)), realmin));
+        end
+        rscale(:) = 1;
+    end
     tauMap = containers.Map('KeyType', 'char', 'ValueType', 'double');
     for si = 1:numel(rstreams)
         [ud, ~, j] = unique(dEp(rowsOf{si}));          % one factor per axis count
@@ -1165,9 +1176,12 @@ function rc = robustContext(rob, W, lvl)
 %   .winsor (WP-182): Huber's c once a scale exists, else [] -- the sweep then
 %   winsorises every arc's standardised innovations at c in units of the
 %   arc's law (LSQVCE.KERNEL.WINSORDEFICIT).
+%   .lawUnits (WP-182 review round): Huber -- w is formed in units of the
+%   arc's law (scale 1), whose level the loop estimates (Proposal 2), for
+%   the factors as for the winsorisation; never a MAD.
     if isempty(lvl), lvl = containers.Map('KeyType', 'char', 'ValueType', 'double'); end
     rc = struct('on', rob.on && rob.frozen == 0, 'thr', Inf, 'scale', rob.scale, 'level', lvl, ...
-                'W', W, 'tauBar', [], 'winsor', []);
+                'W', W, 'tauBar', [], 'winsor', [], 'lawUnits', rob.on && ~isempty(rob.winsor));
     if rob.scale.Count > 0, rc.thr = rob.kRej; end
     if rob.on && rob.scale.Count > 0, rc.winsor = rob.winsor; end
     if rob.on && rob.active && isfinite(rob.kRej), rc.tauBar = @(d) 1 - rob.tau(d); end
@@ -1858,7 +1872,9 @@ function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l
     s = 1;  if isKey(rc.scale, sk), s = rc.scale(sk); end
     L = 1;  if isKey(rc.level, sk), L = rc.level(sk); end
     if rc.on
-        zE = lsqvce.kernel.wSnoop(P, E, X, dataEx, rc.thr, s / sqrt(L));   % w units: w ~ 1 / sqrt(L)
+        sw = s / sqrt(L);                                    % w units: w ~ 1 / sqrt(L)
+        if rc.lawUnits, sw = 1; end                          % Huber: the arc's law (Proposal 2)
+        zE = lsqvce.kernel.wSnoop(P, E, X, dataEx, rc.thr, sw);
     end
     if ~isempty(rc.winsor) && isKey(rc.scale, sk)
         % WP-182 review round: Huber's Proposal 2 -- the scale of the clip is
