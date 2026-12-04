@@ -27,11 +27,23 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   re-solved on the SAME accumulation -- so does a trial point where the
 %   model returns non-finite rows (F = Inf there, WP-133); an accepted step
 %   shrinks lam tenfold
-%   (below 1e-12 -> 0, pure Gauss-Newton). Convergence when max|dx_j/sigma_j|
-%   < TolX, or the relative change of F < TolF. A converged run returns x plus
-%   the final UNDAMPED step; an unconverged one returns the best ACCEPTED point
+%   (below 1e-12 -> 0, pure Gauss-Newton). A stop is a CANDIDATE when the
+%   step taken meets max|dx_j/sigma_j| < TolX, or the relative change of F is
+%   below TolF; sigma_j is the formal error in the units of the DECLARED
+%   weights (the cofactor: an a-posteriori sigma0 vanishes with the residuals
+%   of a zero-residual fit, where no step would ever meet it). The candidate
+%   is confirmed by the UNDAMPED step left at x: for TolX it must meet TolX
+%   too, and in either case it is taken only if F does not rise -- otherwise
+%   the loop goes on (WP-186, review of 7.5.0 N-002: Osborne 1 with unit
+%   weights at Tolerance 1e-2 stopped "converged" at F 1.90 F*, 3 sd off, its
+%   final step rejected; now maxPasses within 10 passes and converged at
+%   the optimum, 5e-4 sd, given 60 -- test_fit
+%   testGaussNewtonConvergedMeansAtTheOptimum). A converged run returns x
+%   plus that final step; an unconverged one returns the best ACCEPTED point
 %   x (never a rejected one). The covariance is that of the undamped
-%   linearised problem at x.
+%   linearised problem at x. Weights that overstate the noise make TolX
+%   looser by 1/sigma0; the final step's descent check is what keeps that
+%   honest.
 %
 %   THE NOISE FLOOR (WP-166, 'NoiseFloor' true). A model whose F(x) carries
 %   noise -- an orbit integrated across kinks nobody declares, a table read
@@ -142,6 +154,11 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-186 (numerics review of 7.5.0,
+%   N-002): a TolX/TolF stop is a candidate confirmed by the undamped step
+%   left at x (TolX met, F not rising), else the loop goes on; a converged
+%   run can no longer carry a rejected final step. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): observation
 %   groups ('Groups') and their variance factors ('EstimateGroups'), the loop
 %   of Gauss-Newton runs in a local function. With assistance from Claude
@@ -235,7 +252,6 @@ end
         converged = false;                     % the factors, not the step, are unsettled
         reason = [reason '; group factors unsettled'];
     end
-    atFloor = startsWith(reason, 'noiseFloor');      % WP-167: also when TolX was met there
 
     prov = opt.Provenance;
     if isempty(fieldnames(prov)), prov = rmfield(rmfield(rmfield(rmfield(rmfield(opt, 'Provenance'), 'Prior'), 'Diagnostics'), 'OnPass'), 'OnPassContext'); end
@@ -247,25 +263,9 @@ end
     % even when that step was rejected (sigma0 0.19 against sqrt(F/r) = 0.77
     % on a logistic plateau: formal errors 4x too small), and D.x was the
     % increment, so the report's x column and the ellipse centre read ~0.
+    % WP-186 (N-002): a converged run took its final undamped step in the
+    % loop (where a rise sends the loop on), so x is the point to return
     acc = finalAcc(L, days, x, state, opt);  xR = x;  FR = F;
-    if converged && ~atFloor                  % WP-166: at the floor the last step is unresolvable
-        dsol = acc.solve();
-        xF = x + dsol.x(:);
-        try
-            accF = finalAcc(L, days, xF, state, opt);
-            FF = objectiveOf(accF, xF, opt);
-        catch e                                % WP-133: a model undefined there is a
-            if ~strcmp(e.identifier, 'lsqvce:accum:arcNotFinite'), rethrow(e), end
-            FF = Inf;                          % rejected final step, as in the loop
-        end
-        % tol: a rise below 1e-10 relative is the rounding of F's sum over the
-        % rows (~n eps up to n ~ 1e6), not ascent -- at the optimum the step is ~0
-        if isfinite(FF) && FF <= F * (1 + 1e-10)
-            acc = accF;  xR = xF;  FR = FF;
-        else
-            reason = [reason '; final step rejected'];
-        end
-    end
     state('x') = xR;                          % the diagnostics replay the batches at xR
     dsol = acc.solve();                       % the linearisation at xR (prior shifted to xR)
     sol  = atZeroStep(dsol, xR, FR);
@@ -440,12 +440,7 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
             sol = stepSolve(acc, x, lam, d, opt);             % same x, more damping: a SHORTER step
             continue
         end
-        sigX  = sqrt(max(real(diag(sol.Cxx)), 0)) / max(sol.sigma0, realmin);
-        if all(isfinite(sigX)) && all(sigX > 0)
-            dxRel = max(abs(dx) ./ sigX);                 % the step in formal-error units
-        else
-            dxRel = max(abs(dx)) / max(max(abs(x)), 1);   % sigma0 NaN-honest: a relative step
-        end
+        dxRel = stepSigmas(dx, sol, x);                   % the step in formal-error units
         Fold = F;
         x = xNew;  acc = accNew;  F = FNew;  d = dNew;  floorHits = 0;
         lam = lam / 10;  if lam < 1e-12, lam = 0; end
@@ -457,11 +452,27 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
                      'sigma0', sol.sigma0, 's0sq', sol.s0sq, 'vPv', F, 'dxRel', dxRel, ...
                      'lambda', lam, 'acc', acc);
         userStop = ~lsqvce.util.onPass(opt.OnPass, opt.OnPassContext, ctx);
-        if dxRel < opt.TolX
-            converged = true;  reason = 'tolX';  break
-        end
-        if it > p0 + 1 && relF < opt.TolF
-            converged = true;  reason = 'tolF';  break
+        % WP-186 (review of 7.5.0, N-002): a damped step meeting TolX said
+        % "converged" with the undamped step that was then rejected (Osborne 1
+        % at Tolerance 1e-2: F 1.90 F*, 3 sd off, converged). A stop is now a
+        % CANDIDATE: the undamped step left at x must meet TolX too, and it is
+        % taken only if F does not rise; otherwise the loop goes on
+        cand = '';
+        if dxRel < opt.TolX, cand = 'tolX'; elseif it > p0 + 1 && relF < opt.TolF, cand = 'tolF'; end
+        if ~isempty(cand)
+            s0 = sol;  if lam > 0, s0 = stepSolve(acc, x, 0, d, opt); end
+            if ~strcmp(cand, 'tolX') || stepSigmas(s0.x(:), s0, x) < opt.TolX
+                xF = x + s0.x(:);
+                [~, FF] = trialAccumulate(L, days, xF, state, opt);
+                % tol: a rise below 1e-10 relative is the rounding of F's sum
+                % over the rows (~n eps up to n ~ 1e6), not ascent
+                if isfinite(FF) && FF <= F * (1 + 1e-10)
+                    x = xF;  F = FF;
+                    converged = true;  reason = cand;  break
+                end
+                if opt.Verbose, lsqvce.util.log.msg('  %4s %16.8e   final step rejected: iterating on\n', '', FF); end
+            end
+            if lam > 0, sol = stepSolve(acc, x, lam, d, opt); end   % acc's prior back to lam
         end
         if userStop, reason = 'userStop';  break, end
     end
@@ -477,6 +488,18 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
 
     gn = struct('converged', converged, 'reason', reason, 'userStop', userStop, ...
                 'floorF', floorF, 'floorSigma', floorSigma);
+end
+
+function r = stepSigmas(dx, sol, x)
+%STEPSIGMAS  max |dx_j / sigma_j|, sigma the formal error of the solve in the
+%   units of the DECLARED weights (sqrt(diag(Cxx)) / sigma0: the cofactor);
+%   with sigma0 NaN (no redundancy) a relative step max|dx| / max(max|x|, 1).
+    sigX = sqrt(max(real(diag(sol.Cxx)), 0)) / max(sol.sigma0, realmin);
+    if all(isfinite(sigX)) && all(sigX > 0)
+        r = max(abs(dx) ./ sigX);
+    else
+        r = max(abs(dx)) / max(max(abs(x)), 1);
+    end
 end
 
 function [acc, F, d] = trialAccumulate(L, days, x, state, opt)

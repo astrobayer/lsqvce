@@ -13949,5 +13949,45 @@ N-013 (High by rule: a refuted claim), N-012, L-004, L-005, R-001 (Medium), N-01
 crossCorr:shortSeries row of the unfired baseline are retired (the audit). DEVELOPMENT.md
 859 -> 865 (+6 on WP-184's count).
 
+### 12.119 WP-186 — a Gauss-Newton stop is confirmed by the undamped step (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 186 | adjustNonlinear: a TolX/TolF stop is a candidate, confirmed by the undamped step left at x (TolX met for a TolX stop; F not rising for either), else the loop goes on; the post-loop final step and its "final step rejected" suffix are gone. One test point (the review probe G1, Osborne 1); no version | 179 | **DONE** (2026-12-04, PR #242; no version) |
+
+**The number.** Opened as WP-185 (branch `claude/wp-185`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** "Fix all" (§12.114). This WP takes N-002 (High), the last finding of the
+review that changes code.
+
+**The finding.** Osborne 1 with unit weights at the fit defaults (Tolerance 1e-2, 10
+passes) returned converged = true at F 1.903 F*, 3.02 sd off the optimum, reason "tolX;
+final step rejected" (probe G1). Two causes, measured in a Python mirror of the loop that
+reproduces both of the review's numbers (1.903 / 3.02; with Tolerance 1e-8 and 20 passes
+maxPasses at 1.038): (1) the step is measured in cofactor units, and the data's sigma0 is
+1.4e-3, so the TolX of 1e-2 is 0.7 % of a declared sigma but 7 a-posteriori sd; the damped
+step of pass 5 read 7.9e-3; (2) the undamped step then applied raised F, and the run kept
+"converged" with a suffix.
+
+**The fix, and what was not adopted.** The review proposed the a-posteriori sigma. The
+mirror shows it would end the false stop (maxPasses at 1.19 F*), but it breaks every
+zero-residual fit: sigma0 of the linearised step is O(e^2) while the step is O(e), so
+dx/sigma grows as the fit converges and TolX is never met (Rosenbrock, the exact
+exponential fits of the test suite). The step stays in the declared weights' units. What
+makes the stop honest is the final step: a TolX or TolF stop is a CANDIDATE; for TolX the
+undamped step left at x must meet TolX too (the damping can hide a step), and in either
+case that step is evaluated (one accumulation, the one the post-loop block used to spend)
+and taken only if F does not rise. If F rises, the linearisation does not hold there and
+the loop goes on: Osborne 1 reaches maxPasses in 10 passes (1.19 F*, warned) and converges
+at pass 49 of 60 at the optimum (5e-4 sd). The alternative -- stop and report unconverged
+at the first rejected final step -- gave up at pass 5 of 60 (mirror variant C). The mirror
+replays the suite's Gauss-Newton tests (the exponential fits from [10 -5] and [0.1 1] at
+1e-10, the budget-10 maxPasses, the x^3 fit with an infinite trial point, demo_fit's exp
+fit at 1e-9): passes, reasons and optima are unchanged.
+
+**Tests.** test_fit `testGaussNewtonConvergedMeansAtTheOptimum`: at the defaults a run that
+calls itself converged is within 0.1 sd of the optimum (scipy LM, tol 1e-15); with 100
+passes it is converged and within 0.1 sd. DEVELOPMENT.md 865 -> 866 (+1 on WP-185's count).
+
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
