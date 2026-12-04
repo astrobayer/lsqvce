@@ -154,7 +154,9 @@ key is x&lt;Id&gt; for a numeric Id, the character itself for a character Id,
 x&lt;k&gt; for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
 the stream name is the addStream name. R.plot(&quot;residuals&quot;, Stream=)
 matches the key EXACTLY; R.convergence(Stream=) and R.plot(&quot;convergence&quot;,
-Stream=) keep every key that CONTAINS the text.
+Stream=) keep every key that CONTAINS the text. A Stream that matches no
+key is refused (lsqvce:Results:unknownStream, or badPlotKind for
+&quot;residuals&quot;), never widened to every stream.
   T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
                                  System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
   T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -189,7 +191,9 @@ lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
 lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
                               kept no per-observation vectors
 lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
-                              that matches no stream
+                              that matches no stream (&quot;residuals&quot;)
+lsqvce:Results:unknownStream  convergence() / plot(&quot;convergence&quot;) with a
+                              Stream contained in no stream key (WP-193)
 lsqvce:Results:tableMismatch  toTable() with a declaration that is not
                               the one this Results came from
 lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights

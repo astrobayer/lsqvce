@@ -16,7 +16,7 @@ function tests = test_traceEstimate
 %   estimate use loose bounds (few * se), while the unbiasedness test averages
 %   over many seeds to drive the error down and can use a tight bound.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (a Size contradicting an explicit M is refused).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-36: two tests for the ONE
 %   probe generator (global-RNG invariance with empty seeds -- fails on the
@@ -227,6 +227,22 @@ function test_operator_size_mismatch_caught(tc)
         threw = strcmp(ME.identifier, 'lsqvce:traceEstimate:badOperator');
     end
     verifyTrue(tc, threw, 'operator returning a mis-sized block must throw');
+end
+
+function test_explicit_matrix_size_must_agree(tc)
+% categories: contract
+    % WP-193: 'Size' was ignored for an explicit M. Rademacher probes give
+    % z'*I*z = P EXACTLY for every probe, so the trace of eye(5) is 5 with no
+    % sampling error: the old code returned 5 for Size 3 (a contradiction
+    % answered silently); now Size 3 is refused and Size 5 is accepted.
+    tc.verifyError(@() lsqvce.engine.traceEstimate(eye(5), 'Size', 3, 'NumProbes', 4, 'TraceSeed', 1), ...
+        'lsqvce:traceEstimate:sizeMismatch');
+    t = lsqvce.engine.traceEstimate(eye(5), 'Size', 5, 'NumProbes', 4, 'TraceSeed', 1);
+    % tol: 4 * eps(5) -- sum of four exact integer forms scaled by 1/4 (power of 2)
+    tc.verifyEqual(t, 5, 'AbsTol', 4 * eps(5), 'an agreeing Size is accepted');
+    % an explicit M whose size contradicts the ProbeBlock (old: MATLAB's inner-dimension error)
+    tc.verifyError(@() lsqvce.engine.traceEstimate(eye(5), 'ProbeBlock', ones(4, 2)), ...
+        'lsqvce:traceEstimate:sizeMismatch');
 end
 
 function test_seed_does_not_touch_global_rng(tc)

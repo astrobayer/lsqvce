@@ -14,7 +14,7 @@ function tests = test_vcePolicy
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTVCEJOINT, TEST_ELLMER, TEST_PHYSORACLE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, A-018, A-010, D-004; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (an unmatched convergence Stream is refused).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-144: plot("psd") on a log axis
 %   for every pool group (A3); the prior's "scale" update survives a refused
@@ -371,6 +371,26 @@ function testPlotReturnsFiguresForEveryKind(tc)
     close(fh);
     tc.verifyError(@() R.plot("hooks", Visible=false), 'lsqvce:Results:badPlotKind');
     tc.verifyError(@() R.plot("residuals", Stream="x9|nothing", Visible=false), 'lsqvce:Results:badPlotKind');
+end
+
+function testConvergenceRefusesAStreamThatMatchesNone(tc)
+% categories: contract, robustness | tags: diagnostics
+    % WP-193: a Stream contained in no key was widened to EVERY stream (the
+    % table returned, the figure drew all of them) -- a typo answered silently.
+    % Old code: R.convergence(Stream="x9|nothing") returns the table, no error.
+    R = tc.TestData.Rv;
+    bad = "x9|nothing";
+    tc.assertFalse(any(contains(R.history.streams, bad)), 'the fixture has no such stream');
+    tc.verifyError(@() R.convergence(Stream=bad), 'lsqvce:Results:unknownStream');
+    tc.verifyError(@() R.convergence(Plot=true, Stream=bad), 'lsqvce:Results:unknownStream');
+    tc.verifyError(@() R.plot("convergence", Stream=bad, Visible=false), 'lsqvce:Results:unknownStream');
+    % a key that matches keeps exactly the streams containing it
+    key = R.history.streams{1};
+    fh = R.plot("convergence", Stream=key, Visible=false);
+    tc.addTeardown(@() close(fh));
+    names = arrayfun(@(g) char(g.DisplayName), findall(fh, 'Type', 'line'), 'UniformOutput', false);
+    tc.verifyEqual(sort(names(ismember(names, R.history.streams))), ...
+        sort(R.history.streams(contains(R.history.streams, key))).', 'one line per matching stream');
 end
 
 function testPlotRefusesWhatTheResultsLacks(tc)

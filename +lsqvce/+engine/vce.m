@@ -37,8 +37,9 @@ function vc = vce(accFcn, opt)
 %                   sigma is indexed. If omitted, taken from the first pass.
 %     'GroupBy'     as LSQVCE.ENGINE.REDUNDANCY (default 'arc')
 %     'InitialSigma' 1xG STARTING values of the per-group sigma scale, one per
-%                   group (default all ones). Not the a-priori sigma0 of the
-%                   rows and not the solve's a-posteriori sigma0.
+%                   group, each finite and > 0 (default all ones). Not the
+%                   a-priori sigma0 of the rows and not the solve's
+%                   a-posteriori sigma0.
 %     'MaxIter'     default 8
 %     'Tol'         convergence on max|sigma_new/sigma_old - 1| (default 1e-3)
 %     'MinRedundancy'  default 50; passed to LSQVCE.ENGINE.REDUNDANCY: its
@@ -145,7 +146,8 @@ function vc = vce(accFcn, opt)
 %
 %   ERRORS
 %     lsqvce:vce:badAccFcn           the accumulator handle is not callable
-%     lsqvce:vce:badInitialSigma     InitialSigma does not have one entry per group
+%     lsqvce:vce:badInitialSigma     InitialSigma does not have one entry per group,
+%                                    or an entry is not finite and > 0
 %     lsqvce:vce:groupMismatch       the group labelling disagrees with the
 %                                    accumulated batches
 %     lsqvce:vce:hutchGroupMismatch  likewise, in the Hutchinson backend
@@ -156,7 +158,7 @@ function vc = vce(accFcn, opt)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.OUTLIERS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-001, A-002, A-018, D-001; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (a non-positive InitialSigma is refused).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     accFcn                       % WP-134: untyped, so lsqvce:vce:badAccFcn (below) can fire
@@ -208,6 +210,12 @@ end
     if numel(sig) ~= nG
         error('lsqvce:vce:badInitialSigma', ...
               'InitialSigma has %d entries but there are %d groups.', numel(sig), nG);
+    end
+    % WP-193: a zero starting sigma weights its group by 1/0, and a negative
+    % one survives every update (sig .* upd, upd > 0) as a NEGATIVE vc.sigma.
+    if ~all(isfinite(sig) & sig > 0)
+        error('lsqvce:vce:badInitialSigma', ...
+              'Every InitialSigma entry must be finite and > 0 (got %s).', mat2str(sig));
     end
 
     hist = zeros(opt.MaxIter, nG);
