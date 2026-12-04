@@ -113,6 +113,14 @@ and disagree, which is exactly the bug this removes.
     &#x27;Verbose&#x27;    logical 1x1  accumulator chatter           (default false)
     &#x27;Prior&#x27;      [] | lsqvce.engine.CommonPrior  the prior on the common
                              block (lsqvce.fit stacks data.priors)   (default [])
+    &#x27;Diagnostics&#x27; cell 1x2K  Name-Value pairs forwarded verbatim to
+                             LSQVCE.ENGINE.VERDICT.DIAGNOSE (through
+                             LSQVCE.ENGINE.VERDICT.FROMACCUMULATOR): Alpha,
+                             Bonferroni, Beta, RMin, RWeak, Test,
+                             RobustCheck, Store, NWorst, Progress. They
+                             shape R.diag only, never the solve. {} =
+                             diagnose&#x27;s own defaults; LSQVCE.FIT passes
+                             Options.Diagnostics             (default {})
 
 PLOTTING (R5 M5 5c): the post-solve plot hooks of v4 are retired; plot
   from the returned Results -- R.plot(&quot;residuals&quot; | &quot;contribution&quot; | ...).</pre>
@@ -169,7 +177,7 @@ See also LSQVCE.RESULTS, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 
 Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009, A-010; 8.0.0).
+Updated 2026-12-04 (CET, UTC+01:00), WP-195 (help documents the &#x27;Diagnostics&#x27; option).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

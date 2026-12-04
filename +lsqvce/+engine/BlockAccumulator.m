@@ -1220,18 +1220,18 @@ classdef BlockAccumulator < handle
                             'R11', R11, 'R12', R12, 'r1', r1, 'Nll', [], 'Nlc', [], 'nll', []);
                 return
             end
-            [Nll, Nlc, Ncc, nll, ncc, ltl, m] = loc.blocks(ic, nc + (1:nl));
+            [Nll, Nlc, Ncc, rhsL, rhsC, ltl, m] = loc.blocks(ic, nc + (1:nl));   % rhs: the right-hand sides
             act = find(diag(Nll) ~= 0).';
-            Nll = Nll(act, act);  Nlc = Nlc(act, :);  nll = nll(act);
+            Nll = Nll(act, act);  Nlc = Nlc(act, :);  rhsL = rhsL(act);
             dsc = 1 ./ sqrt(diag(Nll));
             [Ls, fail] = chol(dsc .* Nll .* dsc.', 'lower');
             if fail > 0, lsqvce.engine.BlockAccumulator.dayRankRefusal(sysID, d); end
-            X = Ls \ (dsc .* Nlc);  z = Ls \ (dsc .* nll);
+            X = Ls \ (dsc .* Nlc);  z = Ls \ (dsc .* rhsL);
             Nred = Ncc - X.' * X;  Nred = (Nred + Nred.') / 2;
-            red = lsqvce.engine.ReducedContribution.fromNormals(Nred, ncc - X.' * z, ltl - z.' * z, m - numel(act), ...
+            red = lsqvce.engine.ReducedContribution.fromNormals(Nred, rhsC - X.' * z, ltl - z.' * z, m - numel(act), ...
                                                                 max(ltl, loc.ltlMass));
             it = struct('sysID', sysID, 'day', d, 'red', red, 'localIdx', act, 'm', m, ...
-                        'R11', [], 'R12', [], 'r1', [], 'Nll', Nll, 'Nlc', Nlc, 'nll', nll);
+                        'R11', [], 'R12', [], 'r1', [], 'Nll', Nll, 'Nlc', Nlc, 'nll', rhsL);
         end
 
         function dayRankRefusal(sysID, d)

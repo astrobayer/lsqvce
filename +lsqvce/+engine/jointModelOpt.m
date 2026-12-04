@@ -23,10 +23,12 @@ function uo = jointModelOpt(model, streams, opt)
 %        matlab.lang.makeValidName on the system id -- NOT from the covariance
 %        spec directly, and NOT from a flat per-obsType field alone.
 %     3. psdMode IS READ FROM THE UserOpt, not from the covariance spec. Putting
-%        'psdMode' inside the spec has NO effect. It matters: the default is
-%        'ar', which fits an AR to the model and can produce a non-stationary
-%        polynomial; 'toeplitz' builds the covariance directly (Ellmer eqs.
-%        6.5.6/6.5.17) and is what joint mode wants.
+%        'psdMode' inside the spec has NO effect. It matters: a UserOpt without
+%        it falls back to LSQVCE.ENGINE.COVMODEL's default 'ar', which fits an
+%        AR to the model and can produce a non-stationary polynomial;
+%        'toeplitz' builds the covariance directly (Ellmer eqs. 6.5.6/6.5.17),
+%        is what joint mode wants, and is what this function emits by default
+%        (option 'PsdMode').
 %
 %   INPUT
 %     model    1x1 struct   as handed to accFcn by LSQVCE.ENGINE.ADJUSTVCEJOINT:
@@ -119,7 +121,7 @@ function uo = jointModelOpt(model, streams, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-006; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-195 (help: convention 3 names whose default 'ar' is).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (b) b2: typed `arguments` signature (canonical
