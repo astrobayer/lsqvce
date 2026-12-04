@@ -1,5 +1,15 @@
 # lsqvce release notes
 
+## 8.0.2 — 2026-12-04 (WP-196: the two leftovers of 8.0.1)
+
+### Fixed
+- `R.plot("residuals", Stream=)` with a key that matches none raises
+  `lsqvce:Results:unknownStream` naming the keys, as `"convergence"` does, and opens no
+  figure; it raised `badPlotKind` after opening one. The match stays exact.
+- `BlockAccumulator.addSystem` / `addSystems` refuse a sysID that is not a finite numeric
+  scalar or a single character (a vector, a word, NaN): new id
+  `lsqvce:BlockAccumulator:badId`, as the declaration's `lsqvce:fit:badId`.
+
 ## 8.0.1 — 2026-12-04 (WP-193 to WP-195: the bug candidates of the 8.0.0 review)
 
 A patch release. Each candidate was confirmed or refuted; every confirmed bug has a test

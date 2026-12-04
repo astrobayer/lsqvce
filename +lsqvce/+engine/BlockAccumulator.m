@@ -214,6 +214,8 @@ classdef BlockAccumulator < handle
 %                                                fields
 %       lsqvce:BlockAccumulator:duplicateSystem  two systems share a sysID; ids must be
 %                                                unique and numeric or a SINGLE char
+%       lsqvce:BlockAccumulator:badId            a sysID that is not a finite numeric scalar
+%                                                or a single character (WP-196)
 %       lsqvce:BlockAccumulator:mixedIdTypes     numeric and character sysIDs mixed: one
 %                                                kind per accumulator (WP-135)
 %       lsqvce:BlockAccumulator:duplicateDay     a day list names a day twice (WP-135)
@@ -359,7 +361,8 @@ classdef BlockAccumulator < handle
         %
         %     sysID    system identifier: a numeric scalar (satellite number,
         %              ...) or a single character ('C'); every system of one
-        %              accumulator of ONE kind (lsqvce:BlockAccumulator:mixedIdTypes)
+        %              accumulator of ONE kind (lsqvce:BlockAccumulator:mixedIdTypes);
+        %              anything else is refused (lsqvce:BlockAccumulator:badId)
         %     nl       number of local parameters of this system (0 allowed:
         %              the local block is then empty and pre-elimination is
         %              the identity -- R4 G-07)
@@ -372,7 +375,7 @@ classdef BlockAccumulator < handle
         %
         %   Systems are independent: the order in which they are added changes
         %   only the floating-point rounding, not the result.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (sysID: numeric scalar or single character).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (a sysID that is not one value is refused: badId).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             narginchk(5,5);
@@ -443,7 +446,7 @@ classdef BlockAccumulator < handle
         %
         %   'spmd' is not meaningful across a handful of systems and is run
         %   as 'parfor'.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (sysID: numeric scalar or single character).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (a sysID that is not one value is refused: badId).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             narginchk(2,2);
@@ -1751,7 +1754,19 @@ classdef BlockAccumulator < handle
         %   ids of ONE kind (finding 12), each day once (finding 11). The two
         %   rules are the private idDayRules -- one definition with the
         %   declaration's (WP-138); this door raises its own identifiers.
+        %   A sysID that is not one value (a vector, a word, NaN) is refused
+        %   first (lsqvce:BlockAccumulator:badId, WP-196).
         %   INPUT  allIDs 1xK cell; sysID 1x1; dayList 1xD
+            % WP-196: one id is one value -- [obj.diag.sysID] == sysID compared a
+            % vector or a word element by element (a size error, or a match on
+            % one letter); the declaration door refuses them as lsqvce:fit:badId
+            if ~((isnumeric(sysID) && isscalar(sysID) && isreal(sysID) && isfinite(sysID)) || ...
+                 (ischar(sysID) && isscalar(sysID)) || ...
+                 (isstring(sysID) && isscalar(sysID) && strlength(sysID) == 1))
+                error('lsqvce:BlockAccumulator:badId', ...
+                      'sysID must be a finite numeric scalar or a single character (got a %s %s).', ...
+                      mat2str(size(sysID)), class(sysID));
+            end
             [mixed, twice] = idDayRules(allIDs, dayList);
             if ~isempty(mixed)
                 error('lsqvce:BlockAccumulator:mixedIdTypes', ...

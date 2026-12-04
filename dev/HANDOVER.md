@@ -14439,3 +14439,37 @@ compares concatenated ids); the declaration door refuses both.
 
 **Gates.** Audit: only [docdrift] applyRegularisation's page, [manual] and [readme] counts
 (29 files / 882 points), for the lead. ci_gate on CI.
+
+### 12.129 WP-196 — the two leftovers of WP-193/194: residuals' Stream, the accumulator's sysID (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 196 | The two leftovers the bug WPs reported (§12.126, §12.127), on the owner's word "Fix the two leftovers as a WP": `R.plot("residuals", Stream=)` with a key that matches none raises `lsqvce:Results:unknownStream` (as "convergence" does since WP-193), before the figure opens; `BlockAccumulator.addSystem` / `addSystems` refuse a sysID that is not one value (new id `lsqvce:BlockAccumulator:badId`), as the declaration door does (`lsqvce:fit:badId`). Two test points. Version 8.0.2 with RELEASE_NOTES | 194 | **DONE** (2026-12-04, PR #PRNUM; v8.0.2) |
+
+**1. plot("residuals") with an unmatched Stream — BUG, fixed.** The branch opened its
+figure, filtered the panels by exact key, and only then raised `lsqvce:Results:badPlotKind`
+("No stream matches") -- the kind was valid, and the figure stayed open (invisible under
+`Visible=false`). WP-193 gave "convergence" `unknownStream`; the two refusals of one
+mistake now share it. The keys are collected first; a Stream equal to none of them raises
+`unknownStream` naming them, before `figure`. The match stays EXACT, as documented (the
+class help's STREAM KEYS; "convergence" keeps CONTAINS). One edge changes with it: a
+Results without any stream key no longer raises badPlotKind with an empty Stream; it
+returns the (empty) figure, as "contribution" does. Test
+`test_vcePolicy/testResidualsPlotRefusesAStreamThatMatchesNone`: old code badPlotKind and
+one figure more in `groot`; new code unknownStream and none; a key's prefix is refused
+too (exact match). The badPlotKind line of `testPlotReturnsFiguresForEveryKind` that pinned the old id is gone.
+
+**2. addSystem with a vector or a word as sysID — BUG, fixed.** `checkSpec` judged the
+kinds (idDayRules) but not the value: a first system `[1 2]` was stored as a vector, and
+every later id met `[obj.diag.sysID] == sysID` element by element -- a size error, or
+`duplicateSystem` on one matching element; `'CD'` likewise (and `[specs.sysID]` in
+addSystems concatenated the letters). `checkSpec` -- both doors pass through it -- now
+refuses first what the declaration refuses: anything but a finite real numeric scalar, a
+1x1 char or a one-character string (the accepted set is the declaration's, so adjustBlock's
+"numeric/char/string" stays true). Test
+`test_reliability/testAccumulatorRefusesAnIdThatIsNotOneValue`: `[1 2]`, `'CD'`, `"CD"`,
+NaN, Inf, `1+2i`, `[]` through addSystem and addSystems; old code accepted the first
+(no error), new code `badId` for each.
+
+**Gates.** Audit CLEAN, selftest every fault caught; [readme] 29 files / 887 points.
+ci_gate on CI.

@@ -14,7 +14,7 @@ function tests = test_vcePolicy
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTVCEJOINT, TEST_ELLMER, TEST_PHYSORACLE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (an unmatched convergence Stream is refused).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (an unmatched residuals Stream is unknownStream).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-144: plot("psd") on a log axis
 %   for every pool group (A3); the prior's "scale" update survives a refused
@@ -370,7 +370,23 @@ function testPlotReturnsFiguresForEveryKind(tc)
     tc.verifyEqual(numel(findall(fh, 'Type', 'axes')), 1, 'Stream= selects one panel');
     close(fh);
     tc.verifyError(@() R.plot("hooks", Visible=false), 'lsqvce:Results:badPlotKind');
-    tc.verifyError(@() R.plot("residuals", Stream="x9|nothing", Visible=false), 'lsqvce:Results:badPlotKind');
+end
+
+function testResidualsPlotRefusesAStreamThatMatchesNone(tc)
+% categories: contract
+% WP-196: R.plot("residuals", Stream=) with a key that matches none raised
+% badPlotKind (the kind was fine) AFTER opening its figure, which stayed
+% open. It is now unknownStream, as for "convergence", and no figure opens.
+    R = tc.TestData.Rv;
+    before = findall(groot, 'Type', 'figure');
+    tc.verifyError(@() R.plot("residuals", Stream="x9|nothing", Visible=false), ...
+        'lsqvce:Results:unknownStream');
+    tc.verifyEqual(numel(findall(groot, 'Type', 'figure')), numel(before), ...
+        'a refused Stream leaves no figure behind');
+    % exact match, as documented: a key's prefix is not a key
+    key = R.history.streams{1};
+    tc.verifyError(@() R.plot("residuals", Stream=extractBefore(key, strlength(key)), Visible=false), ...
+        'lsqvce:Results:unknownStream');
 end
 
 function testConvergenceRefusesAStreamThatMatchesNone(tc)

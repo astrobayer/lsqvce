@@ -251,6 +251,8 @@ added, the result does not (the merge is ordered). WP-138.</pre>
                                              fields
     lsqvce:BlockAccumulator:duplicateSystem  two systems share a sysID; ids must be
                                              unique and numeric or a SINGLE char
+    lsqvce:BlockAccumulator:badId            a sysID that is not a finite numeric scalar
+                                             or a single character (WP-196)
     lsqvce:BlockAccumulator:mixedIdTypes     numeric and character sysIDs mixed: one
                                              kind per accumulator (WP-135)
     lsqvce:BlockAccumulator:duplicateDay     a day list names a day twice (WP-135)

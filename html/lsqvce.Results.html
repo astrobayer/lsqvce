@@ -155,8 +155,8 @@ x&lt;k&gt; for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
 the stream name is the addStream name. R.plot(&quot;residuals&quot;, Stream=)
 matches the key EXACTLY; R.convergence(Stream=) and R.plot(&quot;convergence&quot;,
 Stream=) keep every key that CONTAINS the text. A Stream that matches no
-key is refused (lsqvce:Results:unknownStream, or badPlotKind for
-&quot;residuals&quot;), never widened to every stream.
+key is refused (lsqvce:Results:unknownStream), never widened to every
+stream.
   T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
                                  System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
   T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -190,10 +190,11 @@ lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
                               every task kind of lsqvce.fit carries one)
 lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
                               kept no per-observation vectors
-lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
-                              that matches no stream (&quot;residuals&quot;)
-lsqvce:Results:unknownStream  convergence() / plot(&quot;convergence&quot;) with a
-                              Stream contained in no stream key (WP-193)
+lsqvce:Results:badPlotKind    plot() with an unknown kind
+lsqvce:Results:unknownStream  a Stream that matches no stream key:
+                              convergence() / plot(&quot;convergence&quot;) (no key
+                              contains it, WP-193), plot(&quot;residuals&quot;) (no
+                              key equals it, WP-196)
 lsqvce:Results:tableMismatch  toTable() with a declaration that is not
                               the one this Results came from
 lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights
@@ -218,7 +219,7 @@ See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LS
 
 Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+Updated 2026-12-04 (CET, UTC+01:00), WP-196 (a residuals Stream that matches no key is unknownStream).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

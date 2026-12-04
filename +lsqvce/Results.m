@@ -111,8 +111,8 @@ classdef Results < handle
 %   the stream name is the addStream name. R.plot("residuals", Stream=)
 %   matches the key EXACTLY; R.convergence(Stream=) and R.plot("convergence",
 %   Stream=) keep every key that CONTAINS the text. A Stream that matches no
-%   key is refused (lsqvce:Results:unknownStream, or badPlotKind for
-%   "residuals"), never widened to every stream.
+%   key is refused (lsqvce:Results:unknownStream), never widened to every
+%   stream.
 %     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
 %                                    System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
 %     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -149,10 +149,11 @@ classdef Results < handle
 %                                   every task kind of lsqvce.fit carries one)
 %     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
 %                                   kept no per-observation vectors
-%     lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
-%                                   that matches no stream ("residuals")
-%     lsqvce:Results:unknownStream  convergence() / plot("convergence") with a
-%                                   Stream contained in no stream key (WP-193)
+%     lsqvce:Results:badPlotKind    plot() with an unknown kind
+%     lsqvce:Results:unknownStream  a Stream that matches no stream key:
+%                                   convergence() / plot("convergence") (no key
+%                                   contains it, WP-193), plot("residuals") (no
+%                                   key equals it, WP-196)
 %     lsqvce:Results:tableMismatch  toTable() with a declaration that is not
 %                                   the one this Results came from
 %     lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights
@@ -178,7 +179,7 @@ classdef Results < handle
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (a residuals Stream that matches no key is unknownStream).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
@@ -304,15 +305,15 @@ classdef Results < handle
         %           R.convergence); the other kinds ignore it;  Visible logical
         %           (default true)
         %   OUTPUT  fh 1x1 matlab.ui.Figure
-        %   ERRORS  lsqvce:Results:badPlotKind   an unknown kind, or a Stream
-        %                                        that matches no stream ("residuals")
-        %           lsqvce:Results:unknownStream "convergence" with a Stream contained
-        %                                        in no stream key
+        %   ERRORS  lsqvce:Results:badPlotKind   an unknown kind
+        %           lsqvce:Results:unknownStream a Stream that matches no stream key
+        %                                        (as above), raised before the figure
+        %                                        opens
         %           lsqvce:Results:noHistory     "psd"/"convergence" on a single solve
         %           lsqvce:Results:noAccumulator "residuals"/"contribution" on a Results
         %                                        without an accumulator
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-193 (an unmatched convergence Stream is refused).
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (residuals Stream: unknownStream, no figure).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
         arguments
             obj
@@ -323,17 +324,27 @@ classdef Results < handle
             switch lower(char(kind))
                 case 'residuals'
                     res = obj.residuals('Verbose', false);
-                    fh = figure('Visible', opt.Visible, 'Name', 'lsqvce: whitened residuals');
-                    n = 0;  panels = {};
+                    panels = {};
                     for k = 1:numel(res.sys)
                         S = res.sys(k);
                         for j = 1:numel(S.obs)
                             key = lsqvce.util.streamKey(S.sysID, S.obs(j).obsType);
-                            if strlength(opt.Stream) > 0 && ~strcmp(key, char(opt.Stream)), continue, end
                             panels{end+1} = struct('key', key, 't', S.obs(j).t(:), 'w', S.obs(j).w(:)); %#ok<AGROW>
                         end
                     end
                     streamKeys = unique(cellfun(@(p) p.key, panels, 'UniformOutput', false), 'stable');
+                    % WP-196: an unmatched Stream is refused BEFORE the figure
+                    % opens (it raised badPlotKind and left the figure behind)
+                    if strlength(opt.Stream) > 0
+                        if ~any(strcmp(streamKeys, char(opt.Stream)))
+                            error('lsqvce:Results:unknownStream', ...
+                                  'Stream="%s" matches no stream key exactly; the keys are: %s.', ...
+                                  opt.Stream, strjoin(streamKeys, ', '));
+                        end
+                        streamKeys = {char(opt.Stream)};
+                    end
+                    fh = figure('Visible', opt.Visible, 'Name', 'lsqvce: whitened residuals');
+                    n = 0;
                     for k = 1:numel(streamKeys)
                         ax = subplot(numel(streamKeys), 1, k, 'Parent', fh);
                         sel = panels(strcmp(cellfun(@(p) p.key, panels, 'UniformOutput', false), streamKeys{k}));
@@ -343,8 +354,7 @@ classdef Results < handle
                         ylabel(ax, 'w (whitened)');  title(ax, streamKeys{k}, 'Interpreter', 'none');
                         n = n + 1;
                     end
-                    if n == 0, error('lsqvce:Results:badPlotKind', 'No stream matches Stream="%s".', opt.Stream); end
-                    xlabel(ax, 't');
+                    if n > 0, xlabel(ax, 't'); end
                 case 'contribution'
                     con = obj.contribution();
                     fh = figure('Visible', opt.Visible, 'Name', 'lsqvce: contribution');
