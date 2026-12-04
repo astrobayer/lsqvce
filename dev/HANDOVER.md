@@ -13749,6 +13749,13 @@ findings follow in WP-181 .. WP-185.
   at alpha 1e-5, 0.989 at 1e-9). `fCrit(alpha)` inverts the upper tail itself,
   y = I^-1(alpha; d2/2, d1/2), x = (d2/d1)(1 - y)/y; `fInv` takes 1 - xb from
   betaincinv(p, d2/2, d1/2, 'upper') where xb > 1/2. `ftest` uses fCrit.
+  Both polish betaincinv by two Newton steps on betainc (the private `stat.betaInv`), each
+  step comparing a tail with a target <= 1/2 (above the median the other tail against 1 - p,
+  exact by Sterbenz), so the quantiles carry betainc's digits, not betaincinv's stopping
+  tolerance. CI's first run failed `test_fCrit_and_fInv_on_the_squared_cauchy` on its own
+  ORACLE: tan(pi p / 2)^2 at p = 1 - 2^-30 sits 1.5e-9 from the pole and loses 1.2e-8 to
+  the rounding of pi p / 2 (mpmath); the oracle is cot(pi (1 - p) / 2)^2 above the median
+  now (4e-17). The polish was mirrored in scipy: every point of the test to <= 6e-16.
 - N-010: `Results.coefficients` used the normal z on the premise "redundancy in the
   thousands", which nothing checked: dof 5 gave "95 %" bounds that covered 89 %. It is
   tCrit(Alpha, sol.dof) now; a Results without a positive dof keeps z.

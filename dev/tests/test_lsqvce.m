@@ -297,8 +297,12 @@ function test_fCrit_and_fInv_on_the_squared_cauchy(tc)
             sprintf('fCrit(%g, 1, 1)', a));
     end
     for p = [0.1 0.5 0.9 1 - 2^-30]
+        % the oracle as cot(pi (1 - p) / 2)^2 above the median: 1 - p is exact
+        % there (Sterbenz), while tan(pi p / 2) at 1 - 2^-30 sits 1.5e-9 from
+        % its pole and the rounding of pi p / 2 alone costs 1.2e-8
+        ref = tan(pi*p/2)^2;  if p > 0.5, ref = cot(pi*(1 - p)/2)^2; end
         % tol: 1e-10 relative -- as above; 1 - 2^-30 is exact, so the argument costs nothing
-        verifyEqual(tc, lsqvce.kernel.stat.fInv(p, 1, 1), tan(pi*p/2)^2, 'RelTol', 1e-10, ...
+        verifyEqual(tc, lsqvce.kernel.stat.fInv(p, 1, 1), ref, 'RelTol', 1e-10, ...
             sprintf('fInv(%g, 1, 1)', p));
     end
     % the two are one quantile where 1 - alpha is exact

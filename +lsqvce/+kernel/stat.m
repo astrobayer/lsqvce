@@ -425,11 +425,11 @@ function x = fInv(p, d1, d2)
     %   tail is fCrit's: 1 - alpha already rounds.
     lsqvce.kernel.stat.mustBeProb(p, 'fInv');
     [p, d1, d2] = lsqvce.kernel.stat.expand(p, d1, d2);
-    xb = betaincinv(p, d1 ./ 2, d2 ./ 2);
+    xb = lsqvce.kernel.stat.betaInv(p, d1 ./ 2, d2 ./ 2, false);
     xc = 1 - xb;
     hi = xb > 0.5;
     if any(hi(:))
-        xc(hi) = betaincinv(p(hi), d2(hi) ./ 2, d1(hi) ./ 2, 'upper');
+        xc(hi) = lsqvce.kernel.stat.betaInv(p(hi), d2(hi) ./ 2, d1(hi) ./ 2, true);
     end
     x = (d2 ./ d1) .* xb ./ xc;
 end
@@ -444,11 +444,11 @@ function x = fCrit(alpha, d1, d2)
     %   a squared Cauchy, x = cot(pi alpha / 2)^2.
     lsqvce.kernel.stat.mustBeProb(alpha, 'fCrit');
     [alpha, d1, d2] = lsqvce.kernel.stat.expand(alpha, d1, d2);
-    y  = betaincinv(alpha, d2 ./ 2, d1 ./ 2);
+    y  = lsqvce.kernel.stat.betaInv(alpha, d2 ./ 2, d1 ./ 2, false);
     yc = 1 - y;
     hi = y > 0.5;
     if any(hi(:))
-        yc(hi) = betaincinv(alpha(hi), d1(hi) ./ 2, d2(hi) ./ 2, 'upper');
+        yc(hi) = lsqvce.kernel.stat.betaInv(alpha(hi), d1(hi) ./ 2, d2(hi) ./ 2, true);
     end
     x = (d2 ./ d1) .* yc ./ y;
 end
@@ -496,5 +496,32 @@ function varargout = expand(varargin)
     end
 end
 
+end
+
+methods (Static, Access = private)
+function x = betaInv(p, a, b, upper)
+    %BETAINV  The inverse regularised incomplete beta, I_x(a,b) = p (UPPER:
+    %   1 - I_x(a,b) = p), from betaincinv and two Newton steps on betainc
+    %   (WP-180): the quantiles' accuracy is then betainc's, which holds its
+    %   relative digits in both tails, and does not rest on the tolerance at
+    %   which betaincinv stops. Every step compares a tail with a target
+    %   <= 1/2 -- above the median the other tail against 1 - p, which is
+    %   exact there (Sterbenz): F ~ p ~ 1 would cancel to eps / (1 - p). A
+    %   step that leaves (0, 1) or is not finite is not taken.
+    if upper, x = betaincinv(p, a, b, 'upper'); else, x = betaincinv(p, a, b); end
+    big = p > 0.5;
+    t = p;  t(big) = 1 - p(big);                      % the target, <= 1/2
+    u = xor(upper, big);                              % the tail compared with it
+    sg = 1 - 2 * u;                                   % d/dx of that tail, in units of the density
+    for it = 1:2
+        F = betainc(x, a, b);
+        if any(u(:)), Fu = betainc(x, a, b, 'upper');  F(u) = Fu(u); end
+        dens = exp((a - 1) .* log(x) + (b - 1) .* log1p(-x) - betaln(a, b));
+        xn = x - (F - t) ./ (sg .* dens);
+        ok = isfinite(xn) & xn > 0 & xn < 1;
+        x(ok) = xn(ok);
+    end
+end
+end
 end
 end
