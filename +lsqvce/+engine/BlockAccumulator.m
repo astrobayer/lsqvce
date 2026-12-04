@@ -248,6 +248,11 @@ classdef BlockAccumulator < handle
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 (numerics review of 7.5.0,
+%   N-003, N-005, R-002): the prior-folded normal solve's guard adds n'x's
+%   own error; the QR prior solve and dayContributions decide rank on
+%   column-scaled pivots. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Updated 2026-10-19 (CEST, UTC+02:00), WP-158 (issue #183): dayContributions
 %   (every system's days re-streamed, each with its own locals eliminated) and
 %   fromContributions (a weighted combination, solved by solve() unchanged).
@@ -642,7 +647,9 @@ classdef BlockAccumulator < handle
                 % > 8 digits lost against the total quadratic mass -> NaN;
                 % lsqvce.engine.residuals() supersedes it from a second pass.
                 % WP-151 (S2): against the l'Pl before the local elimination
-                lPlTot = max(ltl, obj.sys.ltlMass) + obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2;
+                % WP-182 (N-003): + n'x's own error, eps || |Lc'| |x| ||^2 (NormalEqSystem)
+                lPlTot = max([ltl, obj.sys.ltlMass, norm(abs(Lc.') * abs(x))^2]) + ...
+                         obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2;
                 poisoned = vtv < 0 || (lPlTot > 0 && ...
                     log10(max(lPlTot / max(vtv, realmin), 1)) > 8);
                 if poisoned
@@ -1360,8 +1367,10 @@ classdef BlockAccumulator < handle
             if strcmp(backend, 'qr')
                 act = find(any(loc.R(:, nc + (1:nl)) ~= 0, 1));
                 [rows, R11, R12, r1] = loc.reducedRowsOf(nc + act, ic);
-                pv = abs(diag(R11));
-                if numel(pv) < numel(act) || any(pv <= 1e3 * eps * max([abs(diag(loc.R)); 0]))
+                % WP-182 (R-002): the column-scaled pivots (WP-151) -- raw
+                % pivots refused locals [1 t^2] at t = 2e7 s that the fit solved
+                pv = abs(diag(R11)) .* lsqvce.engine.BlockAccumulator.columnScale(R11);
+                if numel(pv) < numel(act) || any(pv <= lsqvce.engine.QRSystem.RankTol * max([pv; 0]))
                     lsqvce.engine.BlockAccumulator.dayRankRefusal(sysID, d);
                 end
                 red = lsqvce.engine.ReducedContribution([], [], [], loc.m - numel(act), rows);
@@ -1688,7 +1697,8 @@ classdef BlockAccumulator < handle
             w  = 1 / obj.prior.sigma;
             G  = triu(qr([obj.sys.R; full(obj.prior.K) * w, obj.prior.x0 * w], 0));
             G  = G(1:min(size(G, 1), nc + 1), :);
-            dR = abs(diag(G(1:min(nc, size(G, 1)), 1:nc)));
+            Gc = G(1:min(nc, size(G, 1)), 1:nc);
+            dR = abs(diag(Gc)) .* lsqvce.engine.BlockAccumulator.columnScale(Gc);   % WP-182 (N-005)
             if numel(dR) < nc || min(dR) <= lsqvce.engine.QRSystem.RankTol * max(dR)
                 error('lsqvce:accum:priorNotPD', ...
                     ['Even with the prior, the common normal matrix is not ' ...
