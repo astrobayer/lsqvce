@@ -18,7 +18,7 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, rowFactors)
 %                        with .w (m x 1), .day, .obsType, .arc
 %     rowFactors containers.Map  the map of the robust row factors (NOT a
 %                        whitening matrix), LSQVCE.UTIL.ROWWEIGHTKEY
-%                        'sysID|day|obsType|arcId' -> m x 1 factors of the pass
+%                        'sysID|obsType|day|arcId' -> m x 1 factors of the pass
 %                        the residuals were formed under (may be empty)
 %   OUTPUT
 %     vw    n x 1 double   law-whitened residuals, arcs in sweep order
@@ -71,7 +71,7 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, rowFactors)
                 continue       % R6 WP-108 (issue #110): see PRIOR STREAMS above
             end
             w = o.w(:);
-            key = lsqvce.util.rowWeightKey(S.sysID, o.day, o.obsType, o.arc);
+            key = lsqvce.util.rowWeightKey(S.sysID, o.obsType, o.day, o.arc);
             f = ones(numel(w), 1);
             if ~isempty(rowFactors) && isKey(rowFactors, key)
                 f = rowFactors(key);  f = f(:);

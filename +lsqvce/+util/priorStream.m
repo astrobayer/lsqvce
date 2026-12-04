@@ -40,12 +40,14 @@ classdef priorStream
 %     ot = lsqvce.util.priorStream.of('gravity field')   % 'prior_gravityField'
 %     lsqvce.util.priorStream.is({ot, 'kbr'})             % [true false]
 %
-%   See also LSQVCE.UTIL.STREAMKEY, LSQVCE.ENGINE.MAKELOADER, LSQVCE.LAYOUT
+%   See also LSQVCE.UTIL.STREAMKEY, LSQVCE.ENGINE.MAKELOADER, LSQVCE.TASKDEFINITION
 %
 %   Created 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   one definition of the prior pseudo-streams' prefix for the nine sites
 %   that spelled it out. With assistance from Claude (Anthropic), model
 %   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (Constant, Access = private)
         Prefix = 'prior_'      % the ONE spelling

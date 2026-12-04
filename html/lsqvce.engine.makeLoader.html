@@ -216,7 +216,7 @@ lowerCamelCase casings keep matching -- MATLAB NV semantics):
   default 1), and the three fields below; every other field is ignored.
 
 RUNTIME ROBUST FACTORS -- TWO CHANNELS, ONE FACT EACH (R5 M2, R6 WP-105)
-  runOpt.rowWeights   containers.Map &#x27;sysID|day|obsType|arcId&#x27; -&gt; m_arc x 1
+  runOpt.rowWeights   containers.Map &#x27;sysID|obsType|day|arcId&#x27; -&gt; m_arc x 1
                       factors applied AFTER the law filter (rows scaled by
                       sqrt(w) inside Wfcn; Cfcn made consistent as L D^-2 L&#x27;):
                       the innovation is weighted -- lsqvce.engine.adjustRobust.
@@ -355,7 +355,7 @@ See also LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.DECLAR
 
 Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-003 C-014).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003, B-004; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

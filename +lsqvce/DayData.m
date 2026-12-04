@@ -61,10 +61,10 @@ classdef DayData < handle
 %     fit (test_taskDefinition).
 %
 %   ERRORS  (raised while the day is read; fit passes them unchanged)
-%     lsqvce:DayContext:localAndB     one arc gives both Local and B
-%     lsqvce:DayContext:badLocal      Local is not an n x 2 cell of {names, P} with P
+%     lsqvce:DayData:localAndB        one arc gives both Local and B
+%     lsqvce:DayData:badLocal         Local is not an n x 2 cell of {names, P} with P
 %                                     m x numel(names), or names a column twice
-%     lsqvce:DayContext:badArc        Arc without a schedule, an id the day does not
+%     lsqvce:DayData:badArc           Arc without a schedule, an id the day does not
 %                                     schedule, an arc added twice, or more arcs than
 %                                     scheduled
 %     lsqvce:DayContext:unknownName   a Local name that is not a local parameter of the
@@ -96,8 +96,8 @@ classdef DayData < handle
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Day double = []
@@ -134,7 +134,7 @@ classdef DayData < handle
                 opts.Arc double {mustBeScalarOrEmpty} = []
             end
             if ~isempty(opts.Local) && ~isempty(opts.B)
-                error('lsqvce:DayContext:localAndB', ...
+                error('lsqvce:DayData:localAndB', ...
                       ['Stream "%s", day %s: an arc gives its local partials either by name ' ...
                        '(Local=) or as a matrix (B=), not both.'], obj.Stream, string(obj.Day));
             end
@@ -191,7 +191,7 @@ classdef DayData < handle
             used = [obj.Arcs.Pos];
             if isempty(ids)
                 if ~isempty(arc)
-                    error('lsqvce:DayContext:badArc', ...
+                    error('lsqvce:DayData:badArc', ...
                           ['Stream "%s", day %s: Arc=%g needs an arc schedule (Arcs on the system or ' ...
                            'stream); without one the arcs are those added, in order.'], ...
                           obj.Stream, string(obj.Day), arc);
@@ -204,13 +204,13 @@ classdef DayData < handle
             else
                 pos = find(ids == arc, 1);
                 if isempty(pos)
-                    error('lsqvce:DayContext:badArc', ...
+                    error('lsqvce:DayData:badArc', ...
                           'Stream "%s", day %s: arc %g is not scheduled (scheduled: %s).', ...
                           obj.Stream, string(obj.Day), arc, mat2str(ids));
                 end
             end
             if pos > numel(ids) || any(used == pos)
-                error('lsqvce:DayContext:badArc', ...
+                error('lsqvce:DayData:badArc', ...
                       ['Stream "%s", day %s: the day schedules the arcs %s; an arc was added twice ' ...
                        'or after the last one.'], obj.Stream, string(obj.Day), mat2str(ids));
             end
@@ -219,7 +219,7 @@ classdef DayData < handle
 
         function B = placeLocal(obj, spec, m, arcId)
             if size(spec, 2) ~= 2
-                error('lsqvce:DayContext:badLocal', ...
+                error('lsqvce:DayData:badLocal', ...
                       'Local must be an n x 2 cell {names, partials; ...} (stream "%s").', obj.Stream);
             end
             B = sparse(m, obj.Ctx.NumLocal);
@@ -228,18 +228,18 @@ classdef DayData < handle
                 names = spec{r, 1};
                 P = spec{r, 2};
                 if ~(ischar(names) || isstring(names) || iscellstr(names)) || ~isnumeric(P)
-                    error('lsqvce:DayContext:badLocal', ...
+                    error('lsqvce:DayData:badLocal', ...
                           'Local row %d must be {names, partials} with text names and numeric partials.', r);
                 end
                 names = reshape(string(names), 1, []);
                 if size(P, 1) ~= m || size(P, 2) ~= numel(names)
-                    error('lsqvce:DayContext:badLocal', ...
+                    error('lsqvce:DayData:badLocal', ...
                           'Local row %d: the partials must be %d x %d (rows x names), not %s.', ...
                           r, m, numel(names), mat2str(size(P)));
                 end
                 c = obj.Ctx.localColumns(names, arcId);
                 if any(ismember(c, seen)) || numel(unique(c)) < numel(c)
-                    error('lsqvce:DayContext:badLocal', ...
+                    error('lsqvce:DayData:badLocal', ...
                           'Local names one parameter twice in one arc (stream "%s").', obj.Stream);
                 end
                 seen = [seen, c]; %#ok<AGROW> a handful of rows

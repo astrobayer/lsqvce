@@ -64,24 +64,25 @@ classdef SystemDefinition < handle
 %     one in test_taskDefinition.
 %
 %   ERRORS
-%     lsqvce:TaskDefinition:duplicateName    a local, stream or prior name used twice
-%     lsqvce:TaskDefinition:badName          a stream name that is not a MATLAB identifier
-%     lsqvce:TaskDefinition:badValid         Valid is not [] or [start end], start <= end
-%     lsqvce:TaskDefinition:infoRows         Info has not one row per name
-%     lsqvce:TaskDefinition:badHandle        Build is not a function handle of (day, ctx)
-%     lsqvce:TaskDefinition:missingArgument  addStream without Build or Noise; a prior
-%                                            without Sigma
-%     lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
-%     lsqvce:TaskDefinition:badArcs          addStream: the stream's Arcs, or the system's
-%                                            it inherits, is no count, no vector of
-%                                            distinct positive integer ids and no
-%                                            function handle; (at declaration) some
-%                                            streams have a schedule and others none
-%     lsqvce:TaskDefinition:badId            addSystem: Id is neither a finite real number
-%                                            nor a single character
-%     lsqvce:TaskDefinition:incomplete       (at declaration) a system without a stream,
-%                                            or without a calendar
-%     MATLAB:validators:*                    Scope, Estimate, Axes of the wrong kind
+%     lsqvce:SystemDefinition:badName          a stream name that is not a MATLAB identifier
+%     lsqvce:SystemDefinition:missingArgument  addStream without Build or Noise
+%     lsqvce:SystemDefinition:badArcs          addStream: the stream's Arcs, or the system's
+%                                              it inherits, is no count, no vector of
+%                                              distinct positive integer ids and no
+%                                              function handle; (at declaration) some
+%                                              streams have a schedule and others none
+%     lsqvce:SystemDefinition:badId            addSystem: Id is neither a finite real number
+%                                              nor a single character
+%     lsqvce:SystemDefinition:incomplete       (at declaration) a system without a stream,
+%                                              or without a calendar
+%     raised by the checks this class shares with LSQVCE.TASKDEFINITION:
+%     lsqvce:TaskDefinition:duplicateName      a local, stream or prior name used twice
+%     lsqvce:TaskDefinition:badValid           Valid is not [] or [start end], start <= end
+%     lsqvce:TaskDefinition:infoRows           Info has not one row per name
+%     lsqvce:TaskDefinition:badHandle          Build is not a function handle of (day, ctx)
+%     lsqvce:TaskDefinition:missingArgument    a prior without Sigma
+%     lsqvce:TaskDefinition:priorTarget        a prior gives both On and L, or neither
+%     MATLAB:validators:*                      Scope, Estimate, Axes of the wrong kind
 %
 %   EXAMPLE
 %     task = lsqvce.TaskDefinition(Days=59396:59426);
@@ -96,7 +97,7 @@ classdef SystemDefinition < handle
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
@@ -161,13 +162,13 @@ classdef SystemDefinition < handle
                 opts.Arcs = []
             end
             if ~isvarname(name)
-                error('lsqvce:TaskDefinition:badName', ...
+                error('lsqvce:SystemDefinition:badName', ...
                       ['Stream name "%s" must be a valid MATLAB identifier (letters, digits, ' ...
                        'underscores, starting with a letter).'], name);
             end
             lsqvce.TaskDefinition.checkNew(name, string({obj.Streams.Name}), 'stream');
             if isempty(opts.Build) || isempty(opts.Noise)
-                error('lsqvce:TaskDefinition:missingArgument', ...
+                error('lsqvce:SystemDefinition:missingArgument', ...
                       'addStream("%s", ...) needs Build=@build and Noise=lsqvce.Noise.<law>(...).', name);
             end
             lsqvce.TaskDefinition.checkHandle(opts.Build, 'Build');
@@ -221,17 +222,17 @@ classdef SystemDefinition < handle
         function s = compile(obj, commons, useValid, taskHasDays)
             % COMPILE  The engines' system struct; Build and Prepare behind generated handles.
             if isempty(obj.Streams)
-                error('lsqvce:TaskDefinition:incomplete', ...
+                error('lsqvce:SystemDefinition:incomplete', ...
                       'System "%s" has no stream: add one with addStream.', obj.Name);
             end
             if isempty(obj.Days) && ~taskHasDays
-                error('lsqvce:TaskDefinition:incomplete', ...
+                error('lsqvce:SystemDefinition:incomplete', ...
                       'System "%s" has no calendar: give the task Days=..., or the system Days=....', obj.Name);
             end
             own = ~cellfun(@isempty, {obj.Streams.Arcs});
             sched = own | ~isempty(obj.Arcs);
             if any(sched) && ~all(sched)
-                error('lsqvce:TaskDefinition:badArcs', ...
+                error('lsqvce:SystemDefinition:badArcs', ...
                       ['System "%s": give every stream an arc schedule (Arcs on the system or the ' ...
                        'stream), or none.'], obj.Name);
             end
@@ -287,7 +288,7 @@ classdef SystemDefinition < handle
             if ~((isnumeric(id) && isscalar(id) && isreal(id) && isfinite(id)) || ...
                  (ischar(id) && isscalar(id)) || ...
                  (isstring(id) && isscalar(id) && strlength(id) == 1))
-                error('lsqvce:TaskDefinition:badId', ...
+                error('lsqvce:SystemDefinition:badId', ...
                       'System "%s": Id must be a finite real number or a single character (got a %s of size %s).', ...
                       name, class(id), mat2str(size(id)));
             end
@@ -305,7 +306,7 @@ classdef SystemDefinition < handle
                 ok = all(isfinite(v)) && all(v >= 1) && all(v == round(v)) && numel(unique(v)) == numel(v);
             end
             if ~ok
-                error('lsqvce:TaskDefinition:badArcs', ...
+                error('lsqvce:SystemDefinition:badArcs', ...
                       ['%s must be a count, a vector of distinct positive integer arc ids, or a ' ...
                        'function handle @(day, stream) (got a %s of size %s).'], ...
                       what, class(arcs), mat2str(size(arcs)));

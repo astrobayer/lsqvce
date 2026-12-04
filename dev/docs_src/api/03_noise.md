@@ -45,7 +45,7 @@ keeps its own level.
 
 ## How a law is whitened
 
-- `Options.Noise.Whitener` selects how every `psd` law whitens — the estimated law and
+- `Options.NoiseEstimation.Whitener` selects how every `psd` law whitens — the estimated law and
   every declared one: `"toeplitz"` (default, exact), `"ar"` or `"arma"` (a fitted
   filter). Check an AR fit with `lsqvce.engine.checkPSD` (the relative error of the
   reproduced autocovariance should be below 1e-3).

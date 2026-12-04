@@ -27,7 +27,7 @@ function bench_qr_vs_normal(varargin)
 %     cond(N) < 1e8      normal loses ~8 of 16 digits. Fine. Take the speedup.
 %     cond(N) 1e8..1e12  borderline. Use QR.
 %     cond(N) > 1e12     normal has ~4 digits left. QR is not optional.
-%     cond(N) > ~1e14    normal REFUSES (lsqvce:normalEq:notSPD): N is
+%     cond(N) > ~1e14    normal REFUSES (lsqvce:NormalEqSystem:notSPD): N is
 %                        singular in double precision, so the normal path
 %                        reports the defect instead of returning digits it
 %                        does not have. QR still solves it (from A, not N).
@@ -51,13 +51,13 @@ function bench_qr_vs_normal(varargin)
 %     reference of the same seeded draws (mt19937ar, seed 1).
 %   ERRORS
 %     none of its own. The normal path's refusal of a numerically singular N
-%     (lsqvce:normalEq:notSPD) is caught and printed as the verdict; any other
+%     (lsqvce:NormalEqSystem:notSPD) is caught and printed as the verdict; any other
 %     error of a fit is rethrown.
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the batches declared as lsqvce.TaskDefinition.fromBatches. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 ip = inputParser;
 addParameter(ip, 'u',    [10 30 50 100], @isnumeric);
@@ -139,7 +139,7 @@ for eps = [1e-1 1e-3 1e-5 1e-7 1e-8]
     try
         RN = lsqvce.fit(task, optN);
     catch err
-        if ~strcmp(err.identifier, 'lsqvce:normalEq:notSPD'), rethrow(err), end
+        if ~strcmp(err.identifier, 'lsqvce:NormalEqSystem:notSPD'), rethrow(err), end
         refused = true;                          % N singular in double: honest refusal
     end
     RQ = lsqvce.fit(task, optQ);

@@ -169,7 +169,6 @@ qualified one you type.
 | `lsqvce.Options` | every knob, typed, defaulted to the engines' own defaults; `disp(opts)` marks the defaults; `engineArgs(target)` is the mapping |
 | `lsqvce.Results` | solution + diagnostics + provenance in one object: `R.x`, `R.sigma0`, `R.coefficients()`, `R.report()`, `R.history`, `R.noise`, `R.acc` |
 | `lsqvce.report` | the five-level verdict (`Results.report` forwards here) |
-| `lsqvce.layout` | the column layout of A and B, announced before `fit`, so `data.priors` / `data.systems(k).priors` can declare their operator in it (R5-D8) |
 
 ### ENGINE tier — what `fit` dispatches to
 
@@ -197,7 +196,7 @@ qualified one you type.
 | Function | Purpose |
 |---|---|
 | `lsqvce.kernel.*` | the transforms, whitening filters and statistics (`dctI`, `psd2acv`, `levinsonDurbin`, `armaWhiten`, `varWhiten`, `separableWhiten`, `toeplitzCofactor`, `decorrFactor`, `whitenessCorr`, …) — listed with one line each in `dev/docs_src/tiers.csv` and `help lsqvce.kernel` |
-| `lsqvce.util.log` | toolbox-wide logging: set `logfid` (file id) + `logflag` (screen) once, and **all** status text and warnings route through it |
+| `lsqvce.util.log` | toolbox-wide logging: set `'fid'` (file id) + `'screen'` (screen flag) once, and **all** status text and warnings route through it |
 
 ### Examples and the template (not package code)
 

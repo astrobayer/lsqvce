@@ -64,15 +64,18 @@ function [W, info] = decorrFactor(C, tol)
 %     the help above says ~1e-7). WP-139.
 %
 %   ERRORS
-%     lsqvce:decorrFactor:notPD     C is not positive definite even after the
-%                                   eigenvalue floor; it cannot be a covariance
+%     lsqvce:decorrFactor:notPD     C has no positive eigenvalue: it cannot be
+%                                   a covariance, and no floor rescues it
+%
+%   WARNINGS
+%     lsqvce:decorrFactor:notPDFloored  the Cholesky failed (C is not positive
+%                                   definite) and the eigenvalues were floored
+%                                   at tol*lambda_max (see NOT POSITIVE DEFINITE)
 %
 %   See also LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005):
-%   W is written chol(C,'lower')^-1, the whitener, and told apart from
-%   REDUNDANCYLAGS' W; its size is n x n. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(1,2);
     if nargin < 2 || isempty(tol), tol = 1e-10; end
@@ -118,7 +121,7 @@ function [W, info] = decorrFactor(C, tol)
 
     fl  = tol*dmax;
     nfl = sum(d < fl);
-    lsqvce.util.log.warn('lsqvce:decorrFactor:notPD', ...
+    lsqvce.util.log.warn('lsqvce:decorrFactor:notPDFloored', ...
         ['The batch covariance is not positive definite (min eigenvalue ' ...
          '%.3e; %d of %d eigenvalues below the floor %.3e). Flooring and ' ...
          'continuing, but the applied weighting is no longer the model you ' ...

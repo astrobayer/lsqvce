@@ -113,7 +113,7 @@ Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).</pre>
 opts   1x1 lsqvce.Options   default lsqvce.Options()
 Name, Value          any property of lsqvce.Options</pre>
 <h3>Output</h3>
-<pre class="example">R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, dof, vtv), diag, acc, history,
+<pre class="example">R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, r, vPv), diag, acc, history,
                             noise (S, Sgroups, C, Cgroups, stream, model, priors,
                             checks -- the model checks, WP-154), stopReason,
                             meta (options as resolved, warnings, seeds, version);
@@ -224,7 +224,7 @@ records; R.noise.checks says when the model&#x27;s assumptions fail.</pre>
   (your buildDay threw: the day, the stream and your error as the cause) /
   prepareDay (your prepareDay threw: the day and your error as the cause) /
   badDayCep / axisConflict / cepTwice (the day&#x27;s Cep and
-  axis count), lsqvce:covModel:cepOnVar, lsqvce:accum:arcBadNc / arcBadNl;
+  axis count), lsqvce:covModel:cepOnVar, lsqvce:BlockAccumulator:arcBadNc / arcBadNl;
   lsqvce:makeLoader:noCep is a once-per-run warning (a multi-axis day
   without Cep is composed with D = I)
 
@@ -236,7 +236,7 @@ Created 2026-08-31 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Fable 5 -- R4 Level L2, WP-56 (decision R4-D4).
 Help rewritten 2026-09-04 for v5.2 (R5 M5 / R5-D8), model Claude Fable 5.1:
 the v5 surface (Estimate, priors, paramColumns, OnPass, layout, toTable).
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-005).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

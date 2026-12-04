@@ -30,7 +30,7 @@ whitener, so there the same limit applies to every law, a filter law included.
 |---|---|---|---|
 | white | `lsqvce.Noise.white(sigma)` | the colour is unknown (the default start), or truly white | O(m) |
 | ARMA filter | `lsqvce.Noise.arma(ar, sigma, MA=ma)` | a whitening filter is known | O(m·p) |
-| spectrum | `lsqvce.Noise.psd(f, S)` | a measured one-sided spectrum, f from 0 Hz | O(m³) Toeplitz, O(m·p) with `Noise.Whitener="ar"` |
+| spectrum | `lsqvce.Noise.psd(f, S)` | a measured one-sided spectrum, f from 0 Hz | O(m³) Toeplitz, O(m·p) with `NoiseEstimation.Whitener="ar"` |
 | correlation | `lsqvce.Noise.acf(@rho, sigma)` | the correlation is known as a function of the lag | O(m³) |
 | vector AR | `lsqvce.Noise.var(ar, Sigma)` | axes correlated in time across axes | O(m·p·d²) |
 | any | `lsqvce.Noise.custom(@covFcn)` | anything else | O(m³) |
@@ -59,7 +59,7 @@ whitener, so there the same limit applies to every law, a filter law included.
 
 ```matlab
 opts = lsqvce.Options(Estimate="noise", Pool="obsType", ArcFactors=true, ...
-                      MaxPasses=7, Seed=1, Noise=struct('Grid', 120, 'Whitener', "ar"));
+                      MaxPasses=7, TraceSeed=1, NoiseEstimation=struct('Grid', 120, 'Whitener', "ar"));
 R = lsqvce.fit(task, opts);
 ```
 
@@ -78,9 +78,9 @@ The choices that matter:
 |---|---|
 | `Pool` | the default `"stream"` gives every stream its own shape. Streams of the same physics may share one (`"obsType"`: both satellites' range-rate), but measured on identical spectra that gains nothing for x. Never pool streams of different physics or units: positions with range-rate drives the normal matrix towards singularity, and a shared law biases both levels (`poolNotWhite` says so) |
 | `ArcFactors` | on when arcs are numerous and long enough to carry their own variance; off for few or short arcs |
-| `Noise.Grid` | the spectral resolution of the estimated law; finer grids resolve narrow spectral features but give each bin less redundancy per pass. Keep 60 with the default `Smooth = 1`. Fewer bins cut the estimator's variance too, but bias the level low when the spectrum has a sharp low-frequency peak (16 bins: −12 % at AR(0.98)) |
-| `Noise.Whitener` | how every `psd` law — the estimated one and any you declare — whitens an arc: `"ar"` for long arcs (cost O(m·p) instead of O(m³) in the solve); `"toeplitz"` (the default, exact) when the spectrum has narrow features a low-order filter cannot follow. Under `Estimate = "noise"` `"ar"` saves the solve only — the sweep forms each arc's covariance densely (above) — and the estimated spectrum is then whitened by an AR(30) that approximates it: exact enough for short-memory noise (an AR(1) law to about 1 %), biased where AR(30) cannot follow the shape (a 1/f floor: tens of percent per bin, and the loop need not settle) |
-| `Probes`, `Seed` | the redundancies are estimated with random probes: 100 probes are the standard; a fixed `Seed` makes the run reproducible |
+| `NoiseEstimation.Grid` | the spectral resolution of the estimated law; finer grids resolve narrow spectral features but give each bin less redundancy per pass. Keep 60 with the default `Smooth = 1`. Fewer bins cut the estimator's variance too, but bias the level low when the spectrum has a sharp low-frequency peak (16 bins: −12 % at AR(0.98)) |
+| `NoiseEstimation.Whitener` | how every `psd` law — the estimated one and any you declare — whitens an arc: `"ar"` for long arcs (cost O(m·p) instead of O(m³) in the solve); `"toeplitz"` (the default, exact) when the spectrum has narrow features a low-order filter cannot follow. Under `Estimate = "noise"` `"ar"` saves the solve only — the sweep forms each arc's covariance densely (above) — and the estimated spectrum is then whitened by an AR(30) that approximates it: exact enough for short-memory noise (an AR(1) law to about 1 %), biased where AR(30) cannot follow the shape (a 1/f floor: tens of percent per bin, and the loop need not settle) |
+| `NumProbes`, `TraceSeed` | the redundancies are estimated with random probes: 100 probes are the standard; a fixed `TraceSeed` makes the run reproducible |
 
 **Run one pass with `Estimate = "none"` first.** If σ₀ is near 1 the declared weights are
 consistent. A σ₀ far from 1 says the `Sigma` scale is wrong — most often an information
@@ -123,7 +123,7 @@ records the optimism is negligible.
 
 Arcs can be skipped in a pass: `gap` (no data) or `nonPD` (the arc's covariance is not
 positive definite — a mis-scaled `Sigma` produces exactly this). A skipped arc keeps its
-previous factor; when more than `Noise.SkipThreshold` of a stream's arcs are skipped, the
+previous factor; when more than `NoiseEstimation.SkipThreshold` of a stream's arcs are skipped, the
 pass is refused rather than estimated on a fraction of the data.
 
 ## Outliers

@@ -13,9 +13,8 @@ function tests = test_vceFunction
 %   See also TEST_V3, TEST_V4, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.VERDICT.SOURCE,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR
 %
-%   Updated 2026-12-03 (CET, UTC+01:00), WP-177: BlockCofactor's kept
-%   diagonal and qxxTimes from the caller's half rows. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-001, A-002; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-129: the downdate of a local
 %   block kept on its QR factor is pinned against a fresh QR of the
 %   survivors. With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -44,7 +43,7 @@ function testVceFunctionRecoversComponents(tc)
 
     accFcn = @(sigma) buildVceAcc(cfg, days, sigma);
     vc = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', ...
-                    'Groups', {'pos','kbr'}, 'Sigma0', [1 1], ...
+                    'Groups', {'pos','kbr'}, 'InitialSigma', [1 1], ...
                     'MinRedundancy', 10, 'Verbose', false);
 
     tc.verifyTrue(vc.converged);
@@ -56,15 +55,15 @@ end
 
 function testVceIdentityAtConvergence(tc)
 % categories: precision
-% At the fixed point the whitened per-group vtv/r must be ~1 (the update is a
+% At the fixed point the whitened per-group vPv/r must be ~1 (the update is a
 % no-op), and the global redundancy identity sum(r)=m-u must hold.
     cfg = tc.TestData.cfg;
     days = 1:4;
     accFcn = @(sigma) buildVceAcc(cfg, days, sigma);
     vc = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', 'Groups', {'pos','kbr'}, ...
-                    'Sigma0', [2 0.5], 'MinRedundancy', 10, 'Verbose', false);
+                    'InitialSigma', [2 0.5], 'MinRedundancy', 10, 'Verbose', false);
 
-    % re-whiten with the converged sigma, check vtv_g/r_g ~ 1 per group
+    % re-whiten with the converged sigma, check vPv_g/r_g ~ 1 per group
     acc = accFcn(vc.sigma);
     sol = acc.solve();
     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy','obsType', 'Verbose', false);
@@ -80,7 +79,7 @@ function testVceConvergesFast(tc)
     cfg = tc.TestData.cfg;
     accFcn = @(sigma) buildVceAcc(cfg, 1:3, sigma);
     vc = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', 'Groups', {'pos','kbr'}, ...
-                    'Sigma0', [1 1], 'MinRedundancy', 10, 'Verbose', false);
+                    'InitialSigma', [1 1], 'MinRedundancy', 10, 'Verbose', false);
     tc.verifyTrue(vc.converged);
     tc.verifyLessThanOrEqual(vc.nIter, 5);
 end

@@ -105,24 +105,25 @@ INPUT   (addSystem&#x27;s, stored read-only)
 result. Its compiled system is pinned bitwise against the hand-written
 one in test_taskDefinition.</pre>
 <h3>Errors</h3>
-<pre class="example">lsqvce:TaskDefinition:duplicateName    a local, stream or prior name used twice
-lsqvce:TaskDefinition:badName          a stream name that is not a MATLAB identifier
-lsqvce:TaskDefinition:badValid         Valid is not [] or [start end], start &lt;= end
-lsqvce:TaskDefinition:infoRows         Info has not one row per name
-lsqvce:TaskDefinition:badHandle        Build is not a function handle of (day, ctx)
-lsqvce:TaskDefinition:missingArgument  addStream without Build or Noise; a prior
-                                       without Sigma
-lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
-lsqvce:TaskDefinition:badArcs          addStream: the stream&#x27;s Arcs, or the system&#x27;s
-                                       it inherits, is no count, no vector of
-                                       distinct positive integer ids and no
-                                       function handle; (at declaration) some
-                                       streams have a schedule and others none
-lsqvce:TaskDefinition:badId            addSystem: Id is neither a finite real number
-                                       nor a single character
-lsqvce:TaskDefinition:incomplete       (at declaration) a system without a stream,
-                                       or without a calendar
-MATLAB:validators:*                    Scope, Estimate, Axes of the wrong kind</pre>
+<pre class="example">lsqvce:SystemDefinition:badName          a stream name that is not a MATLAB identifier
+lsqvce:SystemDefinition:missingArgument  addStream without Build or Noise
+lsqvce:SystemDefinition:badArcs          addStream: the stream&#x27;s Arcs, or the system&#x27;s
+                                         it inherits, is no count, no vector of
+                                         distinct positive integer ids and no
+                                         function handle; (at declaration) some
+                                         streams have a schedule and others none
+lsqvce:SystemDefinition:badId            addSystem: Id is neither a finite real number
+                                         nor a single character
+lsqvce:SystemDefinition:incomplete       (at declaration) a system without a stream,
+                                         or without a calendar
+raised by the checks this class shares with LSQVCE.TASKDEFINITION:
+lsqvce:TaskDefinition:duplicateName      a local, stream or prior name used twice
+lsqvce:TaskDefinition:badValid           Valid is not [] or [start end], start &lt;= end
+lsqvce:TaskDefinition:infoRows           Info has not one row per name
+lsqvce:TaskDefinition:badHandle          Build is not a function handle of (day, ctx)
+lsqvce:TaskDefinition:missingArgument    a prior without Sigma
+lsqvce:TaskDefinition:priorTarget        a prior gives both On and L, or neither
+MATLAB:validators:*                      Scope, Estimate, Axes of the wrong kind</pre>
 <h3>Example</h3>
 <pre class="example">  task = lsqvce.TaskDefinition(Days=59396:59426);
   task.addCommon(compose(&quot;C%d_%d&quot;, [2 2 2].&#x27;, [0 1 2].&#x27;));
@@ -136,7 +137,7 @@ See also LSQVCE.TASKDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

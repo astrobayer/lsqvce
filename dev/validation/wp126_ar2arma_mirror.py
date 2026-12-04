@@ -16,7 +16,7 @@ fired on almost every input and the reduction fell back to the long AR.
 Cases (printed and asserted):
   1. the round-trip of test_signalCore>testAr2armaRoundTrip -- a resonant
      ARMA(2,1) (poles 0.94 at 0.12 cycles, b = [1 0.5]) through AR(60),
-     armaP 2, q 1: the old orientation gives |root| 1.064, the fixed one the
+     ArmaP 2, q 1: the old orientation gives |root| 1.064, the fixed one the
      true a and b to ~1e-14;
   2. the fallback case of testAr2armaNonInvertibleMaFallsBackToTheAr -- an
      ARMA(1,2) (a = [1 -0.9], b = [1 1.2 0.81]) reduced to ARMA(1,1): a

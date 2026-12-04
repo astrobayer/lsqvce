@@ -8,12 +8,8 @@ function tests = test_lsqvce_opts
 %
 %   Run with:  results = runtests('tests/test_lsqvce_opts.m')
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135): a
-%   local prior batch with a full weight matrix -- its datum row is a datum
-%   row, not an uncontrolled observation. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: the MDB of a correlated
 %   batch is the generalised test's own. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
@@ -315,8 +311,8 @@ function test_nonlinear_history_is_monotone(tc)
 % categories: contract
     % noise-free fixture: the converged fit is EXACT (rho2 = 0 with ltl > 0),
     % which the fold cannot tell from cancellation and says so -- provoked
-    % on purpose here (gate rule 7); the step control uses l'Pl, not vtv
-    muteWarn(tc, 'lsqvce:qr:cancellation');
+    % on purpose here (gate rule 7); the step control uses l'Pl, not vPv
+    muteWarn(tc, 'lsqvce:QRSystem:cancellation');
     % The residual sum of squares must DECREASE at every Gauss-Newton step on
     % a well-behaved problem. If it does not, the linearisation is wrong.
     stations = [0 0; 10 0; 10 10; 0 10; 5 12];
@@ -342,7 +338,7 @@ end
 function test_nonlinear_respects_maxIter(tc)
 % categories: contract
     muteWarn(tc, 'lsqvce:adjustNonlinear:maxIter');   % provoked on purpose here (gate rule 7)
-    muteWarn(tc, 'lsqvce:qr:cancellation');          % two identical rows fit EXACTLY at every
+    muteWarn(tc, 'lsqvce:QRSystem:cancellation');          % two identical rows fit EXACTLY at every
                                                     % step: rho2 = 0 with ltl > 0, which the fold
                                                     % cannot tell from cancellation (gate rule 7)
     function [A, l, p] = slow(~, x)

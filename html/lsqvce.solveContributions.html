@@ -53,7 +53,7 @@ day a multiplicity -- how often a replicate drew it (0, 1, 2, ...), or any
 non-negative real for a Bayesian bootstrap. The combination&#x27;s reduced
 normal equations are the weighted sum of the days&#x27;,
     N* = sum_d c_d N_d,  n* = sum_d c_d n_d,  l&#x27;l* = sum_d c_d l&#x27;l_d,
-    dof* = sum_d c_d dof_d,
+    r* = sum_d c_d r_d (the redundancy),
 formed on the square root (each day&#x27;s rows times sqrt(c_d)) on the QR
 backend, and solved exactly as fit solves its accumulation: the common
 prior added ONCE, the same rank rule and cancellation guards. A day drawn
@@ -81,7 +81,7 @@ OPTIONS (Name/Value)
 <pre class="example">out.x       nc x 1   the common parameters
 out.Cxx     nc x nc  their covariance (s0sq times the cofactor)
 out.sigma0  1x1      sqrt(s0sq), the a-posteriori std of unit weight;
-                     out.s0sq, out.dof, out.vtv as fit&#x27;s solve
+                     out.s0sq, out.r, out.vPv as fit&#x27;s solve
 out.weights 1x1      C.weights: .estimate, .robust, .fixed = true
 out.locals  struct array, with &#x27;Locals&#x27; true, one per system and drawn
             day: .sysID (the system Id), .day, .multiplicity, .localIdx (the system&#x27;s
@@ -125,14 +125,14 @@ well-conditioned fixture).</pre>
 <pre class="example">  lsqvce:solveContributions:badContributions  C is not R.contributions()&#x27;s struct
   lsqvce:solveContributions:badMultiplicity   c is not 1 x numel(C.days), finite,
                                               &gt;= 0 with one day &gt; 0
-  (and the solve&#x27;s own: lsqvce:accum:priorNotPD, lsqvce:qr:*)
+  (and the solve&#x27;s own: lsqvce:BlockAccumulator:priorNotPD, lsqvce:QRSystem:*)
 
 See also LSQVCE.FIT, LSQVCE.RESULTS
 
 Created 2026-10-19 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- WP-158 (issue #183).
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

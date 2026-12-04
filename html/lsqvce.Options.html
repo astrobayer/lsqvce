@@ -50,8 +50,9 @@ opts = lsqvce.Options(Name, Value, ...)       override some (names in any case, 
                                               argument is refused by MATLAB)
 opts.Name = Value                             change one later (a typed knob and a
                                               group field name are checked at once;
-                                              Verbose, OnPass, Noise.Grid and
-                                              Noise.Whitener when fit runs)
+                                              Verbose, OnPass, NoiseEstimation.Grid
+                                              and NoiseEstimation.Whitener when
+                                              fit runs)
 R = lsqvce.fit(task, Name, Value, ...)        the same names, straight on fit</pre>
 <h3>WHAT TO ESTIMATE, HOW TO RUN. Everything ABOUT A STREAM (its law, whether</h3>
 <pre class="example">its law / level / arc factors are estimated) is declared on the stream
@@ -92,11 +93,11 @@ TOP LEVEL
                                 per pass, the factors in every arc&#x27;s
                                 whitener on the next pass; MaxPasses is the
                                 budget, RobustOpts.Tuning the constants
-                                (RobustOpts.MaxIter / Tol belong to the
-                                stand-alone IRLS only)
+                                (RobustOpts.MaxPasses / .Tolerance belong to
+                                the stand-alone IRLS only)
   MaxPasses  double  10         the pass budget of the variance-component
                                 loop and of Gauss-Newton. IRLS has its OWN
-                                budget, RobustOpts.MaxIter
+                                budget, RobustOpts.MaxPasses
   Tolerance  double  1e-2       the variance-component loop stops when
                                 every arc factor changed by less than it,
                                 and every spectral bin by less than it
@@ -110,11 +111,11 @@ TOP LEVEL
                                 both are also the group-factor loop&#x27;s:
                                 updates, and max factor change (WP-170)
   Backend    &quot;qr&quot; | &quot;normal&quot;    square-root vs normal equations
-  Probes     double  100        Hutchinson probes for the per-lag
+  NumProbes  double  100        Hutchinson probes for the per-lag
                                 redundancies; an integer &gt;= 1 (Ellmer&#x27;s
                                 value is 100). The joint estimator has no
                                 exact route, so 0 is refused
-  Seed       [] | double        RNG seed for the probes (recorded)
+  TraceSeed  [] | double        RNG seed for the probes (recorded)
   CacheDays  double  1          built days kept resident per system; Inf =
                                 the whole calendar (one build per run). A
                                 system&#x27;s Prepare result is the current
@@ -148,7 +149,10 @@ TOP LEVEL
                                 your error as cause)
 
 GROUPS (structs; set fields one at a time or give a whole struct)
-  Noise        Grid 60             spectral bins of the estimated law, 0 ..
+  NoiseEstimation  how the noise is estimated (Estimate &quot;noise&quot;) and how a
+               PSD law whitens -- not a law itself: a stream&#x27;s law is its
+               Noise= (LSQVCE.NOISE)
+               Grid 60             spectral bins of the estimated law, 0 ..
                                    Nyquist (an integer &gt;= 2); exact at every
                                    lag for any Grid
                Whitener &quot;toeplitz&quot;|&quot;ar&quot;|&quot;arma&quot;  how a PSD law whitens:
@@ -179,7 +183,8 @@ GROUPS (structs; set fields one at a time or give a whole struct)
                FreezeRedundancy 1               components below it hold
                SkipThreshold 0.2                skip RATE of ONE stream&#x27;s arcs
                                                 that refuses the pass
-  RobustOpts   Tuning [], MaxIter 30, Tol 1e-8,   (Stall: IRLS circling below
+  RobustOpts   Tuning [], MaxPasses 30 (IRLS passes), Tolerance 1e-8 (step, in
+               formal sigma),                  (Stall: IRLS circling below
                Stall 1e-3                      Stall sigma for 3 passes stops
                                                &quot;converged&quot;, stopReason
                                                &quot;noiseFloor&quot;; 0 = off, WP-174)
@@ -228,16 +233,16 @@ assignment and the forwarding of their values to the engine
 <pre class="example">MATLAB:validators:*          a typed property receives a value outside
                              its type / set / range (at assignment)
 (the next four at construction, or when fit runs after opts.Name = Value)
-lsqvce:Options:badGrid       Noise.Grid is not an integer &gt;= 2
+lsqvce:Options:badGrid       NoiseEstimation.Grid is not an integer &gt;= 2
 lsqvce:Options:badVerbose    Verbose is neither logical nor an integer 0..2
 lsqvce:Options:badOnPass     OnPass is neither [] nor a function handle
-lsqvce:Options:badWhitener   Noise.Whitener is not &quot;toeplitz&quot; | &quot;ar&quot; | &quot;arma&quot;
+lsqvce:Options:badWhitener   NoiseEstimation.Whitener is not &quot;toeplitz&quot; | &quot;ar&quot; | &quot;arma&quot;
                              (any case)
 lsqvce:Options:badGroupField a group struct carries an unknown field
 lsqvce:Options:badTarget     engineArgs target is unknown</pre>
 <h3>Example</h3>
 <pre class="example">  opts = lsqvce.Options(Estimate=&quot;noise&quot;, Pool=&quot;obsType&quot;);
-  opts.Noise.Grid = 2160;  opts.Parallel.Mode = &quot;parfor&quot;;
+  opts.NoiseEstimation.Grid = 2160;  opts.Parallel.Mode = &quot;parfor&quot;;
   % Robust ~= &quot;none&quot; together with Estimate = &quot;noise&quot; runs the robust pass
   % inside the joint loop:
   opts.Robust = &quot;huber&quot;;
@@ -248,7 +253,7 @@ See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 
 Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009, D-011).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-009, A-010; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

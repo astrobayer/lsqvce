@@ -63,27 +63,24 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
 %     loglog(grid, gcv); xline(lam,'r--'); xlabel('\lambda'); ylabel('GCV');
 %
 %   ERRORS
-%     lsqvce:gcv:badData          m is not an integer > nl, or ltl is not a
-%                                 finite scalar >= 0
-%     lsqvce:gcv:nullUnobserved   the data do not determine a direction
-%                                 of null(L): no lambda regularises it
-%     (WP-138: one segment, gcv, beside the warnings; both were raised as
-%     lsqvce:gcvLambda:* in 6.22.0 - 6.23.0)
-%     lsqvce:gcv:atLowerBound     (warning) the minimum is the smallest grid
-%                                 point: no regularisation chosen (see WHEN
-%                                 GCV FAILS)
-%     lsqvce:gcv:atUpperBound     (warning) the minimum is the largest grid
-%                                 point: the block carries almost no
-%                                 information
-%     lsqvce:gcv:degenerate       (warning) L penalises no direction, or the
-%                                 data determine none of the penalised ones;
-%                                 lam = 0 and gcv, grid are empty
+%     lsqvce:gcvLambda:badData         m is not an integer > nl, or ltl is not a
+%                                      finite scalar >= 0
+%     lsqvce:gcvLambda:nullUnobserved  the data do not determine a direction
+%                                      of null(L): no lambda regularises it
+%     lsqvce:gcvLambda:atLowerBound    (warning) the minimum is the smallest grid
+%                                      point: no regularisation chosen (see WHEN
+%                                      GCV FAILS)
+%     lsqvce:gcvLambda:atUpperBound    (warning) the minimum is the largest grid
+%                                      point: the block carries almost no
+%                                      information
+%     lsqvce:gcvLambda:degenerate      (warning) L penalises no direction, or the
+%                                      data determine none of the penalised ones;
+%                                      lam = 0 and gcv, grid are empty
 %
 %   See also LSQVCE.ENGINE.APPLYREGULARISATION
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
-%   the three warnings sit under ERRORS with plain causes. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(5,5);
     nlp = size(N,1);
@@ -93,7 +90,7 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
     validateattributes(n, {'double'}, {'vector','finite','numel',nlp}, mfilename, 'n', 2);
     if ~(isnumeric(m) && isscalar(m) && isfinite(m) && m == round(m) && m > nlp) || ...
             ~(isnumeric(ltl) && isscalar(ltl) && isfinite(ltl) && ltl >= 0)
-        error('lsqvce:gcv:badData', ...
+        error('lsqvce:gcvLambda:badData', ...
               'm must be an integer > nl (%d) and ltl a finite scalar >= 0.', nlp);
     end
     m = double(m);  ltl = double(ltl);
@@ -105,7 +102,7 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
     emax = max([e; 0]);
     pen = e > 1e3 * nlp * eps * emax;          % tol: eig(L'L) is exact to ~nl eps |L'L|
     if emax <= 0 || ~any(pen)
-        lsqvce.util.log.warn('lsqvce:gcv:degenerate', ...
+        lsqvce.util.log.warn('lsqvce:gcvLambda:degenerate', ...
             'L penalises no direction, or the data none; lambda = 0.');
         lam = 0;  gcv = [];  grid = [];
         return
@@ -115,7 +112,7 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
     if ~isempty(Z)                              % null(L): fitted freely -- a Schur step
         [cz, p] = chol(Z.'*N*Z);
         if p ~= 0
-            error('lsqvce:gcv:nullUnobserved', ...
+            error('lsqvce:gcvLambda:nullUnobserved', ...
                   ['The data do not determine a direction L leaves unpenalised: no ' ...
                    'lambda regularises it. Penalise it (extend L) or remove it.']);
         end
@@ -128,7 +125,7 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
     d = real(d);  b = real(Q).' * (sc .* nw);
     dmax = max(d);
     if ~(dmax > 0)
-        lsqvce.util.log.warn('lsqvce:gcv:degenerate', ...
+        lsqvce.util.log.warn('lsqvce:gcvLambda:degenerate', ...
             'L penalises no direction, or the data none; lambda = 0.');
         lam = 0;  gcv = [];  grid = [];
         return
@@ -149,13 +146,13 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
     lam    = grid(k);
 
     if k == 1
-        lsqvce.util.log.warn('lsqvce:gcv:atLowerBound', ...
+        lsqvce.util.log.warn('lsqvce:gcvLambda:atLowerBound', ...
             ['GCV selected the smallest lambda on the grid (%.3e), i.e. no ' ...
              'regularisation. This usually means the whitened residuals are ' ...
              'still correlated, so GCV reads leftover colour as signal. Fix ' ...
              'lambda from an L-curve instead.'], lam);
     elseif k == numel(grid)
-        lsqvce.util.log.warn('lsqvce:gcv:atUpperBound', ...
+        lsqvce.util.log.warn('lsqvce:gcvLambda:atUpperBound', ...
             ['GCV selected the largest lambda on the grid (%.3e). The local ' ...
              'block carries almost no information -- consider removing the ' ...
              'local parameters instead of damping them to zero.'], lam);

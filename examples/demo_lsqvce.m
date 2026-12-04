@@ -19,15 +19,15 @@
 %             draws (mt19937ar, seed 2026) and are printed, not asserted; the
 %             gate runs it as a smoke test (test_examples).
 %   ERRORS    none of its own; a declaration error is raised by the add-call
-%             that makes it (lsqvce:TaskDefinition:*), a mistake inside a Build
-%             while the day is read (lsqvce:DayContext:*).
+%             that makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*),
+%             a mistake inside a Build while the day is read
+%             (lsqvce:DayContext:*, lsqvce:DayData:*).
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.RESULTS, LSQVCE.REPORT,
 %   DEMO_WORKFLOW, DEMO_TUTORIAL
 %
-%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
-%   an example leaves the caller's session alone. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 rs = RandStream('mt19937ar', 'Seed', 2026);
 
@@ -157,17 +157,17 @@ fprintf(['Recovered sigma ratio: %.3f   (truth: 3.000)\n' ...
          'The VCE loop rescaled the group covariances itself and re-solved:\n' ...
          'sigma0 = %.3f, variance ratio back at ~1.\n'], ratio, R5v.sigma0);
 
-% The per-lag redundancies are estimated with Hutchinson probes: Options.Probes,
+% The per-lag redundancies are estimated with Hutchinson probes: Options.NumProbes,
 % the default 100, and that is what this run used -- the joint estimator has no
 % exact route and no size-based switch, so u = 8 is probed like a gravity field.
-% The estimate is stochastic: pin Options.Seed to replay the same probes.
+% The estimate is stochastic: pin Options.TraceSeed to replay the same probes.
 %
 % A FREE network needs a datum, and a datum is a DECLARED prior on the
 % null space -- the exact minimum-constraint solution, whatever its weight:
 %     task = lsqvce.TaskDefinition.fromMatrices(A, l, Weights=p);
 %     task.addPrior("datum", L=B.', Sigma=1);
 % (B spans the null space of A'PA). Without it the one accumulator refuses
-% the rank-deficient system by name (lsqvce:qr:singularR); it never guesses.
+% the rank-deficient system by name (lsqvce:QRSystem:singularR); it never guesses.
 
 
 %% ===================================================================== (6)

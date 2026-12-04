@@ -7,7 +7,7 @@ declared on the task. Three equivalent spellings:
 
 ```matlab
 opts = lsqvce.Options(Estimate="noise", MaxPasses=6);   R = lsqvce.fit(task, opts);
-opts.Noise.Grid = 120;                                   % change one later (validated)
+opts.NoiseEstimation.Grid = 120;                                   % change one later (validated)
 R = lsqvce.fit(task, Estimate="noise", MaxPasses=6);     % name-value pairs straight on fit
 ```
 
@@ -26,10 +26,10 @@ R = lsqvce.fit(task, Estimate="noise", MaxPasses=6);     % name-value pairs stra
 
 | knob | values | default | meaning |
 |---|---|---|---|
-| `MaxPasses` | integer ≥ 1 | 10 | pass budget of the variance-component loop and of Gauss–Newton (IRLS uses `RobustOpts.MaxIter`). Exhausting it returns the last pass with `R.stopReason = "maxPasses"` and one warning. |
+| `MaxPasses` | integer ≥ 1 | 10 | pass budget of the variance-component loop and of Gauss–Newton (IRLS uses `RobustOpts.MaxPasses`). Exhausting it returns the last pass with `R.stopReason = "maxPasses"` and one warning. |
 | `Tolerance` | > 0 | 1e-2 | stop rule of the variance-component loop: every arc factor's change ≤ `Tolerance`, every spectral bin's change ≤ `Tolerance`·max(1, sqrt(200/r)), r its redundancy (at the default a tenth of the bin's standard error sqrt(2/r) where that is larger); for Gauss–Newton the relative step in units of the formal error |
-| `Probes` | integer ≥ 1 | 100 | Hutchinson probes for the per-lag redundancies of the joint estimator |
-| `Seed` | `[]` or double | `[]` | seed for the probes, recorded in `R.meta.seeds` |
+| `NumProbes` | integer ≥ 1 | 100 | Hutchinson probes for the per-lag redundancies of the joint estimator |
+| `TraceSeed` | `[]` or double | `[]` | seed for the probes, recorded in `R.meta.seeds` |
 
 ## Run control
 
@@ -56,7 +56,7 @@ A group is a struct; assign a whole or partial struct, or one field. A partial s
 is merged onto the defaults; an unknown field is refused
 (`lsqvce:Options:badGroupField`).
 
-### `Noise` — the estimated stochastic model
+### `NoiseEstimation` — how the stochastic model is estimated
 
 | field | default | meaning |
 |---|---|---|
@@ -71,9 +71,9 @@ is merged onto the defaults; an unknown field is refused
 | field | default | meaning |
 |---|---|---|
 | `Tuning` | `[]` | tuning constant of the influence function; empty = Huber 1.345, IGG3 (1.5, 2.5), bisquare 4.685 |
-| `MaxIter` | 30 | IRLS passes |
-| `Tol` | 1e-8 | IRLS stops when every parameter moved by less than `Tol` of its own formal sigma between two passes (or by less than its own rounding, 64 eps \|x\|) |
-| `Stall` | 1e-3 | the noise-floor stop, in formal sigma: when the step has not reached a new smallest value for 3 passes and none of those steps exceeds `Stall`, the passes circle a fixed point that rounding does not let them reach (the residuals carry each coordinate's last bits into the weights). The run stops `converged` with `stopReason = "noiseFloor"`, no warning, and `R.noise.floorSigma` the largest of those steps. 0 turns it off; `Tol` then has to be met or `MaxIter` ends the run (v7.4, WP-174) |
+| `MaxPasses` | 30 | IRLS passes |
+| `Tolerance` | 1e-8 | IRLS stops when every parameter moved by less than `Tolerance` of its own formal sigma between two passes (or by less than its own rounding, 64 eps \|x\|) |
+| `Stall` | 1e-3 | the noise-floor stop, in formal sigma: when the step has not reached a new smallest value for 3 passes and none of those steps exceeds `Stall`, the passes circle a fixed point that rounding does not let them reach (the residuals carry each coordinate's last bits into the weights). The run stops `converged` with `stopReason = "noiseFloor"`, no warning, and `R.noise.floorSigma` the largest of those steps. 0 turns it off; `Tolerance` then has to be met or `MaxPasses` ends the run (v7.4, WP-174) |
 
 ### `Diagnostics` — the per-observation tests
 

@@ -18,9 +18,9 @@ function tests = test_errorDoctrine
 %
 %   See also LSQVCE.UTIL.CALLUSER, LSQVCE.UTIL.LOG, LSQVCE.RESULTS, TEST_CI_GATE
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   verdict.ftest's p-value and critical value against the closed form of F(2,
-%   r). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-003, C-008,
+%   A-002, A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-137 (code review of WP-135):
 %   Results.compare reads the solve's rank and redundancy. With assistance
 %   from Claude (Anthropic), model Claude Opus 5.5.
@@ -195,11 +195,11 @@ end
 %% ============================================================ SkipThreshold
 function testSkipThresholdOption(tc)
 % categories: contract
-    % R5 M5: the skip threshold lives in the Noise group; the default is 0.2
+    % R5 M5: the skip threshold lives in the NoiseEstimation group; the default is 0.2
     % and it is forwarded to the joint driver, which range-checks it
     o = lsqvce.Options();
-    verifyEqual(tc, o.Noise.SkipThreshold, 0.2);
-    o = lsqvce.Options(Noise=struct('SkipThreshold', 0.5));
+    verifyEqual(tc, o.NoiseEstimation.SkipThreshold, 0.2);
+    o = lsqvce.Options(NoiseEstimation=struct('SkipThreshold', 0.5));
     a = o.engineArgs("adjustVCEjoint");
     verifyEqual(tc, a.nv{find(strcmp(a.nv, 'SkipThreshold')) + 1}, 0.5);
 end
@@ -241,7 +241,7 @@ function testEllmerRunsOnMultiAxisStreams(tc)
     % PER AXIS against the temporal law over EPOCHS -- so it RUNS (M1 refused
     % it) and returns a pass record; the numbers are a smoke check here, the
     % parity against the single-axis reference is test_ellmer's job.
-    muteWarn(tc, 'lsqvce:decorrFactor:notPD');
+    muteWarn(tc, 'lsqvce:decorrFactor:notPDFloored');
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     [~, data] = demo_grace_dataLoader();  data = data.declaration();   % WP-162: the compiled struct
     % R5 M3 3b (H-17): the joint law now leaves jointModelOpt in the PSD
@@ -249,7 +249,7 @@ function testEllmerRunsOnMultiAxisStreams(tc)
     % longer than NumLags = 16 are no longer non-PD: NO arc is skipped at the
     % DEFAULT threshold (before 3b: 8 of 32, all 's1_rr_*'). The 24 position
     % arcs -- the H-15 case -- are processed per axis.
-    opts = lsqvce.Options(Estimate="noise", Noise=struct('Grid', 16), MaxPasses=1, Verbose=0);
+    opts = lsqvce.Options(Estimate="noise", NoiseEstimation=struct('Grid', 16), MaxPasses=1, Verbose=0);
     R = lsqvce.engine.fitDeclaration(data, opts);
     tc.verifyClass(R, 'lsqvce.Results');
     tc.verifyEqual(R.history.kind, 'ellmer');
@@ -277,11 +277,11 @@ function testJointRobustPassKeepsCleanMultiAxisEpochs(tc)
     % 3-axis epochs (mirror: mirrors/wp115/chi_calibrated.py). The demo's
     % streams carry no blunders: with the calibrated statistic a clean epoch
     % is zeroed about as often as a clean scalar residual (~0.3 %).
-    muteWarn(tc, 'lsqvce:decorrFactor:notPD');
+    muteWarn(tc, 'lsqvce:decorrFactor:notPDFloored');
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     [~, data] = demo_grace_dataLoader();  data = data.declaration();   % WP-162: the compiled struct
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Robust="igg3", ...
-                   Noise=struct('Grid', 16), MaxPasses=2, Verbose=0));
+                   NoiseEstimation=struct('Grid', 16), MaxPasses=2, Verbose=0));
     fac = R.noise.robust.factor;
     % tol: 5 % -- the calibrated statistic zeroes ~0.3 % of clean epochs
     % (scalar-equivalent); the RMS statistic zeroed ~24 % of the 3-axis ones,
@@ -316,6 +316,15 @@ function testRobustWeightsContract(tc)
     verifyError(tc, @() lsqvce.kernel.robustWeights([1 2 3], 'cauchy', []), 'lsqvce:robustWeights:badInfluence');
     verifyError(tc, @() lsqvce.kernel.robustWeights([1 2 3], 'igg3', 2.5), 'lsqvce:robustWeights:badTuning');
     verifyError(tc, @() lsqvce.kernel.robustWeights([1 2 3], 'huber', [1 2]), 'lsqvce:robustWeights:badTuning');
+    % WP-192 (C-008): the 6th output is the tuning used -- the defaults for [],
+    % written only here (adjustVCEjoint reads Huber's c from it), else the given ones
+    vw = linspace(-3, 3, 41).';
+    [~, ~, ~, ~, ~, tH] = lsqvce.kernel.robustWeights(vw, 'huber', []);
+    [~, ~, ~, ~, ~, tI] = lsqvce.kernel.robustWeights(vw, 'igg3', []);
+    [~, ~, ~, ~, ~, tB] = lsqvce.kernel.robustWeights(vw, 'bisquare', []);
+    tc.verifyEqual({tH, tI, tB}, {1.345, [1.5 3.0], 4.685}, 'the documented defaults');
+    [~, ~, ~, ~, ~, tG] = lsqvce.kernel.robustWeights(vw, 'igg3', [2; 4]);
+    tc.verifyEqual(tG, [2 4], 'a given tuning is returned as used (row)');
 end
 
 function testRobustWeightsScaleFallbackIsReported(tc)
@@ -366,18 +375,19 @@ end
 
 function testRowWeightKeyFormat(tc)
 % categories: contract
-    tc.verifyEqual(lsqvce.util.rowWeightKey(1, 59396, 'kbr', 3), '1|59396|kbr|3');
-    tc.verifyEqual(lsqvce.util.rowWeightKey('C', 2, "posA", 'a1'), 'C|2|posA|a1');
-    tc.verifyNotEqual(lsqvce.util.rowWeightKey(1, 2, 'x', 3), lsqvce.util.rowWeightKey(1, 2, 'x', 4));
+    % 8.0.0 (WP-192, D-003): the one key order (sysID, obsType, day, arcId)
+    tc.verifyEqual(lsqvce.util.rowWeightKey(1, 'kbr', 59396, 3), '1|kbr|59396|3');
+    tc.verifyEqual(lsqvce.util.rowWeightKey('C', "posA", 2, 'a1'), 'C|posA|2|a1');
+    tc.verifyNotEqual(lsqvce.util.rowWeightKey(1, 'x', 2, 3), lsqvce.util.rowWeightKey(1, 'x', 2, 4));
     % R7-06: %g kept six significant digits, so YYYYMMDD days and Julian Day
     % Numbers collided (30 September days -> ONE key) and robust factors of
     % one day were applied to another. Every day of a month must stay apart.
     yyyymmdd = 20260901:20260930;
-    k = arrayfun(@(d) lsqvce.util.rowWeightKey(1, d, 'kbr', 1), yyyymmdd, 'UniformOutput', false);
+    k = arrayfun(@(d) lsqvce.util.rowWeightKey(1, 'kbr', d, 1), yyyymmdd, 'UniformOutput', false);
     tc.verifyEqual(numel(unique(k)), 30, 'YYYYMMDD days must give distinct keys');
-    tc.verifyEqual(lsqvce.util.rowWeightKey(1, 20260901, 'kbr', 1), '1|20260901|kbr|1');
-    tc.verifyEqual(lsqvce.util.rowWeightKey(2460580, 2460581, 'p', 7), '2460580|2460581|p|7');
-    tc.verifyEqual(lsqvce.util.rowWeightKey(1, 0.1, 'p', 1), '1|0.10000000000000001|p|1');   % non-integer: round-trip exact
+    tc.verifyEqual(lsqvce.util.rowWeightKey(1, 'kbr', 20260901, 1), '1|kbr|20260901|1');
+    tc.verifyEqual(lsqvce.util.rowWeightKey(2460580, 'p', 2460581, 7), '2460580|p|2460581|7');
+    tc.verifyEqual(lsqvce.util.rowWeightKey(1, 'p', 0.1, 1), '1|p|0.10000000000000001|1');   % non-integer: round-trip exact
 end
 
 %% ============================================================ R5 M2 2c': the batch adapter
@@ -486,9 +496,9 @@ end
 function testReducedContributionContract(tc)
 % categories: contract
     verifyError(tc, @() lsqvce.engine.ReducedContribution(ones(2, 3), [1; 1], 0, 1), ...
-                'lsqvce:reduced:notSquare');
+                'lsqvce:ReducedContribution:notSquare');
     verifyError(tc, @() lsqvce.engine.ReducedContribution(eye(2), [1; 1; 1], 0, 1), ...
-                'lsqvce:reduced:sizeMismatch');
+                'lsqvce:ReducedContribution:sizeMismatch');
     c = lsqvce.engine.ReducedContribution(eye(2), [1 2], 3, 4);
     tc.verifyEqual(c.n, [1; 2], 'n is stored as a column');
 end
@@ -599,8 +609,8 @@ function testCompareUsesTheSolvesRankAndRedundancy(tc)
     % u = 6 with one local direction not estimable (rank 5, r = 45 of n = 50).
     DF = struct('u', 6, 'n', 50, 'rank', 5, 'r', 45);
     DR = struct('u', 5, 'n', 50, 'rank', 4, 'r', 46);
-    solF = struct('x', zeros(2, 1), 'sigma0', 1, 'vtv', 10);
-    solR = struct('x', zeros(1, 1), 'sigma0', 1, 'vtv', 14);
+    solF = struct('x', zeros(2, 1), 'sigma0', 1, 'vPv', 10);
+    solR = struct('x', zeros(1, 1), 'sigma0', 1, 'vPv', 14);
     RF = lsqvce.Results(solF, DF, [], struct(), @() deal([], [], []), 0, []);
     RR = lsqvce.Results(solR, DR, [], struct(), @() deal([], [], []), 0, []);
     F = RF.compare(RR);

@@ -72,24 +72,23 @@ OPTIONS (Name/Value)
 casings still match -- MATLAB NV semantics -- and enum VALUES are
 case-sensitive lowercase.)
   &#x27;NumProbes&#x27; 1x1 int      Z, number of probes (default 100, Ellmer&#x27;s value)
-  &#x27;Seed&#x27;      1x1 int|[]   RNG seed for reproducible probes (default []).
+  &#x27;TraceSeed&#x27; 1x1 int|[]   RNG seed for reproducible probes (default []).
                            Empty: a seed is drawn ONCE from the package&#x27;s
                            private session stream (probeMatrix contract,
                            WP-36). Either way a private RandStream is used
                            and the global RNG is
                            never disturbed.
-  &#x27;Probes&#x27;    P x Z double a FIXED raw +1/-1 probe BLOCK Zraw to use instead
-                           of drawing one (normalisation is applied here);
-                           Z is its column count. NOTE: here &#x27;Probes&#x27; is a
-                           P-by-Z MATRIX and the count is &#x27;NumProbes&#x27;; in
-                           REDUNDANCY, VCE and STREAMCONTRIBUTION &#x27;Probes&#x27; is
-                           the count Z. Overrides &#x27;NumProbes&#x27;/&#x27;Seed&#x27;.
+  &#x27;ProbeBlock&#x27; P x Z double a FIXED raw +1/-1 probe BLOCK Zraw to use
+                           instead of drawing one (normalisation is applied
+                           here); Z is its column count. The probe COUNT is
+                           &#x27;NumProbes&#x27;, as everywhere in the toolbox.
+                           Overrides &#x27;NumProbes&#x27;/&#x27;TraceSeed&#x27;.
   &#x27;Distribution&#x27; char      &#x27;rademacher&#x27; (default) | &#x27;gaussian&#x27;</pre>
 <h3>Output</h3>
 <pre class="example">  out   1x1 struct
     .UiZ     P x Z double   U^-1 * Zbar, the shared block to pass around
     .Zbar    P x Z double   the normalised probe block itself
-    .probes  1x1            Z, the probe COUNT actually used (not a block)
+    .numProbes 1x1          Z, the probe COUNT actually used (not a block)
     .P       1x1            parameter count
 
 QR NOTE
@@ -99,7 +98,7 @@ QR NOTE
 <h3>Example</h3>
 <pre class="example">P = 5;  Abar = {randn(80, P), randn(80, P), randn(80, P)};   % three white arcs
 U   = chol(Abar{1}&#x27;*Abar{1} + Abar{2}&#x27;*Abar{2} + Abar{3}&#x27;*Abar{3});   % N = U&#x27;*U
-sp  = lsqvce.engine.sharedProbe(U, &#x27;NumProbes&#x27;, 100, &#x27;Seed&#x27;, 42);    % ONCE per iteration
+sp  = lsqvce.engine.sharedProbe(U, &#x27;NumProbes&#x27;, 100, &#x27;TraceSeed&#x27;, 42);    % ONCE per iteration
 s0  = zeros(1, 3);
 for k = 1:3                                                % reuse sp.UiZ on every arc
     r = lsqvce.kernel.redundancyLags(Abar{k}, eye(80), sp.UiZ, [], 10);   % W = chol(I)
@@ -115,17 +114,17 @@ The traces built on it are Monte-Carlo estimates, scatter ~ 1/sqrt(Z):
 at Z = 20000 the probed redundancy matrix is within 0.05 of the exact one
 (test_ellmer (test_redundancyLags_Rbar_converges_to_exact)). WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:sharedProbe:notSquare  U is not square
-  lsqvce:sharedProbe:badProbes  the &#x27;Probes&#x27; block&#x27;s row count is not P
-                                (U&#x27;s size)
+<pre class="example">  lsqvce:sharedProbe:notSquare      U is not square
+  lsqvce:sharedProbe:badProbeBlock  the &#x27;ProbeBlock&#x27; row count is not P
+                                    (U&#x27;s size)
 
 See also LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.TRACEESTIMATE,
          LSQVCE.ENGINE.STREAMCONTRIBUTION
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

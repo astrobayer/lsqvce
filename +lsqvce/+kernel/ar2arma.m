@@ -1,7 +1,8 @@
 function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %LSQVCE.KERNEL.AR2ARMA  Reduce a high-order AR to a compact ARMA(p,q) (Durbin's method).
 %
-%   [a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q, opt)
+%   [a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q)
+%   [a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q, ArmaP=p, ArmaN=n)
 %
 %   WHEN TO USE THIS
 %     Only when the PSD has sharp spectral LINES that a pure AR would need a
@@ -20,8 +21,11 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %                      same process; WP-134)
 %     s2Hi  scalar     its innovation variance
 %     q     scalar     desired MA order, >= 1
-%     opt   struct     .armaP  desired AR order (default 10)
-%                      .armaN  impulse-response length used in the fit (default 4096)
+%
+%   NAME-VALUE OPTIONS
+%     ArmaP  scalar  desired AR order p, a positive integer (default 10)
+%     ArmaN  scalar  impulse-response length used in the fit, a positive
+%                    integer (default 4096)
 %
 %   OUTPUT
 %     a, b  the ARMA(p,q) polynomials, both normalised to a(1) = b(1) = 1
@@ -38,13 +42,13 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %     whitener A(z)/B(z) unstable). Both are detected here and the function
 %     falls back to the input AR with a warning rather than returning a model
 %     whose autocovariance does not exist or that cannot whiten. If you see
-%     either warning, lower armaP or q, or simply use the pure AR. An
-%     over-parameterised fit (armaP above the true order) is where the MA part
+%     either warning, lower ArmaP or q, or simply use the pure AR. An
+%     over-parameterised fit (ArmaP above the true order) is where the MA part
 %     goes non-invertible.
 %
 %   ALWAYS VERIFY
 %     ARMA reduction is the least robust step in this toolbox. Check it:
-%         [a,b,s2] = lsqvce.kernel.ar2arma(aHi, s2Hi, q, opt);
+%         [a,b,s2] = lsqvce.kernel.ar2arma(aHi, s2Hi, q, ArmaP=p);
 %         r_arma   = s2 * lsqvce.kernel.armaACV(a, b, 512);
 %         r_psd    = lsqvce.kernel.psd2acv(f, S, dt, 512);
 %         relErr   = norm(r_arma - r_psd) / norm(r_psd);   % want < 1e-3
@@ -55,8 +59,7 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %     aTrue = real(poly(0.94*exp([1i -1i]*2*pi*0.12)));  bTrue = [1 0.5];
 %     r = lsqvce.kernel.armaACV(aTrue, bTrue, 256);       % its exact ACV
 %     [aHi, s2] = lsqvce.kernel.levinsonDurbin(r, 60);    % AR(60)
-%     opt = struct('armaP',2, 'armaN',4096);
-%     [a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2, 1, opt);
+%     [a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2, 1, ArmaP=2, ArmaN=4096);
 %     numel(a)-1, numel(b)-1        % 2, 1  instead of 60
 %     norm(b - bTrue)               % ~ 1e-14
 %
@@ -70,7 +73,7 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %     bitwise (testAr2armaNormalisesTheLeadingCoefficient). WP-139.
 %
 %   ERRORS
-%     lsqvce:ar2arma:tooShort    opt.armaN is too short to fit the requested
+%     lsqvce:ar2arma:tooShort    ArmaN is too short to fit the requested
 %                                ARMA(p,q); at least 4*(p+q+1) is needed
 %     lsqvce:ar2arma:degenerate  aHi(1) = 0, or the Hankel system of the
 %                                reduction is underdetermined
@@ -84,11 +87,16 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %
 %   See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAACV, LSQVCE.ENGINE.CHECKPSD
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-013; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
-    narginchk(3,4);
-    if nargin < 4 || isempty(opt), opt = struct(); end
+arguments
+    aHi
+    s2Hi
+    q
+    opt.ArmaP = 10
+    opt.ArmaN = 4096
+end
 
     aHi = aHi(:).';
     validateattributes(aHi,  {'double'}, {'row','finite','nonempty'}, mfilename, 'aHi', 1);
@@ -99,17 +107,17 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
     end
     s2Hi = s2Hi / aHi(1)^2;  aHi = aHi / aHi(1);   % WP-134: the same process, normalised
 
-    p = lsqvce.util.getfielddef(opt, 'armaP', 10);
-    n = lsqvce.util.getfielddef(opt, 'armaN', 4096);
+    p = opt.ArmaP;
+    n = opt.ArmaN;
 
-    validateattributes(p, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'opt.armaP');
-    validateattributes(n, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'opt.armaN');
+    validateattributes(p, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'ArmaP');
+    validateattributes(n, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'ArmaN');
 
     p = double(p);  q = double(q);  n = double(n);
 
     if n < 4*(p+q+1)
         error('lsqvce:ar2arma:tooShort', ...
-            ['armaN = %d is too short to fit ARMA(%d,%d). Use at least %d.'], ...
+            ['ArmaN = %d is too short to fit ARMA(%d,%d). Use at least %d.'], ...
              n, p, q, 4*(p+q+1));
     end
 
@@ -150,7 +158,7 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
     if ~isempty(rts) && max(abs(rts)) >= 1
         lsqvce.util.log.warn('lsqvce:ar2arma:unstable', ...
             ['The ARMA reduction produced a non-stationary AR part (max |root| ' ...
-             '= %.6f). Falling back to the input AR(%d). Lower armaP or q, or ' ...
+             '= %.6f). Falling back to the input AR(%d). Lower ArmaP or q, or ' ...
              'just use the pure AR.'], max(abs(rts)), numel(aHi)-1);
         a = aHi;  b = 1;  s2 = s2Hi;
         return
@@ -165,7 +173,7 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
     if ~isempty(rtb) && max(abs(rtb)) >= 1
         lsqvce.util.log.warn('lsqvce:ar2arma:nonInvertibleMA', ...
             ['The ARMA reduction produced a non-invertible MA part (max |root| ' ...
-             '= %.6f). Falling back to the input AR(%d). Lower q or armaP, or ' ...
+             '= %.6f). Falling back to the input AR(%d). Lower q or ArmaP, or ' ...
              'just use the pure AR.'], max(abs(rtb)), numel(aHi)-1);
         a = aHi;  b = 1;  s2 = s2Hi;
     end

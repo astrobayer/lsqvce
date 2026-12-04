@@ -62,7 +62,7 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
                              W&#x27;*W = inv(C); same sign as v), whose sum of
                              squares is the quadratic form v&#x27;*inv(C)*v
                              = v&#x27;Pv; false keeps
-                             e.w out of the series only -- vtv, sigma0
+                             e.w out of the series only -- vPv, sigma0
                              and rms are the whitened sums either way
                              (WP-131)
 &#x27;Collect&#x27;    true (default)  return the per-observation residual series.
@@ -74,10 +74,10 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
   res.sys(k).Cyy          its covariance (commons&#x27; uncertainty propagated)
                           -- with THIS pass&#x27;s s0^2 and the solve&#x27;s cofactor
                           when the backend refused a cancellation-destroyed
-                          vtv (sol.s0sq NaN; WP-132)
-  res.sys(k).vtv          v&#x27;Pv of this system (= w&#x27;*w; &#x27;vtv&#x27; is the code&#x27;s name for v&#x27;Pv)
+                          vPv (sol.s0sq NaN; WP-132)
+  res.sys(k).vPv          v&#x27;Pv of this system (= w&#x27;*w)
   res.sys(k).m            number of observations (not the rows of weight 0)
-  res.sys(k).rms          sqrt(vtv/m), in units of sigma0
+  res.sys(k).rms          sqrt(vPv/m), in units of sigma0
   res.sys(k).obs(j)       .obsType .day .arc .t .v .w .nAxis .Cep .excluded (weight 0)
                           (.v = l - A*x - B*y, original metric, coloured;
                           .w = W*v, whitened, unit variance, same sign)
@@ -85,21 +85,21 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
                           per-epoch error information as the loader
                           returned them -- the joint estimator&#x27;s robust
                           pass descales .v by them, R6 WP-105)
-  res.vtv, res.dof, res.s0sq, res.sigma0    recomputed globally (vtv is
-                          v&#x27;Pv, dof is the redundancy r, s0sq = v&#x27;Pv/r,
+  res.vPv, res.r, res.s0sq, res.sigma0    recomputed globally (vPv is
+                          v&#x27;Pv, r the redundancy, s0sq = v&#x27;Pv/r,
                           sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH
                           a common prior&#x27;s pseudo-observations: its
-                          residual |(K x - x0)/sigma|^2 in vtv and its nk
-                          rows in dof, as the solve counts them (R7 WP-114,
+                          residual |(K x - x0)/sigma|^2 in vPv and its nk
+                          rows in r, as the solve counts them (R7 WP-114,
                           R7-15; without them every fit with data.priors
                           warned sigma0Mismatch and blamed the loader)
-  res.prior               [] | .nk .vtv  the common prior&#x27;s share
+  res.prior               [] | .nk .vPv  the common prior&#x27;s share
   res.supersedesSol       1x1 logical  true when THESE numbers supersede
-                          sol.vtv/sol.sigma0 (WP-49): either the backend
-                          NaN-poisoned a cancellation-destroyed vtv, or
+                          sol.vPv/sol.sigma0 (WP-49): either the backend
+                          NaN-poisoned a cancellation-destroyed vPv, or
                           the two routes disagree beyond 1e-6
-  res.obsType(k)          .obsType .m .vtv .rms
-                          per-obsType QUICK-LOOK: rms = sqrt(vtv/m) in
+  res.obsType(k)          .obsType .m .vPv .rms
+                          per-obsType QUICK-LOOK: rms = sqrt(vPv/m) in
                           units of sigma0. Uses m, not the exact
                           redundancy, so it is biased low by
                           1 - sqrt(r/m) (negligible when m &gt;&gt; u). Use it
@@ -109,11 +109,11 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
 WARNINGS
   lsqvce:residuals:supersedesSol   the accumulated sigma0 is non-finite
                                    (backend NaN-poisoned it); quote
-                                   res.sigma0/res.vtv instead
+                                   res.sigma0/res.vPv instead
   lsqvce:residuals:sigma0Mismatch  finite but disagreeing routes: the
                                    loader changed between passes</pre>
 <h3>Accuracy</h3>
-<pre class="example">res.vtv is the DIRECT sum of squared (whitened) residuals, immune to
+<pre class="example">res.vPv is the DIRECT sum of squared (whitened) residuals, immune to
 the l&#x27;Pl - n&#x27;x cancellation of the accumulated route; the two agree
 to 1e-10 relative on healthy fixtures (regression-locked,
 test_precision) and res is the authority when they do not (WP-49).</pre>
@@ -169,7 +169,7 @@ title(&#x27;ACF of whitened residuals -- should be white&#x27;);</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

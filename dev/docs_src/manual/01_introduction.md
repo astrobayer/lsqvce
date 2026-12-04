@@ -53,7 +53,6 @@ has these user-facing names:
 | `lsqvce.Options` | every setting of a run, with safe defaults |
 | `lsqvce.Results` | what `fit` returns: estimates, errors, diagnostics, plots |
 | `lsqvce.report` | prints the verdict (`R.report` calls it for you) |
-| `lsqvce.layout` | shows the column layout `fit` will use, to write priors in |
 | `lsqvce.solveContributions` | re-solves a fit for any weighting of its days (bootstrap) |
 
 ## Is it for you?

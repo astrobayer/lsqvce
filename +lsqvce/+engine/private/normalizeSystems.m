@@ -50,7 +50,7 @@ function [specs, loaders] = normalizeSystems(systems, days)
             L   = systems(i).loader;
             fcn = loaderFcn(L, i);
             dl  = days;
-            if isfield(systems, 'days') && ~isempty(systems(i).days), dl = systems(i).days; end
+            if isfield(systems, 'dayList') && ~isempty(systems(i).dayList), dl = systems(i).dayList; end
             if isLoaderObj(L), dl = loaderDays(L, dl, i); loaders{i} = L; end
             specs(i) = oneSpec(systems(i).sysID, systems(i).nl, fcn, dl, ...
                                lsqvce.util.getfielddef(systems(i), 'name', ''));
@@ -87,7 +87,7 @@ function s = oneSpec(sysID, nl, fcn, dayList, name)
 %     s  1x1 struct  fields .sysID .nl .dataFcn .dayList .name
     if isempty(dayList)
         error('lsqvce:adjustBlock:noDays', ...
-            'No day list for system %s: pass DAYS, systems.days, or set it on the Loader.', ...
+            'No day list for system %s: pass DAYS, systems.dayList, or set it on the Loader.', ...
             string(sysID));
     end
     validateattributes(nl, {'numeric'}, {'scalar','integer','nonnegative'}, 'lsqvce.engine.adjustBlock', 'nl');

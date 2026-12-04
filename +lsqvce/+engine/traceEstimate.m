@@ -37,7 +37,7 @@ function [t, info] = traceEstimate(M, opt)
 %     trace(Zbar' U^-T N_g U^-1 Zbar) = trace(Ubar' N_g Ubar) = sum(sum(Ubar .*
 %     (N_g Ubar))). Pass M as a FUNCTION HANDLE @(Zbar)->M*Zbar to exploit this:
 %     the estimator then only needs the action of M on the P x Z probe block, not
-%     M itself. Supplying the shared Ubar via 'Probes' is what makes the whole
+%     M itself. Supplying the shared Ubar via 'ProbeBlock' is what makes the whole
 %     redundancy sweep O(Z) solves instead of O(P^3).
 %
 %   INPUT
@@ -46,19 +46,18 @@ function [t, info] = traceEstimate(M, opt)
 %                          (matrix-free). If a handle, give P via 'Size'.
 %
 %   OPTIONS (Name/Value)
-%     'Probes'   P x Z double   a FIXED probe BLOCK to use (already the RAW +1/-1
+%     'ProbeBlock' P x Z double a FIXED probe BLOCK to use (already the RAW +1/-1
 %                               Rademacher matrix, NOT normalised -- normalisation
-%                               is applied here). NOTE: here 'Probes' is a P-by-Z
-%                               MATRIX; the probe COUNT is 'NumProbes'. In
-%                               REDUNDANCY, VCE and STREAMCONTRIBUTION 'Probes' is
-%                               the count Z. Overrides 'NumProbes' and 'Seed'; P
+%                               is applied here). The probe COUNT is 'NumProbes',
+%                               as everywhere in the toolbox. Overrides
+%                               'NumProbes' and 'TraceSeed'; P
 %                               is its row count (a handle's 'Size', if given,
 %                               must agree). This is how a caller reuses one probe
 %                               set (or a pre-solved U^-1*Zbar) across many traces.
 %     'NumProbes' 1x1 int       Z, number of probes (default 100, Ellmer's value).
 %     'Size'      1x1 int       P, required when M is a function handle and no
-%                               'Probes' are given (ignored for an explicit M).
-%     'Seed'      1x1 int|[]    RNG seed for reproducible probes (default []: one
+%                               'ProbeBlock' is given (ignored for an explicit M).
+%     'TraceSeed' 1x1 int|[]    RNG seed for reproducible probes (default []: one
 %                               draw from the package-private session stream).
 %                               Either way the global RNG state is untouched
 %                               (WP-36; WP-134: the help still said "the global
@@ -74,8 +73,8 @@ function [t, info] = traceEstimate(M, opt)
 %                      q_z = z'Mz are the per-probe quadratic forms. Use this to
 %                      judge convergence: the true trace lies within ~2*se of t
 %                      with ~95% confidence. NaN if Z < 2.
-%          .relse      se / |t|  (relative standard error), NaN if t == 0
-%                      (the same quantity REDUNDANCY calls .relSE).
+%          .relSE      se / |t|  (relative standard error), NaN if t == 0
+%                      (the same name REDUNDANCY and STREAMCONTRIBUTION use).
 %          .perProbe   1 x Z     the per-probe quadratic forms z'Mz (UN-normalised
 %                                by Z), i.e. the summands of eq. 6.5.39.
 %          .Z          the number of probes actually used.
@@ -96,13 +95,13 @@ function [t, info] = traceEstimate(M, opt)
 %     kept as the default for exactly this reason -- see the note in
 %     LSQVCE.ENGINE.BLOCKCOFACTOR. Ellmer's construction probes the BETTER-conditioned
 %     operator U^-T N_g U^-1 (redundancies in [0,1]) and averages over many arcs
-%     and iterations, which is why Z=100 suffices there. Check .relse before
+%     and iterations, which is why Z=100 suffices there. Check .relSE before
 %     trusting a single estimate, and prefer the exact path when P is small
 %     enough that it is affordable.
 %
 %   EXAMPLE 1 -- explicit matrix, check against the exact trace
 %     A  = randn(500); M = A'*A;
-%     te = lsqvce.engine.traceEstimate(M, 'NumProbes', 200, 'Seed', 1);
+%     te = lsqvce.engine.traceEstimate(M, 'NumProbes', 200, 'TraceSeed', 1);
 %     fprintf('exact %.3f  est %.3f\n', trace(M), te);
 %
 %   EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
@@ -115,7 +114,7 @@ function [t, info] = traceEstimate(M, opt)
 %     Ubar = U \ raw;                        % ONE triangular solve = U^-1*raw,
 %                                            % shared across ALL groups
 %     for g = 1:nGroup                      % tr(N^-1 N_g) = tr(Ubar' N_g Ubar),
-%         t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, 'Probes', Ubar, 'Size', size(N,1));
+%         t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, 'ProbeBlock', Ubar, 'Size', size(N,1));
 %     end
 %     % (U^-1 U^-T = N^-1, so tr(U^-T N_g U^-1) = tr(N^-1 N_g). The estimator
 %     %  normalises the supplied probes by 1/sqrt(Z) internally.) sum(t) ~ 20 = tr(I).
@@ -131,24 +130,24 @@ function [t, info] = traceEstimate(M, opt)
 %     lsqvce:traceEstimate:badOperator  the handle returned a block not of the
 %                                       probe block's size
 %     lsqvce:traceEstimate:needSize     M is a handle and neither 'Size' nor
-%                                       'Probes' gives P
+%                                       'ProbeBlock' gives P
 %     lsqvce:traceEstimate:notSquare    the explicit matrix M is not square
-%     lsqvce:traceEstimate:sizeMismatch 'Size' disagrees with the 'Probes' row
+%     lsqvce:traceEstimate:sizeMismatch 'Size' disagrees with the 'ProbeBlock' row
 %                                       count (handle M)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.DECORRFACTOR
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     M
-    opt.Probes double = []
+    opt.ProbeBlock double = []
     opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
     opt.Size double {mustBeScalarOrEmpty} = []
-    opt.Seed double {mustBeScalarOrEmpty} = []
+    opt.TraceSeed double {mustBeScalarOrEmpty} = []
     opt.Distribution (1,1) string {mustBeMember(opt.Distribution, ["rademacher","gaussian"])} = "rademacher"
 end
 
@@ -166,20 +165,20 @@ end
     end
 
     % ---- determine P (matrix dimension) ----------------------------------
-    if ~isempty(opt.Probes)
-        P = size(opt.Probes, 1);
+    if ~isempty(opt.ProbeBlock)
+        P = size(opt.ProbeBlock, 1);
     elseif ~isHandle
         P = size(M, 1);
     elseif ~isempty(opt.Size)
         P = opt.Size;
     else
         error('lsqvce:traceEstimate:needSize', ...
-              ['When M is a function handle and no ''Probes'' are supplied, ' ...
+              ['When M is a function handle and no ''ProbeBlock'' is supplied, ' ...
                'give the matrix dimension via ''Size''.']);
     end
     if isHandle && ~isempty(opt.Size) && opt.Size ~= P
         error('lsqvce:traceEstimate:sizeMismatch', ...
-              '''Size'' (%d) disagrees with the ''Probes'' row count (%d).', ...
+              '''Size'' (%d) disagrees with the ''ProbeBlock'' row count (%d).', ...
               opt.Size, P);
     end
 
@@ -187,8 +186,8 @@ end
     %   Ellmer eq. 6.5.40: entries +1/-1, prob 1/2 (Rademacher).
     %   eq. 6.5.43: Zbar = Z / sqrt(Z) so that trace(Zbar' X Zbar) estimates
     %   trace(X) directly (the 1/Z of eq. 6.5.39 is folded into Zbar).
-    if ~isempty(opt.Probes)
-        rawZ = opt.Probes;
+    if ~isempty(opt.ProbeBlock)
+        rawZ = opt.ProbeBlock;
         Z    = size(rawZ, 2);
     else
         Z = opt.NumProbes;
@@ -199,7 +198,7 @@ end
         % SEEDED trace therefore reproduces here but its realisation
         % differs from pre-WP-36 values (documented; the estimator is
         % unbiased under either recipe).
-        rawZ = probeMatrix(P, Z, dist, opt.Seed);
+        rawZ = probeMatrix(P, Z, dist, opt.TraceSeed);
     end
     Zbar = rawZ / sqrt(Z);
 
@@ -239,9 +238,9 @@ end
             info.se = NaN;
         end
         if t ~= 0
-            info.relse = info.se / abs(t);
+            info.relSE = info.se / abs(t);
         else
-            info.relse = NaN;
+            info.relSE = NaN;
         end
     end
 end

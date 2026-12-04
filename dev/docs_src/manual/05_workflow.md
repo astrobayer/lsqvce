@@ -155,14 +155,14 @@ scale — fix that before estimating anything on top of it.
 ## Step 7 — Estimate the stochastic model
 
 ```matlab
-opts = lsqvce.Options(Estimate="noise", Pool="stream", Seed=1);
+opts = lsqvce.Options(Estimate="noise", Pool="stream", TraceSeed=1);
 R = lsqvce.fit(task, opts);
 R.report
 R.plot("psd"); R.plot("convergence");
 ```
 
 The loop re-solves until the noise laws settle. `Pool` decides which streams share one
-spectral shape; `ArcFactors` (default on) gives every arc its own variance factor; `Seed`
+spectral shape; `ArcFactors` (default on) gives every arc its own variance factor; `TraceSeed`
 makes the probe-based redundancies reproducible. What a stream lets the estimator change
 is its `Estimate` setting on `addStream` (`"law"`, `"scale"` or `"none"`).
 

@@ -54,7 +54,8 @@ PROPERTIES
   ltl   scalar   l&#x27;l - rhsL&#x27;*inv(Nll)*rhsL    reduced residual mass
                  (rhsC = A&#x27;Pl and rhsL = B&#x27;Pl are right-hand-side VECTORS;
                  nc and nl are the common and local counts)
-  dof   scalar   m - nl                       observations minus locals
+  r     scalar   m - nl                       redundancy contributed: observations
+                                               minus locals
   ltlMass scalar l&#x27;l BEFORE the reduction (WP-151, S2): the mass the
                  reduced ltl was subtracted from -- what a cancellation
                  guard downstream must compare the final v&#x27;Pv with. The
@@ -76,12 +77,12 @@ PROPERTIES
                  producer does not know it (QRSystem then uses the rows&#x27;
                  own mass)
 
-c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof)
-c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof, [], ltlMass)
-c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], dof, Rows)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, r)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, r, [], ltlMass)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], r, Rows)
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(..., Rows, ltlMass, colMass)
-c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, dof, ltlMass, colMass)
-c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows, ltlMass, colMass)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, r, ltlMass, colMass)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(r, Rows, ltlMass, colMass)
     the two forms by name, without [] placeholders (ltlMass, colMass optional)
 
 ltl IS NOT OPTIONAL
@@ -104,12 +105,12 @@ normal backend&#x27;s (N, n, ltl) form matches it to 1e-8 relative in x and
 1e-7 in sigma0 (test_precision (testBackendsAgreeWhenWellConditioned)).
 WP-139, WP-140.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:reduced:notSquare     the contribution block is not square
-  lsqvce:reduced:sizeMismatch  it disagrees with the common block
+<pre class="example">  lsqvce:ReducedContribution:notSquare     the contribution block is not square
+  lsqvce:ReducedContribution:sizeMismatch  it disagrees with the common block
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-011).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

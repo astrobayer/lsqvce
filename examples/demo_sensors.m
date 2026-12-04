@@ -45,12 +45,13 @@ function demo_sensors()
 %     earlier order cost: the levels estimated WITH the event in the data
 %     came back C|KBR +46 % and D|KBR +43 % (the shared KBR shape carries
 %     it), and the table, normalised on C|KBR, showed LRI and GPS 32 % low
-%     while it said they were recovered. Noise.Grid 8 because an arc holds 60
+%     while it said they were recovered. NoiseEstimation.Grid 8 because an arc holds 60
 %     samples: the default 60-bin law needed 168 passes on this white noise.
 %
 %   ERRORS  none of its own; a declaration error is raised by the add-call
-%           that makes it (lsqvce:TaskDefinition:*), a mistake inside a Build
-%           while the day is read (lsqvce:DayContext:*).
+%           that makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*),
+%           a mistake inside a Build while the day is read
+%           (lsqvce:DayContext:*, lsqvce:DayData:*).
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.DAYCONTEXT,
 %   LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS, DEMO_COMBINE, DEMO_GRACE
@@ -58,6 +59,8 @@ function demo_sensors()
 %   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
 %   an example leaves the caller's session alone. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 rs = RandStream('mt19937ar', 'Seed', 2026);
 
@@ -156,7 +159,7 @@ fprintf('  -> far from 1, so at least one sensor is mis-weighted.\n');
 % claimed sigma 1, so a GPS arc sits at ~6 legitimately), a clean arc is near
 % 1 and an event stands out. The run needs more passes than the toolbox's 10
 % -- one factor per arc is many components -- so it gets a budget of 20 (it
-% settles in about 14). Noise.Grid 8: an arc holds only nk = 60 samples, too
+% settles in about 14). NoiseEstimation.Grid 8: an arc holds only nk = 60 samples, too
 % few to resolve the default 60 spectral bins (bins the data barely determine
 % creep toward zero and the loop needed 168 passes).
 fprintf('\n%s\n', repmat('=', 1, 72));
@@ -168,7 +171,7 @@ fprintf('%s\n', repmat('=', 1, 72));
 % check is off for this one run and back on for STEP 5, which removes the event.
 wCheck = warning('off', 'lsqvce:adjustVCEjoint:poolNotWhite');
 Rh = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Pool="obsType", ArcFactors=true, ...
-        MaxPasses=20, Noise=struct('Grid', 8), Verbose=false));
+        MaxPasses=20, NoiseEstimation=struct('Grid', 8), Verbose=false));
 warning(wCheck);
 factor = containers.Map(Rh.noise.arcKeys, num2cell(Rh.noise.sigma2(:)));
 flagged = {};
@@ -211,7 +214,7 @@ for e = 1:size(flagged, 1)
     remove(store{flagged{e,1}}, sprintf('%s|%d', flagged{e,2}, flagged{e,3}));
 end
 Rv = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Pool="obsType", ArcFactors=false, ...
-        Noise=struct('Grid', 8), Verbose=false));
+        NoiseEstimation=struct('Grid', 8), Verbose=false));
 
 T = Rv.summary();
 fprintf('\nPER-SENSOR COMPONENTS (one level per stream, the event left out)\n');

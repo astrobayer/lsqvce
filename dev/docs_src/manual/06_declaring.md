@@ -210,7 +210,7 @@ grace.addStream("posC", Build=@buildPosC, Noise=lsqvce.Noise.white(0.02), Axes=3
 grace.addStream("posD", Build=@buildPosD, Noise=lsqvce.Noise.white(0.02), Axes=3);
 grace.addStream("kbr",  Build=@buildKbr,  Noise=lsqvce.Noise.white(1e-7));  % colour: estimated
 
-R = lsqvce.fit(task, Estimate="noise", Seed=1);
+R = lsqvce.fit(task, Estimate="noise", TraceSeed=1);
 R.report
 ```
 

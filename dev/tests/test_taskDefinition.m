@@ -23,7 +23,7 @@ function tests = test_taskDefinition
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, A-018, D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     tests = functiontests(localfunctions);
 end
@@ -73,7 +73,7 @@ function testCompiledTaskFitsBitwiseLikeTheStruct(tc)
     tc.verifyTrue(isequal(R1.sigma0, H1.sigma0), 'one solve: sigma0 bitwise');
     tc.verifyTrue(isequal(R1.sol.Cxx, H1.sol.Cxx), 'one solve: Cxx bitwise');
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');      % MaxPasses 3 on purpose
-    o2 = lsqvce.Options(Estimate="noise", MaxPasses=3, Seed=7, Verbose=false);
+    o2 = lsqvce.Options(Estimate="noise", MaxPasses=3, TraceSeed=7, Verbose=false);
     R2 = lsqvce.fit(F.task, o2);
     H2 = lsqvce.engine.fitDeclaration(F.data, o2);
     tc.verifyTrue(isequal(R2.x, H2.x), 'noise run: x bitwise');
@@ -182,14 +182,14 @@ function testDeclarationRefusesWhatItCannotCompile(tc)
     s.addLocal("i", Scope="day");
     tc.verifyError(@() s.addLocal("i"), 'lsqvce:TaskDefinition:duplicateName');
     tc.verifyError(@() s.addStream("bad name", Build=@(d, c) c, Noise=lsqvce.Noise.white(1)), ...
-                   'lsqvce:TaskDefinition:badName');
-    tc.verifyError(@() s.addStream("y", Noise=lsqvce.Noise.white(1)), 'lsqvce:TaskDefinition:missingArgument');
-    tc.verifyError(@() s.addStream("y", Build=@(d, c) c), 'lsqvce:TaskDefinition:missingArgument');
+                   'lsqvce:SystemDefinition:badName');
+    tc.verifyError(@() s.addStream("y", Noise=lsqvce.Noise.white(1)), 'lsqvce:SystemDefinition:missingArgument');
+    tc.verifyError(@() s.addStream("y", Build=@(d, c) c), 'lsqvce:SystemDefinition:missingArgument');
     tc.verifyError(@() s.addStream("y", Build=@(d) d, Noise=lsqvce.Noise.white(1)), ...
                    'lsqvce:TaskDefinition:badHandle');
     tc.verifyError(@() s.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1), Estimate="all"), ...
                    'MATLAB:validators:mustBeMember');
-    tc.verifyError(@() t.declaration(), 'lsqvce:TaskDefinition:incomplete');    % a system without a stream
+    tc.verifyError(@() t.declaration(), 'lsqvce:SystemDefinition:incomplete');  % a system without a stream
     s.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1));
     tc.verifyError(@() s.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1)), ...
                    'lsqvce:TaskDefinition:duplicateName');
@@ -206,17 +206,18 @@ function testDeclarationRefusesWhatItCannotCompile(tc)
     w = u.addSystem("W");
     w.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1), Arcs=1);
     w.addStream("z", Build=@(d, c) c, Noise=lsqvce.Noise.white(1));
-    tc.verifyError(@() u.declaration(), 'lsqvce:TaskDefinition:badArcs');
+    tc.verifyError(@() u.declaration(), 'lsqvce:SystemDefinition:badArcs');
     v = lsqvce.TaskDefinition();
     v.addCommon("c");
     v.addSystem("V").addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1));
-    tc.verifyError(@() v.declaration(), 'lsqvce:TaskDefinition:incomplete');   % no calendar
+    tc.verifyError(@() v.declaration(), 'lsqvce:SystemDefinition:incomplete'); % no calendar
     tc.verifyError(@() lsqvce.TaskDefinition(Days=1).declaration(), 'lsqvce:TaskDefinition:incomplete');
     tc.verifyError(@() lsqvce.fit(42), 'MATLAB:validators:mustBeA');
     % WP-162: the struct left the user tier -- refused by name, with the way out
     d = struct('A', eye(2), 'l', [1; 2]);
     tc.verifyError(@() lsqvce.fit(d), 'lsqvce:fit:structDeclaration');
-    tc.verifyError(@() lsqvce.layout(d), 'lsqvce:layout:structDeclaration');
+    % A-023 (8.0.0): the alias lsqvce.layout is gone; task.layout() is the one name
+    tc.verifyEmpty(which('lsqvce.layout'), 'lsqvce.layout was removed in 8.0.0');
 end
 
 function testIdAndArcsAreRefusedAtDeclaration(tc)
@@ -230,23 +231,23 @@ function testIdAndArcsAreRefusedAtDeclaration(tc)
     build = @(d, c) c;
     t = lsqvce.TaskDefinition(Days=1);
     t.addCommon("c");
-    tc.verifyError(@() t.addSystem("A", Id=[1 2]), 'lsqvce:TaskDefinition:badId');
-    tc.verifyError(@() t.addSystem("A", Id="ab"), 'lsqvce:TaskDefinition:badId');
-    tc.verifyError(@() t.addSystem("A", Id=NaN), 'lsqvce:TaskDefinition:badId');
+    tc.verifyError(@() t.addSystem("A", Id=[1 2]), 'lsqvce:SystemDefinition:badId');
+    tc.verifyError(@() t.addSystem("A", Id="ab"), 'lsqvce:SystemDefinition:badId');
+    tc.verifyError(@() t.addSystem("A", Id=NaN), 'lsqvce:SystemDefinition:badId');
     s = t.addSystem("A", Id='a');                                    % one character: accepted
     tc.verifyEqual(s.Id, 'a');
     tc.verifyError(@() s.addStream("y", Build=build, Noise=noise, Arcs=[1 1 2]), ...
-                   'lsqvce:TaskDefinition:badArcs', 'a repeated arc id');
+                   'lsqvce:SystemDefinition:badArcs', 'a repeated arc id');
     tc.verifyError(@() s.addStream("y", Build=build, Noise=noise, Arcs=[0 1]), ...
-                   'lsqvce:TaskDefinition:badArcs', 'an arc id below 1');
+                   'lsqvce:SystemDefinition:badArcs', 'an arc id below 1');
     tc.verifyError(@() s.addStream("y", Build=build, Noise=noise, Arcs="all"), ...
-                   'lsqvce:TaskDefinition:badArcs', 'text is no schedule');
+                   'lsqvce:SystemDefinition:badArcs', 'text is no schedule');
     s.addStream("y", Build=build, Noise=noise, Arcs=[2 5]);         % distinct positive ids
     s.addStream("z", Build=build, Noise=noise, Arcs=@(day, ~) 1);   % a resolver
     % the system's schedule is checked by the stream that inherits it
     b = t.addSystem("B", Arcs=[1.5 2]);
     b.addStream("y", Build=build, Noise=noise, Arcs=3);             % its own count: B's is unused
-    tc.verifyError(@() b.addStream("z", Build=build, Noise=noise), 'lsqvce:TaskDefinition:badArcs');
+    tc.verifyError(@() b.addStream("z", Build=build, Noise=noise), 'lsqvce:SystemDefinition:badArcs');
     % the rule is fit's: the same Id put into the compiled declaration is refused by fit
     u = lsqvce.TaskDefinition(Days=1);
     u.addCommon("c");
@@ -271,18 +272,18 @@ function testDayContextRefusesWhatItCannotPlace(tc)
              "arcNotScheduled", 'lsqvce:DayContext:arcRequired'; ...
              "mixed", 'lsqvce:DayContext:mixedTables'; ...
              "badReturn", 'lsqvce:DayContext:badReturn'; ...
-             "localAndB", 'lsqvce:DayContext:localAndB'; ...
-             "localOneColumn", 'lsqvce:DayContext:badLocal'; ...
-             "localWrongSize", 'lsqvce:DayContext:badLocal'; ...
-             "localTwice", 'lsqvce:DayContext:badLocal'; ...
-             "localNotText", 'lsqvce:DayContext:badLocal'; ...
-             "arcUnscheduled", 'lsqvce:DayContext:badArc'; ...
-             "arcTwice", 'lsqvce:DayContext:badArc'};
+             "localAndB", 'lsqvce:DayData:localAndB'; ...
+             "localOneColumn", 'lsqvce:DayData:badLocal'; ...
+             "localWrongSize", 'lsqvce:DayData:badLocal'; ...
+             "localTwice", 'lsqvce:DayData:badLocal'; ...
+             "localNotText", 'lsqvce:DayData:badLocal'; ...
+             "arcUnscheduled", 'lsqvce:DayData:badArc'; ...
+             "arcTwice", 'lsqvce:DayData:badArc'};
     for k = 1:size(cases, 1)
         tc.verifyError(@() lsqvce.fit(tinyTask(cases{k, 1}, true), o), cases{k, 2}, ...
                        sprintf('case %s', cases{k, 1}));
     end
-    tc.verifyError(@() lsqvce.fit(tinyTask("arcWithoutSchedule", false), o), 'lsqvce:DayContext:badArc');
+    tc.verifyError(@() lsqvce.fit(tinyTask("arcWithoutSchedule", false), o), 'lsqvce:DayData:badArc');
     tc.verifyError(@() lsqvce.fit(tinyTask("dayNotOnDay", true), o), 'lsqvce:DayContext:unknownName');
     R = lsqvce.fit(tinyTask("ok", true), o);
     tc.verifyTrue(all(isfinite(R.x)), 'the good twin of every case fits');
@@ -326,7 +327,6 @@ function testContextAnnouncesTheDay(tc)
     tc.verifyFalse(B1.localOn.man, 'and not on day 1');
     Q = seen('q|2');
     tc.verifyEqual(Q.ArcIds, [1 3], 'the stream''s own resolver');
-    tc.verifyEqual(lsqvce.layout(F.task).nc, lay.nc, 'lsqvce.layout takes a task');
     out = evalc('disp(F.task)');
     echoWarnings(out);     % WP-145: a capture passes its warnings on
     tc.verifySubstring(out, 'system "S"');

@@ -115,7 +115,7 @@ a few hundred observations or more it can.
 ### Step 5 — A free network and its datum
 
 Drop the benchmark: BM becomes an unknown too, and the network can float up and down. The
-normal equations are singular and `fit` says so by name (`lsqvce:qr:singularR`). A datum is
+normal equations are singular and `fit` says so by name (`lsqvce:QRSystem:singularR`). A datum is
 a declared prior, not an option:
 
 ```matlab
@@ -358,14 +358,14 @@ the call that makes it, with its name) and that σ₀ is plausible. Here σ₀ =
 ### Step 6 — Estimate the noise
 
 ```matlab
-opts = lsqvce.Options(Estimate="noise", Seed=1);
+opts = lsqvce.Options(Estimate="noise", TraceSeed=1);
 R = lsqvce.fit(task, opts);
 R.report
 ```
 
 The loop solves, looks at the residuals of every stream, updates each stream's noise law
 and arc factors, and solves again. It stops when nothing changes by more than
-`Tolerance`; here after four passes (`R.stopReason` is `"converged"`). `Seed` makes the
+`Tolerance`; here after four passes (`R.stopReason` is `"converged"`). `TraceSeed` makes the
 random probes that estimate the redundancies reproducible.
 
 The report ends in `VERDICT: PASS`. Its Level 1 says *"The stochastic model settled in 4

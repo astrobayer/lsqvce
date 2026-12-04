@@ -37,7 +37,7 @@ classdef log
 %
 %   CONFIGURE
 %     lsqvce.util.log.set('fid', fid, 'screen', screen)       set either/both
-%                          (names case-insensitive and may be abbreviated)
+%                          (the names in full; case is ignored)
 %     [fid, screen] = lsqvce.util.log.get()                   read current state
 %     lsqvce.util.log.reset()                                 back to (1, true)
 %
@@ -92,7 +92,7 @@ classdef log
 %     flag, the worker queue); no number is formed. WP-139.
 %
 %   ERRORS
-%     lsqvce:util:log:badKey        an unknown internal state key (not reachable
+%     lsqvce:log:badKey             an unknown internal state key (not reachable
 %                                   through set, whose unknown name raises
 %                                   MATLAB:InputParser:UnmatchedParameter)
 %
@@ -104,20 +104,20 @@ classdef log
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     methods (Static)
 
         function set(varargin)
         %SET  Configure the log file identifier and/or the screen flag.
         %   lsqvce.util.log.set('fid', fid, 'screen', screen)
-        %   Either name/value pair may be given alone. The names are matched
-        %   case-insensitively and may be abbreviated (inputParser defaults).
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022, D-013): option names
-        %   and their matching stated).
+        %   Either name/value pair may be given alone. The names must be given
+        %   in full ('fid', 'screen'; no abbreviation), case is ignored.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013; 8.0.0).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             p = inputParser;  p.FunctionName = 'lsqvce.util.log.set';
+            p.PartialMatching = false;                % D-013: exact names only
             p.addParameter('fid',    [], @(v) isnumeric(v) && isscalar(v));
             p.addParameter('screen', [], @(v) islogical(v) && isscalar(v));
             p.parse(varargin{:});
@@ -158,7 +158,7 @@ classdef log
             catch ME
                 % No queue: worker messages are emitted locally instead, and
                 % the client is told once why (R5 M1).
-                warning('lsqvce:log:noParallelQueue', ...
+                lsqvce.util.log.warn('lsqvce:log:noParallelQueue', ...
                     ['Worker log messages cannot be forwarded to the client ' ...
                      '(%s); they are printed on the workers.'], ME.identifier);
                 q = [];  return
@@ -484,7 +484,7 @@ classdef log
                     if nargin > 1, QUEUE = val; end
                     out = QUEUE;
                 otherwise
-                    error('lsqvce:util:log:badKey', 'Unknown log state ''%s''.', key);
+                    error('lsqvce:log:badKey', 'Unknown log state ''%s''.', key);
             end
         end
 

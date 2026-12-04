@@ -5,6 +5,8 @@ function [sol, D, ROB] = flatRobust(u, batchFcn, nBatch, varargin)
 %   ROB.factor = the final per-observation factors, ROB.iterations = passes,
 %   ROB.converged, ROB.scale.
 %   Created 2026-09-03 with assistance from Claude (Anthropic), model Claude Fable 5.1.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-009; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     p = inputParser;
     addParameter(p, 'influence', 'huber');  addParameter(p, 'maxIter', 30);
     addParameter(p, 'tol', 1e-8);           addParameter(p, 'tuning', []);
@@ -14,7 +16,7 @@ function [sol, D, ROB] = flatRobust(u, batchFcn, nBatch, varargin)
     data = struct('batchFcn', batchFcn, 'numUnknowns', u, 'numBatches', nBatch);
     opts = lsqvce.Options(Robust=string(lower(char(o.influence))), Verbose=logical(o.verbose), ...
              Backend=string(lower(char(o.Method))), ...
-             RobustOpts=struct('MaxIter', o.maxIter, 'Tol', o.tol, 'Tuning', o.tuning), ...
+             RobustOpts=struct('MaxPasses', o.maxIter, 'Tolerance', o.tol, 'Tuning', o.tuning), ...
              Diagnostics=struct('Test', string(o.test)));
     R = lsqvce.engine.fitDeclaration(data, opts);   % WP-162: the engine tier takes the struct
     D = R.diag;

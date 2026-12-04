@@ -118,12 +118,12 @@ away x5e7 (review R7, R7-02; HANDOVER 12.44). Ellmer&#x27;s white start (eq.
                                LSQVCE.ENGINE.JOINTMODELOPT turns the whole
                                model into the loader&#x27;s covOverride
             .Pool .Estimate    the &#x27;Pool&#x27; and &#x27;Estimate&#x27; options, echoed
-            .rowWeights containers.Map  the robust factors, ONE PER EPOCH
-                               (empty under Influence &quot;none&quot;); despite the
-                               name they are NOT per-row: JOINTMODELOPT hands
-                               them to the loader as UserOpt.epochWeights (a
-                               nugget before the law). UserOpt.rowWeights is
-                               another quantity, adjustRobust&#x27;s per-ROW factors
+            .epochWeights containers.Map  the robust factors, ONE PER
+                               EPOCH (empty under Influence &quot;none&quot;):
+                               JOINTMODELOPT hands them to the loader as
+                               UserOpt.epochWeights (a nugget before the
+                               law). UserOpt.rowWeights is another
+                               quantity, adjustRobust&#x27;s per-ROW factors
           On the FIRST call the caller may ignore the model and use its own
           a-priori weighting; the driver then estimates from there. On later
           calls an accFcn that drops .arcFactor weights an arc-factor stream
@@ -147,16 +147,16 @@ OPTIONS (Name/Value)
                          error sqrt(2 / r_j) below that (at 1e-2 a tenth
                          of it; WP-147) -- and every arc factor and
                          PriorDev by at most Tol
-  &#x27;Probes&#x27;    1x1 int    Z Hutchinson probes (default 100, Ellmer&#x27;s value)
-  &#x27;Seed&#x27;      1x1 | []   RNG seed for reproducible probes (default []: one
-                         seed is pinned for the run and returned, out.seed)
+  &#x27;NumProbes&#x27; 1x1 int    Z Hutchinson probes (default 100, Ellmer&#x27;s value)
+  &#x27;TraceSeed&#x27; 1x1 | []   RNG seed for reproducible probes (default []: one
+                         seed is pinned for the run and returned, out.seedUsed)
   &#x27;Influence&#x27; string     &quot;none&quot; (default) | &quot;huber&quot; | &quot;igg3&quot; | &quot;bisquare&quot;
            The robust pass inside the loop, in Koch&#x27;s convention (the
            weight is a statement about the OBSERVATION; not Ellmer, who
            screens in preprocessing). Each pass forms one statistic per
            epoch, Baarda&#x27;s w on the arc&#x27;s law (LSQVCE.KERNEL.WSNOOP), in
            units of one MAD scale per stream; the factors enter the next
-           pass as a nugget on the temporal covariance (model.rowWeights
+           pass as a nugget on the temporal covariance (model.epochWeights
            -&gt; UserOpt.epochWeights), q = 1/w - 1, BEFORE the law.
            A rejecting influence (&quot;igg3&quot;, &quot;bisquare&quot;) snoops every arc and
            deletes epochs beyond the rejection point; the sweep sees only
@@ -193,10 +193,10 @@ OPTIONS (Name/Value)
            runs on the raw S.
   &#x27;Smooth&#x27;   1x1 integer &gt;= 0  half-width of psdVCE&#x27;s moving average over
              neighbouring bins (LSQVCE.ENGINE.PSDVCE; lsqvce.fit passes
-             Options.Noise.Smooth)                               default 0
+             Options.NoiseEstimation.Smooth)                               default 0
   &#x27;FreezeRedundancy&#x27; 1x1 &gt;= 0  a bin whose redundancy is below it holds its
              place in the shape (LSQVCE.ENGINE.PSDVCE; lsqvce.fit passes
-             Options.Noise.FreezeRedundancy)                     default 0
+             Options.NoiseEstimation.FreezeRedundancy)                     default 0
   &#x27;Pool&#x27;     &quot;stream&quot; (default; &quot;all&quot; until WP-157) | &quot;obsType&quot; | &quot;all&quot;: which streams SHARE
              one estimated law (one psdVCE per pool group, out.Sgroups)
   &#x27;Estimate&#x27; [] | containers.Map &#x27;satKey|obsType&#x27; -&gt; &quot;none&quot; | &quot;scale&quot; |
@@ -237,9 +237,9 @@ OPTIONS (Name/Value)
                         .lawGroup / .corrTime / .arcMedian per law (the
                         correlation time -1/log(rho_1) and the median arc,
                         in epochs); the warnings below read them
-  .seed      1x1        the probe seed used (the given Seed, or the one
+  .seedUsed  1x1        the probe seed used (the given TraceSeed, or the one
                         pinned for an unseeded run -- R7-37; passing it
-                        back as &#x27;Seed&#x27; replays the run)
+                        back as &#x27;TraceSeed&#x27; replays the run)
   .robust    struct     .influence, .scale (1 x nStream, the scale of the w
                         statistic per stream, w units: the MAD of the
                         last robust sweep&#x27;s final system; WP-156),
@@ -405,7 +405,8 @@ See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-002, C-007).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-003, A-006,
+C-008, A-010, A-018; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

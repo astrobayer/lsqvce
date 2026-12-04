@@ -72,28 +72,29 @@ Name, Value                                    the OPTIONS below</pre>
              3.29 = 99.9% for a single test; 4.0 is a sensible default
              once you account for testing millions of observations.
 &#x27;GroupBy&#x27;    as LSQVCE.ENGINE.REDUNDANCY, for the summary (default &#x27;arc&#x27;)
-&#x27;MinRedundancy&#x27;  per-OBSERVATION threshold on r_i in [0,1] (default
+&#x27;RMin&#x27;       per-OBSERVATION threshold on r_i in [0,1] (default
              0.05): observations with r_i below it are NOT testable and
-             are reported separately. Not REDUNDANCY&#x27;s/VCE&#x27;s
-             &#x27;MinRedundancy&#x27;, which is a per-GROUP threshold on r_g.
+             are reported separately (the name VERDICT and
+             Options.Diagnostics give the per-observation idea). Not
+             REDUNDANCY&#x27;s/VCE&#x27;s &#x27;MinRedundancy&#x27;, a per-GROUP threshold on r_g.
 &#x27;Verbose&#x27;    default true</pre>
 <h3>Output</h3>
 <pre class="example">out.flagged(j).sysID .obsType .day .arc .idx .w .v .r .h
                    (.idx the row in its arc; .w the unsigned w_i above;
                    .v the signed whitened residual; .r = 1 - .h)
 out.nFlagged
-out.nUntestable    r_i below MinRedundancy: no local redundancy, so a
+out.nUntestable    r_i below RMin: no local redundancy, so a
                    blunder there is INVISIBLE. This is a design weakness
                    in the observation geometry, not a data problem.
 out.byGroup        containers.Map  group key -&gt; flagged count
 out.threshold      the Threshold used
 out.red            the LSQVCE.ENGINE.REDUNDANCY output the test ran on
-out.mask           @(sysID,obsType,day,arc) -&gt; m_arc x 1 logical, true on
-                   the arc&#x27;s flagged rows (all false: none flagged; []:
-                   an arc the redundancy pass did not see). ARGUMENT
-                   ORDER (sysID, obsType, DAY, ARC) -- not GroupBy&#x27;s
-                   (sysID, obsType, arc, day); day and arc are both
-                   numeric, so swapping them silently returns [].</pre>
+out.mask           @(sysID,obsType,day,arcId) -&gt; m_arc x 1 logical, true
+                   on the arc&#x27;s flagged rows (all false: none flagged;
+                   []: an arc the redundancy pass did not see). The
+                   toolbox&#x27;s one key order (sysID, obsType, day, arcId),
+                   as GroupBy and LSQVCE.UTIL.ROWWEIGHTKEY; day and arcId
+                   are both numeric, so swapping them silently returns [].</pre>
 <h3>The Untestable Observations Matter</h3>
 <pre class="example">  If r_i ~ 0 the observation is not checked by any other -- an error in it
   passes straight into the parameters undetected. A large nUntestable means
@@ -130,7 +131,7 @@ properties first set in v8verify.py, HANDOVER 6.1.4 row &quot;Python mirrors
 
   lsqvce.util.log.msg(&#x27;%d flagged, %d untestable\n&#x27;, out.nFlagged, out.nUntestable);
 
-  % drop the flagged rows (mask arguments: sysID, obsType, DAY, ARC) and re-solve
+  % drop the flagged rows (mask arguments: sysID, obsType, day, arcId) and re-solve
   L2 = loaderOf(~out.mask(L.sysID, &#x27;obs&#x27;, 1, 1));
   acc2 = lsqvce.engine.BlockAccumulator(3, &#x27;Verbose&#x27;, false);
   acc2.addSystem(L2.sysID, L2.nl, L2.closure, L2.days);
@@ -138,8 +139,8 @@ properties first set in v8verify.py, HANDOVER 6.1.4 row &quot;Python mirrors
 
 See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-002, D-003; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

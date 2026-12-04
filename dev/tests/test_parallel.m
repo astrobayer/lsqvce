@@ -17,6 +17,8 @@ function tests = test_parallel
 %
 %   See also TEST_V3, TEST_LSQACCUM, TEST_PRECISION
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009, A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140:
 %   testWhittleRecoversGenerator's copied tol comment ("quantile/CDF round-
 %   trip") replaced by its source, v6verify tests 3-4. With assistance from
@@ -49,7 +51,7 @@ end
 function testMapreduceSerialCollect(tc)
 % categories: contract
 % Without Reduce: a cell of per-task results, in task order.
-    [out, info] = lsqvce.engine.mapreduce(5, @(j) j^2, 'Mode', 'serial');
+    [out, info] = lsqvce.engine.mapreduce(5, @(j) j^2, 'Parallel', 'serial');
     tc.verifyEqual([out{:}], (1:5).^2);
     tc.verifyEqual(info.mode, 'serial');
 end
@@ -58,7 +60,7 @@ function testMapreduceSerialOrderedReduce(tc)
 % categories: contract
 % With Reduce: identical to the hand-written loop, term for term.
     red = @(a, t) a + t;
-    out = lsqvce.engine.mapreduce(7, @(j) 1/j, 'Mode','serial', 'Reduce',red, 'Init',0);
+    out = lsqvce.engine.mapreduce(7, @(j) 1/j, 'Parallel','serial', 'Reduce',red, 'Init',0);
     ref = 0;
     for j = 1:7, ref = ref + 1/j; end
     tc.verifyEqual(out, ref);                 % same terms, same order: exact
@@ -67,7 +69,7 @@ end
 function testMapreduceThresholdFallsBackToSerial(tc)
 % categories: robustness
 % A parallel request below the threshold must run serially and say why.
-    [out, info] = lsqvce.engine.mapreduce(3, @(j) j, 'Mode','parfor', 'Threshold',100);
+    [out, info] = lsqvce.engine.mapreduce(3, @(j) j, 'Parallel','parfor', 'ParallelThreshold',100);
     tc.verifyEqual([out{:}], 1:3);
     tc.verifyEqual(info.mode, 'serial');
     tc.verifyTrue(contains(info.fallback, 'Threshold'));
@@ -77,7 +79,7 @@ function testMapreduceSpmdWithoutCombineFallsBack(tc)
 % categories: robustness
 % 'spmd' without a Combine function cannot reduce on the workers.
     tc.assumeTrue(hasPCT(), 'Parallel Computing Toolbox not available');
-    [~, info] = lsqvce.engine.mapreduce(20, @(j) j, 'Mode','spmd', 'Threshold',1);
+    [~, info] = lsqvce.engine.mapreduce(20, @(j) j, 'Parallel','spmd', 'ParallelThreshold',1);
     tc.verifyTrue(~strcmp(info.mode, 'spmd'));
 end
 
@@ -86,9 +88,9 @@ function testMapreduceParforMatchesSerial(tc)
     tc.assumeTrue(hasPCT(), 'Parallel Computing Toolbox not available');
     f = @(j) struct('v', sin(j) + j^2);
     red = @(a, t) a + t.v;
-    s  = lsqvce.engine.mapreduce(40, f, 'Mode','serial', 'Reduce',red, 'Init',0);
-    pf = lsqvce.engine.mapreduce(40, f, 'Mode','parfor', 'Reduce',red, 'Init',0, ...
-                       'Threshold',1);
+    s  = lsqvce.engine.mapreduce(40, f, 'Parallel','serial', 'Reduce',red, 'Init',0);
+    pf = lsqvce.engine.mapreduce(40, f, 'Parallel','parfor', 'Reduce',red, 'Init',0, ...
+                       'ParallelThreshold',1);
     % identical reduction order -> differences can only come from BLAS
     % tol: serial-vs-parallel reduction order; eps-level accumulation difference only (bitwise NOT promised across workers)
     tc.verifyEqual(pf, s, 'RelTol', 1e-14);
@@ -102,9 +104,9 @@ function testMapreduceSpmdMatchesSerialToTolerance(tc)
     f   = @(j) struct('v', sin(j) + j^2);
     red = @(a, t) a + t.v;
     cmb = @(a, b) a + b;
-    s  = lsqvce.engine.mapreduce(40, f, 'Mode','serial', 'Reduce',red, 'Init',0);
-    sp = lsqvce.engine.mapreduce(40, f, 'Mode','spmd', 'Reduce',red, 'Init',0, ...
-                       'Combine',cmb, 'Threshold',1);
+    s  = lsqvce.engine.mapreduce(40, f, 'Parallel','serial', 'Reduce',red, 'Init',0);
+    sp = lsqvce.engine.mapreduce(40, f, 'Parallel','spmd', 'Reduce',red, 'Init',0, ...
+                       'Combine',cmb, 'ParallelThreshold',1);
     % tol: serial-vs-parallel reduction order; eps-level accumulation difference only (bitwise NOT promised across workers)
     tc.verifyEqual(sp, s, 'RelTol', 1e-10);
 end
@@ -121,10 +123,10 @@ function testWorkerWarningsReachTheRunInventory(tc)
     tc.addTeardown(@() lsqvce.util.log.inventory('reset'));
     f = @(j) lsqvce.util.log.warnOnce('lsqvce:internal:testProbe', 'task %d', j);
     lsqvce.util.log.inventory('reset');
-    lsqvce.engine.mapreduce(8, f, 'Mode','serial');
+    lsqvce.engine.mapreduce(8, f, 'Parallel','serial');
     serialInv = lsqvce.util.log.inventory();
     lsqvce.util.log.inventory('reset');
-    [~, info] = lsqvce.engine.mapreduce(8, f, 'Mode','parfor', 'Threshold',1);
+    [~, info] = lsqvce.engine.mapreduce(8, f, 'Parallel','parfor', 'ParallelThreshold',1);
     tc.assumeEqual(info.mode, 'parfor', 'no pool could be opened');
     tc.verifyEqual(lsqvce.util.log.inventory(), serialInv, ...
         'a worker''s warning is in the client''s run inventory, as in the serial run');
@@ -151,7 +153,7 @@ function testAddSystemsEqualsSequentialAddSystem(tc)
     % tol: two backends on one well-conditioned problem; difference ~ cond*eps, bound with release-drift headroom
     tc.verifyEqual(s2.x,      s1.x,      'RelTol', 1e-12);
     tc.verifyEqual(s2.sigma0, s1.sigma0, 'RelTol', 1e-12);
-    tc.verifyEqual(s2.dof,    s1.dof);
+    tc.verifyEqual(s2.r,    s1.r);
     tc.verifyEqual(a2.report().sysID, a1.report().sysID);
 end
 
@@ -161,18 +163,18 @@ function testAddSystemsRejectsDuplicates(tc)
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose', false);
     sp  = specsFor(cfg, 1:2);
     sp(end+1) = sp(1);                                   % duplicate in specs
-    tc.verifyError(@() acc.addSystems(sp), 'lsqvce:accum:duplicateSystem');
+    tc.verifyError(@() acc.addSystems(sp), 'lsqvce:BlockAccumulator:duplicateSystem');
 
     acc.addSystem(cfg.sats(1), cfg.nl, binder(cfg, cfg.sats(1)), 1:2);
     tc.verifyError(@() acc.addSystems(specsFor(cfg, 1:2)), ...
-                   'lsqvce:accum:duplicateSystem');         % duplicate vs added
+                   'lsqvce:BlockAccumulator:duplicateSystem');         % duplicate vs added
 
     % the check must not depend on KeepLocal (diag-based, not store-based)
     a3 = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false, 'KeepLocal',false);
     a3.addSystem(cfg.sats(1), cfg.nl, binder(cfg, cfg.sats(1)), 1:2);
     tc.verifyError(@() a3.addSystem(cfg.sats(1), cfg.nl, ...
                    binder(cfg, cfg.sats(1)), 1:2), ...
-                   'lsqvce:accum:duplicateSystem');
+                   'lsqvce:BlockAccumulator:duplicateSystem');
 end
 
 function testAddSystemsParforMatchesSerial(tc)
@@ -230,12 +232,12 @@ function testRedundancyMatchesIndependentBruteForce(tc)
             h = Q.leverage(k, e.A, e.B);
             v = e.l - e.A*sol.x - e.B*y;
             if ~ref.isKey(e.obsType)
-                ref(e.obsType) = struct('m',0,'r',0,'vtv',0);
+                ref(e.obsType) = struct('m',0,'r',0,'vPv',0);
             end
             g = ref(e.obsType);
             g.m   = g.m + numel(v);
             g.r   = g.r + numel(v) - sum(h);
-            g.vtv = g.vtv + v.'*v;
+            g.vPv = g.vPv + v.'*v;
             ref(e.obsType) = g;
             mT = mT + numel(v);
         end
@@ -247,7 +249,7 @@ function testRedundancyMatchesIndependentBruteForce(tc)
         tc.verifyEqual(g.m,   rf.m);
         % tol: per-group brute-force reference of the same algebra; eps*cond headroom (house bounds)
         tc.verifyEqual(g.r,   rf.r,   'RelTol', 1e-9);
-        tc.verifyEqual(g.vtv, rf.vtv, 'RelTol', 1e-9);
+        tc.verifyEqual(g.vPv, rf.vPv, 'RelTol', 1e-9);
     end
     u = cfg.nc + numel(cfg.sats)*cfg.nl;
     % tol: redundancy partition identity sum(r_i)=n-u; fp accumulation over n terms, house bound with headroom
@@ -273,7 +275,7 @@ function testRedundancyParforMatchesSerial(tc)
     tc.verifyEqual({rP.group.key}, {rS.group.key});   % ordered reduce: same
     % tol: serial-vs-parallel reduction order; eps-level accumulation difference only (bitwise NOT promised across workers)
     tc.verifyEqual([rP.group.r],   [rS.group.r],   'RelTol', 1e-10);
-    tc.verifyEqual([rP.group.vtv], [rS.group.vtv], 'RelTol', 1e-10);
+    tc.verifyEqual([rP.group.vPv], [rS.group.vPv], 'RelTol', 1e-10);
     tc.verifyEqual(rP.check, rS.check, 'AbsTol', 1e-6);
 end
 
@@ -299,7 +301,7 @@ function testRedundancySpmdMatchesSerialToTolerance(tc)
     tc.verifyTrue(all(tf));
     % tol: serial-vs-parallel reduction order; eps-level accumulation difference only (bitwise NOT promised across workers)
     tc.verifyEqual([rW.group(loc).r],   [rS.group.r],   'RelTol', 1e-10);
-    tc.verifyEqual([rW.group(loc).vtv], [rS.group.vtv], 'RelTol', 1e-10);
+    tc.verifyEqual([rW.group(loc).vPv], [rS.group.vPv], 'RelTol', 1e-10);
 end
 
 function testResidualsPerObsTypeQuickLook(tc)
@@ -316,8 +318,8 @@ function testResidualsPerObsTypeQuickLook(tc)
     tc.verifyEqual(sort({res.obsType.obsType}), sort(cfg.obsTypes));
     % the split must be complete: per-type sums == the global totals
     % tol: partition identity (same numbers re-summed); fp order only, 1e-12
-    tc.verifyEqual(sum([res.obsType.vtv]), res.vtv, 'RelTol', 1e-12);
-    tc.verifyEqual(sum([res.obsType.m]), res.dof + cfg.nc + ...
+    tc.verifyEqual(sum([res.obsType.vPv]), res.vPv, 'RelTol', 1e-12);
+    tc.verifyEqual(sum([res.obsType.m]), res.r + cfg.nc + ...
                    numel(cfg.sats)*cfg.nl);
     % correct covariance model -> every quick-look rms near 1
     for k = 1:numel(res.obsType)
@@ -355,16 +357,16 @@ function testDensePathBoundaryBiasIsBenign(tc)
     sigF = sqrt(trace(inv(Nr)));                         % formal |dx|
 
     % batched dense, no overlap, exact per-batch marginal covariance
-    N = zeros(nc);  n = zeros(nc,1);  vtv = 0;
+    N = zeros(nc);  n = zeros(nc,1);  vPv = 0;
     for i0 = 1:b:m
         i1 = min(i0+b-1, m);
         C  = toeplitz(phi.^(0:i1-i0));
         W  = lsqvce.kernel.decorrFactor(C);
         Ab = W*A(i0:i1,:);  lb = W*l(i0:i1);
-        N = N + Ab.'*Ab;  n = n + Ab.'*lb;  vtv = vtv + lb.'*lb;
+        N = N + Ab.'*Ab;  n = n + Ab.'*lb;  vPv = vPv + lb.'*lb;
     end
     xb  = N \ n;
-    s0b = sqrt(max(vtv - n.'*xb, 0) / (m - nc));
+    s0b = sqrt(max(vPv - n.'*xb, 0) / (m - nc));
 
     tc.verifyLessThan(norm(xb - xr) / sigF, 0.5);   % well inside formal err
     % tol: BATCHING LOSS, not cond*eps (R7-31) -- no-overlap batches drop the
@@ -409,9 +411,9 @@ end
 function testMergeRawRejectsDimensionMismatch(tc)
 % categories: contract
     qa = lsqvce.engine.QRSystem(4);  qb = lsqvce.engine.QRSystem(5);
-    tc.verifyError(@() qa.mergeRaw(qb), 'lsqvce:qr:badMerge');
+    tc.verifyError(@() qa.mergeRaw(qb), 'lsqvce:QRSystem:badMerge');
     na = lsqvce.engine.NormalEqSystem(4);  nb = lsqvce.engine.NormalEqSystem(5);
-    tc.verifyError(@() na.mergeRaw(nb), 'lsqvce:normalEq:badMerge');
+    tc.verifyError(@() na.mergeRaw(nb), 'lsqvce:NormalEqSystem:badMerge');
 end
 
 function testDistributeDaysEqualsFusedSerial(tc)
@@ -442,7 +444,7 @@ function testDistributeDaysEqualsFusedSerial(tc)
         tc.verifyEqual(s2.x,      s1.x,      'RelTol', 1e-11, ...
                        sprintf('backend %s', be{1}));
         tc.verifyEqual(s2.sigma0, s1.sigma0, 'RelTol', 1e-11);
-        tc.verifyEqual(s2.dof,    s1.dof);
+        tc.verifyEqual(s2.r,    s1.r);
     end
 end
 

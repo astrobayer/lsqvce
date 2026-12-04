@@ -44,16 +44,19 @@ a { color: #0b5ea8; }
 <h1>lsqvce.util.rowWeightKey</h1>
 <div class="purpose">The one key convention for per-arc row weights.</div>
 <h2>Description</h2>
-<pre class="example">key = lsqvce.util.rowWeightKey(sysID, day, obsType, arcId)
+<pre class="example">key = lsqvce.util.rowWeightKey(sysID, obsType, day, arcId)
 
-&#x27;sysID|day|obsType|arcId&#x27; as char, used by lsqvce.engine.adjustRobust
+&#x27;sysID|obsType|day|arcId&#x27; as char, used by lsqvce.engine.adjustRobust
 (writer) and lsqvce.engine.makeLoader (reader) for the containers.Map of
 IRLS weight factors (R5 M2 round 2b). One definition, so the two sides
 can never disagree on formatting: an integer-valued number prints with
 %d (exact up to 2^53, the format the loader&#x27;s day cache uses), any other
-number with %.17g (round-trip exact), a char/string verbatim.
+number with %.17g (round-trip exact), a char/string verbatim. The
+arguments come in the toolbox&#x27;s one key order (sysID, obsType, day, arcId),
+as LSQVCE.UTIL.ARCKEY, the GroupBy key functions and outliers&#x27; out.mask
+(8.0.0; before, day came before obsType).
 
-INPUT   sysID double|char;  day 1x1 double;  obsType char/string;
+INPUT   sysID double|char;  obsType char/string;  day 1x1 double;
         arcId 1x1 double|char
 OUTPUT  key 1xK char</pre>
 <h3>Accuracy</h3>
@@ -62,15 +65,15 @@ OUTPUT  key 1xK char</pre>
         six digits and merged day ids). WP-139.
 ERRORS  none of its own</pre>
 <h3>Example</h3>
-<pre class="example">    k1 = lsqvce.util.rowWeightKey(1, 59396, &#x27;kbr&#x27;, 3)      % &#x27;1|59396|kbr|3&#x27;
-    k2 = lsqvce.util.rowWeightKey(1, 20260901, &#x27;kbr&#x27;, 3)   % &#x27;1|20260901|kbr|3&#x27;
+<pre class="example">    k1 = lsqvce.util.rowWeightKey(1, &#x27;kbr&#x27;, 59396, 3)      % &#x27;1|kbr|59396|3&#x27;
+    k2 = lsqvce.util.rowWeightKey(1, &#x27;kbr&#x27;, 20260901, 3)   % &#x27;1|kbr|20260901|3&#x27;
 
 See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.MAKELOADER
 
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

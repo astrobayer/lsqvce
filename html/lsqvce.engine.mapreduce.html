@@ -67,13 +67,11 @@ taskFcn  @(j) -&gt; result of task j. Must be pure: no shared mutable
          captured state small (see LSQVCE.ENGINE.REDUNDANCY: broadcast the
          leverage blocks, never the accumulator).</pre>
 <h3>Options</h3>
-<pre class="example">&#x27;Mode&#x27;      &#x27;serial&#x27; (default) | &#x27;parfor&#x27; | &#x27;spmd&#x27;. The accumulator&#x27;s
-            &#x27;Parallel&#x27; option (LSQVCE.ENGINE.BLOCKACCUMULATOR) arrives here
-            as &#x27;Mode&#x27;.
-&#x27;Threshold&#x27; minimum nTask for a parallel schedule (default 8). Below it
-            pool startup + serialisation exceed the saving; falls back
-            to serial. The accumulator&#x27;s &#x27;ParallelThreshold&#x27; arrives
-            here as &#x27;Threshold&#x27;.
+<pre class="example">&#x27;Parallel&#x27;  &#x27;serial&#x27; (default) | &#x27;parfor&#x27; | &#x27;spmd&#x27;, the name of the
+            accumulator&#x27;s option (LSQVCE.ENGINE.BLOCKACCUMULATOR).
+&#x27;ParallelThreshold&#x27;  minimum nTask for a parallel schedule (default 8).
+            Below it pool startup + serialisation exceed the saving;
+            falls back to serial. The accumulator&#x27;s option of that name.
 &#x27;Reduce&#x27;    @(acc, taskResult) -&gt; acc, applied IN TASK ORDER.
             [] (default): out is the {nTask x 1} cell of raw results.
 &#x27;Init&#x27;      initial accumulator value for &#x27;Reduce&#x27;
@@ -108,7 +106,7 @@ DETERMINISM -- READ THIS ONCE
 <pre class="example">% a sum of per-task scalars, reduced in task order like the redundancy pass
 f = @(j) struct(&#x27;r&#x27;, j^2);                 % task j: any pure computation
 [tot, info] = lsqvce.engine.mapreduce(10, f, &#x27;Reduce&#x27;, @(a, t) a + t.r, &#x27;Init&#x27;, 0);
-tot                                        % = 385, the same under &#x27;Mode&#x27;, &#x27;parfor&#x27;</pre>
+tot                                        % = 385, the same under &#x27;Parallel&#x27;, &#x27;parfor&#x27;</pre>
 <h3>Accuracy</h3>
 <pre class="example">No arithmetic of its own: it schedules taskFcn and applies Reduce in
 task order. The serial schedule equals the hand-written loop exactly
@@ -124,8 +122,8 @@ WP-139.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

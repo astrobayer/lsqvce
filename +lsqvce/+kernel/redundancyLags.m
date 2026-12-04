@@ -120,7 +120,7 @@ function out = redundancyLags(Abar, cholSigma, UiZ, ebar, nLag, opt)
 %                              was empty). For a Toeplitz T these equal
 %                              T(:,1)' s and T(:,1)' omega over all N lags
 %       .N        1x1          the arc length used
-%       .probes   1x1          Z, the probe count implied by UiZ
+%       .numProbes 1x1         Z, the probe count implied by UiZ
 %       .Rbar     N x N | []   dense Rbar if 'WantRbar' was true, else []
 %
 %   INVARIANTS (tested)
@@ -182,8 +182,8 @@ function out = redundancyLags(Abar, cholSigma, UiZ, ebar, nLag, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-005,
-%   A-015, A-019). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     Abar (:,:) double
     cholSigma (:,:) double
@@ -339,7 +339,7 @@ end
     end
 
     out = struct('s', s, 'omega', omega, 'sLaw', sLaw, 'omegaLaw', omegaLaw, ...
-                 'N', N, 'probes', Z, 'Rbar', []);
+                 'N', N, 'numProbes', Z, 'Rbar', []);
     if logical(opt.WantRbar)
         % Testing/diagnostic path ONLY: this is the dense N x N object the main
         % path deliberately avoids (and, since WP-37, never builds otherwise).

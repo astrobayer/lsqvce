@@ -21,6 +21,8 @@ function tests = test_speedBudget
 %
 %   See also TIMEPAIR, TEST_INSTRUMENTS, dev/DEVELOPMENT.md (WP-79 table)
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-03 (CET, UTC+01:00), WP-178: QRSystem's buffered
 %   accumulation against the per-batch QR. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
@@ -80,7 +82,7 @@ function testProbeAndExactSweepsAreComparable(tc)
     nc = 500;  rs = RandStream('mt19937ar', 'Seed', 2);
     M = randn(rs, nc, nc);  N = M.'*M + nc*eye(nc);  R = chol(N);
     exact = @() sum(diag(inv(N)));
-    probe = @() lsqvce.engine.traceEstimate(@(Z) R \ (R.' \ Z), 'Size', nc, 'NumProbes', 100, 'Seed', 3);
+    probe = @() lsqvce.engine.traceEstimate(@(Z) R \ (R.' \ Z), 'Size', nc, 'NumProbes', 100, 'TraceSeed', 3);
     rec = timePair(exact, probe, 'Inner', 1, 'Label', 'exact/probe trace');   % R7-42: default 15 repeats
     tc.verifyGreaterThanOrEqual(rec.ratio, 1, sprintf('the probe route fell behind the dense inverse (ratio %.2f)', rec.ratio));
     tc.verifyLessThan(rec.ratio, 10, sprintf('the dense inverse cannot be 10x slower than 100 probes (ratio %.2f)', rec.ratio));

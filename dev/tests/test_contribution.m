@@ -7,12 +7,14 @@ function tests = test_contribution
 %   high-probe reference, the Level-1/Level-2 outputs of lsqvce.engine.contribution, and
 %   that 'TraceMethod','hutchinson' in lsqvce.engine.vce divides by the streamed
 %   redundancy r_g = n_g - local_g - tr(N^-1 N_g^cc) (WP-32, fixes F-01)
-%   while leaving vtv exact.
+%   while leaving vPv exact.
 %
 %   Fixture: the seeded synthetic multi-system / multi-obsType problem also used
 %   by test_reliability (three systems, obsTypes pos/kbr), built through
 %   synthLoader so the arcs are deterministic across passes.
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-002; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review): one probe has no se, seedUsed replays; the hutchinson check is
 %   per group; vce:badAccFcn is reachable.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -23,7 +25,7 @@ function tests = test_contribution
 %   freeze-and-warn test. With assistance from Claude (Anthropic), model
 %   Claude Fable 5.
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-36: stream global-RNG
-%   invariance + the vce traceSeedUsed replay test (final pass == loop
+%   invariance + the vce seedUsed replay test (final pass == loop
 %   probes). With assistance from Claude (Anthropic), model Claude Fable 5.
 %   Updated 2026-08-18 (CEST, UTC+02:00), WP-32: hutchinson wiring prose
 %   corrected + two new tests (streamed-redundancy parity/partition; the
@@ -55,7 +57,7 @@ function test_stream_trace_sum_equals_nc(tc)
     % symmetric per-group decomposition partitions N. Holds for any grouping.
     [acc, sol, cfg] = solvedProblem(tc);
     sc = lsqvce.engine.streamContribution(acc, sol, ...
-                                   'Probes', 400, 'Seed', 1, 'WantDiag', false);
+                                   'NumProbes', 400, 'TraceSeed', 1, 'WantDiag', false);
     verifyEqual(tc, sc.nc, cfg.nc);
     % tol: Monte-Carlo probe scatter ~ 1/sqrt(Probes) on this fixture; 4/sqrt(Z)-style bar (HANDOVER 6.1.2), not containment
     verifyEqual(tc, sc.traceSum, cfg.nc, 'AbsTol', 0.05*cfg.nc, ...
@@ -68,7 +70,7 @@ function test_stream_diag_sums_to_ones(tc)
     % because the same probes are used for every group and sum_g N_g^cc = N.
     [acc, sol, cfg] = solvedProblem(tc);
     sc = lsqvce.engine.streamContribution(acc, sol, ...
-                                   'Probes', 300, 'Seed', 7, 'WantDiag', true);
+                                   'NumProbes', 300, 'TraceSeed', 7, 'WantDiag', true);
     D = zeros(cfg.nc, 1);
     for k = 1:numel(sc.group)
         verifySize(tc, sc.group(k).diag, [cfg.nc, 1]);
@@ -87,9 +89,9 @@ function test_stream_trace_matches_reference(tc)
     % each group is close to a high-probe reference streamed trace.
     [acc, sol, ~] = solvedProblem(tc);
     ref = lsqvce.engine.streamContribution(acc, sol, ...
-                                    'Probes', 4000, 'Seed', 11, 'WantDiag', false);
+                                    'NumProbes', 4000, 'TraceSeed', 11, 'WantDiag', false);
     est = lsqvce.engine.streamContribution(acc, sol, ...
-                                    'Probes', 400, 'Seed', 12, 'WantDiag', false);
+                                    'NumProbes', 400, 'TraceSeed', 12, 'WantDiag', false);
     rk = cellstr(string({ref.group.key}));
     ek = cellstr(string({est.group.key}));
     [tf, loc] = ismember(ek, rk);
@@ -105,8 +107,8 @@ function test_stream_seed_reproducible(tc)
 % categories: precision | tags: provenance
     % Same seed => identical probes => identical estimates.
     [acc, sol, ~] = solvedProblem(tc);
-    a = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'Probes',100, 'Seed',3);
-    b = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'Probes',100, 'Seed',3);
+    a = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'NumProbes',100, 'TraceSeed',3);
+    b = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'NumProbes',100, 'TraceSeed',3);
     % tol: 0 -- an EXACT identity claim (same stored value, no arithmetic)
     verifyEqual(tc, [a.group.trace], [b.group.trace], 'AbsTol', 0, ...
         'a fixed seed must be bit-reproducible');
@@ -153,7 +155,7 @@ function test_contribution_level1_trace_is_exact(tc)
     % tol: exact identity summed over all rows; rounding of nc triangular solves, 1e-9 relative
     verifyEqual(tc, sum(t), cfg.nc, 'RelTol', 1e-9, 'the common traces partition nc');
     ref = lsqvce.engine.streamContribution(acc, sol, ...
-                                    'Probes', 4000, 'Seed', 11, 'WantDiag', false);
+                                    'NumProbes', 4000, 'TraceSeed', 11, 'WantDiag', false);
     [tf, loc] = ismember(cellstr(string({con.group.key})), cellstr(string({ref.group.key})));
     verifyTrue(tc, all(tf), 'the same groups');
     for k = 1:numel(t)
@@ -167,7 +169,7 @@ function test_contribution_level2_diagonal(tc)
 % categories: contract, precision, robustness
     [acc, sol, cfg] = solvedProblem(tc);
     con = lsqvce.engine.contribution(acc, sol, 'Level', 2, ...
-                              'Probes', 300, 'Seed', 5);
+                              'NumProbes', 300, 'TraceSeed', 5);
     verifyEqual(tc, con.level, 2);
     verifyEqual(tc, con.nc, cfg.nc);
     D = zeros(cfg.nc, 1);
@@ -195,7 +197,7 @@ function test_contribution_level2_is_level1_split_by_obsType(tc)
     % (deterministic: no probe enters), and the streamed trace estimates t_g.
     [acc, sol] = solvedProblem(tc);
     c1 = lsqvce.engine.contribution(acc, sol, 'GroupBy', 'obsType', 'Level', 1);
-    sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', 'obsType', 'Probes', 2000, 'Seed', 13);
+    sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', 'obsType', 'NumProbes', 2000, 'TraceSeed', 13);
     [tf, loc] = ismember(cellstr(string({c1.group.key})), cellstr(string({sc.group.key})));
     tc.assertTrue(all(tf) && numel(tf) == 2, 'pos and kbr, both ways');
     for k = 1:numel(c1.group)
@@ -216,7 +218,7 @@ function test_vce_hutchinson_matches_exact_sigma(tc)
     muteWarn(tc, 'lsqvce:redundancy:hutchinsonExperimental');   % R7-30: the experimental trace path is chosen on purpose
     % The §1.1 wiring estimates the REDUNDANCY r_g = n_g - local_g -
     % tr(N^-1 N_g^cc) matrix-free (WP-32; only the cc-trace is stochastic);
-    % vtv stays exact. The load-bearing property is that the streamed r_g
+    % vPv stays exact. The load-bearing property is that the streamed r_g
     % approximates the exact r_g AT THE SAME WEIGHTS -- which then makes the
     % two loops track each other. Assert that directly (robust to how many
     % outer iterations this synthetic problem needs), plus an end-sigma check.
@@ -232,7 +234,7 @@ function test_vce_hutchinson_matches_exact_sigma(tc)
     accU = buildAcc(cfg, []);
     solU = accU.solve();
     scU  = lsqvce.engine.streamContribution(accU, solU, 'GroupBy','obsType', ...
-                             'Groups', groups, 'Probes', 2000, 'Seed', 21, ...
+                             'Groups', groups, 'NumProbes', 2000, 'TraceSeed', 21, ...
                              'WantDiag', false);
     sk = cellstr(string({scU.group.key}));
     for k = 1:numel(groups)
@@ -251,7 +253,7 @@ function test_vce_hutchinson_matches_exact_sigma(tc)
                      'TraceMethod','exact');
     vcH = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', 'Groups',groups, ...
                      'MaxIter',20, 'Tol',1e-3, 'Verbose',false, ...
-                     'TraceMethod','hutchinson', 'Probes',1500, 'TraceSeed',9);
+                     'TraceMethod','hutchinson', 'NumProbes',1500, 'TraceSeed',9);
     verifyEqual(tc, vcH.groups, vcE.groups);
     if vcE.converged && vcH.converged
         rel = abs(vcH.sigma - vcE.sigma) ./ max(abs(vcE.sigma), 1e-6);
@@ -282,7 +284,7 @@ function test_streamed_redundancy_partitions_and_matches_exact(tc)
     sol = acc.solve();
     groups = {'pos','kbr'};
     sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','obsType', ...
-             'Groups', groups, 'Probes', 2000, 'Seed', 21, 'WantDiag', false);
+             'Groups', groups, 'NumProbes', 2000, 'TraceSeed', 21, 'WantDiag', false);
     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy','obsType', ...
              'Collect', false, 'Verbose', false);
 
@@ -330,7 +332,7 @@ function test_vce_hutchinson_regression_F01(tc)
                      'TraceMethod','exact');
     vcH = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', 'Groups',groups, ...
                      'MaxIter',20, 'Tol',1e-3, 'Verbose',false, ...
-                     'TraceMethod','hutchinson', 'Probes',1500, 'TraceSeed',9);
+                     'TraceMethod','hutchinson', 'NumProbes',1500, 'TraceSeed',9);
 
     verifyTrue(tc, vcE.converged, 'exact loop must converge on the fixture');
     verifyTrue(tc, vcH.converged, ...
@@ -352,7 +354,7 @@ end
 function test_stream_default_seed_global_rng_untouched(tc)
 % categories: robustness | tags: provenance
     % streamContribution's half of the F-06 invariance lever (the other
-    % consumers are covered in test_traceEstimate): an EMPTY Seed must leave
+    % consumers are covered in test_traceEstimate): an EMPTY TraceSeed must leave
     % the global RNG state bit-identical. Fails on the pre-fix code (probes
     % came from the global stream while the comment claimed otherwise).
     cfg = tc.TestData.cfg;
@@ -362,10 +364,10 @@ function test_stream_default_seed_global_rng_untouched(tc)
     seedFor(tc, 31337);   % R7-45: restored after the test
     before = rng;
     lsqvce.engine.streamContribution(acc, sol, 'GroupBy','obsType', ...
-        'Groups', {'pos','kbr'}, 'Probes', 64, 'WantDiag', false);
+        'Groups', {'pos','kbr'}, 'NumProbes', 64, 'WantDiag', false);
     after = rng;
     verifyEqual(tc, after.State, before.State, ...
-        'an empty Seed must never touch the global stream');
+        'an empty TraceSeed must never touch the global stream');
 end
 
 %% ============================ WP-39 stage (b): typed-signature enforcement
@@ -385,7 +387,7 @@ function test_stageB_signatures_contribution_family(tc)
     verifyTrue(tc, ok, 'vce TraceMethod ''Exact'' must fail mustBeMember');
     ok = false;
     try
-        lsqvce.engine.streamContribution([], [], 'Probes', 0);
+        lsqvce.engine.streamContribution([], [], 'NumProbes', 0);
     catch e
         ok = startsWith(e.identifier, 'MATLAB:validators:');
     end
@@ -431,23 +433,23 @@ function test_vce_hutchinson_final_reuses_loop_probes(tc)
 % categories: robustness
     muteWarn(tc, 'lsqvce:redundancy:hutchinsonExperimental');   % R7-30: the experimental trace path is chosen on purpose
     % WP-36 in vce: an EMPTY TraceSeed is pinned once up front, exposed as
-    % vc.traceSeedUsed, and a replay with that seed reproduces vc.r and
+    % vc.seedUsed, and a replay with that seed reproduces vc.r and
     % sigma BIT-IDENTICALLY -- the "final pass probes with the loop's Z"
     % guarantee made observable. Fails on the pre-fix code (no
-    % traceSeedUsed field; the final pass drew fresh global-stream probes).
+    % seed field; the final pass drew fresh global-stream probes).
     cfg = tc.TestData.cfg;
     accFcn = @(sig) buildAcc(cfg, sig);
     groups = {'pos','kbr'};
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     vc1 = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', 'Groups',groups, ...
                      'MaxIter',6, 'Tol',1e-3, 'Verbose',false, ...
-                     'TraceMethod','hutchinson', 'Probes',300);
-    verifyTrue(tc, isscalar(vc1.traceSeedUsed), ...
+                     'TraceMethod','hutchinson', 'NumProbes',300);
+    verifyTrue(tc, isscalar(vc1.seedUsed), ...
         'the pinned probe seed must be exposed');
     vc2 = lsqvce.engine.vce(accFcn, 'GroupBy','obsType', 'Groups',groups, ...
                      'MaxIter',6, 'Tol',1e-3, 'Verbose',false, ...
-                     'TraceMethod','hutchinson', 'Probes',300, ...
-                     'TraceSeed', vc1.traceSeedUsed);
+                     'TraceMethod','hutchinson', 'NumProbes',300, ...
+                     'TraceSeed', vc1.seedUsed);
     verifyEqual(tc, vc2.r,     vc1.r,     'replay must reproduce vc.r bitwise');
     verifyEqual(tc, vc2.sigma, vc1.sigma, 'replay must reproduce sigma bitwise');
 end
@@ -528,7 +530,7 @@ function test_results_contribution_forwards_level2(tc)
     cfg = tc.TestData.cfg;
     R   = lsqvce.engine.adjustBlock(specsFor(cfg), 1:2);
     con = R.contribution('Level', 2, ...
-                         'Probes', 200, 'Seed', 7);
+                         'NumProbes', 200, 'TraceSeed', 7);
     verifyEqual(tc, con.level, 2);
     verifyEqual(tc, con.nc, cfg.nc);
     verifySize(tc, con.group(1).diag, [cfg.nc, 1]);
@@ -553,12 +555,12 @@ function test_stream_one_probe_has_no_se_and_the_seed_replays(tc)
     % And an unseeded run returns the seed it drew (.seedUsed): passing it
     % back replays the probes bitwise.
     [acc, sol] = solvedProblem(tc);
-    s1 = lsqvce.engine.streamContribution(acc, sol, 'Probes', 1, 'Seed', 3, 'WantDiag', false);
+    s1 = lsqvce.engine.streamContribution(acc, sol, 'NumProbes', 1, 'TraceSeed', 3, 'WantDiag', false);
     verifyTrue(tc, all(isnan([s1.group.se])) && all(isnan([s1.group.relSE])), 'one draw has no spread');
     verifyEqual(tc, s1.seedUsed, 3);
-    a = lsqvce.engine.streamContribution(acc, sol, 'Probes', 20, 'WantDiag', false);
+    a = lsqvce.engine.streamContribution(acc, sol, 'NumProbes', 20, 'WantDiag', false);
     verifyNotEmpty(tc, a.seedUsed);
-    b = lsqvce.engine.streamContribution(acc, sol, 'Probes', 20, 'Seed', a.seedUsed, 'WantDiag', false);
+    b = lsqvce.engine.streamContribution(acc, sol, 'NumProbes', 20, 'TraceSeed', a.seedUsed, 'WantDiag', false);
     % tol: 0 -- the same seed, the same probes, the same arithmetic
     verifyEqual(tc, [b.group.trace], [a.group.trace], 'AbsTol', 0, 'the returned seed replays the run');
 end
@@ -570,15 +572,15 @@ function test_redundancy_hutchinson_checks_the_group_traces(tc)
     % (z'z = nc) whatever the probe count -- it checked nothing but chol's
     % rounding. It is the streamed per-group trace against the exact one now:
     % the numbers streamContribution gives with the same seed, against
-    % red.group.tcc. The small groups are reported without Verbose.
+    % red.group.trace. The small groups are reported without Verbose.
     [acc, sol] = solvedProblem(tc);
     muteWarn(tc, 'lsqvce:redundancy:hutchinsonExperimental');
     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', 'obsType', 'TraceMethod', 'hutchinson', ...
-              'Probes', 200, 'TraceSeed', 7, 'Verbose', false);
+              'NumProbes', 200, 'TraceSeed', 7, 'Verbose', false);
     te = red.traceEstimate;
-    verifyEqual(tc, te.expected, [red.group.tcc]);
+    verifyEqual(tc, te.expected, [red.group.trace]);
     sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', 'obsType', 'Groups', {red.group.key}, ...
-              'Probes', 200, 'Seed', 7, 'WantDiag', false);
+              'NumProbes', 200, 'TraceSeed', 7, 'WantDiag', false);
     % tol: 0 -- the one Hutchinson path, the same seed
     verifyEqual(tc, te.value, [sc.group.trace], 'AbsTol', 0);
     verifyEqual(tc, te.seedUsed, 7);

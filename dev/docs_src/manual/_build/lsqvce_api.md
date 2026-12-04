@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.5.1 — API Reference"
+title: "lsqvce 8.0.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -113,7 +113,7 @@ per-observation diagnostics are in the whitened frame, `R.diag.v = sqrt(p).*v`.
 ## `lay = task.layout()` — the columns announced
 
 ```matlab
-lay = task.layout();                           % the same as lsqvce.layout(task)
+lay = task.layout();                           % before fit runs; reads no data
 lay.nc, lay.common(j)                          % .name, .row, .day of column j of A
 lay.systems(k).name, lay.systems(k).nl
 lay.systems(k).local(c)                        % .name, .row, .day, .arc of column c of B
@@ -129,18 +129,20 @@ uses. `row` is the position of a name in `addCommon` / `addLocal` order.
 | identifier | raised by | meaning |
 |---|---|---|
 | `lsqvce:TaskDefinition:duplicateName` | `addCommon`, `addLocal`, `addSystem`, `addStream`, `addPrior`, `declaration` | a name used twice where it must be unique (also a local named like a common) |
-| `lsqvce:TaskDefinition:badName` | `addStream` | a stream name that is not a MATLAB identifier |
+| `lsqvce:SystemDefinition:badName` | `addStream` | a stream name that is not a MATLAB identifier |
 | `lsqvce:TaskDefinition:badValid` | `addCommon`, `addLocal` | `Valid` is not `[]` or `[start end]` with start ≤ end |
 | `lsqvce:TaskDefinition:infoRows` | `addCommon`, `addLocal` | `Info` has not one row per name |
 | `lsqvce:TaskDefinition:badHandle` | `addSystem`, `addStream` | `Prepare` or `Build` is not a function handle taking `(day, ctx)` |
-| `lsqvce:TaskDefinition:missingArgument` | `addStream`, `addPrior`, `fromBatches` | `Build`, `Noise`, `Sigma` or `NumBatches` missing |
+| `lsqvce:TaskDefinition:missingArgument` | `addPrior`, `fromBatches` | `Sigma` or `NumBatches` missing |
+| `lsqvce:SystemDefinition:missingArgument` | `addStream` | `Build` or `Noise` missing |
 | `lsqvce:TaskDefinition:priorTarget` | `addPrior` | both `On` and `L`, or neither |
 | `lsqvce:TaskDefinition:badGroups` | `fromBatches` | `Groups` without `X0`, or names that are empty or repeated |
 | `lsqvce:TaskDefinition:wrongKind` | `addCommon`, `addSystem`, `addPrior`, `layout` | a streaming call on an in-memory task |
-| `lsqvce:TaskDefinition:badArcs` | `declaration` | some streams of a system have a schedule and others none |
-| `lsqvce:TaskDefinition:incomplete` | `declaration` | no common parameter, no system, a system without a stream, or no calendar |
+| `lsqvce:SystemDefinition:badArcs` | `declaration` | some streams of a system have a schedule and others none |
+| `lsqvce:TaskDefinition:incomplete` | `declaration` | no common parameter or no system |
+| `lsqvce:SystemDefinition:incomplete` | `declaration` | a system without a stream, or no calendar |
 | `MATLAB:validators:*` | every call | a value of the wrong kind (a `Scope` that does not exist, a negative `Sigma`, …) |
-| `lsqvce:fit:structDeclaration`, `lsqvce:layout:structDeclaration`, `lsqvce:Results:structDeclaration` | `fit`, `layout`, `R.toTable` | a `data` struct where a task belongs (since 7.0.0; the struct is the engine tier's, chapter *The compiled declaration*) |
+| `lsqvce:fit:structDeclaration`, `lsqvce:Results:structDeclaration` | `fit`, `R.toTable` | a `data` struct where a task belongs (since 7.0.0; the struct is the engine tier's, chapter *The compiled declaration*) |
 
 The checks the engines make on the compiled struct (chapter *The compiled declaration*)
 still run when `fit` starts; they carry `lsqvce:fit:` identifiers.
@@ -257,11 +259,11 @@ then every stream of the system needs one (from the system or its own).
 | `lsqvce:DayContext:unknownName` | a name in `Local` or `cols` that is not a parameter of the system (or task), or not instantiated on this day |
 | `lsqvce:DayContext:arcRequired` | an `"arc"` local without `Arc=id`, or with an id the day does not schedule |
 | `lsqvce:DayContext:mixedTables` | one `cols` call names commons and locals |
-| `lsqvce:DayContext:localAndB` | one arc gives both `Local` and `B` |
-| `lsqvce:DayContext:badLocal` | `Local` is not `{names, P}` rows with P m × numel(names), or names a parameter twice in one arc |
-| `lsqvce:DayContext:badArc` | `Arc` without a schedule, an unscheduled id, an arc added twice, more arcs than scheduled |
+| `lsqvce:DayData:localAndB` | one arc gives both `Local` and `B` |
+| `lsqvce:DayData:badLocal` | `Local` is not `{names, P}` rows with P m × numel(names), or names a parameter twice in one arc |
+| `lsqvce:DayData:badArc` | `Arc` without a schedule, an unscheduled id, an arc added twice, more arcs than scheduled |
 | `lsqvce:makeLoader:dayShape` | an arc's `A`, `B`, `l`, `t` disagree in rows |
-| `lsqvce:accum:arcBadNc` / `arcBadNl` | `A` or `B` has the wrong number of columns |
+| `lsqvce:BlockAccumulator:arcBadNc` / `arcBadNl` | `A` or `B` has the wrong number of columns |
 | `lsqvce:makeLoader:arcCount` | a declared schedule names n arcs and the day carries a different number |
 | `lsqvce:makeLoader:emptyDay` | without a schedule, a calendar day returned no arc in any stream |
 | `lsqvce:makeLoader:badArc` | an arc of a multi-axis day that does not hold whole epochs |
@@ -318,7 +320,7 @@ keeps its own level.
 
 ## How a law is whitened
 
-- `Options.Noise.Whitener` selects how every `psd` law whitens — the estimated law and
+- `Options.NoiseEstimation.Whitener` selects how every `psd` law whitens — the estimated law and
   every declared one: `"toeplitz"` (default, exact), `"ar"` or `"arma"` (a fitted
   filter). Check an AR fit with `lsqvce.engine.checkPSD` (the relative error of the
   reproduced autocovariance should be below 1e-3).
@@ -352,7 +354,7 @@ declared on the task. Three equivalent spellings:
 
 ```matlab
 opts = lsqvce.Options(Estimate="noise", MaxPasses=6);   R = lsqvce.fit(task, opts);
-opts.Noise.Grid = 120;                                   % change one later (validated)
+opts.NoiseEstimation.Grid = 120;                                   % change one later (validated)
 R = lsqvce.fit(task, Estimate="noise", MaxPasses=6);     % name-value pairs straight on fit
 ```
 
@@ -371,10 +373,10 @@ R = lsqvce.fit(task, Estimate="noise", MaxPasses=6);     % name-value pairs stra
 
 | knob | values | default | meaning |
 |---|---|---|---|
-| `MaxPasses` | integer ≥ 1 | 10 | pass budget of the variance-component loop and of Gauss–Newton (IRLS uses `RobustOpts.MaxIter`). Exhausting it returns the last pass with `R.stopReason = "maxPasses"` and one warning. |
+| `MaxPasses` | integer ≥ 1 | 10 | pass budget of the variance-component loop and of Gauss–Newton (IRLS uses `RobustOpts.MaxPasses`). Exhausting it returns the last pass with `R.stopReason = "maxPasses"` and one warning. |
 | `Tolerance` | > 0 | 1e-2 | stop rule of the variance-component loop: every arc factor's change ≤ `Tolerance`, every spectral bin's change ≤ `Tolerance`·max(1, sqrt(200/r)), r its redundancy (at the default a tenth of the bin's standard error sqrt(2/r) where that is larger); for Gauss–Newton the relative step in units of the formal error |
-| `Probes` | integer ≥ 1 | 100 | Hutchinson probes for the per-lag redundancies of the joint estimator |
-| `Seed` | `[]` or double | `[]` | seed for the probes, recorded in `R.meta.seeds` |
+| `NumProbes` | integer ≥ 1 | 100 | Hutchinson probes for the per-lag redundancies of the joint estimator |
+| `TraceSeed` | `[]` or double | `[]` | seed for the probes, recorded in `R.meta.seeds` |
 
 ## Run control
 
@@ -401,7 +403,7 @@ A group is a struct; assign a whole or partial struct, or one field. A partial s
 is merged onto the defaults; an unknown field is refused
 (`lsqvce:Options:badGroupField`).
 
-### `Noise` — the estimated stochastic model
+### `NoiseEstimation` — how the stochastic model is estimated
 
 | field | default | meaning |
 |---|---|---|
@@ -416,9 +418,9 @@ is merged onto the defaults; an unknown field is refused
 | field | default | meaning |
 |---|---|---|
 | `Tuning` | `[]` | tuning constant of the influence function; empty = Huber 1.345, IGG3 (1.5, 2.5), bisquare 4.685 |
-| `MaxIter` | 30 | IRLS passes |
-| `Tol` | 1e-8 | IRLS stops when every parameter moved by less than `Tol` of its own formal sigma between two passes (or by less than its own rounding, 64 eps \|x\|) |
-| `Stall` | 1e-3 | the noise-floor stop, in formal sigma: when the step has not reached a new smallest value for 3 passes and none of those steps exceeds `Stall`, the passes circle a fixed point that rounding does not let them reach (the residuals carry each coordinate's last bits into the weights). The run stops `converged` with `stopReason = "noiseFloor"`, no warning, and `R.noise.floorSigma` the largest of those steps. 0 turns it off; `Tol` then has to be met or `MaxIter` ends the run (v7.4, WP-174) |
+| `MaxPasses` | 30 | IRLS passes |
+| `Tolerance` | 1e-8 | IRLS stops when every parameter moved by less than `Tolerance` of its own formal sigma between two passes (or by less than its own rounding, 64 eps \|x\|) |
+| `Stall` | 1e-3 | the noise-floor stop, in formal sigma: when the step has not reached a new smallest value for 3 passes and none of those steps exceeds `Stall`, the passes circle a fixed point that rounding does not let them reach (the residuals carry each coordinate's last bits into the weights). The run stops `converged` with `stopReason = "noiseFloor"`, no warning, and `R.noise.floorSigma` the largest of those steps. 0 turns it off; `Tolerance` then has to be met or `MaxPasses` ends the run (v7.4, WP-174) |
 
 ### `Diagnostics` — the per-observation tests
 
@@ -529,10 +531,10 @@ the map.
 | `sigma0` | scalar | a-posteriori standard deviation of unit weight |
 | `stopReason` | string | `"single"`, `"converged"`, `"maxPasses"`, `"userStop"`, `"diverged"` (Gauss–Newton found no downhill step) or `"noiseFloor"` (Gauss–Newton with `GaussNewton.NoiseFloor`, or IRLS by `RobustOpts.Stall`: stopped at the floor its arithmetic resolves; `R.noise.floorSigma`) |
 | `converged` | logical | whether the iteration converged (true for a single solve) |
-| `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), … |
+| `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), `.r` (the redundancy), `.vPv` (v'Pv), … |
 | `diag` | struct | per-observation diagnostics: residuals in the whitened frame, redundancy numbers, test statistics, minimal detectable biases, the robust check |
 | `history` | 1×I struct | one record per pass of an iterative run (empty for a single solve) |
-| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`); on a nonlinear batched task with `Groups`, `.groups` (G×1 `.name`, `.factor`, `.sigmaScale`, `.m`, `.r`, `.vtv`, `.ratio`, `.held`; `.estimated`, `.converged`, `.history`, `.passes`) |
+| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`); on a nonlinear batched task with `Groups`, `.groups` (G×1 `.name`, `.factor`, `.sigmaScale`, `.m`, `.r`, `.vPv`, `.ratio`, `.held`; `.estimated`, `.converged`, `.history`, `.passes`) |
 | `acc` | `BlockAccumulator` | the accumulator: re-solve, inspect blocks, residuals |
 | `systems` | 1×M struct | what ran per system: id, nl, day list, name |
 | `meta` | struct | provenance: `.toolboxVersion`, `.matlabRelease`, `.createdUTC`, `.seeds`, `.options` (the resolved options), `.warnings` |
@@ -568,7 +570,7 @@ kinds.
 parameters, so that the day's reduced normal equations remain. `out =
 lsqvce.solveContributions(C, c)` solves any weighted combination of the days:
 
-    N* = sum_d c_d N_d,   n* = sum_d c_d n_d,   l'l* = sum_d c_d l'l_d,   dof* = sum_d c_d dof_d
+    N* = sum_d c_d N_d,   n* = sum_d c_d n_d,   l'l* = sum_d c_d l'l_d,   r* = sum_d c_d r_d
 
 `c` holds one multiplicity per day of `C.days`: how often a replicate drew the day (0, 1,
 2, ...), or any non-negative real for a Bayesian bootstrap. On the QR backend the days'
@@ -577,7 +579,7 @@ fit's own. One replicate costs O(D·nc²), independent of how many observations 
 
 | output | meaning |
 |---|---|
-| `out.x`, `out.Cxx`, `out.sigma0`, `out.s0sq`, `out.dof`, `out.vtv` | the combination's solution |
+| `out.x`, `out.Cxx`, `out.sigma0`, `out.s0sq`, `out.r`, `out.vPv` | the combination's solution |
 | `out.weights` | `.estimate`, `.robust`, `.fixed = true`: the weights every day carries |
 | `out.locals` | with `'Locals', true`: per drawn day `.sysID`, `.day`, `.multiplicity`, `.localIdx`, `.y`, `.Cyy` |
 
@@ -588,11 +590,11 @@ fit's is. Contributions exist only where the days are separable:
 
 | identifier | cause |
 |---|---|
-| `lsqvce:accum:localsCoupleDays` | a local parameter takes observations on two days (declare it per day or per arc) |
-| `lsqvce:accum:regularisedLocals` | the accumulation regularised a local block |
-| `lsqvce:accum:dayLocalsRankDeficient` | a day leaves its own locals undetermined |
+| `lsqvce:BlockAccumulator:localsCoupleDays` | a local parameter takes observations on two days (declare it per day or per arc) |
+| `lsqvce:BlockAccumulator:regularisedLocals` | the accumulation regularised a local block |
+| `lsqvce:BlockAccumulator:dayLocalsRankDeficient` | a day leaves its own locals undetermined |
 | `lsqvce:Results:contributionsNonlinear` | a Gauss–Newton run (its rows are linearised about x) |
-| `lsqvce:Results:contributionsInconsistent` | the days' dof do not add up to the run's |
+| `lsqvce:Results:contributionsInconsistent` | the redundancies of the days do not add up to the run's |
 | `lsqvce:solveContributions:badContributions` | `C` is not the struct `R.contributions()` returns |
 | `lsqvce:solveContributions:badMultiplicity` | `c` does not fit `C.days`, or is negative, or draws nothing |
 
@@ -603,9 +605,9 @@ A `lsqvce.TaskDefinition` compiles to the struct below (`task.declaration()`), a
 engines read only that struct: `lsqvce.engine.fitDeclaration` (what `lsqvce.fit(task)`
 calls with `task.declaration()`), `lsqvce.engine.declaration`, `makeLoader` and the
 drivers. It is documented here for the engine tier and for what `Options.OnPass` hands
-your hook as `ctx.data`. Since 7.0.0 the user tier takes no struct: `lsqvce.fit`,
-`lsqvce.layout` and `R.toTable` refuse one (`lsqvce:fit:structDeclaration`,
-`lsqvce:layout:structDeclaration`, `lsqvce:Results:structDeclaration`). A user declares a
+your hook as `ctx.data`. Since 7.0.0 the user tier takes no struct: `lsqvce.fit`
+and `R.toTable` refuse one (`lsqvce:fit:structDeclaration`,
+`lsqvce:Results:structDeclaration`). A user declares a
 task (chapter *The task definition*); the mapping of
 every add-call to a field of this struct is in `RELEASE_NOTES.md` (the v6 → v7 migration
 table). The struct's own `buildDay` is generated by the task from the streams' `Build`
@@ -943,7 +945,7 @@ as an empty cell. `'arc'` template rows require a declared schedule.
 | `lsqvce:makeLoader:buildDay` | `buildDay` threw; its error is attached as the cause (an `lsqvce:*` error passes unchanged) |
 | `lsqvce:makeLoader:badDay` | a required field is missing or not a 1×nArc cell, or an unknown field is present, or `excluded` marks a row that is not zero |
 | `lsqvce:makeLoader:dayShape` | the cells disagree in number, or an arc's `A`, `B`, `l`, `t` disagree in rows |
-| `lsqvce:accum:arcBadNc` / `arcBadNl` | `A` or `B` has the wrong number of columns |
+| `lsqvce:BlockAccumulator:arcBadNc` / `arcBadNl` | `A` or `B` has the wrong number of columns |
 | `lsqvce:makeLoader:arcCount` | a declared schedule names n arcs and the day returned a different number of cells |
 | `lsqvce:makeLoader:emptyDay` | without a schedule, a calendar day returned no arc in any stream |
 | `lsqvce:makeLoader:badArc` | an arc id outside the declared schedule, or an arc of a multi-axis day that does not hold whole epochs |
@@ -1003,7 +1005,7 @@ keeps its own level.
 
 ### How a law is whitened
 
-- `Options.Noise.Whitener` selects how every `psd` law whitens — the estimated law and
+- `Options.NoiseEstimation.Whitener` selects how every `psd` law whitens — the estimated law and
   every declared one: `"toeplitz"` (default, exact), `"ar"` or `"arma"` (a fitted
   filter). Check an AR fit with `lsqvce.engine.checkPSD` (the relative error of the
   reproduced autocovariance should be below 1e-3).
@@ -1093,7 +1095,7 @@ one fixed-σ group each.
 
 # Help of the user-tier units
 
-The help blocks of the eleven user-tier units, verbatim: `help lsqvce.<name>` shows the same text and `doc lsqvce.<name>` the same page. Generated from the code at build time.
+The help blocks of the ten user-tier units, verbatim: `help lsqvce.<name>` shows the same text and `doc lsqvce.<name>` the same page. Generated from the code at build time.
 
 
 ## lsqvce.TaskDefinition
@@ -1154,7 +1156,8 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
                parameters (required; not the relative Sigma of DayData.addArc)
       Estimate "none" (default) | "scale"   estimate the group's sigma
       From     pass at which the group becomes active (default 1)
-    lay = layout(task)                    the columns of A and B, with names
+    lay = layout(task)                    the columns of A and B, with names, before fit
+                                          runs (help lsqvce.TaskDefinition.layout)
     data = declaration(task)              the engine-tier declaration struct
   STATIC CONSTRUCTORS (in-memory tasks, no Days; both take addPrior with L only)
     fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
@@ -1191,7 +1194,7 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
     lsqvce:TaskDefinition:duplicateName    a name is used twice: commons, the
                                            locals of a system, a local named like
                                            a common, systems, streams, priors
-    lsqvce:TaskDefinition:badName          a stream name that is not a valid
+    lsqvce:SystemDefinition:badName        a stream name that is not a valid
                                            MATLAB identifier (it becomes a field)
     lsqvce:TaskDefinition:badValid         Valid is not [] or [start end] with
                                            start <= end
@@ -1199,22 +1202,25 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
     lsqvce:TaskDefinition:badHandle        Prepare or Build is not a function
                                            handle taking (day, ctx)
     lsqvce:TaskDefinition:missingArgument  a required Name-Value argument is
-                                           missing (Build, Noise, Sigma, NumBatches)
+                                           missing (Sigma, NumBatches)
+    lsqvce:SystemDefinition:missingArgument
+                                           addStream without Build or Noise
     lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
     lsqvce:TaskDefinition:wrongKind        addCommon / addSystem / a prior with On
                                            on an in-memory task
     lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
                                            empty or repeated (fromBatches)
-    lsqvce:TaskDefinition:badArcs          an Arcs that is no count, no vector of
+    lsqvce:SystemDefinition:badArcs        an Arcs that is no count, no vector of
                                            distinct positive integer ids and no
                                            function handle (raised by the addStream
                                            that reads it); a system mixes scheduled
                                            and unscheduled streams
-    lsqvce:TaskDefinition:badId            a system's Id is neither a finite real
+    lsqvce:SystemDefinition:badId          a system's Id is neither a finite real
                                            number nor a single character
     lsqvce:TaskDefinition:incomplete       declaration() of a task without a
-                                           common parameter, a system, a stream
-                                           per system, or a calendar
+                                           common parameter or a system
+    lsqvce:SystemDefinition:incomplete     declaration() of a task with a system
+                                           without a stream or a calendar
     MATLAB:validators:*                    a Name-Value value of the wrong kind
                                            (Scope, Estimate, Days, ...)
 
@@ -1231,7 +1237,7 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
     R = lsqvce.fit(task);
 
   See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
-           LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
+           LSQVCE.FIT, LSQVCE.OPTIONS
 ```
 
 
@@ -1305,24 +1311,25 @@ LSQVCE.SYSTEMDEFINITION  One observing system of a task: local parameters, strea
     one in test_taskDefinition.
 
   ERRORS
-    lsqvce:TaskDefinition:duplicateName    a local, stream or prior name used twice
-    lsqvce:TaskDefinition:badName          a stream name that is not a MATLAB identifier
-    lsqvce:TaskDefinition:badValid         Valid is not [] or [start end], start <= end
-    lsqvce:TaskDefinition:infoRows         Info has not one row per name
-    lsqvce:TaskDefinition:badHandle        Build is not a function handle of (day, ctx)
-    lsqvce:TaskDefinition:missingArgument  addStream without Build or Noise; a prior
-                                           without Sigma
-    lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
-    lsqvce:TaskDefinition:badArcs          addStream: the stream's Arcs, or the system's
-                                           it inherits, is no count, no vector of
-                                           distinct positive integer ids and no
-                                           function handle; (at declaration) some
-                                           streams have a schedule and others none
-    lsqvce:TaskDefinition:badId            addSystem: Id is neither a finite real number
-                                           nor a single character
-    lsqvce:TaskDefinition:incomplete       (at declaration) a system without a stream,
-                                           or without a calendar
-    MATLAB:validators:*                    Scope, Estimate, Axes of the wrong kind
+    lsqvce:SystemDefinition:badName          a stream name that is not a MATLAB identifier
+    lsqvce:SystemDefinition:missingArgument  addStream without Build or Noise
+    lsqvce:SystemDefinition:badArcs          addStream: the stream's Arcs, or the system's
+                                             it inherits, is no count, no vector of
+                                             distinct positive integer ids and no
+                                             function handle; (at declaration) some
+                                             streams have a schedule and others none
+    lsqvce:SystemDefinition:badId            addSystem: Id is neither a finite real number
+                                             nor a single character
+    lsqvce:SystemDefinition:incomplete       (at declaration) a system without a stream,
+                                             or without a calendar
+    raised by the checks this class shares with LSQVCE.TASKDEFINITION:
+    lsqvce:TaskDefinition:duplicateName      a local, stream or prior name used twice
+    lsqvce:TaskDefinition:badValid           Valid is not [] or [start end], start <= end
+    lsqvce:TaskDefinition:infoRows           Info has not one row per name
+    lsqvce:TaskDefinition:badHandle          Build is not a function handle of (day, ctx)
+    lsqvce:TaskDefinition:missingArgument    a prior without Sigma
+    lsqvce:TaskDefinition:priorTarget        a prior gives both On and L, or neither
+    MATLAB:validators:*                      Scope, Estimate, Axes of the wrong kind
 
   EXAMPLE
     task = lsqvce.TaskDefinition(Days=59396:59426);
@@ -1388,7 +1395,7 @@ LSQVCE.NOISE  The temporal law and level of one stream's noise.
     MaxDenseArc  positive integer   the longest arc factorised densely
                                     (default 20 000 epochs; 3.2 GB of factor)
   COST per arc of m rows: white O(m), arma O(m p), var O(m p d^2), psd O(m^3)
-  (Toeplitz) or O(m p) with Options.Noise.Whitener = "ar", acf / custom O(m^3).
+  (Toeplitz) or O(m p) with Options.NoiseEstimation.Whitener = "ar", acf / custom O(m^3).
 
   INPUT   as the call forms above; every number finite
   OUTPUT  n  1x1 lsqvce.Noise   properties Law (string), Parameters (struct),
@@ -1573,10 +1580,10 @@ LSQVCE.DAYDATA  The arcs one Build returns for one stream and one day.
     fit (test_taskDefinition).
 
   ERRORS  (raised while the day is read; fit passes them unchanged)
-    lsqvce:DayContext:localAndB     one arc gives both Local and B
-    lsqvce:DayContext:badLocal      Local is not an n x 2 cell of {names, P} with P
+    lsqvce:DayData:localAndB        one arc gives both Local and B
+    lsqvce:DayData:badLocal         Local is not an n x 2 cell of {names, P} with P
                                     m x numel(names), or names a column twice
-    lsqvce:DayContext:badArc        Arc without a schedule, an id the day does not
+    lsqvce:DayData:badArc           Arc without a schedule, an id the day does not
                                     schedule, an arc added twice, or more arcs than
                                     scheduled
     lsqvce:DayContext:unknownName   a Local name that is not a local parameter of the
@@ -1665,7 +1672,7 @@ LSQVCE.FIT  Fit a least-squares adjustment (optionally with VCE) to a declared t
     opts   1x1 lsqvce.Options   default lsqvce.Options()
     Name, Value          any property of lsqvce.Options
   OUTPUT
-    R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, dof, vtv), diag, acc, history,
+    R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, r, vPv), diag, acc, history,
                                 noise (S, Sgroups, C, Cgroups, stream, model, priors,
                                 checks), stopReason, meta (options as resolved,
                                 warnings, seeds, version); methods report, summary,
@@ -1687,14 +1694,16 @@ LSQVCE.FIT  Fit a least-squares adjustment (optionally with VCE) to a declared t
                                    from v6 to v7"); the struct is the engine
                                    tier's, LSQVCE.ENGINE.FITDECLARATION
     MATLAB:validators:mustBeA      neither a struct nor a lsqvce.TaskDefinition
-    lsqvce:TaskDefinition:incomplete / badArcs / duplicateName   the task does
-                                   not compile (task.declaration())
-    lsqvce:fit:*, lsqvce:makeLoader:*, lsqvce:DayContext:*   raised by the
-                                   compiled declaration's checks and while the
-                                   days are read; LSQVCE.ENGINE.FITDECLARATION
-                                   lists them
+    lsqvce:TaskDefinition:incomplete / duplicateName,
+    lsqvce:SystemDefinition:incomplete / badArcs
+                                   the task does not compile
+                                   (task.declaration())
+    lsqvce:fit:*, lsqvce:makeLoader:*, lsqvce:DayContext:*, lsqvce:DayData:*
+                                   raised by the compiled declaration's
+                                   checks and while the days are read;
+                                   LSQVCE.ENGINE.FITDECLARATION lists them
 
-  See also LSQVCE.TASKDEFINITION, LSQVCE.OPTIONS, LSQVCE.RESULTS, LSQVCE.LAYOUT,
+  See also LSQVCE.TASKDEFINITION, LSQVCE.OPTIONS, LSQVCE.RESULTS,
            LSQVCE.ENGINE.FITDECLARATION
 ```
 
@@ -1712,8 +1721,9 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                                 argument is refused by MATLAB)
   opts.Name = Value                             change one later (a typed knob and a
                                                 group field name are checked at once;
-                                                Verbose, OnPass, Noise.Grid and
-                                                Noise.Whitener when fit runs)
+                                                Verbose, OnPass, NoiseEstimation.Grid
+                                                and NoiseEstimation.Whitener when
+                                                fit runs)
   R = lsqvce.fit(task, Name, Value, ...)        the same names, straight on fit
 
   WHAT TO ESTIMATE, HOW TO RUN. Everything ABOUT A STREAM (its law, whether
@@ -1755,11 +1765,11 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   per pass, the factors in every arc's
                                   whitener on the next pass; MaxPasses is the
                                   budget, RobustOpts.Tuning the constants
-                                  (RobustOpts.MaxIter / Tol belong to the
-                                  stand-alone IRLS only)
+                                  (RobustOpts.MaxPasses / .Tolerance belong to
+                                  the stand-alone IRLS only)
     MaxPasses  double  10         the pass budget of the variance-component
                                   loop and of Gauss-Newton. IRLS has its OWN
-                                  budget, RobustOpts.MaxIter
+                                  budget, RobustOpts.MaxPasses
     Tolerance  double  1e-2       the variance-component loop stops when
                                   every arc factor changed by less than it,
                                   and every spectral bin by less than it
@@ -1773,11 +1783,11 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   both are also the group-factor loop's:
                                   updates, and max factor change
     Backend    "qr" | "normal"    square-root vs normal equations
-    Probes     double  100        Hutchinson probes for the per-lag
+    NumProbes  double  100        Hutchinson probes for the per-lag
                                   redundancies; an integer >= 1 (Ellmer's
                                   value is 100). The joint estimator has no
                                   exact route, so 0 is refused
-    Seed       [] | double        RNG seed for the probes (recorded)
+    TraceSeed  [] | double        RNG seed for the probes (recorded)
     CacheDays  double  1          built days kept resident per system; Inf =
                                   the whole calendar (one build per run). A
                                   system's Prepare result is the current
@@ -1811,7 +1821,10 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   your error as cause)
 
   GROUPS (structs; set fields one at a time or give a whole struct)
-    Noise        Grid 60             spectral bins of the estimated law, 0 ..
+    NoiseEstimation  how the noise is estimated (Estimate "noise") and how a
+                 PSD law whitens -- not a law itself: a stream's law is its
+                 Noise= (LSQVCE.NOISE)
+                 Grid 60             spectral bins of the estimated law, 0 ..
                                      Nyquist (an integer >= 2); exact at every
                                      lag for any Grid
                  Whitener "toeplitz"|"ar"|"arma"  how a PSD law whitens:
@@ -1842,7 +1855,8 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                  FreezeRedundancy 1               components below it hold
                  SkipThreshold 0.2                skip RATE of ONE stream's arcs
                                                   that refuses the pass
-    RobustOpts   Tuning [], MaxIter 30, Tol 1e-8,   (Stall: IRLS circling below
+    RobustOpts   Tuning [], MaxPasses 30 (IRLS passes), Tolerance 1e-8 (step, in
+                 formal sigma),                  (Stall: IRLS circling below
                  Stall 1e-3                      Stall sigma for 3 passes stops
                                                  "converged", stopReason
                                                  "noiseFloor"; 0 = off, WP-174)
@@ -1893,17 +1907,17 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
     MATLAB:validators:*          a typed property receives a value outside
                                  its type / set / range (at assignment)
     (the next four at construction, or when fit runs after opts.Name = Value)
-    lsqvce:Options:badGrid       Noise.Grid is not an integer >= 2
+    lsqvce:Options:badGrid       NoiseEstimation.Grid is not an integer >= 2
     lsqvce:Options:badVerbose    Verbose is neither logical nor an integer 0..2
     lsqvce:Options:badOnPass     OnPass is neither [] nor a function handle
-    lsqvce:Options:badWhitener   Noise.Whitener is not "toeplitz" | "ar" | "arma"
+    lsqvce:Options:badWhitener   NoiseEstimation.Whitener is not "toeplitz" | "ar" | "arma"
                                  (any case)
     lsqvce:Options:badGroupField a group struct carries an unknown field
     lsqvce:Options:badTarget     engineArgs target is unknown
 
   EXAMPLE
     opts = lsqvce.Options(Estimate="noise", Pool="obsType");
-    opts.Noise.Grid = 2160;  opts.Parallel.Mode = "parfor";
+    opts.NoiseEstimation.Grid = 2160;  opts.Parallel.Mode = "parfor";
     % Robust ~= "none" together with Estimate = "noise" runs the robust pass
     % inside the joint loop:
     opts.Robust = "huber";
@@ -2076,7 +2090,7 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     lsqvce:Results:contributionsNonlinear   contributions() of a
                                   Gauss-Newton run
     lsqvce:Results:contributionsInconsistent contributions() whose days'
-                                  dof do not add up to the run's
+                                  redundancies do not add up to the run's
 
   ACCURACY
     Results adds no numerics: x and sigma0 are the engine's (sigma0 is the
@@ -2085,9 +2099,9 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
     backend refused as cancelled is the verdict's residual pass,
     LSQVCE.ENGINE.VERDICT.SUPERSEDE),
     report() is lsqvce.report on .diag, coefficients() is arithmetic on x
-    and diag(Cxx) with the two-sided Student-t critical value on sol.dof
+    and diag(Cxx) with the two-sided Student-t critical value on sol.r
     (lsqvce.kernel.stat.tCrit; the normal z only without a positive
-    sol.dof), t(0.975, 5) to 1e-12 relative (R.coefficients help).
+    sol.r), t(0.975, 5) to 1e-12 relative (R.coefficients help).
 
   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
@@ -2193,76 +2207,6 @@ LSQVCE.REPORT  Judge a least-squares adjustment and say so in words.
 ```
 
 
-## lsqvce.layout
-
-LSQVCE.LAYOUT  The column layout fit will use -- so you can declare priors in it.
-
-```
-LSQVCE.LAYOUT  The column layout fit will use -- so you can declare priors in it.
-  lay = lsqvce.layout(task)
-
-  The toolbox derives from your task (scopes, calendar, arc schedules,
-  validity) which column of A and of every system's B belongs to which
-  instantiated parameter. This function announces that layout BEFORE fit
-  runs, so that a prior operator L (task.addPrior(..., L=...) in the columns
-  of A, sys.addPrior(..., L=...) in the columns of B) can be written in it --
-  the only knowledge your regularisation and the toolbox share. It is
-  task.layout(), the method; both read the same plans fit builds.
-
-  INPUT   task  1x1 lsqvce.TaskDefinition   a streaming task (the API
-                                             reference, chapter The task
-                                             definition)
-  OUTPUT  lay   1x1 struct
-    .nc            1x1        columns of A
-    .common        nc x 1 struct (.name .row .day)   the name, the template
-                              row (its position in addCommon order) and (for
-                              "day" commons) the day of every column of A
-    .systems(k)    1x1 struct per system, in addSystem order:
-       .name       string     the system's name
-       .nl         1x1        columns of B
-       .local      nl x 1 struct (.name .row .day .arc)   the same for every
-                              column of B
-       .col        @(row, day, arc) -> column     lookup: the column of
-                              template row `row` on `day` (and `arc` for
-                              "arc" locals; [] otherwise); 0 when that
-                              instance does not exist
-    .colCommon     @(row, day) -> column          the same for A ([] day
-                              for "common" templates)
-  Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
-
-  EXAMPLE  (the mean of a "day" common over the calendar is zero)
-    task = lsqvce.TaskDefinition(Days=1:3);
-    task.addCommon("trend");
-    task.addCommon("offset", Scope="day");          % one column per day
-    sys = task.addSystem("gauge");
-    sys.addStream("y", Build=@(day, ctx) ctx.newDay(), Noise=lsqvce.Noise.white(0.1));
-    % (layout reads no data, so a Build that adds no arc serves here)
-    lay = lsqvce.layout(task);
-    c   = find([lay.common.name] == "offset");
-    L   = zeros(1, lay.nc);  L(c) = 1 / numel(c);
-    task.addPrior("offsetMean", L=L, Sigma=1e-3);
-
-  ACCURACY
-    Not applicable: it counts and indexes columns -- integers from the
-    plans fit builds (LSQVCE.ENGINE.LAYOUTDECLARATION on the compiled
-    declaration); no floating-point result. test_taskDefinition pins the
-    names and columns.
-
-  ERRORS
-    lsqvce:layout:structDeclaration   a struct was passed: since 7.0.0 the
-                                      declaration is a lsqvce.TaskDefinition;
-                                      the struct's layout is the engine tier's,
-                                      LSQVCE.ENGINE.LAYOUTDECLARATION
-    MATLAB:validators:mustBeA         neither a struct nor a lsqvce.TaskDefinition
-    lsqvce:TaskDefinition:wrongKind   an in-memory task (fromMatrices,
-                                      fromBatches) has no layout to announce
-    lsqvce:TaskDefinition:incomplete  the task does not compile yet
-
-  See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.RESULTS,
-           LSQVCE.ENGINE.LAYOUTDECLARATION
-```
-
-
 ## lsqvce.solveContributions
 
 LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without re-reading them.
@@ -2279,7 +2223,7 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
   non-negative real for a Bayesian bootstrap. The combination's reduced
   normal equations are the weighted sum of the days',
       N* = sum_d c_d N_d,  n* = sum_d c_d n_d,  l'l* = sum_d c_d l'l_d,
-      dof* = sum_d c_d dof_d,
+      r* = sum_d c_d r_d (the redundancy),
   formed on the square root (each day's rows times sqrt(c_d)) on the QR
   backend, and solved exactly as fit solves its accumulation: the common
   prior added ONCE, the same rank rule and cancellation guards. A day drawn
@@ -2310,7 +2254,7 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
     out.x       nc x 1   the common parameters
     out.Cxx     nc x nc  their covariance (s0sq times the cofactor)
     out.sigma0  1x1      sqrt(s0sq), the a-posteriori std of unit weight;
-                         out.s0sq, out.dof, out.vtv as fit's solve
+                         out.s0sq, out.r, out.vPv as fit's solve
     out.weights 1x1      C.weights: .estimate, .robust, .fixed = true
     out.locals  struct array, with 'Locals' true, one per system and drawn
                 day: .sysID (the system Id), .day, .multiplicity, .localIdx (the system's
@@ -2357,7 +2301,7 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
     lsqvce:solveContributions:badContributions  C is not R.contributions()'s struct
     lsqvce:solveContributions:badMultiplicity   c is not 1 x numel(C.days), finite,
                                                 >= 0 with one day > 0
-    (and the solve's own: lsqvce:accum:priorNotPD, lsqvce:qr:*)
+    (and the solve's own: lsqvce:BlockAccumulator:priorNotPD, lsqvce:QRSystem:*)
 
   See also LSQVCE.FIT, LSQVCE.RESULTS
 ```
@@ -2481,41 +2425,41 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:Results:noVPv` | Results | error | v4.0 |
 | `lsqvce:Results:compareEstimatedWeights` | Results | error | v6.28.0 |
 | `lsqvce:Results:tableMismatch` | Results | error | v4.0 |
-| `lsqvce:accum:dayLocalsRankDeficient` | engine.BlockAccumulator | error | v6.35.0 |
-| `lsqvce:accum:localsCoupleDays` | engine.BlockAccumulator | error | v6.35.0 |
-| `lsqvce:accum:noContributionStore` | engine.BlockAccumulator | error | v6.35.0 |
-| `lsqvce:accum:regularisedLocals` | engine.BlockAccumulator | error | v6.35.0 |
+| `lsqvce:BlockAccumulator:dayLocalsRankDeficient` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:localsCoupleDays` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:noContributionStore` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:regularisedLocals` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:lawInverse:notPD` | kernel.lawInverse | error | v6.34.0 |
 | `lsqvce:lawInverse:notSquare` | kernel.lawInverse | error | v6.34.0 |
-| `lsqvce:qr:droppedNonzero` | engine.QRSystem | error | v6.35.0 |
+| `lsqvce:QRSystem:droppedNonzero` | engine.QRSystem | error | v8.0.0 |
 | `lsqvce:report:badIteration` | report | error | v6.24.0 |
-| `lsqvce:accum:arcBadNc` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:arcBadNl` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:arcNotFinite` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:arcRowMismatch` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badArc` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badCxx` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badLoader` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badMeta` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badPrior` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badSpecs` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badThresholds` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:badX` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:blockSchurFailed` | engine.BlockAccumulator | warning | v4.0 |
-| `lsqvce:accum:cancellation` | engine.BlockAccumulator | warning | v4.0 |
-| `lsqvce:accum:duplicateSystem` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:localNotRedundant` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:localSummarySkipped` | engine.BlockAccumulator | warning | v4.0 |
-| `lsqvce:accum:metaMismatch` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:noArcs` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:noDays` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:noStore` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:noSystems` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:notWholeEpochs` | engine.private.arcBatchWhiten | error | v4.0 |
-| `lsqvce:accum:pinvFallback` | engine.BlockAccumulator | warning | v4.0 |
-| `lsqvce:accum:priorNotPD` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:priorSize` | engine.BlockAccumulator | error | v4.0 |
-| `lsqvce:accum:unknownSystem` | engine.BlockAccumulator | error | v4.0 |
+| `lsqvce:BlockAccumulator:arcBadNc` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:arcBadNl` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:arcNotFinite` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:arcRowMismatch` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badArc` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badCxx` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badLoader` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badMeta` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badPrior` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badSpecs` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badThresholds` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:badX` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:blockSchurFailed` | engine.BlockAccumulator | warning | v8.0.0 |
+| `lsqvce:BlockAccumulator:cancellation` | engine.BlockAccumulator | warning | v8.0.0 |
+| `lsqvce:BlockAccumulator:duplicateSystem` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:localNotRedundant` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:localSummarySkipped` | engine.BlockAccumulator | warning | v8.0.0 |
+| `lsqvce:BlockAccumulator:metaMismatch` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:noArcs` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:noDays` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:noStore` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:noSystems` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:notWholeEpochs` | engine.private.arcBatchWhiten | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:pinvFallback` | engine.BlockAccumulator | warning | v8.0.0 |
+| `lsqvce:BlockAccumulator:priorNotPD` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:priorSize` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:unknownSystem` | engine.BlockAccumulator | error | v8.0.0 |
 | `lsqvce:adjustBlock:badCell` | engine.private.normalizeSystems | error | v4.0 |
 | `lsqvce:adjustBlock:badLoader` | engine.private.normalizeSystems | error | v4.0 |
 | `lsqvce:adjustBlock:badStruct` | engine.private.normalizeSystems | error | v4.0 |
@@ -2545,12 +2489,12 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:adjustVCEjoint:levelVaries` | engine.adjustVCEjoint | warning | v6.32.0 |
 | `lsqvce:adjustVCEjoint:memoryVsArc` | engine.adjustVCEjoint | warning | v6.32.0 |
 | `lsqvce:adjustVCEjoint:poolNotWhite` | engine.adjustVCEjoint | warning | v6.32.0 |
-| `lsqvce:adjustVCEjoint:tightRejection` | engine.adjustVCEjoint | warning | v7.5.2 |
-| `lsqvce:applyReg:badLambda` | engine.applyRegularisation | error | v4.0 |
-| `lsqvce:applyReg:badRegMatrix` | engine.applyRegularisation | error | v4.0 |
-| `lsqvce:applyReg:notPD` | engine.applyRegularisation | error | v4.0 |
-| `lsqvce:applyReg:sizeMismatch` | engine.applyRegularisation | error | v4.0 |
-| `lsqvce:applyReg:unknown` | engine.applyRegularisation | error | v4.0 |
+| `lsqvce:adjustVCEjoint:tightRejection` | engine.adjustVCEjoint | warning | v8.0.0 |
+| `lsqvce:applyRegularisation:badLambda` | engine.applyRegularisation | error | v8.0.0 |
+| `lsqvce:applyRegularisation:badRegMatrix` | engine.applyRegularisation | error | v8.0.0 |
+| `lsqvce:applyRegularisation:notPD` | engine.applyRegularisation | error | v8.0.0 |
+| `lsqvce:applyRegularisation:sizeMismatch` | engine.applyRegularisation | error | v8.0.0 |
+| `lsqvce:applyRegularisation:unknown` | engine.applyRegularisation | error | v8.0.0 |
 | `lsqvce:ar2arma:degenerate` | kernel.ar2arma | error | v4.0 |
 | `lsqvce:ar2arma:degenerateMA` | kernel.ar2arma | warning | v4.0 |
 | `lsqvce:ar2arma:nonInvertibleMA` | kernel.ar2arma | warning | v6.14.0 |
@@ -2561,7 +2505,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:arcVarianceFactors:clamped` | engine.arcVarianceFactors | warning | v4.0 |
 | `lsqvce:armaACV:nonStationary` | kernel.armaACV | error | v4.0 |
 | `lsqvce:armaACV:zeroLeadingAR` | kernel.armaACV | error | v4.0 |
-| `lsqvce:armaACV:notNormalised` | kernel.armaACV | error | v7.5.2 |
+| `lsqvce:armaACV:notNormalised` | kernel.armaACV | error | v8.0.0 |
 | `lsqvce:armaWhiten:acvTooShort` | kernel.armaWhiten | error | v4.0 |
 | `lsqvce:armaWhiten:badSigma` | kernel.armaWhiten | error | v4.0 |
 | `lsqvce:armaWhiten:sizeMismatch` | kernel.armaWhiten | error | v4.0 |
@@ -2605,19 +2549,23 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:covModel:sigmaLength` | engine.covModel | error | v4.0 |
 | `lsqvce:covModel:unknownType` | engine.covModel | error | v4.0 |
 | `lsqvce:crossCorr:shortSeries` | kernel.crossCorr | warning | v4.0 |
+| `lsqvce:crossCorr:cross_axis_zero_lag` | kernel.crossCorr | warning | v8.0.0 |
+| `lsqvce:crossCorr:needs_var` | kernel.crossCorr | warning | v8.0.0 |
+| `lsqvce:crossCorr:ar_order_low` | kernel.crossCorr | warning | v8.0.0 |
 | `lsqvce:datum:BnotNull` | engine.datum | warning | v4.0 |
 | `lsqvce:datum:autoDetected` | engine.datum | warning | v4.0 |
 | `lsqvce:datum:badB` | engine.datum | error | v4.0 |
 | `lsqvce:datum:rankDeficientB` | engine.datum | error | v4.0 |
 | `lsqvce:datum:zeroN` | engine.datum | error | v4.0 |
 | `lsqvce:dctI:tooShort` | kernel.dctI | error | v4.0 |
-| `lsqvce:decorrFactor:notPD` | kernel.decorrFactor | mixed | v4.0 |
+| `lsqvce:decorrFactor:notPD` | kernel.decorrFactor | error | v4.0 |
+| `lsqvce:decorrFactor:notPDFloored` | kernel.decorrFactor | warning | v8.0.0 |
 | `lsqvce:diagnose:badPmatrix` | engine.verdict | error | v4.0 |
 | `lsqvce:diagnose:batchMismatch` | engine.verdict | error | v4.0 |
 | `lsqvce:diagnose:nBatch` | engine.verdict | error | v4.0 |
 | `lsqvce:diagnose:noRobustScale` | engine.verdict | error | v4.0 |
-| `lsqvce:diagnoseAccum:needKeepLocal` | engine.verdict | error | v4.0 |
-| `lsqvce:diagnoseAccum:noSystems` | engine.verdict | error | v4.0 |
+| `lsqvce:verdict:needKeepLocal` | engine.verdict | error | v8.0.0 |
+| `lsqvce:verdict:noSystems` | engine.verdict | error | v8.0.0 |
 | `lsqvce:ellipse:badPair` | engine.verdict | error | v4.0 |
 | `lsqvce:ellipse:samePair` | engine.verdict | error | v4.0 |
 | `lsqvce:fit:badArcs` | engine.declaration | error | v4.0 |
@@ -2651,16 +2599,17 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:ftest:noRedundancy` | engine.verdict | error | v4.0 |
 | `lsqvce:ftest:notNested` | engine.verdict | error | v4.0 |
 | `lsqvce:ftest:zeroVariance` | engine.verdict | error | v4.0 |
-| `lsqvce:gcv:atLowerBound` | engine.gcvLambda | warning | v4.0 |
-| `lsqvce:gcv:atUpperBound` | engine.gcvLambda | warning | v4.0 |
-| `lsqvce:gcv:degenerate` | engine.gcvLambda | warning | v4.0 |
+| `lsqvce:gcvLambda:atLowerBound` | engine.gcvLambda | warning | v8.0.0 |
+| `lsqvce:gcvLambda:atUpperBound` | engine.gcvLambda | warning | v8.0.0 |
+| `lsqvce:gcvLambda:degenerate` | engine.gcvLambda | warning | v8.0.0 |
 | `lsqvce:hatACV:badX` | kernel.hatACV | error | v6.7.0 |
 | `lsqvce:jointArcParts:sizeMismatch` | engine.private.jointArcParts | error | v4.0 |
 | `lsqvce:jointModelOpt:badS` | engine.jointModelOpt | error | v6.7.0 |
 | `lsqvce:jointModelOpt:badModel` | engine.jointModelOpt | error | v4.0 |
 | `lsqvce:jointModelOpt:badStream` | engine.jointModelOpt | error | v4.0 |
-| `lsqvce:levinson:notPD` | kernel.levinsonDurbin | mixed | v4.0 |
-| `lsqvce:levinson:orderTooHigh` | kernel.levinsonDurbin | error | v4.0 |
+| `lsqvce:levinsonDurbin:notPD` | kernel.levinsonDurbin | error | v8.0.0 |
+| `lsqvce:levinsonDurbin:notPDTruncated` | kernel.levinsonDurbin | warning | v8.0.0 |
+| `lsqvce:levinsonDurbin:orderTooHigh` | kernel.levinsonDurbin | error | v8.0.0 |
 | `lsqvce:localDiagnostics:notFinite` | engine.localDiagnostics | error | v4.0 |
 | `lsqvce:log:noParallelQueue` | util.log | warning | v4.0 |
 | `lsqvce:makeKeyFcn:badGroupBy` | engine.private.makeKeyFcn | error | v4.0 |
@@ -2692,15 +2641,15 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:makeLoader:rowWeightSize` | engine.makeLoader | error | v4.0 |
 | `lsqvce:mapreduce:badTask` | engine.mapreduce | error | v4.0 |
 | `lsqvce:mapreduce:serialFallback` | engine.mapreduce | warning | v4.0 |
-| `lsqvce:normalEq:badMerge` | engine.NormalEqSystem | error | v4.0 |
-| `lsqvce:normalEq:badWidth` | engine.NormalEqSystem | error | v4.0 |
-| `lsqvce:normalEq:cancellation` | engine.NormalEqSystem | warning | v4.0 |
-| `lsqvce:normalEq:noData` | engine.NormalEqSystem | error | v4.0 |
-| `lsqvce:normalEq:noRedundancy` | engine.NormalEqSystem | error | v4.0 |
-| `lsqvce:normalEq:notSPD` | engine.NormalEqSystem | error | v4.0 |
-| `lsqvce:normalEq:sizeMismatch` | engine.NormalEqSystem | error | v4.0 |
-| `lsqvce:prior:badGroup` | engine.CommonPrior | error | v6.11.0 |
-| `lsqvce:prior:badTarget` | engine.CommonPrior | error | v4.0 |
+| `lsqvce:NormalEqSystem:badMerge` | engine.NormalEqSystem | error | v8.0.0 |
+| `lsqvce:NormalEqSystem:badWidth` | engine.NormalEqSystem | error | v8.0.0 |
+| `lsqvce:NormalEqSystem:cancellation` | engine.NormalEqSystem | warning | v8.0.0 |
+| `lsqvce:NormalEqSystem:noData` | engine.NormalEqSystem | error | v8.0.0 |
+| `lsqvce:NormalEqSystem:noRedundancy` | engine.NormalEqSystem | error | v8.0.0 |
+| `lsqvce:NormalEqSystem:notSPD` | engine.NormalEqSystem | error | v8.0.0 |
+| `lsqvce:NormalEqSystem:sizeMismatch` | engine.NormalEqSystem | error | v8.0.0 |
+| `lsqvce:CommonPrior:badGroup` | engine.CommonPrior | error | v8.0.0 |
+| `lsqvce:CommonPrior:badTarget` | engine.CommonPrior | error | v8.0.0 |
 | `lsqvce:probeMatrix:badDist` | engine.private.probeMatrix | error | v4.0 |
 | `lsqvce:psd2acv:aboveNyquist` | kernel.psd2acv | warning | v4.0 |
 | `lsqvce:psd2acv:nonPositiveVariance` | kernel.psd2acv | error | v4.0 |
@@ -2708,16 +2657,16 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:psd2acv:tooFewPoints` | kernel.psd2acv | error | v4.0 |
 | `lsqvce:psdVCE:arcMismatch` | engine.psdVCE | error | v4.0 |
 | `lsqvce:psdVCE:shapeMismatch` | engine.psdVCE | error | v4.0 |
-| `lsqvce:qr:badMerge` | engine.QRSystem | error | v4.0 |
-| `lsqvce:qr:badWidth` | engine.QRSystem | error | v4.0 |
-| `lsqvce:qr:cancellation` | engine.QRSystem | warning | v4.0 |
-| `lsqvce:qr:noData` | engine.QRSystem | error | v4.0 |
-| `lsqvce:qr:noRedundancy` | engine.QRSystem | error | v4.0 |
-| `lsqvce:qr:rankDeficient` | engine.QRSystem | error | v4.0 |
-| `lsqvce:qr:singularR` | engine.QRSystem | error | v4.0 |
-| `lsqvce:qr:sizeMismatch` | engine.QRSystem | error | v4.0 |
-| `lsqvce:reduced:notSquare` | engine.ReducedContribution | error | v4.0 |
-| `lsqvce:reduced:sizeMismatch` | engine.ReducedContribution | error | v4.0 |
+| `lsqvce:QRSystem:badMerge` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:QRSystem:badWidth` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:QRSystem:cancellation` | engine.QRSystem | warning | v8.0.0 |
+| `lsqvce:QRSystem:noData` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:QRSystem:noRedundancy` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:QRSystem:rankDeficient` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:QRSystem:singularR` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:QRSystem:sizeMismatch` | engine.QRSystem | error | v8.0.0 |
+| `lsqvce:ReducedContribution:notSquare` | engine.ReducedContribution | error | v8.0.0 |
+| `lsqvce:ReducedContribution:sizeMismatch` | engine.ReducedContribution | error | v8.0.0 |
 | `lsqvce:redundancy:hutchFailed` | engine.redundancy | warning | v4.0 |
 | `lsqvce:redundancy:hutchinsonExperimental` | engine.redundancy | warning | v4.0 |
 | `lsqvce:redundancy:identityViolated` | engine.redundancy | warning | v4.0 |
@@ -2740,14 +2689,14 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:robustWeights:badTuning` | kernel.robustWeights | error | v4.0 |
 | `lsqvce:robustWeights:scaleFallback` | kernel.robustWeights | warning | v6.1.4 |
 | `lsqvce:runMeta:badArg` | engine.runMeta | error | v4.0 |
-| `lsqvce:separable:acvTooShort` | kernel.separableWhiten | error | v4.0 |
-| `lsqvce:separable:badSigma` | kernel.separableWhiten | error | v4.0 |
-| `lsqvce:separable:badSigmaShape` | kernel.separableWhiten | error | v4.0 |
-| `lsqvce:separable:epochNotPD` | kernel.separableWhiten | error | v4.0 |
-| `lsqvce:separable:notWholeEpochs` | kernel.separableWhiten | error | v4.0 |
-| `lsqvce:separable:sigmaLength` | kernel.separableWhiten | error | v4.0 |
-| `lsqvce:separable:startupNotPD` | kernel.separableWhiten | warning | v4.0 |
-| `lsqvce:sharedProbe:badProbes` | engine.sharedProbe | error | v4.0 |
+| `lsqvce:separableWhiten:acvTooShort` | kernel.separableWhiten | error | v8.0.0 |
+| `lsqvce:separableWhiten:badSigma` | kernel.separableWhiten | error | v8.0.0 |
+| `lsqvce:separableWhiten:badSigmaShape` | kernel.separableWhiten | error | v8.0.0 |
+| `lsqvce:separableWhiten:epochNotPD` | kernel.separableWhiten | error | v8.0.0 |
+| `lsqvce:separableWhiten:notWholeEpochs` | kernel.separableWhiten | error | v8.0.0 |
+| `lsqvce:separableWhiten:sigmaLength` | kernel.separableWhiten | error | v8.0.0 |
+| `lsqvce:separableWhiten:startupNotPD` | kernel.separableWhiten | warning | v8.0.0 |
+| `lsqvce:sharedProbe:badProbeBlock` | engine.sharedProbe | error | v8.0.0 |
 | `lsqvce:sharedProbe:notSquare` | engine.sharedProbe | error | v4.0 |
 | `lsqvce:snoop:breakdown` | engine.verdict | error | v4.0 |
 | `lsqvce:snoop:contaminated` | engine.verdict | warning | v4.0 |
@@ -2785,9 +2734,9 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:traceEstimate:notSquare` | engine.traceEstimate | error | v4.0 |
 | `lsqvce:traceEstimate:sizeMismatch` | engine.traceEstimate | error | v4.0 |
 | `lsqvce:truncationDeficit:badSize` | kernel.truncationDeficit | error | v6.34.0 |
-| `lsqvce:winsorDeficit:badSize` | kernel.winsorDeficit | error | v7.5.2 |
-| `lsqvce:winsorDeficit:badTuning` | kernel.winsorDeficit | error | v7.5.2 |
-| `lsqvce:util:log:badKey` | util.log | error | v4.0 |
+| `lsqvce:winsorDeficit:badSize` | kernel.winsorDeficit | error | v8.0.0 |
+| `lsqvce:winsorDeficit:badTuning` | kernel.winsorDeficit | error | v8.0.0 |
+| `lsqvce:log:badKey` | util.log | error | v8.0.0 |
 | `lsqvce:varACV:badA` | kernel.varACV | error | v4.0 |
 | `lsqvce:varACV:notStationary` | kernel.varACV | error | v4.0 |
 | `lsqvce:varWhiten:badA` | kernel.varWhiten | error | v4.0 |
@@ -2795,7 +2744,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:varWhiten:badStartup` | kernel.varWhiten | error | v4.0 |
 | `lsqvce:varWhiten:notWholeEpochs` | kernel.varWhiten | error | v4.0 |
 | `lsqvce:vce:badAccFcn` | engine.vce | error | v4.0 |
-| `lsqvce:vce:badSigma0` | engine.vce | error | v4.0 |
+| `lsqvce:vce:badInitialSigma` | engine.vce | error | v8.0.0 |
 | `lsqvce:vce:groupMismatch` | engine.vce | error | v4.0 |
 | `lsqvce:vce:hutchGroupMismatch` | engine.vce | error | v4.0 |
 | `lsqvce:vce:lowRedundancy` | engine.vce | warning | v4.0 |
@@ -2808,36 +2757,37 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:covModel:badNugget` | engine.covModel | error | v6.6.0 |
 | `lsqvce:covModel:nuggetNeedsWholeArc` | engine.covModel | error | v6.6.0 |
 | `lsqvce:redundancyLags:badNugget` | kernel.redundancyLags | error | v6.6.0 |
-| `lsqvce:accum:noRedundancy` | engine.BlockAccumulator | error | v6.20.0 |
-| `lsqvce:accum:notBlockDiagonal` | engine.BlockAccumulator | warning | v6.20.0 |
-| `lsqvce:accum:duplicateDay` | engine.BlockAccumulator | error | v6.22.0 |
-| `lsqvce:accum:mixedIdTypes` | engine.BlockAccumulator | error | v6.22.0 |
-| `lsqvce:prior:zeroRow` | engine.CommonPrior | error | v6.20.0 |
+| `lsqvce:BlockAccumulator:noRedundancy` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:notBlockDiagonal` | engine.BlockAccumulator | warning | v8.0.0 |
+| `lsqvce:BlockAccumulator:duplicateDay` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:BlockAccumulator:mixedIdTypes` | engine.BlockAccumulator | error | v8.0.0 |
+| `lsqvce:CommonPrior:zeroRow` | engine.CommonPrior | error | v8.0.0 |
 | `lsqvce:arcVarianceFactors:held` | engine.arcVarianceFactors | warning | v6.21.0 |
 | `lsqvce:armaACV:truncated` | kernel.armaACV | warning | v6.21.0 |
 | `lsqvce:covModel:unevenGrid` | engine.covModel | warning | v6.21.0 |
 | `lsqvce:crossCorr:badLength` | kernel.crossCorr | error | v6.21.0 |
-| `lsqvce:gcv:badData` | engine.gcvLambda | error | v6.24.0 |
-| `lsqvce:gcv:nullUnobserved` | engine.gcvLambda | error | v6.24.0 |
+| `lsqvce:gcvLambda:badData` | engine.gcvLambda | error | v8.0.0 |
+| `lsqvce:gcvLambda:nullUnobserved` | engine.gcvLambda | error | v8.0.0 |
 | `lsqvce:TaskDefinition:duplicateName` | SystemDefinition, TaskDefinition | error | v7.0.0 |
-| `lsqvce:TaskDefinition:badName` | SystemDefinition | error | v7.0.0 |
+| `lsqvce:SystemDefinition:badName` | SystemDefinition | error | v8.0.0 |
 | `lsqvce:TaskDefinition:badValid` | TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:infoRows` | TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:badHandle` | TaskDefinition | error | v7.0.0 |
-| `lsqvce:TaskDefinition:missingArgument` | SystemDefinition, TaskDefinition | error | v7.0.0 |
+| `lsqvce:TaskDefinition:missingArgument` | TaskDefinition | error | v7.0.0 |
+| `lsqvce:SystemDefinition:missingArgument` | SystemDefinition | error | v8.0.0 |
 | `lsqvce:TaskDefinition:priorTarget` | TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:badGroups` | TaskDefinition | error | v7.2 |
 | `lsqvce:TaskDefinition:wrongKind` | TaskDefinition | error | v7.0.0 |
-| `lsqvce:TaskDefinition:badArcs` | SystemDefinition | error | v7.0.0 |
-| `lsqvce:TaskDefinition:badId` | SystemDefinition | error | v7.5.2 |
-| `lsqvce:TaskDefinition:incomplete` | SystemDefinition, TaskDefinition | error | v7.0.0 |
+| `lsqvce:SystemDefinition:badArcs` | SystemDefinition | error | v8.0.0 |
+| `lsqvce:SystemDefinition:badId` | SystemDefinition | error | v8.0.0 |
+| `lsqvce:TaskDefinition:incomplete` | TaskDefinition | error | v7.0.0 |
+| `lsqvce:SystemDefinition:incomplete` | SystemDefinition | error | v8.0.0 |
 | `lsqvce:DayContext:unknownName` | DayContext | error | v7.0.0 |
 | `lsqvce:DayContext:arcRequired` | DayContext | error | v7.0.0 |
 | `lsqvce:DayContext:mixedTables` | DayContext | error | v7.0.0 |
 | `lsqvce:DayContext:badReturn` | DayContext | error | v7.0.0 |
-| `lsqvce:DayContext:localAndB` | DayData | error | v7.0.0 |
-| `lsqvce:DayContext:badLocal` | DayData | error | v7.0.0 |
-| `lsqvce:DayContext:badArc` | DayData | error | v7.0.0 |
+| `lsqvce:DayData:localAndB` | DayData | error | v8.0.0 |
+| `lsqvce:DayData:badLocal` | DayData | error | v8.0.0 |
+| `lsqvce:DayData:badArc` | DayData | error | v8.0.0 |
 | `lsqvce:fit:structDeclaration` | fit | error | v7.0.0 |
-| `lsqvce:layout:structDeclaration` | layout | error | v7.0.0 |
 | `lsqvce:Results:structDeclaration` | Results | error | v7.0.0 |

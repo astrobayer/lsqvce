@@ -1,4 +1,4 @@
-# lsqvce v7.5.1 — least-squares adjustment with variance component estimation
+# lsqvce v8.0.0 — least-squares adjustment with variance component estimation
 
 Declare your problem as a `lsqvce.TaskDefinition`, `fit` it, and get a judged
 result: estimates with formal errors, per-observation diagnostics, and a
@@ -7,8 +7,7 @@ five-level verdict that says whether to believe them.
 **The user surface** at `lsqvce.` is the declaration — `TaskDefinition` (with the
 `SystemDefinition` its `addSystem` returns), `Noise` (the temporal laws), and the
 `DayContext` / `DayData` your `Prepare` and `Build` functions receive and fill — and the
-run: `fit`, `Options`, `Results`, `report`, `layout` (the column layout to declare priors
-in) and `solveContributions` (a fit's days re-weighted without re-reading them: a
+run: `fit`, `Options`, `Results`, `report` and `solveContributions` (a fit's days re-weighted without re-reading them: a
 bootstrap). The API reference (`doc lsqvce`) specifies every one. Everything
 that does the work lives one level down (`lsqvce.engine.*` drivers,
 accumulators, loaders, VCE, diagnostics; `lsqvce.kernel.*` transforms, filters,
@@ -148,13 +147,14 @@ spectral shape per pool group (`Pool="stream"`, the default: every stream its ow
 for all), one level per stream, and — with `ArcFactors=true` — a keyed factor per arc. The v4
 words: `"vce"` = `Estimate="noise", Pool="stream", ArcFactors=false`;
 `"pooled"` = `Estimate="noise", Pool="all", ArcFactors=false`; `"ellmer"` =
-`Estimate="noise"`. `Options.Noise.Grid` is the number of spectral bins of the estimated
-law (default 60; keep it with the default `Options.Noise.Smooth = 1`). `Robust="huber" |
-"igg3" | "bisquare"` is IRLS on the same loop, on every kind except the nonlinear form.
+`Estimate="noise"`. `Options.NoiseEstimation.Grid` is the number of spectral bins of the
+estimated law (default 60; keep it with the default `Options.NoiseEstimation.Smooth = 1`).
+`Robust="huber" | "igg3" | "bisquare"` is IRLS on the same loop, on every kind except the
+nonlinear form.
 
 **Declaring the stochastic model.** Each stream carries its temporal law with its level
 (the `lsqvce.Noise` object given to `addStream`; the estimator's settings are the
-separate group `Options.Noise`): `Noise=lsqvce.Noise.white(sigma)`, `.arma(ar, sigma)`,
+separate group `Options.NoiseEstimation`): `Noise=lsqvce.Noise.white(sigma)`, `.arma(ar, sigma)`,
 `.psd(f, S)`, `.acf(@rho, sigma)`, `.var(ar, Sigma)` (axes correlated across time, `Sigma`
 the innovation covariance; not under `Estimate="noise"`) or
 `.custom(@covFcn)`, and on `addStream` what the estimator may change about it:
@@ -170,10 +170,10 @@ an operator in the columns `task.layout()` announces (`examples/demo_priors.m`).
 and the `Build` rules: the API reference (`doc lsqvce`).
 
 **Options.** `lsqvce.Options` is a typed value class: 12 knobs and five
-groups (`Noise`, `RobustOpts`, `Diagnostics`, `Parallel`, `GaussNewton`);
+groups (`NoiseEstimation`, `RobustOpts`, `Diagnostics`, `Parallel`, `GaussNewton`);
 name-value on construction or straight on `fit`; `disp(opts)` marks which
 knobs deviate from the defaults. You rarely need more than `Estimate`,
-`Pool`, `MaxPasses`, `Verbose`, `Seed`, `OnPass`.
+`Pool`, `MaxPasses`, `Verbose`, `TraceSeed`, `OnPass`.
 
 **Watching a run.** `OnPass=@(ctx) ...` is called at the end of every pass
 with the current solution, the noise state, the live accumulator, your

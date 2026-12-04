@@ -44,7 +44,8 @@ a { color: #0b5ea8; }
 <h1>lsqvce.kernel.ar2arma</h1>
 <div class="purpose">Reduce a high-order AR to a compact ARMA(p,q) (Durbin&#x27;s method).</div>
 <h2>Description</h2>
-<pre class="example">[a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q, opt)
+<pre class="example">[a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q)
+[a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q, ArmaP=p, ArmaN=n)
 
 WHEN TO USE THIS
   Only when the PSD has sharp spectral LINES that a pure AR would need a
@@ -61,9 +62,11 @@ WHEN TO USE THIS
                  (aHi / c with innovation variance s2Hi / c^2 -- the
                  same process; WP-134)
 s2Hi  scalar     its innovation variance
-q     scalar     desired MA order, &gt;= 1
-opt   struct     .armaP  desired AR order (default 10)
-                 .armaN  impulse-response length used in the fit (default 4096)</pre>
+q     scalar     desired MA order, &gt;= 1</pre>
+<h3>Name-Value Options</h3>
+<pre class="example">ArmaP  scalar  desired AR order p, a positive integer (default 10)
+ArmaN  scalar  impulse-response length used in the fit, a positive
+               integer (default 4096)</pre>
 <h3>Output</h3>
 <pre class="example">  a, b  the ARMA(p,q) polynomials, both normalised to a(1) = b(1) = 1
   s2    innovation variance (carried over from the AR fit)
@@ -79,13 +82,13 @@ STABILITY IS NOT GUARANTEED
   whitener A(z)/B(z) unstable). Both are detected here and the function
   falls back to the input AR with a warning rather than returning a model
   whose autocovariance does not exist or that cannot whiten. If you see
-  either warning, lower armaP or q, or simply use the pure AR. An
-  over-parameterised fit (armaP above the true order) is where the MA part
+  either warning, lower ArmaP or q, or simply use the pure AR. An
+  over-parameterised fit (ArmaP above the true order) is where the MA part
   goes non-invertible.
 
 ALWAYS VERIFY
   ARMA reduction is the least robust step in this toolbox. Check it:
-      [a,b,s2] = lsqvce.kernel.ar2arma(aHi, s2Hi, q, opt);
+      [a,b,s2] = lsqvce.kernel.ar2arma(aHi, s2Hi, q, ArmaP=p);
       r_arma   = s2 * lsqvce.kernel.armaACV(a, b, 512);
       r_psd    = lsqvce.kernel.psd2acv(f, S, dt, 512);
       relErr   = norm(r_arma - r_psd) / norm(r_psd);   % want &lt; 1e-3
@@ -95,8 +98,7 @@ ALWAYS VERIFY
 aTrue = real(poly(0.94*exp([1i -1i]*2*pi*0.12)));  bTrue = [1 0.5];
 r = lsqvce.kernel.armaACV(aTrue, bTrue, 256);       % its exact ACV
 [aHi, s2] = lsqvce.kernel.levinsonDurbin(r, 60);    % AR(60)
-opt = struct(&#x27;armaP&#x27;,2, &#x27;armaN&#x27;,4096);
-[a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2, 1, opt);
+[a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2, 1, ArmaP=2, ArmaN=4096);
 numel(a)-1, numel(b)-1        % 2, 1  instead of 60
 norm(b - bTrue)               % ~ 1e-14</pre>
 <h3>Accuracy</h3>
@@ -108,7 +110,7 @@ dev/validation/wp126_ar2arma_mirror.py measures 8e-16 on a and 2e-14 on
 b and the ACV (HANDOVER 12.58). (2 aHi, 4 s2Hi) returns the same model
 bitwise (testAr2armaNormalisesTheLeadingCoefficient). WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:ar2arma:tooShort    opt.armaN is too short to fit the requested
+<pre class="example">  lsqvce:ar2arma:tooShort    ArmaN is too short to fit the requested
                              ARMA(p,q); at least 4*(p+q+1) is needed
   lsqvce:ar2arma:degenerate  aHi(1) = 0, or the Hankel system of the
                              reduction is underdetermined
@@ -122,8 +124,8 @@ bitwise (testAr2armaNormalisesTheLeadingCoefficient). WP-139.</pre>
 
 See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAACV, LSQVCE.ENGINE.CHECKPSD
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-013; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

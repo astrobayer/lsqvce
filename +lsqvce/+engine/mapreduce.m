@@ -27,13 +27,11 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %              leverage blocks, never the accumulator).
 %
 %   OPTIONS
-%     'Mode'      'serial' (default) | 'parfor' | 'spmd'. The accumulator's
-%                 'Parallel' option (LSQVCE.ENGINE.BLOCKACCUMULATOR) arrives here
-%                 as 'Mode'.
-%     'Threshold' minimum nTask for a parallel schedule (default 8). Below it
-%                 pool startup + serialisation exceed the saving; falls back
-%                 to serial. The accumulator's 'ParallelThreshold' arrives
-%                 here as 'Threshold'.
+%     'Parallel'  'serial' (default) | 'parfor' | 'spmd', the name of the
+%                 accumulator's option (LSQVCE.ENGINE.BLOCKACCUMULATOR).
+%     'ParallelThreshold'  minimum nTask for a parallel schedule (default 8).
+%                 Below it pool startup + serialisation exceed the saving;
+%                 falls back to serial. The accumulator's option of that name.
 %     'Reduce'    @(acc, taskResult) -> acc, applied IN TASK ORDER.
 %                 [] (default): out is the {nTask x 1} cell of raw results.
 %     'Init'      initial accumulator value for 'Reduce'
@@ -70,7 +68,7 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %     % a sum of per-task scalars, reduced in task order like the redundancy pass
 %     f = @(j) struct('r', j^2);                 % task j: any pure computation
 %     [tot, info] = lsqvce.engine.mapreduce(10, f, 'Reduce', @(a, t) a + t.r, 'Init', 0);
-%     tot                                        % = 385, the same under 'Mode', 'parfor'
+%     tot                                        % = 385, the same under 'Parallel', 'parfor'
 %
 %   ACCURACY
 %     No arithmetic of its own: it schedules taskFcn and applies Reduce in
@@ -88,14 +86,14 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     nTask
     taskFcn
-    opt.Mode (1,1) string {mustBeMember(opt.Mode, ["serial","parfor","spmd"])} = "serial"
-    opt.Threshold (1,1) double {mustBeNonnegative} = 8
+    opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
+    opt.ParallelThreshold (1,1) double {mustBeNonnegative} = 8
     opt.Reduce = []
     opt.Init = []
     opt.Combine = []
@@ -113,7 +111,7 @@ end
     % WP-39 stage (c) c1: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV
     % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('mode', char(opt.Mode), 'threshold', opt.Threshold, 'reduce', opt.Reduce, 'init', opt.Init, 'combine', opt.Combine, 'autoPool', opt.AutoPool, 'verbose', opt.Verbose);
+    o = struct('mode', char(opt.Parallel), 'threshold', opt.ParallelThreshold, 'reduce', opt.Reduce, 'init', opt.Init, 'combine', opt.Combine, 'autoPool', opt.AutoPool, 'verbose', opt.Verbose);
 
     mode = lower(o.mode);
     info = struct('mode', mode, 'fallback', '', 'nWorkers', 1);
@@ -124,7 +122,7 @@ end
         [ok, why, nW] = poolReady(o.autoPool);
         if nTask < o.threshold
             mode = 'serial';
-            info.fallback = sprintf('nTask = %d < Threshold = %d', nTask, o.threshold);
+            info.fallback = sprintf('nTask = %d < ParallelThreshold = %d', nTask, o.threshold);
         elseif ~ok
             mode = 'serial';
             info.fallback = why;

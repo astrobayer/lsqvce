@@ -31,10 +31,11 @@ function out = outliers(acc, sol, opt)
 %                  3.29 = 99.9% for a single test; 4.0 is a sensible default
 %                  once you account for testing millions of observations.
 %     'GroupBy'    as LSQVCE.ENGINE.REDUNDANCY, for the summary (default 'arc')
-%     'MinRedundancy'  per-OBSERVATION threshold on r_i in [0,1] (default
+%     'RMin'       per-OBSERVATION threshold on r_i in [0,1] (default
 %                  0.05): observations with r_i below it are NOT testable and
-%                  are reported separately. Not REDUNDANCY's/VCE's
-%                  'MinRedundancy', which is a per-GROUP threshold on r_g.
+%                  are reported separately (the name VERDICT and
+%                  Options.Diagnostics give the per-observation idea). Not
+%                  REDUNDANCY's/VCE's 'MinRedundancy', a per-GROUP threshold on r_g.
 %     'Verbose'    default true
 %
 %   OUTPUT
@@ -42,18 +43,18 @@ function out = outliers(acc, sol, opt)
 %                        (.idx the row in its arc; .w the unsigned w_i above;
 %                        .v the signed whitened residual; .r = 1 - .h)
 %     out.nFlagged
-%     out.nUntestable    r_i below MinRedundancy: no local redundancy, so a
+%     out.nUntestable    r_i below RMin: no local redundancy, so a
 %                        blunder there is INVISIBLE. This is a design weakness
 %                        in the observation geometry, not a data problem.
 %     out.byGroup        containers.Map  group key -> flagged count
 %     out.threshold      the Threshold used
 %     out.red            the LSQVCE.ENGINE.REDUNDANCY output the test ran on
-%     out.mask           @(sysID,obsType,day,arc) -> m_arc x 1 logical, true on
-%                        the arc's flagged rows (all false: none flagged; []:
-%                        an arc the redundancy pass did not see). ARGUMENT
-%                        ORDER (sysID, obsType, DAY, ARC) -- not GroupBy's
-%                        (sysID, obsType, arc, day); day and arc are both
-%                        numeric, so swapping them silently returns [].
+%     out.mask           @(sysID,obsType,day,arcId) -> m_arc x 1 logical, true
+%                        on the arc's flagged rows (all false: none flagged;
+%                        []: an arc the redundancy pass did not see). The
+%                        toolbox's one key order (sysID, obsType, day, arcId),
+%                        as GroupBy and LSQVCE.UTIL.ROWWEIGHTKEY; day and arcId
+%                        are both numeric, so swapping them silently returns [].
 %
 %   THE UNTESTABLE OBSERVATIONS MATTER
 %     If r_i ~ 0 the observation is not checked by any other -- an error in it
@@ -93,7 +94,7 @@ function out = outliers(acc, sol, opt)
 %
 %     lsqvce.util.log.msg('%d flagged, %d untestable\n', out.nFlagged, out.nUntestable);
 %
-%     % drop the flagged rows (mask arguments: sysID, obsType, DAY, ARC) and re-solve
+%     % drop the flagged rows (mask arguments: sysID, obsType, day, arcId) and re-solve
 %     L2 = loaderOf(~out.mask(L.sysID, 'obs', 1, 1));
 %     acc2 = lsqvce.engine.BlockAccumulator(3, 'Verbose', false);
 %     acc2.addSystem(L2.sysID, L2.nl, L2.closure, L2.days);
@@ -101,15 +102,15 @@ function out = outliers(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-002, D-003; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     acc
     sol
     opt.Threshold (1,1) double {mustBePositive} = 4.0
     opt.GroupBy = 'arc'
-    opt.MinRedundancy (1,1) double {mustBeNonnegative} = 0.05
+    opt.RMin (1,1) double {mustBeNonnegative} = 0.05
     opt.Verbose (1,1) logical = true
 end
 
@@ -134,7 +135,7 @@ end
         ri = e.r;
         vi = e.v;
 
-        testable = ri >= opt.MinRedundancy;
+        testable = ri >= opt.RMin;
         nUn = nUn + sum(~testable);
 
         w = zeros(size(vi));
@@ -142,7 +143,7 @@ end
 
         idx = find(w > opt.Threshold);
         mk = false(numel(vi), 1);  mk(idx) = true;
-        masks(lsqvce.util.rowWeightKey(e.sysID, e.day, e.obsType, e.arc)) = mk;
+        masks(lsqvce.util.rowWeightKey(e.sysID, e.obsType, e.day, e.arc)) = mk;
         for j = idx(:).'
             rec = struct('sysID',e.sysID, 'obsType',e.obsType, 'day',e.day, ...
                          'arc',e.arc, 'idx',j, 'w',w(j), 'v',vi(j), ...
@@ -163,7 +164,7 @@ end
     if lsqvce.util.verbosity.progress(opt.Verbose)
         lsqvce.util.log.msg('%s%d flagged at w > %.2f   (%d untestable, r_i < %.3f)\n', ...
                 lsqvce.util.verbosity.banner('Data snooping'), ...
-                out.nFlagged, opt.Threshold, nUn, opt.MinRedundancy);
+                out.nFlagged, opt.Threshold, nUn, opt.RMin);
         if nUn > 0
             lsqvce.util.log.msg(['           %d observations have almost no local redundancy: ' ...
                      'a blunder in them is INVISIBLE. That is a geometry ' ...
@@ -179,6 +180,6 @@ function m = maskOf(masks, s, ot, d, a)
 %   lane 6): it returned the flagged ROW INDICES while documented as a logical
 %   mask -- a loader applying ~mask kept the wrong rows.
     m = [];
-    key = lsqvce.util.rowWeightKey(s, d, ot, a);
+    key = lsqvce.util.rowWeightKey(s, ot, d, a);
     if isKey(masks, key), m = masks(key); end
 end

@@ -28,7 +28,7 @@ function R = adjustRobust(systems, days, opt)
 %     'Backend'    "qr" | "normal"                          default "qr"
 %     'PsdMode'    "toeplitz" | "ar" | "arma" | ""           how a declared 'psd'
 %                  law whitens (default "": the covariance model's AR(30));
-%                  LSQVCE.FIT passes Options.Noise.Whitener
+%                  LSQVCE.FIT passes Options.NoiseEstimation.Whitener
 %     'Influence'  "huber" | "igg3" | "bisquare"            default "huber"
 %     'Tuning'     [] | constants of the influence          default [] (its default)
 %     'MaxIter'    passes (>= 1)                            default 30
@@ -107,8 +107,8 @@ function R = adjustRobust(systems, days, opt)
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     systems
@@ -308,9 +308,9 @@ end
 
 %==========================================================================
 function key = weightKey(row)
-%WEIGHTKEY  W's key of one (sys, obsType, day, arc) row of keys. The order
-%   is permuted on purpose: rowWeightKey takes (sysID, day, obsType, arcId).
-    key = lsqvce.util.rowWeightKey(row{1}, row{3}, row{2}, row{4});
+%WEIGHTKEY  W's key of one (sys, obsType, day, arc) row of keys: the one key
+%   order rowWeightKey takes (sysID, obsType, day, arcId).
+    key = lsqvce.util.rowWeightKey(row{1}, row{2}, row{3}, row{4});
 end
 
 %==========================================================================

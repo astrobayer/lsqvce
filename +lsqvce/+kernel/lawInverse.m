@@ -111,14 +111,14 @@ function P = trenchInverse(c)
 %TRENCHINVERSE  inv(toeplitz(c)) by Levinson-Durbin + the Trench recursion;
 %   [] when the recursion finds the law not positive definite.
     N = numel(c);
-    lw = warning('off', 'lsqvce:levinson:notPD');  cw = onCleanup(@() warning(lw));
+    lw = warning('off', 'lsqvce:levinsonDurbin:notPDTruncated');  cw = onCleanup(@() warning(lw));
     try
         [a, s2] = lsqvce.kernel.levinsonDurbin(c(:), N - 1);
     catch ME
         % the recursion finds the law not positive definite: the Cholesky path
         % decides (and refuses it, lsqvce:lawInverse:notPD); anything else is
         % a fault and propagates
-        if ~strcmp(ME.identifier, 'lsqvce:levinson:notPD'), rethrow(ME); end
+        if ~strcmp(ME.identifier, 'lsqvce:levinsonDurbin:notPD'), rethrow(ME); end
         P = [];  return
     end
     if numel(a) < N || ~(s2 > 0), P = [];  return, end   % truncated: not PD

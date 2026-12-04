@@ -13,7 +13,6 @@
       <tocitem target="html/lsqvce.Options.html">lsqvce.Options</tocitem>
       <tocitem target="html/lsqvce.Results.html">lsqvce.Results</tocitem>
       <tocitem target="html/lsqvce.report.html">lsqvce.report</tocitem>
-      <tocitem target="html/lsqvce.layout.html">lsqvce.layout</tocitem>
       <tocitem target="html/lsqvce.solveContributions.html">lsqvce.solveContributions</tocitem>
     </tocitem>
     <tocitem target="html/index.html">Solving
@@ -53,7 +52,6 @@
       <tocitem target="html/lsqvce.engine.localDiagnostics.html">lsqvce.engine.localDiagnostics</tocitem>
       <tocitem target="html/lsqvce.engine.runMeta.html">lsqvce.engine.runMeta</tocitem>
       <tocitem target="html/lsqvce.report.html">lsqvce.report</tocitem>
-      <tocitem target="html/lsqvce.layout.html">lsqvce.layout</tocitem>
     </tocitem>
     <tocitem target="html/index.html">Outliers &amp; robust
 <tocitem target="html/lsqvce.kernel.robustWeights.html">lsqvce.kernel.robustWeights</tocitem>

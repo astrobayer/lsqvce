@@ -24,7 +24,7 @@ function red = redundancy(acc, sol, opt)
 %   casings still match -- MATLAB NV semantics -- and enum VALUES are
 %   case-sensitive lowercase.)
 %     'GroupBy'    'arc' (default) | 'obsType' | 'system' | 'day' | function handle
-%                  @(sysID, obsType, arc, day) -> group key (numeric or string)
+%                  @(sysID, obsType, day, arcId) -> group key (numeric or string)
 %     'MinRedundancy'  per-GROUP threshold on r_g (not the per-observation r_i
 %                  of LSQVCE.ENGINE.OUTLIERS): r_g below this marks a group small: red.smallGroups lists
 %                  it always, and with Verbose on lsqvce:redundancy:smallGroup
@@ -53,20 +53,19 @@ function red = redundancy(acc, sol, opt)
 %                  snooping and the sum(r)=m-u identity need). Intended as an
 %                  accelerator/cross-check at very large nc; read the accuracy
 %                  caveat in LSQVCE.ENGINE.BLOCKCOFACTOR.
-%     'Probes'     1x1  number of Hutchinson probes Z, a COUNT (default 100;
-%                  LSQVCE.ENGINE.TRACEESTIMATE's 'Probes' is a probe BLOCK instead).
+%     'NumProbes'  1x1  number of Hutchinson probes Z, a COUNT (default 100).
 %     'TraceSeed'  1x1  RNG seed for reproducible probes (default []).
 %
 %   OUTPUT
 %     red.group(k).key       group identifier
 %     red.group(k).m         observations in the group
 %     red.group(k).r         redundancy r_g = sum(r_i)
-%     red.group(k).vtv       v'Pv of the group ('vtv' is the code's name for v'Pv)
-%     red.group(k).tcc       common trace tr(inv(N) N_g^cc), the same quantity
+%     red.group(k).vPv       v'Pv of the group
+%     red.group(k).trace     common trace tr(inv(N) N_g^cc), the same quantity
 %                            as STREAMCONTRIBUTION's .trace: the group's share
 %                            of the common solution (sums to nc over the data,
 %                            less what a common prior absorbs, tr(N^-1 K'K))
-%     red.group(k).s0sq      vtv / r = v'Pv / r_g -- the variance component of this group
+%     red.group(k).s0sq      vPv / r = v'Pv / r_g -- the variance component of this group
 %     red.group(k).sigma0    sqrt(s0sq), the group's a-posteriori sigma0
 %     red.obs(j)             one record per ARC, if Collect: .sysID .obsType
 %                            .day .arc .key, and column vectors over its rows
@@ -80,12 +79,12 @@ function red = redundancy(acc, sol, opt)
 %                            MinRedundancy (WP-134)
 %     red.traceEstimate      present only with 'TraceMethod','hutchinson': a
 %                            struct (.value / .expected / .se / .relSE, 1 x G;
-%                            .relErr, .probes, .seedUsed, .note; .relSE is
-%                            STREAMCONTRIBUTION's .relse, .seedUsed its
-%                            .seedUsed) -- the streamed
+%                            .relErr, .numProbes, .seedUsed, .note;
+%                            .relSE and .seedUsed as STREAMCONTRIBUTION's)
+%                            -- the streamed
 %                            Hutchinson estimate of every group's tr(N^-1 N_g)
 %                            (LSQVCE.ENGINE.STREAMCONTRIBUTION) against the exact
-%                            .tcc: what the probes cost on THIS adjustment's
+%                            .trace: what the probes cost on THIS adjustment's
 %                            conditioning (WP-134; it estimated tr(I) = nc, which
 %                            Rademacher probes return exactly, so it checked
 %                            nothing but chol's rounding)
@@ -136,7 +135,7 @@ function red = redundancy(acc, sol, opt)
 %     end
 %
 %   ACCURACY
-%     The exact path (default): per-group r and vtv equal an independent
+%     The exact path (default): per-group r and vPv equal an independent
 %     brute-force pass over the rebuilt normals to 1e-9 relative and
 %     sum(r_i) = m - u to 1e-8 (test_parallel
 %     (testRedundancyMatchesIndependentBruteForce)); red.check < 1e-8 at
@@ -160,7 +159,7 @@ function red = redundancy(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003, A-002, A-018, D-001; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
@@ -171,7 +170,7 @@ arguments
     opt.Verbose (1,1) logical = true
     opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["","serial","parfor","spmd"])} = ""
     opt.TraceMethod (1,1) string {mustBeMember(opt.TraceMethod, ["exact","hutchinson"])} = "exact"
-    opt.Probes (1,1) double {mustBeInteger, mustBePositive} = 100
+    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
     opt.TraceSeed double {mustBeScalarOrEmpty} = []
 end
 
@@ -272,7 +271,7 @@ end
     % ---- optional Hutchinson trace estimator (Ellmer 2018 6.5.6) ----------
     % Opt-in, EXPERIMENTAL: the streamed per-group estimate of t_g =
     % tr(N^-1 N_g) (LSQVCE.ENGINE.STREAMCONTRIBUTION, the one Hutchinson path)
-    % against the exact leverage traces .tcc of THIS pass -- what the probe
+    % against the exact leverage traces .trace of THIS pass -- what the probe
     % count and this adjustment's conditioning cost. WP-134 (review 3 low): the
     % check used to estimate tr(U^-T N U^-1) = tr(I) = nc, which Rademacher
     % probes return exactly (z'z = nc) whatever the probe count or the
@@ -332,8 +331,8 @@ function [P, info] = runTasks(nTask, taskFcn, mode, thr, verbose)
 %   OUTPUT P 1x1 struct the folded partial, info the mapreduce info struct.
     switch mode
         case 'spmd'
-            [P, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', 'spmd', ...
-                            'Threshold', thr, 'Verbose', verbose, ...
+            [P, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Parallel', 'spmd', ...
+                            'ParallelThreshold', thr, 'Verbose', verbose, ...
                             'Reduce',  @foldTask, 'Init', emptyPartial(), ...
                             'Combine', @combinePartials);
             if iscell(P)                     % fell back to a collecting mode
@@ -342,8 +341,8 @@ function [P, info] = runTasks(nTask, taskFcn, mode, thr, verbose)
                 P = Q;
             end
         otherwise
-            [raw, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Mode', mode, ...
-                              'Threshold', thr, 'Verbose', verbose);
+            [raw, info] = lsqvce.engine.mapreduce(nTask, taskFcn, 'Parallel', mode, ...
+                              'ParallelThreshold', thr, 'Verbose', verbose);
             P = emptyPartial();
             for j = 1:nTask                  % ordered: identical to serial
                 P = foldTask(P, raw{j});
@@ -353,14 +352,14 @@ end
 
 %==========================================================================
 function G = groupTable(P)
-%GROUPTABLE  The per-group table of the folded partial P: key, m, r, vtv,
-%   tcc and the group's s0sq = vtv / r and sigma0. OUTPUT G 1 x nGroup struct
+%GROUPTABLE  The per-group table of the folded partial P: key, m, r, vPv,
+%   trace and the group's s0sq = vPv / r and sigma0. OUTPUT G 1 x nGroup struct
 %   (struct([]) when P holds no group).
     G = struct([]);
     for k = 1:numel(P.keys)
         e = struct('key', P.keyVals{k}, 'm', P.m(k), 'r', P.r(k), ...
-                   'vtv', P.vtv(k), 'tcc', P.tcc(k));
-        e.s0sq   = e.vtv / max(e.r, realmin);
+                   'vPv', P.vPv(k), 'trace', P.trace(k));
+        e.s0sq   = e.vPv / max(e.r, realmin);
         e.sigma0 = sqrt(e.s0sq);
         if isempty(G), G = e; else, G(end+1) = e; end            %#ok<AGROW>
     end
@@ -398,28 +397,28 @@ end
 %==========================================================================
 function traceEstimate = hutchinsonCheck(acc, sol, opt, G)
 %HUTCHINSONCHECK  The opt-in streamed Hutchinson estimate of every group's
-%   common trace against the exact .tcc of this pass (red.traceEstimate); a
+%   common trace against the exact .trace of this pass (red.traceEstimate); a
 %   failure warns lsqvce:redundancy:hutchFailed and returns NaN fields.
 %   OUTPUT traceEstimate 1x1 struct (.value .expected .relErr .se .relSE
-%          .probes .seedUsed .note).
+%          .numProbes .seedUsed .note).
     try
         sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
-                 'Groups', {G.key}, 'Probes', opt.Probes, 'Seed', opt.TraceSeed, 'WantDiag', false);
-        est = [sc.group.trace];  ex = [G.tcc];
+                 'Groups', {G.key}, 'NumProbes', opt.NumProbes, 'TraceSeed', opt.TraceSeed, 'WantDiag', false);
+        est = [sc.group.trace];  ex = [G.trace];
         traceEstimate = struct('value', est, 'expected', ex, ...
             'relErr', norm(est - ex) / max(norm(ex), realmin), 'se', [sc.group.se], ...
-            'relSE', [sc.group.relSE], 'probes', opt.Probes, 'seedUsed', sc.seedUsed, ...
-            'note', 'streamed Hutchinson tr(N^-1 N_g) per group against the exact .tcc');
+            'relSE', [sc.group.relSE], 'numProbes', opt.NumProbes, 'seedUsed', sc.seedUsed, ...
+            'note', 'streamed Hutchinson tr(N^-1 N_g) per group against the exact .trace');
         if lsqvce.util.verbosity.progress(opt.Verbose)
             lsqvce.util.log.msg('%sHutchinson check: per-group traces relErr %.2e (Z = %d)\n', ...
-                lsqvce.util.verbosity.banner('Redundancy'), traceEstimate.relErr, opt.Probes);
+                lsqvce.util.verbosity.banner('Redundancy'), traceEstimate.relErr, opt.NumProbes);
         end
     catch ME
         lsqvce.util.log.warn('lsqvce:redundancy:hutchFailed', ...
             'Hutchinson trace check failed (%s); exact r_g are unaffected.', ...
             ME.identifier);
-        traceEstimate = struct('value', NaN, 'expected', [G.tcc], ...
-            'relErr', NaN, 'se', NaN, 'relSE', NaN, 'probes', opt.Probes, 'seedUsed', [], ...
+        traceEstimate = struct('value', NaN, 'expected', [G.trace], ...
+            'relErr', NaN, 'se', NaN, 'relSE', NaN, 'numProbes', opt.NumProbes, 'seedUsed', [], ...
             'note', 'estimator failed; see warning');
     end
 end
@@ -437,13 +436,13 @@ function t = arcTask(tk, st, Q, s, y, x, keyFcn, collect)
     r = 1 - h;
     % WP-133: a row of weight 0 (arc.excluded) is not an observation -- no
     % redundancy, no count (its h is ~0, so r = 1 - h counted it as a whole
-    % observation and the identity against the solve's dof failed)
+    % observation and the identity against the solve's r failed)
     ex = logical(lsqvce.util.getfielddef(arc, 'excluded', false(numel(v), 1)));
     r(ex) = 0;
 
-    key = keyFcn(st.sysID, tk.obsType, tk.arc, tk.day);
+    key = keyFcn(st.sysID, tk.obsType, tk.day, tk.arc);
     t = struct('ckey', char(string(key)), 'key', key, 'm', numel(v) - nnz(ex), ...
-               'r', sum(r), 'vtv', v.'*v, 'h', sum(h), 'tcc', sum(hc), 'rec', []);
+               'r', sum(r), 'vPv', v.'*v, 'h', sum(h), 'trace', sum(hc), 'rec', []);
     if collect
         t.rec = struct('sysID', st.sysID, 'obsType', tk.obsType, ...
                        'day', tk.day, 'arc', tk.arc, 'h', h, 'r', r, ...
@@ -460,12 +459,12 @@ function P = emptyPartial()
 %            .keyVals 1x0 cell    aligned group key values
 %            .m       0x1 double  per-group observation counts
 %            .r       0x1 double  per-group summed redundancy
-%            .vtv     0x1 double  per-group weighted residual sum of squares
-%            .tcc     0x1 double  per-group common trace tr(inv(N) N_g^cc)
+%            .vPv     0x1 double  per-group weighted residual sum of squares
+%            .trace   0x1 double  per-group common trace tr(inv(N) N_g^cc)
 %            .hTot    1x1 double  total leverage accumulated (0)
 %            .mTot    1x1 double  total observations accumulated (0)
 %            .obs     1x0 cell    per-observation records (when stored)
-    P = struct('keys', {{}}, 'keyVals', {{}}, 'm', [], 'r', [], 'vtv', [], 'tcc', [], ...
+    P = struct('keys', {{}}, 'keyVals', {{}}, 'm', [], 'r', [], 'vPv', [], 'trace', [], ...
                'hTot', 0, 'mTot', 0, 'obs', {{}});
 end
 
@@ -477,13 +476,13 @@ function P = foldTask(P, t)
     if ~tf
         P.keys{end+1}    = t.ckey;
         P.keyVals{end+1} = t.key;
-        P.m(end+1) = 0;  P.r(end+1) = 0;  P.vtv(end+1) = 0;  P.tcc(end+1) = 0;
+        P.m(end+1) = 0;  P.r(end+1) = 0;  P.vPv(end+1) = 0;  P.trace(end+1) = 0;
         k = numel(P.keys);
     end
     P.m(k)   = P.m(k)   + t.m;
     P.r(k)   = P.r(k)   + t.r;
-    P.vtv(k) = P.vtv(k) + t.vtv;
-    P.tcc(k) = P.tcc(k) + t.tcc;
+    P.vPv(k) = P.vPv(k) + t.vPv;
+    P.trace(k) = P.trace(k) + t.trace;
     P.hTot   = P.hTot + t.h;
     P.mTot   = P.mTot + t.m;
     if ~isempty(t.rec)
@@ -498,13 +497,13 @@ function P = combinePartials(P, Q)
         if ~tf
             P.keys{end+1}    = Q.keys{k};
             P.keyVals{end+1} = Q.keyVals{k};
-            P.m(end+1) = 0;  P.r(end+1) = 0;  P.vtv(end+1) = 0;  P.tcc(end+1) = 0;
+            P.m(end+1) = 0;  P.r(end+1) = 0;  P.vPv(end+1) = 0;  P.trace(end+1) = 0;
             j = numel(P.keys);
         end
         P.m(j)   = P.m(j)   + Q.m(k);
         P.r(j)   = P.r(j)   + Q.r(k);
-        P.vtv(j) = P.vtv(j) + Q.vtv(k);
-        P.tcc(j) = P.tcc(j) + Q.tcc(k);
+        P.vPv(j) = P.vPv(j) + Q.vPv(k);
+        P.trace(j) = P.trace(j) + Q.trace(k);
     end
     P.hTot = P.hTot + Q.hTot;
     P.mTot = P.mTot + Q.mTot;

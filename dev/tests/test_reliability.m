@@ -10,10 +10,8 @@ function tests = test_reliability
 %
 %   See also TEST_PRECISION, TEST_SPEED, TEST_LSQACCUM
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135): the
-%   accumulator judges id kinds before duplicates (67 after 'C'); the GCV
-%   errors under lsqvce:gcv:*. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-003, A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-137 (code review of WP-135): the
 %   GCV test on deterministic data, no muted id, its tolerance at its source;
 %   snoop's re-solve keeps the solve's Reg. With assistance from Claude
@@ -120,8 +118,8 @@ end
 function testLevinsonRejectsBadInput(tc)
 % categories: contract
     r = lsqvce.kernel.armaACV([1 -0.9], 1, 5);
-    tc.verifyError(@() lsqvce.kernel.levinsonDurbin(r, 10), 'lsqvce:levinson:orderTooHigh');
-    tc.verifyError(@() lsqvce.kernel.levinsonDurbin([-1 0.5 0.2], 2), 'lsqvce:levinson:notPD');
+    tc.verifyError(@() lsqvce.kernel.levinsonDurbin(r, 10), 'lsqvce:levinsonDurbin:orderTooHigh');
+    tc.verifyError(@() lsqvce.kernel.levinsonDurbin([-1 0.5 0.2], 2), 'lsqvce:levinsonDurbin:notPD');
 end
 
 function testLevinsonWarnsOnNonPDSequence(tc)
@@ -129,7 +127,7 @@ function testLevinsonWarnsOnNonPDSequence(tc)
 % An autocovariance that is not positive definite (from a PSD with zeros, say)
 % must be caught, not silently turned into an unstable filter.
     r = [1 0.9 0.9 0.9 -0.9];             % not a valid ACV (Toeplitz has a negative eigenvalue)
-    [a, ~] = tc.verifyWarning(@() lsqvce.kernel.levinsonDurbin(r, 4), 'lsqvce:levinson:notPD');
+    [a, ~] = tc.verifyWarning(@() lsqvce.kernel.levinsonDurbin(r, 4), 'lsqvce:levinsonDurbin:notPDTruncated');
     tc.verifyLessThan(numel(a)-1, 4);     % truncated below the requested order
 end
 
@@ -278,7 +276,7 @@ function testAccumulatorRejectsBadConstruction(tc)
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'Reg','bogus'), ...
                    'MATLAB:validators:mustBeMember');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'CondWarn',1e15, 'CondAbort',1e10), ...
-                   'lsqvce:accum:badThresholds');
+                   'lsqvce:BlockAccumulator:badThresholds');
 end
 
 function testAccumulatorRejectsBadSystem(tc)
@@ -287,13 +285,13 @@ function testAccumulatorRejectsBadSystem(tc)
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
 
     tc.verifyError(@() acc.addSystem(1, cfg.nl, 'notafunction', 1), ...
-                   'lsqvce:accum:badLoader');
+                   'lsqvce:BlockAccumulator:badLoader');
     tc.verifyError(@() acc.addSystem(1, cfg.nl, binder(cfg,1), []), ...
-                   'lsqvce:accum:noDays');
+                   'lsqvce:BlockAccumulator:noDays');
 
     acc.addSystem(1, cfg.nl, binder(cfg,1), 1);
     tc.verifyError(@() acc.addSystem(1, cfg.nl, binder(cfg,1), 1), ...
-                   'lsqvce:accum:duplicateSystem');
+                   'lsqvce:BlockAccumulator:duplicateSystem');
 end
 
 function testAccumulatorDetectsWrongArcDimensions(tc)
@@ -307,7 +305,7 @@ function testAccumulatorDetectsWrongArcDimensions(tc)
         if ~ischar(d), out.A = out.A(:, 1:end-1); end     % wrong nc
     end
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
-    tc.verifyError(@() acc.addSystem(1, cfg.nl, @badNc, 1), 'lsqvce:accum:arcBadNc');
+    tc.verifyError(@() acc.addSystem(1, cfg.nl, @badNc, 1), 'lsqvce:BlockAccumulator:arcBadNc');
 
     function out = badRows(d, ot, a, uo)
         out = lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo);
@@ -315,7 +313,7 @@ function testAccumulatorDetectsWrongArcDimensions(tc)
     end
     acc2 = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
     tc.verifyError(@() acc2.addSystem(1, cfg.nl, @badRows, 1), ...
-                   'lsqvce:accum:arcRowMismatch');
+                   'lsqvce:BlockAccumulator:arcRowMismatch');
 end
 
 function testCofactorOfAnIllConditionedLocalBlockIsExact(tc)
@@ -360,7 +358,7 @@ function testRankDeficientLocalBlockIsReducedOnTheFactor(tc)
 % decided on the factor (SVD of R11, QRSystem.RankTol) and every reader of the
 % block uses the solve's pseudo-inverse. Reference: the design without the
 % duplicate, whose locals are the same estimable functions.
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     rs = RandStream('mt19937ar', 'Seed', 130);
     m = 200;  nc = 4;  t = linspace(0, 1e4, m).';
     A = randn(rs, m, nc);  B = [ones(m, 1), t, t.^2, ones(m, 1)];
@@ -375,7 +373,7 @@ function testRankDeficientLocalBlockIsReducedOnTheFactor(tc)
     sol = acc.solve();
     Dl = [A, B(:, 1:3)];  [~, Rf] = qr(Dl, 0);  xr = Rf \ (Rf.' \ (Dl.' * l));
     vr = l - Dl*xr;  dofR = m - nc - 3;  Ri = Rf \ eye(nc + 3);  Cr = (vr.'*vr / dofR) * (Ri * Ri.');
-    tc.verifyEqual(sol.dof, dofR, 'dof counts the rank, not nl');
+    tc.verifyEqual(sol.r, dofR, 'dof counts the rank, not nl');
     % tol: 1e-6 formal sd -- two factorisations of a design at cond 1.3e8
     % (eps * cond ~ 3e-8 relative); the cut route was 31 sd off
     tc.verifyLessThan(max(abs(sol.x - xr(1:nc)) ./ sqrt(diag(Cr(1:nc, 1:nc)))), 1e-6, 'x');
@@ -414,13 +412,13 @@ function testAccumulatorRejectsNaNObservations(tc)
     end
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
     tc.verifyError(@() acc.addSystem(1, cfg.nl, @withNaN, 1), ...
-                   'lsqvce:accum:arcNotFinite');
+                   'lsqvce:BlockAccumulator:arcNotFinite');
     % WP-127: the design too -- a NaN in A of a system WITHOUT locals passed
     % (the only check sat in the local block) and came out as x = NaN
     rs = RandStream('mt19937ar', 'Seed', 41);
     A  = randn(rs, 30, 3);  A(7, 2) = NaN;
     tc.verifyError(@() lsqvce.engine.fitDeclaration(struct('A', A, 'l', randn(rs, 30, 1)), Verbose=false), ...
-                   'lsqvce:accum:arcNotFinite');
+                   'lsqvce:BlockAccumulator:arcNotFinite');
 end
 
 function testAccumulatorRejectsBadMeta(tc)
@@ -433,7 +431,7 @@ function testAccumulatorRejectsBadMeta(tc)
     end
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
     tc.verifyError(@() acc.addSystem(1, cfg.nl, @badMeta, 1), ...
-                   'lsqvce:accum:metaMismatch');
+                   'lsqvce:BlockAccumulator:metaMismatch');
 end
 
 %% ============================================ degenerate data
@@ -466,7 +464,7 @@ function testAllArcsEmptyIsAnError(tc)
         end
     end
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
-    tc.verifyError(@() acc.addSystem(1, cfg.nl, @allEmpty, 1:2), 'lsqvce:accum:noArcs');
+    tc.verifyError(@() acc.addSystem(1, cfg.nl, @allEmpty, 1:2), 'lsqvce:BlockAccumulator:noArcs');
 end
 
 function testNoRedundancyIsAnError(tc)
@@ -476,13 +474,13 @@ function testNoRedundancyIsAnError(tc)
     cfg.mArc = 2;   cfg.arcsPerDay = 1;   cfg.obsTypes = {'kbr'};
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
     tc.verifyError(@() acc.addSystem(1, cfg.nl, binder(cfg,1), 1), ...
-                   'lsqvce:accum:localNotRedundant');
+                   'lsqvce:BlockAccumulator:localNotRedundant');
 end
 
 function testSolveWithoutSystemsIsAnError(tc)
 % categories: contract, robustness
     acc = lsqvce.engine.BlockAccumulator(5, 'Verbose',false);
-    tc.verifyError(@() acc.solve(), 'lsqvce:accum:noSystems');
+    tc.verifyError(@() acc.solve(), 'lsqvce:BlockAccumulator:noSystems');
 end
 
 %% ============================================ rank deficiency
@@ -490,7 +488,7 @@ function testExactRankDeficiencyIsRescued(tc)
 % categories: robustness
 % Two identical local columns -> Nll is exactly singular. With 'tsvd' the run
 % must complete; the pinv fallback must not be needed.
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     cfg = tc.TestData.cfg;
     cfg.collinear = true;   cfg.collinearEps = 0;
 
@@ -513,7 +511,7 @@ function testPinvFallbackNeverCrashes(tc)
 
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Backend','qr', 'Reg','none', 'Verbose',false);
     tc.verifyWarning(@() acc.addSystem(1, cfg.nl, binder(cfg,1), 1:2), ...
-                     'lsqvce:accum:pinvFallback');
+                     'lsqvce:BlockAccumulator:pinvFallback');
     tc.verifyEqual(acc.diag(1).regUsed, 'pinv-fallback');
 end
 
@@ -521,7 +519,7 @@ function testNullDirectionIdentifiesTheCulprit(tc)
 % categories: precision
 % The diagnostic that actually helps: which combination of local parameters is
 % unconstrained. For two collinear columns it must be their difference.
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     cfg = tc.TestData.cfg;
     cfg.collinear = true;   cfg.collinearEps = 1e-12;
 
@@ -540,7 +538,7 @@ end
 
 function testDiagnosticsFlagIllConditioning(tc)
 % categories: robustness
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     cfg = tc.TestData.cfg;
     cfg.collinear = true;   cfg.collinearEps = 1e-9;
 
@@ -554,7 +552,7 @@ end
 %% ============================================ regularisation branches
 function testAutoRegDispatchesOnStatus(tc)
 % categories: robustness
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     cfg = tc.TestData.cfg;
 
     a1 = lsqvce.engine.BlockAccumulator(cfg.nc, 'Reg','auto', 'Verbose',false);
@@ -569,7 +567,7 @@ end
 
 function testAllRegularisationBranchesRun(tc)
 % categories: robustness
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     cfg = tc.TestData.cfg;
     cfg.collinear = true;   cfg.collinearEps = 1e-10;
 
@@ -589,7 +587,7 @@ function testRegMatrixDimensionIsChecked(tc)
     opt = struct('Reg','tikhonov', 'RegLambda',1, 'RegMatrix',eye(3), ...
                  'TruncTol',1e-10);
     tc.verifyError(@() lsqvce.engine.applyRegularisation(Nll, nl, dg, opt, 10, 4), ...
-                   'lsqvce:applyReg:badRegMatrix');
+                   'lsqvce:applyRegularisation:badRegMatrix');
 end
 
 function testAccumulatorRefusesMixedIdsAndRepeatedDays(tc)
@@ -599,16 +597,16 @@ function testAccumulatorRefusesMixedIdsAndRepeatedDays(tc)
     % (3 became char(3), robust factors keyed under it were never read).
     cfg = tc.TestData.cfg;
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose', false);
-    tc.verifyError(@() acc.addSystem(1, cfg.nl, binder(cfg, 1), [1 2 2]), 'lsqvce:accum:duplicateDay');
+    tc.verifyError(@() acc.addSystem(1, cfg.nl, binder(cfg, 1), [1 2 2]), 'lsqvce:BlockAccumulator:duplicateDay');
     acc.addSystem('C', cfg.nl, binder(cfg, 1), 1:2);
-    tc.verifyError(@() acc.addSystem(3, cfg.nl, binder(cfg, 1), 1:2), 'lsqvce:accum:mixedIdTypes');
+    tc.verifyError(@() acc.addSystem(3, cfg.nl, binder(cfg, 1), 1:2), 'lsqvce:BlockAccumulator:mixedIdTypes');
     specs = struct('sysID', 3, 'nl', cfg.nl, 'dataFcn', binder(cfg, 1), 'dayList', 1:2);
-    tc.verifyError(@() acc.addSystems(specs), 'lsqvce:accum:mixedIdTypes');
+    tc.verifyError(@() acc.addSystems(specs), 'lsqvce:BlockAccumulator:mixedIdTypes');
     % WP-138: the kinds are judged before the duplicate test -- 67 is char(67)
     % = 'C', and [obj.diag.sysID] == 67 / [specs.sysID] called it a duplicate
-    tc.verifyError(@() acc.addSystem(67, cfg.nl, binder(cfg, 1), 1:2), 'lsqvce:accum:mixedIdTypes');
+    tc.verifyError(@() acc.addSystem(67, cfg.nl, binder(cfg, 1), 1:2), 'lsqvce:BlockAccumulator:mixedIdTypes');
     specs.sysID = 67;
-    tc.verifyError(@() acc.addSystems(specs), 'lsqvce:accum:mixedIdTypes');
+    tc.verifyError(@() acc.addSystems(specs), 'lsqvce:BlockAccumulator:mixedIdTypes');
 end
 
 function testStaticArcIdsAreChecked(tc)
@@ -632,11 +630,11 @@ function testRobustFactorsAreRefusedByTheTemplate(tc)
     % WP-135 (review 3, lane 4): synthLoader -- the loader template -- applied
     % no robust factors while the driver reported them applied.
     cfg = tc.TestData.cfg;
-    key = lsqvce.util.rowWeightKey(1, 1, cfg.obsTypes{1}, 1);
+    key = lsqvce.util.rowWeightKey(1, cfg.obsTypes{1}, 1, 1);
     opt = struct('sysID', 1, 'rowWeights', containers.Map({key}, {ones(cfg.mArc, 1)}));
     tc.verifyError(@() lsqvce.engine.synthLoader(cfg, 1, 1, cfg.obsTypes{1}, 1, opt), ...
                    'lsqvce:synthLoader:robustFactors');
-    opt.rowWeights = containers.Map({'1|99|x|1'}, {1});           % another arc's: not this one's
+    opt.rowWeights = containers.Map({'1|x|99|1'}, {1});           % another arc's: not this one's
     out = lsqvce.engine.synthLoader(cfg, 1, 1, cfg.obsTypes{1}, 1, opt);
     tc.verifyNumElements(out.l, cfg.mArc);
 end
@@ -657,9 +655,9 @@ function testGCVWarnsAtGridBoundary(tc)
 % data's -- an exactly fitting block (l'l = n'N^-1 n, no residual) wants no
 % regularisation; a block that explains nothing (n = 0) wants the most.
     N = diag([1 1 1 1]);  n = ones(4,1);
-    tc.verifyWarning(@() lsqvce.engine.gcvLambda(N, n, eye(4), 10, 4), 'lsqvce:gcv:atLowerBound');
+    tc.verifyWarning(@() lsqvce.engine.gcvLambda(N, n, eye(4), 10, 4), 'lsqvce:gcvLambda:atLowerBound');
     tc.verifyWarning(@() lsqvce.engine.gcvLambda(N, zeros(4,1), eye(4), 10, 4), ...
-                     'lsqvce:gcv:atUpperBound');
+                     'lsqvce:gcvLambda:atUpperBound');
 end
 
 function testGcvLambdaRefusesWhatItCannotChoose(tc)
@@ -668,12 +666,12 @@ function testGcvLambdaRefusesWhatItCannotChoose(tc)
 % nothing warns and returns 0; a direction L leaves free that the data do not
 % see is refused -- no lambda regularises it.
     N = eye(4);  n = ones(4,1);
-    tc.verifyError(@() lsqvce.engine.gcvLambda(N, n, [], 4, 4), 'lsqvce:gcv:badData');
-    tc.verifyError(@() lsqvce.engine.gcvLambda(N, n, [], 10, -1), 'lsqvce:gcv:badData');
-    lam = tc.verifyWarning(@() lsqvce.engine.gcvLambda(N, n, zeros(4), 10, 4), 'lsqvce:gcv:degenerate');
+    tc.verifyError(@() lsqvce.engine.gcvLambda(N, n, [], 4, 4), 'lsqvce:gcvLambda:badData');
+    tc.verifyError(@() lsqvce.engine.gcvLambda(N, n, [], 10, -1), 'lsqvce:gcvLambda:badData');
+    lam = tc.verifyWarning(@() lsqvce.engine.gcvLambda(N, n, zeros(4), 10, 4), 'lsqvce:gcvLambda:degenerate');
     tc.verifyEqual(lam, 0);
     tc.verifyError(@() lsqvce.engine.gcvLambda(diag([1 1 1 0]), [1;1;1;0], [eye(3), zeros(3,1)], 10, 4), ...
-                   'lsqvce:gcv:nullUnobserved');
+                   'lsqvce:gcvLambda:nullUnobserved');
 end
 
 function testGcvLambdaIsTheGcvOfTheData(tc)
@@ -825,7 +823,7 @@ function testKeepLocalFalseBlocksBackSubstitution(tc)
     acc.addSystem(1, cfg.nl, binder(cfg,1), 1);
     sol = acc.solve();
     tc.verifyTrue(all(isfinite(sol.x)));                    % solving still works
-    tc.verifyError(@() acc.backSubstitute(1, sol.x), 'lsqvce:accum:noStore');
+    tc.verifyError(@() acc.backSubstitute(1, sol.x), 'lsqvce:BlockAccumulator:noStore');
 end
 
 function testUnknownSystemIsAnError(tc)
@@ -834,7 +832,7 @@ function testUnknownSystemIsAnError(tc)
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Verbose',false);
     acc.addSystem(1, cfg.nl, binder(cfg,1), 1);
     sol = acc.solve();
-    tc.verifyError(@() acc.backSubstitute(99, sol.x), 'lsqvce:accum:unknownSystem');
+    tc.verifyError(@() acc.backSubstitute(99, sol.x), 'lsqvce:BlockAccumulator:unknownSystem');
 end
 
 %% ============================================ reproducibility

@@ -122,7 +122,7 @@ six unknowns. The design matrix, the observed-minus-computed vector and the weig
 `PASS`); the reliability table (`R.reliability()`: redundancy numbers, w, MDB in units
 of each line's σ); a planted 20 mm blunder, flagged by the report and by Baarda's w-test
 (with its smearing onto neighbouring lines), removed one line at a time or down-weighted
-by `Robust="huber"`; a free network refused without a datum (`lsqvce:qr:singularR`) and
+by `Robust="huber"`; a free network refused without a datum (`lsqvce:QRSystem:singularR`) and
 solved with a datum prior, with the same height differences to 1.7e-13 m.
 
 `s` returns the truth, the estimates and errors, σ₀, the verdict, the redundancy sums,
@@ -360,7 +360,7 @@ bias. There are four streams:
 - `noiseSource` draws the planted noise from a stream seeded on day and
   stream, so that every `Build` is deterministic.
 - All four policies run in one call with
-  `Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Noise=struct('Smooth', 1))`.
+  `Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, NoiseEstimation=struct('Smooth', 1))`.
   `ArcFactors=false` is the run default. `mag` overrides it on its own
   `addStream`. The loop converges in 3 passes. Without the smoothing, the 60-bin
   law of `rr` needed 14 passes and settled on the same values to three
@@ -509,7 +509,7 @@ sigma 1. GRACE-D's LRI is missing on days 4–5, and GRACE-C's KBR carries a
 3. Solve once with `Options(Verbose=false)` and print `R.sigma0` (the
    symptom).
 4. Find the bad day. Run
-   `Options(Estimate="noise", Pool="obsType", ArcFactors=true, MaxPasses=20, Noise=struct('Grid', 8))`.
+   `Options(Estimate="noise", Pool="obsType", ArcFactors=true, MaxPasses=20, NoiseEstimation=struct('Grid', 8))`.
    Every arc, here one system, sensor and day, gets its own variance
    factor. The demo looks each factor up by `lsqvce.util.arcKey` in
    `R.noise.arcKeys` and prints it divided by the median of its stream,
@@ -517,12 +517,12 @@ sigma 1. GRACE-D's LRI is missing on days 4–5, and GRACE-C's KBR carries a
    above 5 times its stream's median is marked `<<< EVENT`.
 5. Remove each event's arc from the store, so the arc resolver returns no
    arc for it, as for an outage. Then run
-   `Options(Estimate="noise", Pool="obsType", ArcFactors=false, Noise=struct('Grid', 8))`.
+   `Options(Estimate="noise", Pool="obsType", ArcFactors=false, NoiseEstimation=struct('Grid', 8))`.
    The KBR streams of both systems share one spectral shape, and every
    stream keeps its own level. The demo prints `R.summary().sigma` per
    stream against its truth.
 
-`Noise.Grid 8` is used because an arc holds only 60 samples. With the
+`NoiseEstimation.Grid 8` is used because an arc holds only 60 samples. With the
 default 60-bin law, the bins that the data barely determine decay toward
 zero, and the loop needed 168 passes. The help block records the measured
 values: the event is 15.9 times its stream's median, every other sensor-day
@@ -580,9 +580,9 @@ For the position streams, each arc carries the per-epoch 3×3 covariance as `Sig
 and the toolbox combines it with the temporal law. Rows are in epoch-major order.
 
 **Run options and output.** The run uses
-`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Tolerance=1e-3, Noise=struct('Smooth', 1))`.
+`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Tolerance=1e-3, NoiseEstimation=struct('Smooth', 1))`.
 `Tolerance=1e-3` shows the settled values in more digits. With
-`Noise.Smooth 1` the loop converges in 4 passes. The plain 60-bin law
+`NoiseEstimation.Smooth 1` the loop converges in 4 passes. The plain 60-bin law
 needed 27 passes and settled on the same levels. The demo prints:
 
 - the true sigmas;
@@ -671,7 +671,7 @@ potential streams, `lsqvce.Noise.white` for `kbr`). The planted sigmas are 1.0, 
 from `ctx.cols(names, Arc=a)`.
 
 **Run options and output.** The run uses
-`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, Noise=struct('Smooth', 1))`.
+`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, NoiseEstimation=struct('Smooth', 1))`.
 It converges in 4 passes. The per-arc locals absorb the zero-frequency bin
 of the 60-bin law, so without the smoothing that bin settled slowly and the
 loop needed 72 passes. The demo prints three sections:
@@ -721,7 +721,7 @@ prints what it would do and returns `[]`.
 1. adds `template/` to the path and loads the file;
 2. calls `task = gravfire_data(..., 'DryRun', true)`;
 3. runs `lsqvce.fit(task, Verbose=...)`, or for `"noise"`
-   `lsqvce.fit(task, Estimate="noise", Pool="obsType", Noise=struct('Grid', 2160), MaxPasses=Passes, CacheDays=Inf, OnPass=watch)`,
+   `lsqvce.fit(task, Estimate="noise", Pool="obsType", NoiseEstimation=struct('Grid', 2160), MaxPasses=Passes, CacheDays=Inf, OnPass=watch)`,
    with the not-converged warning suppressed;
 4. prints `R.report` when `Verbose > 0`.
 
@@ -813,7 +813,7 @@ cfg = struct('days', 60000:60029, 'dataPool', 'E:\DATAPOOL', ...
              'gravityField', '/data/models/GOCO06s.gfc', ...
              'trf2crf', @myIers2010, 'degree', [2 60], 'arcsPerDay', 4);
 [task, kit] = kbr_variational(cfg);
-R  = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Noise=struct('Grid', 1080)));
+R  = lsqvce.fit(task, lsqvce.Options(Estimate="noise", NoiseEstimation=struct('Grid', 1080)));
 dC = kit.unitCommon .* R.x;                            % physical corrections
 cfg.fieldUpdate = dC;  task = kbr_variational(cfg);    % second linearisation
 ```
@@ -997,7 +997,7 @@ There are no outputs; the benchmark prints two tables.
    `eps = 1e-1 … 1e-8`. It compares both backends with an SVD reference
    and prints `cond(R.sol.Cxx)`, which equals `cond(N)`, the two errors,
    and a verdict. When `N` is singular in double precision, the normal
-   path refuses with `lsqvce:normalEq:notSPD`. The benchmark catches that
+   path refuses with `lsqvce:NormalEqSystem:notSPD`. The benchmark catches that
    refusal and reports QR as mandatory.
 
 The recipe the benchmark prints: solve once with `"normal"`, read

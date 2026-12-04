@@ -109,11 +109,11 @@ then every stream of the system needs one (from the system or its own).
 | `lsqvce:DayContext:unknownName` | a name in `Local` or `cols` that is not a parameter of the system (or task), or not instantiated on this day |
 | `lsqvce:DayContext:arcRequired` | an `"arc"` local without `Arc=id`, or with an id the day does not schedule |
 | `lsqvce:DayContext:mixedTables` | one `cols` call names commons and locals |
-| `lsqvce:DayContext:localAndB` | one arc gives both `Local` and `B` |
-| `lsqvce:DayContext:badLocal` | `Local` is not `{names, P}` rows with P m × numel(names), or names a parameter twice in one arc |
-| `lsqvce:DayContext:badArc` | `Arc` without a schedule, an unscheduled id, an arc added twice, more arcs than scheduled |
+| `lsqvce:DayData:localAndB` | one arc gives both `Local` and `B` |
+| `lsqvce:DayData:badLocal` | `Local` is not `{names, P}` rows with P m × numel(names), or names a parameter twice in one arc |
+| `lsqvce:DayData:badArc` | `Arc` without a schedule, an unscheduled id, an arc added twice, more arcs than scheduled |
 | `lsqvce:makeLoader:dayShape` | an arc's `A`, `B`, `l`, `t` disagree in rows |
-| `lsqvce:accum:arcBadNc` / `arcBadNl` | `A` or `B` has the wrong number of columns |
+| `lsqvce:BlockAccumulator:arcBadNc` / `arcBadNl` | `A` or `B` has the wrong number of columns |
 | `lsqvce:makeLoader:arcCount` | a declared schedule names n arcs and the day carries a different number |
 | `lsqvce:makeLoader:emptyDay` | without a schedule, a calendar day returned no arc in any stream |
 | `lsqvce:makeLoader:badArc` | an arc of a multi-axis day that does not hold whole epochs |

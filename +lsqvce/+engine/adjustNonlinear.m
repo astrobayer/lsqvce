@@ -126,8 +126,8 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %        with 'Groups' also R.noise.groups, a struct of G x 1 fields at the
 %        returned point: name, factor (f_g; 1 unless estimated), sigmaScale
 %        sqrt(f_g) (the declared sigma times it is the group's), m, r (the
-%        redundancy contribution), vtv (v_g'P_g v_g under the final weights),
-%        ratio vtv ./ r (~1 once the factors settled), held (r_g < 1); and
+%        redundancy contribution), vPv (v_g'P_g v_g under the final weights),
+%        ratio vPv ./ r (~1 once the factors settled), held (r_g < 1); and
 %        estimated, converged, history (one row of factors per update, the
 %        first all ones), passes (Gauss-Newton passes done before each
 %        solve). Unsettled factors: converged false, stopReason "maxPasses"
@@ -169,7 +169,7 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-006).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
@@ -231,8 +231,8 @@ end
     % R7-14 / WP-127: a converged run takes the final undamped step when it
     % does not raise F; an UNconverged one returns the best ACCEPTED point x.
     % WP-130: whichever point xR is returned, sigma0, Cxx and the diagnostics
-    % are evaluated AT xR -- the linearisation at xR with a ZERO step, vtv =
-    % F(xR). Before, sol = dsol carried vtv of the linear PREDICTION at x + dx
+    % are evaluated AT xR -- the linearisation at xR with a ZERO step, vPv =
+    % F(xR). Before, sol = dsol carried vPv of the linear PREDICTION at x + dx
     % even when that step was rejected (sigma0 0.19 against sqrt(F/r) = 0.77
     % on a logistic plateau: formal errors 4x too small), and D.x was the
     % increment, so the report's x column and the ellipse centre read ~0.
@@ -254,7 +254,7 @@ end
                    'floorF', floorF, 'floorSigma', floorSigma);
     if G > 0
         % WP-170: the groups AT the returned point -- their residual mass and
-        % redundancy under the final weights (vtv / r ~ 1 once the factors settled)
+        % redundancy under the final weights (vPv / r ~ 1 once the factors settled)
         noise.groups = groupTable(opt.Groups, groupStats(acc, dsol, G), grp, state('factors'));
     end
     R.setIterative(hist, noise, converged, sr);
@@ -265,7 +265,7 @@ function [x, F, hist, gn, grp] = groupFactorLoop(L, days, x, F, state, opt, hist
 %   nonlinear problem (Helmert, simplified: sigma_g^2 = v_g'P_g v_g / r_g).
 %   Each pass takes the converged Gauss-Newton point at the current factors,
 %   runs the exact redundancy pass there (LSQVCE.ENGINE.REDUNDANCY, one arc per
-%   group and batch), updates f_g <- f_g * vtv_g / r_g and runs Gauss-Newton
+%   group and batch), updates f_g <- f_g * vPv_g / r_g and runs Gauss-Newton
 %   again from x at the new factors -- so the LAST run is the solve at the
 %   final factors, and the returned x is the optimum under the weights
 %   reported. Stops when every factor changed by less than GroupTol; a group
@@ -279,7 +279,7 @@ function [x, F, hist, gn, grp] = groupFactorLoop(L, days, x, F, state, opt, hist
         acc = finalAcc(L, days, x, state, opt);
         st = groupStats(acc, acc.solve(), G);
         ok = st.r >= 1;
-        fNew = f;  fNew(ok) = f(ok) .* st.vtv(ok) ./ st.r(ok);
+        fNew = f;  fNew(ok) = f(ok) .* st.vPv(ok) ./ st.r(ok);
         if any(~ok)
             grp.held = grp.held | ~ok;
             lsqvce.util.log.warnOnce('lsqvce:adjustNonlinear:groupNotEstimable', ...
@@ -309,22 +309,22 @@ end
 
 function st = groupStats(acc, sol, G)
 %GROUPSTATS  WP-170: per group, the observations m, the redundancy r and the
-%   residual mass vtv of the linearised problem on acc (rows weighted by the
+%   residual mass vPv of the linearised problem on acc (rows weighted by the
 %   current factors), from the exact redundancy pass with the arc id as the
-%   group key. A group no batch carries has m = r = vtv = 0.
-    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', @(~, ~, arc, ~) arc, ...
+%   group key. A group no batch carries has m = r = vPv = 0.
+    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', @(~, ~, ~, arc) arc, ...
                                    'Collect', false, 'Verbose', false);
-    st = struct('m', zeros(G, 1), 'r', zeros(G, 1), 'vtv', zeros(G, 1));
+    st = struct('m', zeros(G, 1), 'r', zeros(G, 1), 'vPv', zeros(G, 1));
     for k = 1:numel(red.group)
         g = red.group(k).key;
-        st.m(g) = red.group(k).m;  st.r(g) = red.group(k).r;  st.vtv(g) = red.group(k).vtv;
+        st.m(g) = red.group(k).m;  st.r(g) = red.group(k).r;  st.vPv(g) = red.group(k).vPv;
     end
 end
 
 function T = groupTable(names, st, grp, f)
 %GROUPTABLE  WP-170: R.noise.groups -- one field per quantity, G x 1 each.
     T = struct('name', names(:), 'factor', f(:), 'sigmaScale', sqrt(f(:)), ...
-               'm', st.m, 'r', st.r, 'vtv', st.vtv, 'ratio', st.vtv ./ st.r);
+               'm', st.m, 'r', st.r, 'vPv', st.vPv, 'ratio', st.vPv ./ st.r);
     T.estimated = ~isempty(grp);
     T.converged = false;  T.history = f(:).';  T.passes = [];  T.held = false(numel(f), 1);
     if ~isempty(grp)
@@ -486,11 +486,11 @@ end
 function [acc, F, d] = trialAccumulate(L, days, x, state, opt)
 %TRIALACCUMULATE  accumulate at x, a non-finite model there reported as F =
 %   Inf (WP-133): validateArc refuses non-finite rows by name
-%   (lsqvce:accum:arcNotFinite); any other error is the user's and propagates.
+%   (lsqvce:BlockAccumulator:arcNotFinite); any other error is the user's and propagates.
     try
         [acc, F, d] = accumulate(L, days, x, state, opt);
     catch e
-        if ~strcmp(e.identifier, 'lsqvce:accum:arcNotFinite'), rethrow(e), end
+        if ~strcmp(e.identifier, 'lsqvce:BlockAccumulator:arcNotFinite'), rethrow(e), end
         acc = [];  F = Inf;  d = [];
     end
 end
@@ -503,16 +503,16 @@ function g = predictedGain(acc, x, dx, opt)
 %   part of the objective and do not enter.
     [N, n] = acc.sys.commonBlocks();
     g = 2 * (n(:).' * dx) - dx.' * N * dx;
-    if ~isempty(opt.Prior), g = g + opt.Prior.vtv(x) - opt.Prior.vtv(x + dx); end
+    if ~isempty(opt.Prior), g = g + opt.Prior.vPv(x) - opt.Prior.vPv(x + dx); end
 end
 
 function s = atZeroStep(dsol, x, F)
 %ATZEROSTEP  The solution AT the linearisation point (WP-130): x given, the
-%   residual mass the declared objective F there, s0^2 = F / dof, and Cxx the
+%   residual mass the declared objective F there, s0^2 = F / r, and Cxx the
 %   solve's cofactor rescaled to that s0^2 (the cofactor of the linearisation
 %   at x is what the solve formed; only its scale was the prediction's).
-    s = dsol;  s.x = x;  s.vtv = F;
-    s.s0sq = F / max(dsol.dof, 1);  s.sigma0 = sqrt(s.s0sq);
+    s = dsol;  s.x = x;  s.vPv = F;
+    s.s0sq = F / max(dsol.r, 1);  s.sigma0 = sqrt(s.s0sq);
     if isfield(dsol, 'Cxx') && isfinite(dsol.s0sq) && dsol.s0sq > 0
         s.Cxx = dsol.Cxx * (s.s0sq / dsol.s0sq);
     end
@@ -521,7 +521,7 @@ end
 function F = objectiveOf(acc, x, opt)
 %OBJECTIVEOF  F(x) = l'Pl(x) + |(K x - x0)/s|^2 from an accumulation at x.
     [~, ~, F] = acc.sys.commonBlocks();
-    if ~isempty(opt.Prior), F = F + opt.Prior.vtv(x); end
+    if ~isempty(opt.Prior), F = F + opt.Prior.vPv(x); end
 end
 
 function acc = finalAcc(L, days, x, state, opt)

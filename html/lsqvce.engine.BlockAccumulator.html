@@ -120,7 +120,8 @@ METHODS
   y   = backSubstitute(sysID, x)           recover one system&#x27;s locals
   Cyy = localCovariance(sysID, Cxx, s0sq)  their covariance (sol.Cxx, sol.s0sq)
   res = residuals(sol, ...)                second pass over the data
-  tbl = report()                           per-system diagnostics table</pre>
+  tbl = report()                           per-system diagnostics table
+  ids = systemIDs()                        the sysIDs added, in insertion order</pre>
 <h3>The Loader Contract</h3>
 <pre class="example">dataFcn is called with exactly two signatures (day: one entry of the
 system&#x27;s dayList; days and validity windows are MJD, GPS time -- see
@@ -140,7 +141,7 @@ LSQVCE.TASKDEFINITION):
     .filterMemory  required BatchOverlap (set by LSQVCE.ENGINE.COVMODEL)
     .excluded      m x 1 logical, optional: rows of weight 0 (their
                    whitened rows ~0) -- added, but out of the count m and
-                   the dof (WP-133; LSQVCE.ENGINE.MAKELOADER sets it)
+                   the redundancy r (WP-133; LSQVCE.ENGINE.MAKELOADER sets it)
 
 The accumulator visits day -&gt; obsType -&gt; arc and releases each arc
 immediately. Return an empty arc (l = []) for a data gap; it is skipped.
@@ -241,77 +242,77 @@ headroom); a block-diagonal local block keeps the dense answer to
 added, the result does not (the merge is ordered). WP-138.</pre>
 <h3>Errors</h3>
 <pre class="example">  The system declaration is wrong (raised at construction)
-    lsqvce:accum:cancellation     (warning) v&#x27;Pv on the prior-folded
-                                  solve destroyed by cancellation
-                                  (negative or &gt; 8 digits lost) -&gt; NaN,
-                                  superseded by lsqvce.engine.residuals (WP-49)
-    lsqvce:accum:noSystems        no system specs at all
-    lsqvce:accum:badSpecs         a spec is not a struct with the required
-                                  fields
-    lsqvce:accum:duplicateSystem  two systems share a sysID; ids must be
-                                  unique and numeric or a SINGLE char
-    lsqvce:accum:mixedIdTypes     numeric and character sysIDs mixed: one
-                                  kind per accumulator (WP-135)
-    lsqvce:accum:duplicateDay     a day list names a day twice (WP-135)
-    lsqvce:accum:badLoader        a spec&#x27;s loader is not a function handle
-    lsqvce:accum:noArcs           a system declares no arcs
-    lsqvce:accum:noDays           no day list and none derivable
-    lsqvce:accum:badMeta          the loader&#x27;s meta() returned the wrong shape
-    lsqvce:accum:metaMismatch     meta() disagrees with the spec (obsTypes
-                                  or arc count)
-    lsqvce:accum:badThresholds    a conditioning threshold is not a positive
-                                  scalar
+    lsqvce:BlockAccumulator:cancellation     (warning) v&#x27;Pv on the prior-folded
+                                             solve destroyed by cancellation
+                                             (negative or &gt; 8 digits lost) -&gt; NaN,
+                                             superseded by lsqvce.engine.residuals (WP-49)
+    lsqvce:BlockAccumulator:noSystems        no system specs at all
+    lsqvce:BlockAccumulator:badSpecs         a spec is not a struct with the required
+                                             fields
+    lsqvce:BlockAccumulator:duplicateSystem  two systems share a sysID; ids must be
+                                             unique and numeric or a SINGLE char
+    lsqvce:BlockAccumulator:mixedIdTypes     numeric and character sysIDs mixed: one
+                                             kind per accumulator (WP-135)
+    lsqvce:BlockAccumulator:duplicateDay     a day list names a day twice (WP-135)
+    lsqvce:BlockAccumulator:badLoader        a spec&#x27;s loader is not a function handle
+    lsqvce:BlockAccumulator:noArcs           a system declares no arcs
+    lsqvce:BlockAccumulator:noDays           no day list and none derivable
+    lsqvce:BlockAccumulator:badMeta          the loader&#x27;s meta() returned the wrong shape
+    lsqvce:BlockAccumulator:metaMismatch     meta() disagrees with the spec (obsTypes
+                                             or arc count)
+    lsqvce:BlockAccumulator:badThresholds    a conditioning threshold is not a positive
+                                             scalar
 
   A day returned by YOUR buildDay does not fit the declaration
-    lsqvce:accum:badArc           the arc struct has no field A or no
-                                  field B (A, B and l are required)
-    lsqvce:accum:arcBadNc         the arc&#x27;s A has the wrong column count
-    lsqvce:accum:arcBadNl         the arc&#x27;s B has the wrong column count
-    lsqvce:accum:arcRowMismatch   A, B and l disagree on their row count
-    lsqvce:accum:arcNotFinite     the arc carries NaN or Inf
-    lsqvce:accum:notWholeEpochs   a multi-axis arc does not contain whole
-                                  epochs: rows MUST be epoch-major and the
-                                  arc must set nAxis = d
+    lsqvce:BlockAccumulator:badArc          the arc struct has no field A or no
+                                            field B (A, B and l are required)
+    lsqvce:BlockAccumulator:arcBadNc        the arc&#x27;s A has the wrong column count
+    lsqvce:BlockAccumulator:arcBadNl        the arc&#x27;s B has the wrong column count
+    lsqvce:BlockAccumulator:arcRowMismatch  A, B and l disagree on their row count
+    lsqvce:BlockAccumulator:arcNotFinite    the arc carries NaN or Inf
+    lsqvce:BlockAccumulator:notWholeEpochs  a multi-axis arc does not contain whole
+                                            epochs: rows MUST be epoch-major and the
+                                            arc must set nAxis = d
 
   The regularisation prior is malformed
-    lsqvce:accum:badPrior         the prior is not a struct of the expected
-                                  shape
-    lsqvce:accum:priorSize        its dimension disagrees with nc
-    lsqvce:accum:priorNotPD       the prior covariance is not positive
-                                  definite
+    lsqvce:BlockAccumulator:badPrior    the prior is not a struct of the expected
+                                        shape
+    lsqvce:BlockAccumulator:priorSize   its dimension disagrees with nc
+    lsqvce:BlockAccumulator:priorNotPD  the prior covariance is not positive
+                                        definite
 
   Asked for something the accumulator does not have
-    lsqvce:accum:noStore          backSubstitute, localCovariance or the
-                                  residuals were requested, but the local
-                                  blocks were not kept: construct the
-                                  accumulator with &#x27;KeepLocal&#x27;, true
-    lsqvce:accum:unknownSystem    no system carries the requested sysID
-    lsqvce:accum:badX             the estimate handed back has the wrong length
-    lsqvce:accum:badCxx           likewise for the covariance
-    lsqvce:accum:localNotRedundant  an arc&#x27;s local block has no redundancy,
-                                  so its variance factor is undefined
-    lsqvce:accum:noRedundancy     a solve with a prior has no redundancy
-                                  (m + nk &lt;= nc): sigma0 is undefined (WP-133)
-    lsqvce:accum:notBlockDiagonal (warning) LocalBlockSize declared, but the
-                                  local normal matrix couples its blocks:
-                                  the dense Schur complement is used (WP-133)
+    lsqvce:BlockAccumulator:noStore           backSubstitute, localCovariance or the
+                                              residuals were requested, but the local
+                                              blocks were not kept: construct the
+                                              accumulator with &#x27;KeepLocal&#x27;, true
+    lsqvce:BlockAccumulator:unknownSystem     no system carries the requested sysID
+    lsqvce:BlockAccumulator:badX              the estimate handed back has the wrong length
+    lsqvce:BlockAccumulator:badCxx            likewise for the covariance
+    lsqvce:BlockAccumulator:localNotRedundant  an arc&#x27;s local block has no redundancy,
+                                              so its variance factor is undefined
+    lsqvce:BlockAccumulator:noRedundancy      a solve with a prior has no redundancy
+                                              (m + nk &lt;= nc): sigma0 is undefined (WP-133)
+    lsqvce:BlockAccumulator:notBlockDiagonal  (warning) LocalBlockSize declared, but the
+                                              local normal matrix couples its blocks:
+                                              the dense Schur complement is used (WP-133)
 
   Warnings raised while eliminating or summarising a local block
-    lsqvce:accum:blockSchurFailed (warning) a block of a LocalBlockSize
-                                  local block is singular: the dense
-                                  Schur complement is used instead
-    lsqvce:accum:pinvFallback     (warning) the local block is still
-                                  singular after regularisation: the
-                                  pseudo-inverse is used; the locals are
-                                  not separately estimable
-    lsqvce:accum:localSummarySkipped  (warning) Verbose detail only: a
-                                  system&#x27;s locals could not be
-                                  back-substituted, so its summary line
-                                  is omitted
+    lsqvce:BlockAccumulator:blockSchurFailed  (warning) a block of a LocalBlockSize
+                                              local block is singular: the dense
+                                              Schur complement is used instead
+    lsqvce:BlockAccumulator:pinvFallback      (warning) the local block is still
+                                              singular after regularisation: the
+                                              pseudo-inverse is used; the locals are
+                                              not separately estimable
+    lsqvce:BlockAccumulator:localSummarySkipped  (warning) Verbose detail only: a
+                                              system&#x27;s locals could not be
+                                              back-substituted, so its summary line
+                                              is omitted
 
 See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-004, C-011, C-016).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-008, D-004; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

@@ -16,6 +16,8 @@ function tests = test_traceEstimate
 %   estimate use loose bounds (few * se), while the unbiasedness test averages
 %   over many seeds to drive the error down and can use a tight bound.
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-36: two tests for the ONE
 %   probe generator (global-RNG invariance with empty seeds -- fails on the
 %   pre-fix code -- and bit-identical probes across callers per seed).
@@ -52,7 +54,7 @@ function test_unbiased_over_many_seeds(tc)
     M = tc.TestData.M;  exactTr = tc.TestData.tr;
     K = 400;  ests = zeros(1, K);
     for k = 1:K
-        ests(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'Seed', 1000 + k);
+        ests(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'TraceSeed', 1000 + k);
     end
     % tol: Monte-Carlo probe scatter ~ 1/sqrt(Probes) on this fixture; 4/sqrt(Z)-style bar (HANDOVER 6.1.2), not containment
     verifyEqual(tc, mean(ests), exactTr, 'RelTol', 0.01, ...
@@ -64,7 +66,7 @@ function test_single_estimate_within_error_band(tc)
     % A single estimate must lie within ~4 standard errors of the truth (that
     % band holds with overwhelming probability for a fixed seed).
     M = tc.TestData.M;  exactTr = tc.TestData.tr;
-    [t, info] = lsqvce.engine.traceEstimate(M, 'NumProbes', 200, 'Seed', 7);
+    [t, info] = lsqvce.engine.traceEstimate(M, 'NumProbes', 200, 'TraceSeed', 7);
     verifyLessThan(tc, abs(t - exactTr), 4 * info.se, ...
         'estimate must be within 4 SE of the exact trace');
 end
@@ -78,7 +80,7 @@ function test_matches_trace_of_ZbarMZbar(tc)
     M = spd(60, 11);  P = size(M,1);  Z = 50;
     rs = RandStream('twister', 'Seed', 3);
     raw = 2*randi(rs, [0 1], P, Z) - 1;          % raw Rademacher
-    t = lsqvce.engine.traceEstimate(M, 'Probes', raw);
+    t = lsqvce.engine.traceEstimate(M, 'ProbeBlock', raw);
     Zbar = raw / sqrt(Z);
     % tol: recomputation of the same quadratic form; house exact-identity bound (HANDOVER 6.1.2)
     verifyEqual(tc, t, trace(Zbar' * M * Zbar), 'AbsTol', 1e-9, ...
@@ -89,7 +91,7 @@ function test_perProbe_mean_is_estimate(tc)
 % categories: precision
     % info.perProbe are the un-normalised z'Mz; their MEAN is the estimate.
     M = spd(50, 5);
-    [t, info] = lsqvce.engine.traceEstimate(M, 'NumProbes', 80, 'Seed', 9);
+    [t, info] = lsqvce.engine.traceEstimate(M, 'NumProbes', 80, 'TraceSeed', 9);
     % tol: probe construction identity (sign/sqrt bookkeeping, one triangular solve); eps-level, house bounds give headroom
     verifyEqual(tc, mean(info.perProbe), t, 'AbsTol', 1e-9);
     verifyEqual(tc, info.Z, 80);
@@ -104,8 +106,8 @@ function test_matrixfree_equals_explicit(tc)
     M = spd(70, 21);  P = size(M,1);  Z = 64;
     rs = RandStream('twister', 'Seed', 2);
     raw = 2*randi(rs, [0 1], P, Z) - 1;
-    tExplicit = lsqvce.engine.traceEstimate(M,            'Probes', raw);
-    tHandle   = lsqvce.engine.traceEstimate(@(ZZ) M*ZZ,   'Probes', raw, 'Size', P);
+    tExplicit = lsqvce.engine.traceEstimate(M,            'ProbeBlock', raw);
+    tHandle   = lsqvce.engine.traceEstimate(@(ZZ) M*ZZ,   'ProbeBlock', raw, 'Size', P);
     % tol: operator vs explicit matrix on the SAME probes -- identical
     % arithmetic path; 1e-9 guards accumulation order only
     verifyEqual(tc, tHandle, tExplicit, 'AbsTol', 1e-9, ...
@@ -114,7 +116,7 @@ end
 
 function test_matrixfree_needs_size(tc)
 % categories: contract
-    % A function-handle M with no Probes and no Size must error clearly.
+    % A function-handle M with no ProbeBlock and no Size must error clearly.
     threw = false;
     try
         lsqvce.engine.traceEstimate(@(Z) Z, 'NumProbes', 10);
@@ -130,7 +132,7 @@ function test_shared_probes_reuse(tc)
     % triangular solve against the global Cholesky factor U (N = U'*U), then
     % reuse it across several N_g to estimate tr(N^-1 N_g) = tr(Ubar' N_g Ubar),
     % because U^-1 U^-T = N^-1. Route it through the estimator's operator path:
-    % pass Probes = U \ raw (raw Rademacher solved once against U) and operator
+    % pass ProbeBlock = U \ raw (raw Rademacher solved once against U) and operator
     % @(Z)->Ng*Z. The estimator normalises probes by 1/sqrt(Z) internally, so it
     % forms U^-1 * raw / sqrt(Z) = U^-1 * Zbar = Ubar and returns
     % tr(Ubar' Ng Ubar). Compare to the exact trace.
@@ -141,8 +143,8 @@ function test_shared_probes_reuse(tc)
     raw    = 2*randi(rs, [0 1], P, Z) - 1;        % raw Rademacher
     UinvRaw = U \ raw;                             % ONE triangular solve, reused
     Ng1 = spd(P, 32);  Ng2 = spd(P, 33);
-    t1 = lsqvce.engine.traceEstimate(@(ZZ) Ng1*ZZ, 'Probes', UinvRaw, 'Size', P);
-    t2 = lsqvce.engine.traceEstimate(@(ZZ) Ng2*ZZ, 'Probes', UinvRaw, 'Size', P);
+    t1 = lsqvce.engine.traceEstimate(@(ZZ) Ng1*ZZ, 'ProbeBlock', UinvRaw, 'Size', P);
+    t2 = lsqvce.engine.traceEstimate(@(ZZ) Ng2*ZZ, 'ProbeBlock', UinvRaw, 'Size', P);
     exact1 = trace(N \ Ng1);
     exact2 = trace(N \ Ng2);
     % 300 probes on a well-conditioned operator: a few percent is expected.
@@ -158,20 +160,20 @@ function test_error_shrinks_like_one_over_sqrtZ(tc)
     % Compare Z and 4Z; the ratio se(Z)/se(4Z) should be ~2 (allow a wide band,
     % since se is itself a random estimate).
     M = tc.TestData.M;
-    [~, iLo] = lsqvce.engine.traceEstimate(M, 'NumProbes', 100,  'Seed', 1);
-    [~, iHi] = lsqvce.engine.traceEstimate(M, 'NumProbes', 400,  'Seed', 1);
+    [~, iLo] = lsqvce.engine.traceEstimate(M, 'NumProbes', 100,  'TraceSeed', 1);
+    [~, iHi] = lsqvce.engine.traceEstimate(M, 'NumProbes', 400,  'TraceSeed', 1);
     ratio = iLo.se / iHi.se;
     verifyGreaterThan(tc, ratio, 1.4, 'se should fall with more probes');
     verifyLessThan(tc,    ratio, 2.8, 'se should fall ~1/sqrt(Z), not faster');
 end
 
-function test_relse_reported(tc)
+function test_relSE_reported(tc)
 % categories: precision
     M = tc.TestData.M;
-    [t, info] = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'Seed', 2);
+    [t, info] = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'TraceSeed', 2);
     % tol: Monte-Carlo probe noise, sigma ~ 1/sqrt(Probes); bar per HANDOVER 6.1.2 (4/sqrt(Z)-style, not containment)
-    verifyEqual(tc, info.relse, info.se / abs(t), 'AbsTol', 1e-12);
-    verifyGreaterThan(tc, info.relse, 0);
+    verifyEqual(tc, info.relSE, info.se / abs(t), 'AbsTol', 1e-12);
+    verifyGreaterThan(tc, info.relSE, 0);
 end
 
 %% =================================================== distributions
@@ -182,7 +184,7 @@ function test_gaussian_also_unbiased(tc)
     K = 400;  ests = zeros(1, K);
     for k = 1:K
         ests(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, ...
-                        'Distribution', 'gaussian', 'Seed', 2000 + k);
+                        'Distribution', 'gaussian', 'TraceSeed', 2000 + k);
     end
     % tol: Monte-Carlo probe scatter ~ 1/sqrt(Probes) on this fixture; 4/sqrt(Z)-style bar (HANDOVER 6.1.2), not containment
     verifyEqual(tc, mean(ests), exactTr, 'RelTol', 0.02);
@@ -195,8 +197,8 @@ function test_rademacher_beats_gaussian_variance(tc)
     M = tc.TestData.M;  K = 300;
     r = zeros(1,K); g = zeros(1,K);
     for k = 1:K
-        r(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 60, 'Distribution','rademacher', 'Seed', 5000+k);
-        g(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 60, 'Distribution','gaussian',   'Seed', 5000+k);
+        r(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 60, 'Distribution','rademacher', 'TraceSeed', 5000+k);
+        g(k) = lsqvce.engine.traceEstimate(M, 'NumProbes', 60, 'Distribution','gaussian',   'TraceSeed', 5000+k);
     end
     verifyLessThan(tc, var(r), var(g), ...
         'Rademacher probes should have lower estimator variance than Gaussian');
@@ -235,7 +237,7 @@ function test_seed_does_not_touch_global_rng(tc)
     before = rand();                              % advance + snapshot
     rng(12345, 'twister');
     s0 = rng;                                     % capture full state
-    lsqvce.engine.traceEstimate(tc.TestData.M, 'NumProbes', 100, 'Seed', 999);
+    lsqvce.engine.traceEstimate(tc.TestData.M, 'NumProbes', 100, 'TraceSeed', 999);
     after = rand();
     verifyEqual(tc, after, before, ...
         'a Seeded call must not disturb the global RNG stream');
@@ -246,8 +248,8 @@ end
 function test_determinism_same_seed(tc)
 % categories: precision
     M = tc.TestData.M;
-    t1 = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'Seed', 77);
-    t2 = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'Seed', 77);
+    t1 = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'TraceSeed', 77);
+    t2 = lsqvce.engine.traceEstimate(M, 'NumProbes', 100, 'TraceSeed', 77);
     % tol: 0 -- an EXACT identity claim (same stored value, no arithmetic)
     verifyEqual(tc, t1, t2, 'AbsTol', 0, 'same seed must reproduce exactly');
 end
@@ -264,7 +266,7 @@ function test_redundancy_seam_trNinvN_is_nc(tc)
     P = 100;  N = spd(P, 71);
     U = chol((N + N.')/2);                         % N = U'*U (upper)
     Xfun = @(V) U.' \ (N * (U \ V));               % U^-T N U^-1 = N^-1 N = I
-    [t, info] = lsqvce.engine.traceEstimate(Xfun, 'Size', P, 'NumProbes', 100, 'Seed', 13);
+    [t, info] = lsqvce.engine.traceEstimate(Xfun, 'Size', P, 'NumProbes', 100, 'TraceSeed', 13);
     % tr(I) = P exactly; the estimator is unbiased and I is perfectly conditioned
     % (all eigenvalues 1), so even a single probe set is essentially exact here.
     % tol: ROUNDING in the probe products (R7-31: the comment had been copied
@@ -272,7 +274,7 @@ function test_redundancy_seam_trNinvN_is_nc(tc)
     % triangular solves' rounding, ~P*eps relative; 1e-8 leaves 6 decades
     verifyEqual(tc, t, P, 'RelTol', 1e-8, ...
         'tr(N^-1 N) must estimate to nc = P (the redundancy-seam check)');
-    verifyLessThan(tc, info.relse, 1e-6, ...
+    verifyLessThan(tc, info.relSE, 1e-6, ...
         'on the identity operator the probe variance is ~0');
 end
 
@@ -301,11 +303,11 @@ function testSameSeedIdenticalProbesAcrossCallers(tc)
     % The one-generator contract: the SAME (n, Z, dist, seed) yields
     % BIT-IDENTICAL probes in every caller. Observable without reaching into
     % private scope: sharedProbe with U = I returns Zbar = raw/sqrt(Z), and
-    % traceEstimate fed that raw block via 'Probes' must equal its own
+    % traceEstimate fed that raw block via 'ProbeBlock' must equal its own
     % seeded default path exactly.
     n = 20;  Zn = 16;  sd = 77;
-    sp1 = lsqvce.engine.sharedProbe(eye(n), 'numProbes', Zn, 'seed', sd);
-    sp2 = lsqvce.engine.sharedProbe(eye(n), 'numProbes', Zn, 'seed', sd);
+    sp1 = lsqvce.engine.sharedProbe(eye(n), 'numProbes', Zn, 'TraceSeed', sd);
+    sp2 = lsqvce.engine.sharedProbe(eye(n), 'numProbes', Zn, 'TraceSeed', sd);
     verifyEqual(tc, sp1.Zbar, sp2.Zbar);          % reproducible, bitwise
     raw = sp1.Zbar * sqrt(Zn);
     verifyEqual(tc, unique(abs(raw(:))), 1, ...
@@ -313,8 +315,8 @@ function testSameSeedIdenticalProbesAcrossCallers(tc)
     M  = spd(n, 5);
     % traceEstimate returns the scalar estimate (not a struct) - round-1
     % lesson: my draft dot-indexed a double.
-    t1 = lsqvce.engine.traceEstimate(M, 'NumProbes', Zn, 'Seed', sd);
-    t2 = lsqvce.engine.traceEstimate(M, 'Probes', raw);
+    t1 = lsqvce.engine.traceEstimate(M, 'NumProbes', Zn, 'TraceSeed', sd);
+    t2 = lsqvce.engine.traceEstimate(M, 'ProbeBlock', raw);
     % tol: probe construction identity (sign/sqrt bookkeeping, one triangular solve); eps-level, house bounds give headroom
     verifyEqual(tc, t1, t2, 'AbsTol', 4*eps(t2), ...
         'same seed => the identical probe block in every caller');

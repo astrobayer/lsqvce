@@ -108,7 +108,7 @@ per-observation diagnostics are in the whitened frame, `R.diag.v = sqrt(p).*v`.
 ## `lay = task.layout()` — the columns announced
 
 ```matlab
-lay = task.layout();                           % the same as lsqvce.layout(task)
+lay = task.layout();                           % before fit runs; reads no data
 lay.nc, lay.common(j)                          % .name, .row, .day of column j of A
 lay.systems(k).name, lay.systems(k).nl
 lay.systems(k).local(c)                        % .name, .row, .day, .arc of column c of B
@@ -124,18 +124,20 @@ uses. `row` is the position of a name in `addCommon` / `addLocal` order.
 | identifier | raised by | meaning |
 |---|---|---|
 | `lsqvce:TaskDefinition:duplicateName` | `addCommon`, `addLocal`, `addSystem`, `addStream`, `addPrior`, `declaration` | a name used twice where it must be unique (also a local named like a common) |
-| `lsqvce:TaskDefinition:badName` | `addStream` | a stream name that is not a MATLAB identifier |
+| `lsqvce:SystemDefinition:badName` | `addStream` | a stream name that is not a MATLAB identifier |
 | `lsqvce:TaskDefinition:badValid` | `addCommon`, `addLocal` | `Valid` is not `[]` or `[start end]` with start ≤ end |
 | `lsqvce:TaskDefinition:infoRows` | `addCommon`, `addLocal` | `Info` has not one row per name |
 | `lsqvce:TaskDefinition:badHandle` | `addSystem`, `addStream` | `Prepare` or `Build` is not a function handle taking `(day, ctx)` |
-| `lsqvce:TaskDefinition:missingArgument` | `addStream`, `addPrior`, `fromBatches` | `Build`, `Noise`, `Sigma` or `NumBatches` missing |
+| `lsqvce:TaskDefinition:missingArgument` | `addPrior`, `fromBatches` | `Sigma` or `NumBatches` missing |
+| `lsqvce:SystemDefinition:missingArgument` | `addStream` | `Build` or `Noise` missing |
 | `lsqvce:TaskDefinition:priorTarget` | `addPrior` | both `On` and `L`, or neither |
 | `lsqvce:TaskDefinition:badGroups` | `fromBatches` | `Groups` without `X0`, or names that are empty or repeated |
 | `lsqvce:TaskDefinition:wrongKind` | `addCommon`, `addSystem`, `addPrior`, `layout` | a streaming call on an in-memory task |
-| `lsqvce:TaskDefinition:badArcs` | `declaration` | some streams of a system have a schedule and others none |
-| `lsqvce:TaskDefinition:incomplete` | `declaration` | no common parameter, no system, a system without a stream, or no calendar |
+| `lsqvce:SystemDefinition:badArcs` | `declaration` | some streams of a system have a schedule and others none |
+| `lsqvce:TaskDefinition:incomplete` | `declaration` | no common parameter or no system |
+| `lsqvce:SystemDefinition:incomplete` | `declaration` | a system without a stream, or no calendar |
 | `MATLAB:validators:*` | every call | a value of the wrong kind (a `Scope` that does not exist, a negative `Sigma`, …) |
-| `lsqvce:fit:structDeclaration`, `lsqvce:layout:structDeclaration`, `lsqvce:Results:structDeclaration` | `fit`, `layout`, `R.toTable` | a `data` struct where a task belongs (since 7.0.0; the struct is the engine tier's, chapter *The compiled declaration*) |
+| `lsqvce:fit:structDeclaration`, `lsqvce:Results:structDeclaration` | `fit`, `R.toTable` | a `data` struct where a task belongs (since 7.0.0; the struct is the engine tier's, chapter *The compiled declaration*) |
 
 The checks the engines make on the compiled struct (chapter *The compiled declaration*)
 still run when `fit` starts; they carry `lsqvce:fit:` identifiers.

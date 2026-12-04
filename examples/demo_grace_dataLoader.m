@@ -98,9 +98,10 @@ function [cfg, task] = demo_grace_dataLoader()
 %     construction (not measured in the migrating session, which had no MATLAB).
 %
 %   ERRORS
-%     None of its own. A declaration mistake raises lsqvce:TaskDefinition:* at
-%     the add-call that makes it; a mistake inside a Build raises
-%     lsqvce:DayContext:* while the day is read. (The v6 builder's
+%     None of its own. A declaration mistake raises lsqvce:TaskDefinition:* or
+%     lsqvce:SystemDefinition:* at the add-call that makes it; a mistake inside
+%     a Build raises lsqvce:DayContext:* or lsqvce:DayData:* while the day is
+%     read. (The v6 builder's
 %     demo_grace_dataLoader:obsType left with its switch: every stream has its
 %     own Build.)
 %
@@ -110,9 +111,8 @@ function [cfg, task] = demo_grace_dataLoader()
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the outputs are [cfg, task];
-%   the compiled struct is task.declaration() wherever the engine tier needs
-%   it. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     cfg  = demoCfg();
     task = graceTask(cfg);
 end

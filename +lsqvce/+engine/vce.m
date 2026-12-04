@@ -5,9 +5,9 @@ function vc = vce(accFcn, opt)
 %
 %   Estimates one variance component per group by iterating
 %
-%       sigma_g^2 = vtv_g / r_g
+%       sigma_g^2 = vPv_g / r_g
 %
-%   where vtv_g is the group's v'Pv (the code's name for it) and r_g its
+%   where vPv_g is the group's v'Pv and r_g its
 %   redundancy (LSQVCE.ENGINE.REDUNDANCY),
 %   re-whitening the data with the updated sigmas at each step. From unit
 %   weights against a true pos : kbr sigma ratio of 1 : 2.5 it converges within
@@ -36,7 +36,7 @@ function vc = vce(accFcn, opt)
 %     'Groups'      cellstr / numeric vector of group keys, in the order that
 %                   sigma is indexed. If omitted, taken from the first pass.
 %     'GroupBy'     as LSQVCE.ENGINE.REDUNDANCY (default 'arc')
-%     'Sigma0'      1xG STARTING values of the per-group sigma scale, one per
+%     'InitialSigma' 1xG STARTING values of the per-group sigma scale, one per
 %                   group (default all ones). Not the a-priori sigma0 of the
 %                   rows and not the solve's a-posteriori sigma0.
 %     'MaxIter'     default 8
@@ -48,7 +48,7 @@ function vc = vce(accFcn, opt)
 %                which is LSQVCE.ENGINE.REDUNDANCY's small-group threshold on
 %                r_g): a group with r_g < FreezeR keeps its current sigma
 %                this pass (upd = 1) and is warned about once -- the old code
-%                silently floored r_g to 1, biasing sigma^2 = vtv/1 LOW.
+%                silently floored r_g to 1, biasing sigma^2 = vPv/1 LOW.
 %     'Verbose'     default true
 %     'TraceMethod' 'exact' (default) | 'hutchinson'. Both estimate the SAME
 %                   quantity, the group redundancy r_g = sum_{i in g}(1-h_i) =
@@ -58,7 +58,7 @@ function vc = vce(accFcn, opt)
 %                   the local term are EXACT from the same sweep, only the
 %                   common-block trace is a Monte-Carlo estimate -- an OPT-IN
 %                   accelerator for very large nc where the exact O(nc^2)/arc
-%                   leverage is dear. vtv (the residual sum of squares) stays
+%                   leverage is dear. vPv (the residual sum of squares) stays
 %                   EXACT. NOTE r_g is NOT tr(N^-1 N_g^cc): that trace is only
 %                   the absorbed cc-attribution (it sums to nc, while
 %                   sum_g r_g = m-u); using it as the Helmert denominator
@@ -67,20 +67,19 @@ function vc = vce(accFcn, opt)
 %                   fills vc.red.traceEstimate. Being stochastic it adds noise
 %                   to sigma -- prefer 'exact' whenever affordable; see the
 %                   accuracy note in LSQVCE.ENGINE.BLOCKCOFACTOR.
-%     'Probes'      1x1  number of Hutchinson probes Z, a COUNT (default 100,
-%                   Ellmer's; LSQVCE.ENGINE.TRACEESTIMATE's 'Probes' is a probe
-%                   BLOCK instead).
+%     'NumProbes'   1x1  number of Hutchinson probes Z, a COUNT (default 100,
+%                   Ellmer's).
 %     'TraceSeed'   1x1  RNG seed for reproducible probes (default []); passed
-%                   on as STREAMCONTRIBUTION's 'Seed' (one quantity, two names).
+%                   on as STREAMCONTRIBUTION's 'TraceSeed'.
 %
 %   OUTPUT
 %     vc.sigma      1xG final per-group sigma SCALE (a std factor; the
 %                   variance component is vc.sigma.^2)
 %     vc.groups     the group keys, aligned with sigma
-%     vc.traceSeedUsed  probe seed actually used: the given TraceSeed, or
+%     vc.seedUsed   probe seed actually used: the given TraceSeed, or
 %                   the seed pinned up front from the private stream when
 %                   TraceSeed was empty ('hutchinson', WP-36; replay with
-%                   'TraceSeed', vc.traceSeedUsed reproduces vc bit-
+%                   'TraceSeed', vc.seedUsed reproduces vc bit-
 %                   identically); [] on the 'exact' path. Same quantity
 %                   as STREAMCONTRIBUTION's .seedUsed.
 %     vc.r          final redundancy per group; in 'hutchinson' the streamed
@@ -146,7 +145,7 @@ function vc = vce(accFcn, opt)
 %
 %   ERRORS
 %     lsqvce:vce:badAccFcn           the accumulator handle is not callable
-%     lsqvce:vce:badSigma0           Sigma0 does not have one entry per group
+%     lsqvce:vce:badInitialSigma     InitialSigma does not have one entry per group
 %     lsqvce:vce:groupMismatch       the group labelling disagrees with the
 %                                    accumulated batches
 %     lsqvce:vce:hutchGroupMismatch  likewise, in the Hutchinson backend
@@ -157,20 +156,20 @@ function vc = vce(accFcn, opt)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.OUTLIERS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-001, A-002, A-018, D-001; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     accFcn                       % WP-134: untyped, so lsqvce:vce:badAccFcn (below) can fire
     opt.Groups = []
     opt.GroupBy = 'arc'
-    opt.Sigma0 double = []
+    opt.InitialSigma double = []
     opt.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 8
     opt.Tol (1,1) double {mustBePositive} = 1e-3
     opt.MinRedundancy (1,1) double {mustBePositive} = 50
     opt.FreezeR (1,1) double {mustBePositive} = 1
     opt.Verbose (1,1) logical = true
     opt.TraceMethod (1,1) string {mustBeMember(opt.TraceMethod, ["exact","hutchinson"])} = "exact"
-    opt.Probes (1,1) double {mustBeInteger, mustBePositive} = 100
+    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
     opt.TraceSeed double {mustBeScalarOrEmpty} = []
 end
 
@@ -203,12 +202,12 @@ end
     end
     nG = numel(groups);
 
-    sig = opt.Sigma0;
+    sig = opt.InitialSigma;
     if isempty(sig), sig = ones(1, nG); end
     sig = sig(:).';
     if numel(sig) ~= nG
-        error('lsqvce:vce:badSigma0', ...
-              'Sigma0 has %d entries but there are %d groups.', numel(sig), nG);
+        error('lsqvce:vce:badInitialSigma', ...
+              'InitialSigma has %d entries but there are %d groups.', numel(sig), nG);
     end
 
     hist = zeros(opt.MaxIter, nG);
@@ -236,23 +235,23 @@ end
                  'deterministic and must not add or drop arcs.']);
         end
 
-        rg  = zeros(1,nG);  vtv = zeros(1,nG);
+        rg  = zeros(1,nG);  vPv = zeros(1,nG);
         rg(loc)  = [red.group.r];
-        vtv(loc) = [red.group.vtv];
+        vPv(loc) = [red.group.vPv];
 
         % ---- Level 1.1: streaming Hutchinson REDUNDANCY (WP-32) ----------
         % 'exact' (default) keeps the per-arc redundancies above. 'hutchinson'
         % estimates the SAME r_g matrix-free (LSQVCE.ENGINE.STREAMCONTRIBUTION .r):
         % r_g = n_g - local_g - tr(N^-1 N_g^cc), count and local term exact,
         % only the cc-trace Monte-Carlo -- the payoff regime is very large nc,
-        % where the exact O(nc^2)/arc leverage is dear. vtv stays EXACT (the
+        % where the exact O(nc^2)/arc leverage is dear. vPv stays EXACT (the
         % residual pass is unchanged). NEVER substitute the bare .trace here:
         % it sums to nc, not m-u, and the Helmert update then divides by a
         % denominator that is orders of magnitude too small (F-01: measured
         % 8.4x inflation / divergence to 1e23; v10review.py T2b/c).
         if strcmpi(opt.TraceMethod, 'hutchinson')
             sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
-                     'Groups', groups, 'Probes', opt.Probes, 'Seed', traceSeed, ...
+                     'Groups', groups, 'NumProbes', opt.NumProbes, 'TraceSeed', traceSeed, ...
                      'WantDiag', false, 'Verbose', false);
             [tf2, loc2] = ismember(cellstr(string({sc.group.key})), ...
                                    cellstr(string(groups)));
@@ -266,7 +265,7 @@ end
         end
 
         % WP-40 (fixes F-10): varComp-style estimability instead of the old
-        % SILENT rg = max(rg,1) -- which biased sigma^2 = vtv/1 LOW for any
+        % SILENT rg = max(rg,1) -- which biased sigma^2 = vPv/1 LOW for any
         % group with true r_g < 1, without a word. A group below freezeR
         % redundant observations has no estimable factor this pass: its
         % sigma is FROZEN (upd = 1) and the group is warned about once.
@@ -283,7 +282,7 @@ end
                 mat2str(round(rg(fk(:)).', 3)));
         end
         upd = ones(size(rg));
-        upd(~frozen) = sqrt(vtv(~frozen) ./ rg(~frozen));
+        upd(~frozen) = sqrt(vPv(~frozen) ./ rg(~frozen));
         sig = sig .* upd;
         hist(it,:) = sig;
 
@@ -313,7 +312,7 @@ end
     sol = acc.solve();
     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
                          'MinRedundancy', opt.MinRedundancy, 'Verbose', opt.Verbose, ...
-                         'TraceMethod', opt.TraceMethod, 'Probes', opt.Probes, ...
+                         'TraceMethod', opt.TraceMethod, 'NumProbes', opt.NumProbes, ...
                          'TraceSeed', traceSeed);
 
     % Per-group redundancy aligned to the pinned group order. In 'hutchinson'
@@ -326,7 +325,7 @@ end
     rFinal(locF) = [red.group.r];
     if strcmpi(opt.TraceMethod, 'hutchinson')
         scF = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
-                  'Groups', groups, 'Probes', opt.Probes, 'Seed', traceSeed, ...
+                  'Groups', groups, 'NumProbes', opt.NumProbes, 'TraceSeed', traceSeed, ...
                   'WantDiag', false, 'Verbose', false);
         [~, locS] = ismember(cellstr(string({scF.group.key})), ...
                              cellstr(string(groups)));
@@ -336,7 +335,7 @@ end
     vc = struct('sigma', sig, 'groups', {groups}, 'r', rFinal, ...
                 'history', hist, 'converged', conv, 'nIter', it, ...
                 'sol', sol, 'red', red, 'acc', acc, ...
-                'traceSeedUsed', traceSeed);   % [] on 'exact'; the pinned
+                'seedUsed', traceSeed);        % [] on 'exact'; the pinned
                                                  % probe seed otherwise
                                                  % (WP-36: replay with
                                                  % 'TraceSeed', this value

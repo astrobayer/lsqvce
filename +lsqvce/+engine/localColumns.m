@@ -3,7 +3,7 @@ function loc = localColumns(plan)
 %   loc = lsqvce.engine.localColumns(plan)
 %
 %   The one place the scoped local plan is unrolled into a per-column table:
-%   lsqvce.layout, Results.toTable and the prior-group expansion (a 'group'
+%   task.layout(), Results.toTable and the prior-group expansion (a 'group'
 %   pattern on data.systems(k).priors) all read it, so a column means the
 %   same instance everywhere.
 %
@@ -23,13 +23,12 @@ function loc = localColumns(plan)
 %     (test_prior_group_pattern_builds_L_from_the_name_column)) and its empty
 %     plan by test_fit (testLayoutOfASystemWithoutLocals). WP-139.
 %
-%   See also LSQVCE.LAYOUT, LSQVCE.RESULTS/TOTABLE, LSQVCE.ENGINE.MAKELOADER
+%   See also LSQVCE.TASKDEFINITION, LSQVCE.RESULTS/TOTABLE, LSQVCE.ENGINE.MAKELOADER
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5-D8 round 6.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     if isempty(plan)
         loc = struct('row', cell(0, 1), 'day', cell(0, 1), 'arc', cell(0, 1));
         return

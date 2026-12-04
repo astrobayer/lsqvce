@@ -31,25 +31,24 @@ function out = sharedProbe(U, opt)
 %   casings still match -- MATLAB NV semantics -- and enum VALUES are
 %   case-sensitive lowercase.)
 %     'NumProbes' 1x1 int      Z, number of probes (default 100, Ellmer's value)
-%     'Seed'      1x1 int|[]   RNG seed for reproducible probes (default []).
+%     'TraceSeed' 1x1 int|[]   RNG seed for reproducible probes (default []).
 %                              Empty: a seed is drawn ONCE from the package's
 %                              private session stream (probeMatrix contract,
 %                              WP-36). Either way a private RandStream is used
 %                              and the global RNG is
 %                              never disturbed.
-%     'Probes'    P x Z double a FIXED raw +1/-1 probe BLOCK Zraw to use instead
-%                              of drawing one (normalisation is applied here);
-%                              Z is its column count. NOTE: here 'Probes' is a
-%                              P-by-Z MATRIX and the count is 'NumProbes'; in
-%                              REDUNDANCY, VCE and STREAMCONTRIBUTION 'Probes' is
-%                              the count Z. Overrides 'NumProbes'/'Seed'.
+%     'ProbeBlock' P x Z double a FIXED raw +1/-1 probe BLOCK Zraw to use
+%                              instead of drawing one (normalisation is applied
+%                              here); Z is its column count. The probe COUNT is
+%                              'NumProbes', as everywhere in the toolbox.
+%                              Overrides 'NumProbes'/'TraceSeed'.
 %     'Distribution' char      'rademacher' (default) | 'gaussian'
 %
 %   OUTPUT
 %     out   1x1 struct
 %       .UiZ     P x Z double   U^-1 * Zbar, the shared block to pass around
 %       .Zbar    P x Z double   the normalised probe block itself
-%       .probes  1x1            Z, the probe COUNT actually used (not a block)
+%       .numProbes 1x1          Z, the probe COUNT actually used (not a block)
 %       .P       1x1            parameter count
 %
 %   QR NOTE
@@ -60,7 +59,7 @@ function out = sharedProbe(U, opt)
 %   EXAMPLE
 %     P = 5;  Abar = {randn(80, P), randn(80, P), randn(80, P)};   % three white arcs
 %     U   = chol(Abar{1}'*Abar{1} + Abar{2}'*Abar{2} + Abar{3}'*Abar{3});   % N = U'*U
-%     sp  = lsqvce.engine.sharedProbe(U, 'NumProbes', 100, 'Seed', 42);    % ONCE per iteration
+%     sp  = lsqvce.engine.sharedProbe(U, 'NumProbes', 100, 'TraceSeed', 42);    % ONCE per iteration
 %     s0  = zeros(1, 3);
 %     for k = 1:3                                                % reuse sp.UiZ on every arc
 %         r = lsqvce.kernel.redundancyLags(Abar{k}, eye(80), sp.UiZ, [], 10);   % W = chol(I)
@@ -78,30 +77,30 @@ function out = sharedProbe(U, opt)
 %     (test_ellmer (test_redundancyLags_Rbar_converges_to_exact)). WP-139.
 %
 %   ERRORS
-%     lsqvce:sharedProbe:notSquare  U is not square
-%     lsqvce:sharedProbe:badProbes  the 'Probes' block's row count is not P
-%                                   (U's size)
+%     lsqvce:sharedProbe:notSquare      U is not square
+%     lsqvce:sharedProbe:badProbeBlock  the 'ProbeBlock' row count is not P
+%                                       (U's size)
 %
 %   See also LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.TRACEESTIMATE,
 %            LSQVCE.ENGINE.STREAMCONTRIBUTION
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     U (:,:) double
     opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.Seed double {mustBeScalarOrEmpty} = []
-    opt.Probes double = []
+    opt.TraceSeed double {mustBeScalarOrEmpty} = []
+    opt.ProbeBlock double = []
     opt.Distribution (1,1) string {mustBeMember(opt.Distribution, ["rademacher","gaussian"])} = "rademacher"
 end
 
     % WP-39 stage (b): typed `arguments` signature (canonical UpperCamel:
-    % NumProbes, Seed, Probes, Distribution -- legacy lowercase keeps
+    % NumProbes, TraceSeed, ProbeBlock, Distribution -- legacy lowercase keeps
     % matching, MATLAB NV semantics; enum VALUES case-sensitive lowercase).
-    o = struct('numProbes', opt.NumProbes, 'seed', opt.Seed, ...
-               'probes', opt.Probes, 'distribution', char(opt.Distribution));
+    o = struct('numProbes', opt.NumProbes, 'seed', opt.TraceSeed, ...
+               'probeBlock', opt.ProbeBlock, 'distribution', char(opt.Distribution));
 
     P = size(U, 1);
     if size(U, 2) ~= P
@@ -109,10 +108,10 @@ end
               'U must be square (got %d x %d).', P, size(U, 2));
     end
 
-    if ~isempty(o.probes)
-        raw = o.probes;
+    if ~isempty(o.probeBlock)
+        raw = o.probeBlock;
         if size(raw, 1) ~= P
-            error('lsqvce:sharedProbe:badProbes', ...
+            error('lsqvce:sharedProbe:badProbeBlock', ...
                   'The supplied probe block has %d rows but U is %d x %d.', ...
                   size(raw, 1), P, P);
         end
@@ -127,6 +126,6 @@ end
     Zbar = raw / sqrt(Z);                    % eq. 6.5.43 normalisation
     UiZ  = U \ Zbar;                         % the shared triangular solve
 
-    out = struct('UiZ', UiZ, 'Zbar', Zbar, 'probes', Z, 'P', P);
+    out = struct('UiZ', UiZ, 'Zbar', Zbar, 'numProbes', Z, 'P', P);
 end
 

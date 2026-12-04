@@ -80,7 +80,7 @@ registers the warning and writes it to the log file).
 
 CONFIGURE
   lsqvce.util.log.set(&#x27;fid&#x27;, fid, &#x27;screen&#x27;, screen)       set either/both
-                       (names case-insensitive and may be abbreviated)
+                       (the names in full; case is ignored)
   [fid, screen] = lsqvce.util.log.get()                   read current state
   lsqvce.util.log.reset()                                 back to (1, true)
 
@@ -132,7 +132,7 @@ EXAMPLE (parfor-safe)
 <pre class="example">Not applicable: it routes text and warnings (file identifier, screen
 flag, the worker queue); no number is formed. WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:util:log:badKey        an unknown internal state key (not reachable
+<pre class="example">  lsqvce:log:badKey             an unknown internal state key (not reachable
                                 through set, whose unknown name raises
                                 MATLAB:InputParser:UnmatchedParameter)
 
@@ -144,8 +144,8 @@ See also FPRINTF, WARNING, PARALLEL.POOL.DATAQUEUE, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
 Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013, D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

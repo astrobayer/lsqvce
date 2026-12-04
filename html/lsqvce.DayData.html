@@ -103,10 +103,10 @@ Arc       scheduled arc id   place this arc (default: the next scheduled one)</p
   fit (test_taskDefinition).
 
 ERRORS  (raised while the day is read; fit passes them unchanged)
-  lsqvce:DayContext:localAndB     one arc gives both Local and B
-  lsqvce:DayContext:badLocal      Local is not an n x 2 cell of {names, P} with P
+  lsqvce:DayData:localAndB        one arc gives both Local and B
+  lsqvce:DayData:badLocal         Local is not an n x 2 cell of {names, P} with P
                                   m x numel(names), or names a column twice
-  lsqvce:DayContext:badArc        Arc without a schedule, an id the day does not
+  lsqvce:DayData:badArc           Arc without a schedule, an id the day does not
                                   schedule, an arc added twice, or more arcs than
                                   scheduled
   lsqvce:DayContext:unknownName   a Local name that is not a local parameter of the
@@ -137,8 +137,8 @@ See also LSQVCE.DAYCONTEXT, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

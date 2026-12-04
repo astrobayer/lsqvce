@@ -131,10 +131,12 @@ function [L, task] = lsqvce_template(procOpt)
 %     lsqvce_template:badProcOpt       procOpt is missing a required field
 %     lsqvce:TaskDefinition:duplicateName   two parameters (or two systems) share a
 %                                      name; the other declaration mistakes are
-%                                      lsqvce:TaskDefinition:* too, raised by the
+%                                      lsqvce:TaskDefinition:* or
+%                                      lsqvce:SystemDefinition:*, raised by the
 %                                      add-call (LSQVCE.TASKDEFINITION)
 %     lsqvce:DayContext:*              a mistake of myBuild while a day is read
-%                                      (a name ctx.cols does not know, ...)
+%                                      (a name ctx.cols does not know, ...;
+%                                      a malformed Local or Arc: lsqvce:DayData:*)
 %
 %   EXAMPLE
 %     procOpt = myPipelineConfig();
@@ -149,9 +151,8 @@ function [L, task] = lsqvce_template(procOpt)
 %
 %   Created 2026-07-19 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: points at the three tutorials
-%   (demo_tutorialMatrix / Batch / Streaming). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(1, 1);
     requireFields(procOpt, {'observationGroups', 'days'});

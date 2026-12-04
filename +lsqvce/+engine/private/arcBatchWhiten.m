@@ -52,10 +52,10 @@ function arcBatchWhiten(a, uo, cb)
 %     batch, R6 WP-91).
 %
 %   ERRORS
-%     lsqvce:accum:notWholeEpochs   a multi-axis arc whose row count is not a
-%                                   multiple of its nAxis (rows must be
-%                                   epoch-major); Wfcn / Cfcn / decorrFactor
-%                                   errors propagate
+%     lsqvce:BlockAccumulator:notWholeEpochs  a multi-axis arc whose row count is not a
+%                                             multiple of its nAxis (rows must be
+%                                             epoch-major); Wfcn / Cfcn / decorrFactor
+%                                             errors propagate
 %
 %   EXAMPLE
 %     h = zeros(size(a.A,1),1);
@@ -83,7 +83,7 @@ function arcBatchWhiten(a, uo, cb)
     nAx = lsqvce.util.getfielddef(a, 'nAxis', 1);
     if nAx > 1
         if mod(m, nAx) ~= 0
-            error('lsqvce:accum:notWholeEpochs', ...
+            error('lsqvce:BlockAccumulator:notWholeEpochs', ...
                 ['The arc has %d rows, not a multiple of nAxis = %d. ' ...
                  'Rows must be epoch-major.'], m, nAx);
         end

@@ -79,12 +79,12 @@ THREE CONVENTIONS THAT ARE EASY TO GET WRONG (all encoded here)
                           .sigma2  M x 1     current arc variance factors
                           .iter    1x1       iteration number -&gt; uo.pass
                                    (the local priors&#x27; &#x27;from&#x27; reads it)
-                          .rowWeights containers.Map (optional) the robust
-                                   pass&#x27;s per-EPOCH factors -&gt; uo.epochWeights
-                                   (the loader&#x27;s nugget, before the law). The
-                                   name is historical: uo.rowWeights is a
-                                   different quantity, adjustRobust&#x27;s per-ROW
-                                   factors applied after the law
+                          .epochWeights containers.Map (optional) the
+                                   robust pass&#x27;s per-EPOCH factors -&gt;
+                                   uo.epochWeights (the loader&#x27;s nugget,
+                                   before the law). Not uo.rowWeights,
+                                   adjustRobust&#x27;s per-ROW factors applied
+                                   after the law
                           .streamSigma2 containers.Map (optional)
                                    &#x27;satKey|obsType&#x27; -&gt; the stream&#x27;s variance
                                    level; without it every stream takes the
@@ -120,7 +120,7 @@ OPTIONS (Name/Value)
                     .covOverride.byArc  (when model.arcFactor is given)
                     .psdMode
                     .pass          model.iter (1 without it)
-                    .epochWeights  model.rowWeights, when it holds any
+                    .epochWeights  model.epochWeights, when it holds any
                   WP-134: .pass and .epochWeights were added by LSQVCE.FIT
                   alone, so an engine caller following the EXAMPLE below
                   never activated a local prior with from &gt; 1 and never
@@ -157,8 +157,8 @@ See also LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.MAK
 
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-006; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

@@ -8,10 +8,8 @@ function tests = test_precision
 %
 %   See also TEST_RELIABILITY, TEST_SPEED, TEST_LSQACCUM
 %
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-155: a dense law whitened by
-%   solves equals the inverse form; the inverse law's lag sums by FFT at every
-%   lag; snooping by projection equals the reduced system. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, A-002, A-018, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-156: the robust w statistic's
 %   kernel -- lawInverse, wSnoop (deletion removes exactly w^2), the truncation
 %   deficit and its per-lag consistency. With assistance from Claude
@@ -214,7 +212,7 @@ function testDecorrFactorRescuePathIsUsable(tc)
     C = V*diag(d)*V.';
     C = (C+C.')/2;
 
-    W = tc.verifyWarning(@() lsqvce.kernel.decorrFactor(C), 'lsqvce:decorrFactor:notPD');
+    W = tc.verifyWarning(@() lsqvce.kernel.decorrFactor(C), 'lsqvce:decorrFactor:notPDFloored');
 
     % reconstruct the floored covariance and check W is its inverse factor
     [V2, d2] = eig((C+C.')/2, 'vector');
@@ -491,7 +489,7 @@ function testQRBeatsNormalOnIllConditioned(tc)
 % testAccumulatorQRStaysSquareRoot (R7 WP-112). The masking this test used to
 % blame on regularisation was structural (review R7-03): until 6.7 the
 % accumulator squared the factor before the Schur step.
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % tight-fit / ill-conditioned regime provoker (WP-49 unified id)
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');   % tight-fit / ill-conditioned provoker (WP-49 unified id)
     rs = RandStream('mt19937ar','Seed',5);
     m  = 800;   n = 8;
 
@@ -558,7 +556,7 @@ function testFreeNetworkRefusalIsDeterministic(tc)
 % categories: contract, robustness
 % R7 WP-112 (review R7-16): the rank decision is QRSystem.RankTol on the
 % pivots, not LAPACK's chol. Random connected levelling networks: WITHOUT a
-% datum every one is refused (lsqvce:qr:singularR), WITH one fixed height
+% datum every one is refused (lsqvce:QRSystem:singularR), WITH one fixed height
 % every one is solved. The review measured the shipped path at 61 % refused /
 % 39 % solved with an arbitrary datum (sd ~1e7) on 2000 such networks; the
 % mirror's square-root path refuses 2000 / 2000 and solves 2000 / 2000.
@@ -579,7 +577,7 @@ function testFreeNetworkRefusalIsDeterministic(tc)
         catch err
             id = err.identifier;
         end
-        tc.verifyEqual(id, 'lsqvce:qr:singularR', sprintf('free network %d (u = %d) must be refused', trial, u));
+        tc.verifyEqual(id, 'lsqvce:QRSystem:singularR', sprintf('free network %d (u = %d) must be refused', trial, u));
         Ad = [A; [1, zeros(1, u-1)]];  ld = [l; 0];
         R = lsqvce.engine.fitDeclaration(struct('A', Ad, 'l', ld), Verbose=false);
         tc.verifyTrue(all(isfinite(R.x)), sprintf('network %d with a datum must be solved', trial));
@@ -595,7 +593,7 @@ function testQRRefusesFewerRowsThanParameters(tc)
     rs = RandStream('mt19937ar', 'Seed', 1112);
     q = lsqvce.engine.QRSystem(5);
     q.add(randn(rs, 3, 5), randn(rs, 3, 1));
-    tc.verifyError(@() q.solve(), 'lsqvce:qr:rankDeficient');
+    tc.verifyError(@() q.solve(), 'lsqvce:QRSystem:rankDeficient');
 end
 
 function testNormalEquationsLoseTheAnswerAtHighCondition(tc)
@@ -603,7 +601,7 @@ function testNormalEquationsLoseTheAnswerAtHighCondition(tc)
 % The failure mode the QR backend exists to prevent. At cond(A) = 1e8 the normal
 % matrix has cond(A)^2 = 1e16 > 1/eps: the information is destroyed by forming
 % A'*A and NO solver can recover it afterwards.
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % tight-fit / ill-conditioned regime provoker (WP-49 unified id)
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');   % tight-fit / ill-conditioned provoker (WP-49 unified id)
     rs = RandStream('mt19937ar','Seed',11);
     m  = 800;   n = 8;
 
@@ -630,7 +628,7 @@ function testRegularisationMasksBackendChoice(tc)
 % that TSVD engages, BOTH backends give the same answer -- the regularisation,
 % not the factorisation, sets the accuracy. Do not conclude from a full-pipeline
 % test that the backend does not matter; test the backend in isolation.
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % tight-fit / ill-conditioned regime provoker (WP-49 unified id)
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');   % tight-fit / ill-conditioned provoker (WP-49 unified id)
     cfg = tc.TestData.cfg;
     cfg.collinear = true;   cfg.collinearEps = 1e-9;
 
@@ -867,10 +865,10 @@ end
 %% ================================================== WP-49: honest vPv
 function testNormalBackendPoisonedVtvIsNaN(tc)
 % categories: contract, robustness | tags: diagnostics
-% WP-49: a cancellation-destroyed vtv must leave the normal backend as NaN,
+% WP-49: a cancellation-destroyed vPv must leave the normal backend as NaN,
 % never as a plausible-looking number (the flat path's measured argument:
 % 89% wrong at sigma = 1e-6, factor 1e6 at 1e-9). The tight-fit recipe
-% drives l'Pl / vtv far past the 8-digit guard deterministically; x itself
+% drives l'Pl / vPv far past the 8-digit guard deterministically; x itself
 % is NOT poisoned and must still match the LAPACK reference.
     rs = RandStream('mt19937ar', 'Seed', 4901);
     m = 600;  n = 6;
@@ -879,16 +877,16 @@ function testNormalBackendPoisonedVtvIsNaN(tc)
     l  = A*xt + 1e-9*randn(rs, m, 1);          % ~zero residual
 
     accN = lsqvce.engine.NormalEqSystem(n);  accN.add(A, l);
-    tc.verifyWarning(@() accN.solve(), 'lsqvce:normalEq:cancellation');
+    tc.verifyWarning(@() accN.solve(), 'lsqvce:NormalEqSystem:cancellation');
 
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');  % second call below re-fires
-    [x, Cxx, s0sq, dof, vtv] = accN.solve();
-    tc.verifyTrue(isnan(vtv)  && isnan(s0sq), ...
-        'a poisoned vtv/s0sq must be NaN, not a number');
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');  % second call below re-fires
+    [x, Cxx, s0sq, dof, vPv] = accN.solve();
+    tc.verifyTrue(isnan(vPv)  && isnan(s0sq), ...
+        'a poisoned vPv/s0sq must be NaN, not a number');
     tc.verifyTrue(all(isnan(Cxx(:))), ...
         'a covariance scaled by a destroyed variance factor is unknown');
     tc.verifyGreaterThan(dof, 0);
-    % tol: x is solved BEFORE the vtv subtraction and is unaffected; benign
+    % tol: x is solved BEFORE the vPv subtraction and is unaffected; benign
     % conditioning here, so backslash-reference agreement at 1e-8
     tc.verifyEqual(x, A \ l, 'RelTol', 1e-8);
 end
@@ -901,7 +899,7 @@ function testResidualPassSupersedesPoisonedSigma0(tc)
 % res.supersedesSol, and its number agrees with the QR backend's stable
 % route. The QR run on the same data is the second, independent route.
     cfg = tc.TestData.cfg;
-    % signal/noise chosen so the NORMAL route is destroyed (l'Pl/vtv ~ 1e11,
+    % signal/noise chosen so the NORMAL route is destroyed (l'Pl/vPv ~ 1e11,
     % far past the 8-digit guard) while QR's dynamic range (~3e5) stays well
     % inside double precision -- QR must remain the valid second route. The
     % first probe at 3e4/1e-5 broke QR TOO (sigma0 = 0; observation recorded
@@ -915,7 +913,7 @@ function testResidualPassSupersedesPoisonedSigma0(tc)
     for s = cfg.sats
         accN.addSystem(s, cfg.nl, binder(cfg,s), 1:2);
     end
-    solN = verifyWarning(tc, @() accN.solve(), 'lsqvce:normalEq:cancellation');
+    solN = verifyWarning(tc, @() accN.solve(), 'lsqvce:NormalEqSystem:cancellation');
     tc.verifyTrue(isnan(solN.sigma0), ...
         'the block sol must carry the refused NaN, not a wrong number');
 
@@ -953,38 +951,38 @@ function testSchurCancellationIsGuarded(tc)
 % v'Pv only with that REDUCED mass. When the locals absorb a large signal the
 % subtraction happens there: v'Pv -7.8 % at 1e7 sigma, +1000 % at 1e8, no
 % warning (QR exact). The reduced contribution now carries the unreduced
-% mass, the guard refuses (NaN, lsqvce:normalEq:cancellation) and the
+% mass, the guard refuses (NaN, lsqvce:NormalEqSystem:cancellation) and the
 % residual pass supersedes it with the honest value.
     rs = RandStream('mt19937ar', 'Seed', 11);
     m = 2000;  t = linspace(0, 2e4, m).';
     A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
     B = [ones(m, 1), t / 2e4];
     l = A * [1; -2; 0.5; 3] + B * [1e7; 3e6] + e;      % the locals absorb 1e7 sigma
-    r = l - [A B] * ([A B] \ l);  vtvTrue = r.' * r;
+    r = l - [A B] * ([A B] \ l);  vPvTrue = r.' * r;
     build = @(d, ot) struct('A', {{A}}, 'B', {{B}}, 'l', {{l}}, 't', {{t}});
     L = lsqvce.engine.makeLoader(build, 'ObservationTypes', {'x'}, ...
             'Covariance', struct('x', struct('type', 'diag', 'sigma', 1)), 'NumLocal', 2, 'NumCommon', 4);
     accN = lsqvce.engine.BlockAccumulator(4, 'Backend', 'normal', 'KeepLocal', true, 'Verbose', false);
     accN.addSystem(1, 2, L.closure, 1);
-    solN = tc.verifyWarning(@() accN.solve(), 'lsqvce:normalEq:cancellation');
-    tc.verifyTrue(isnan(solN.vtv), 'refused, not 7.8 % off');
+    solN = tc.verifyWarning(@() accN.solve(), 'lsqvce:NormalEqSystem:cancellation');
+    tc.verifyTrue(isnan(solN.vPv), 'refused, not 7.8 % off');
     res = tc.verifyWarning(@() accN.residuals(solN, 'verbose', false), 'lsqvce:residuals:supersedesSol');
     % tol: 1e-6 relative -- the residual pass sums the residuals themselves
     % (measured 1.8e-11)
-    tc.verifyEqual(res.vtv, vtvTrue, 'RelTol', 1e-6, 'the superseding v''Pv is the true one');
+    tc.verifyEqual(res.vPv, vPvTrue, 'RelTol', 1e-6, 'the superseding v''Pv is the true one');
     accQ = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr', 'Verbose', false);
     accQ.addSystem(1, 2, L.closure, 1);
     solQ = tc.verifyWarningFree(@() accQ.solve(), 'QR loses nothing here');
     % tol: 1e-6 relative -- QR's residual row (measured 8e-11)
-    tc.verifyEqual(solQ.vtv, vtvTrue, 'RelTol', 1e-6);
+    tc.verifyEqual(solQ.vPv, vPvTrue, 'RelTol', 1e-6);
 end
 
 %% ================================================== WP-183: guards and rank decisions, unit-free
 function testNormalGuardSeesTheConditioning(tc)
 % categories: precision, robustness | tags: diagnostics
-% WP-183 (numerics review of 7.5.0, N-003): vtv = l'Pl - n'x on the normal
+% WP-183 (numerics review of 7.5.0, N-003): vPv = l'Pl - n'x on the normal
 % backend; n'x carries Cholesky's error eps || |R| |x| ||^2, amplified by
-% cond(N) when the signal lies in N's weak directions. At cond(A) 3e6 vtv
+% cond(N) when the signal lies in N's weak directions. At cond(A) 3e6 vPv
 % was 18.6 % off (sigma0 1.0735 against 0.9856) and l'Pl showed nothing:
 % the guard counted digits against l'Pl alone. The oracle is the QR
 % residual sum.
@@ -1000,10 +998,10 @@ function testNormalGuardSeesTheConditioning(tc)
         if kap == 1e2
             so = tc.verifyWarningFree(@() acc.solve(), 'a benign condition is not refused');
             % tol: 1e-6 relative -- the guard's promise for a value it lets through
-            tc.verifyEqual(so.vtv, vref, 'RelTol', 1e-6);
+            tc.verifyEqual(so.vPv, vref, 'RelTol', 1e-6);
         else
-            so = tc.verifyWarning(@() acc.solve(), 'lsqvce:normalEq:cancellation');
-            tc.verifyTrue(isnan(so.vtv), sprintf('cond(A) %.0e: refused, not a plausible wrong vtv', kap));
+            so = tc.verifyWarning(@() acc.solve(), 'lsqvce:NormalEqSystem:cancellation');
+            tc.verifyTrue(isnan(so.vPv), sprintf('cond(A) %.0e: refused, not a plausible wrong vPv', kap));
         end
     end
 end
@@ -1013,7 +1011,7 @@ function testQrRidgeFoldGuardSeesTheLocalMass(tc)
 % WP-183 (N-004): a regularised local block is folded in normal form, rho^2 =
 % ltl_red - |rhs|^2, and ltl_red = l'l - z'z was itself formed by
 % subtraction upstream. The guard measured the digits against ltl_red: a
-% local signal of S sigma under a ridge cost 8.6e-5 of vtv at S = 1e6, 4 %
+% local signal of S sigma under a ridge cost 8.6e-5 of vPv at S = 1e6, 4 %
 % at 1e7, 77 % at 1e8, unguarded. Against the l'Pl before the elimination
 % (8 digits, the normal backend's rule) S >= 1e6 is refused; S = 1e3 passes
 % to 1e-6. The oracle is the residual sum of the back-substituted locals.
@@ -1030,10 +1028,10 @@ function testQrRidgeFoldGuardSeesTheLocalMass(tc)
             s = tc.verifyWarningFree(run, 'a modest local signal is not refused');
             y = acc.backSubstitute(L.sysID, s.x);  v = l - A * s.x - B * y;
             % tol: 1e-6 relative -- the guard's promise for a value it lets through
-            tc.verifyEqual(s.vtv, v.' * v, 'RelTol', 1e-6);
+            tc.verifyEqual(s.vPv, v.' * v, 'RelTol', 1e-6);
         else
-            s = tc.verifyWarning(run, 'lsqvce:qr:cancellation');
-            tc.verifyTrue(isnan(s.vtv), sprintf('S %.0e: refused, not a plausible wrong vtv', S));
+            s = tc.verifyWarning(run, 'lsqvce:QRSystem:cancellation');
+            tc.verifyTrue(isnan(s.vPv), sprintf('S %.0e: refused, not a plausible wrong vPv', S));
         end
     end
 end
@@ -1056,7 +1054,7 @@ function testQrRankDecisionIsUnitFree(tc)
     t = (0:10:86390).';  m = numel(t);  A = [ones(m, 1) t t.^2 t.^3];
     rs = RandStream('mt19937ar', 'Seed', 3);  l = A * [1; 1e-4; 1e-9; 1e-14] + randn(rs, m, 1);
     c = sqrt(sum(A.^2));  ref = ((A ./ c) \ l) ./ c.';
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % the normal backend may refuse vtv here; x is what is read
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');   % the normal backend may refuse vPv here; x is what is read
     for be = ["qr", "normal"]
         L = lsqvce.engine.batchSystem(4, @(k) deal(A, l), 1);
         acc = lsqvce.engine.BlockAccumulator(4, 'Backend', be, 'Verbose', false);
@@ -1088,15 +1086,15 @@ function testQrRankDecisionIsUnitFree(tc)
                                   'LocalColumns', 3);
     acc = lsqvce.engine.BlockAccumulator(2, 'Backend', 'qr', 'Verbose', false);
     acc.addSystem(L.sysID, 1, L.closure, 1:3);
-    tc.verifyError(@() acc.solve(), 'lsqvce:qr:singularR', 'the absorbed common column is refused');
+    tc.verifyError(@() acc.solve(), 'lsqvce:QRSystem:singularR', 'the absorbed common column is refused');
 end
 
 function testQrRotationGuardFiresAtItsThreshold(tc)
 % categories: contract, robustness | tags: diagnostics
-% WP-183 (L-003): the QR solve's rotation guard (vtv refused once the
+% WP-183 (L-003): the QR solve's rotation guard (vPv refused once the
 % quadratic mass exceeds it by 24 digits) was reached by no test -- disabling
 % it went unseen. A signal 1e13 x the noise puts the mass ~27 digits above
-% vtv: refused; 1e9 x (~19 digits) passes, as the rotation route is exact far
+% vPv: refused; 1e9 x (~19 digits) passes, as the rotation route is exact far
 % beyond the normal backend's 8.
     m = 2000;  rs = RandStream('mt19937ar', 'Seed', 13);
     A = randn(rs, m, 4) + 0.5;  e = randn(rs, m, 1);
@@ -1107,15 +1105,15 @@ function testQrRotationGuardFiresAtItsThreshold(tc)
         acc.addSystem(L.sysID, 0, L.closure, 1);
         if S == 1e9
             s = tc.verifyWarningFree(@() acc.solve());
-            tc.verifyTrue(isfinite(s.vtv) && s.vtv > 0, '19 digits: the rotation route keeps vtv');
+            tc.verifyTrue(isfinite(s.vPv) && s.vPv > 0, '19 digits: the rotation route keeps vPv');
         else
-            s = tc.verifyWarning(@() acc.solve(), 'lsqvce:qr:cancellation');
-            tc.verifyTrue(isnan(s.vtv), '27 digits: refused');
+            s = tc.verifyWarning(@() acc.solve(), 'lsqvce:QRSystem:cancellation');
+            tc.verifyTrue(isnan(s.vPv), '27 digits: refused');
         end
     end
 end
 
-%% ================================================== WP-50: honest vtv, QR
+%% ================================================== WP-50: honest vPv, QR
 function testQrMergeFoldKeepsTheResidualMass(tc)
 % categories: contract, robustness | tags: diagnostics
 % WP-50 asked the block-QR path to REFUSE (NaN) when the normal-form fold of a
@@ -1148,7 +1146,7 @@ end
 function testQrHealthyPathUnchangedByTheGuards(tc)
 % categories: contract
 % Regression lock for WP-50: on a healthy fixture the guards must be
-% invisible -- finite vtv, sigma0 agreeing with the residual pass at the
+% invisible -- finite vPv, sigma0 agreeing with the residual pass at the
 % established 1e-10, and NO cancellation warning (asserted warning-free
 % so a guard that misfires on healthy data cannot land silently).
     cfg = tc.TestData.cfg;
@@ -1664,7 +1662,7 @@ function testLagSumsOfTheInverseLawByFftAtEveryLag(tc)
     rs = RandStream('mt19937ar', 'Seed', 23);
     A = randn(rs, N, 3);  Abar = W.' \ A;
     U = chol(Abar.' * Abar);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 40, 'seed', 3);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 40, 'TraceSeed', 3);
     r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], N, 'WantRbar', true);
     d = arrayfun(@(n) sum(diag(r.Rbar, -n)), (0:N-1).');
     d = [d(1); 2 * d(2:end)];

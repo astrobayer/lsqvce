@@ -15,14 +15,12 @@ function tests = test_vceMath
 %
 %   See also TEST_PRECISION, TEST_RELIABILITY, TEST_SPEED
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: testPriorAbsorbedDoFBounds
-%   checks the absorbed DoF against the dense trace; it checked the identity
-%   rK = nk - absorbed, which could not fail. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review): crossCorr refuses a partial epoch.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: an all-zero prior row is
-%   refused (lsqvce:prior:zeroRow). With assistance from Claude
+%   refused (lsqvce:CommonPrior:zeroRow). With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: the crossCorr verdict is
 %   scale-free. With assistance from
@@ -158,8 +156,8 @@ function testVCERecoversVarianceComponents(tc)
         end
         x = Ncc_red \ ncc_red;
 
-        % --- redundancy and vtv per group ---------------------------------
-        rg = zeros(1,nGrp);  vtv = zeros(1,nGrp);
+        % --- redundancy and vPv per group ---------------------------------
+        rg = zeros(1,nGrp);  vPv = zeros(1,nGrp);
         Q = cofactorOf(Ncc_red, {S.Nll}, {S.Nlc});
         for s = 1:nSys
             y   = S(s).Nll \ (S(s).nl - S(s).Nlc*x);
@@ -169,10 +167,10 @@ function testVCERecoversVarianceComponents(tc)
                 h  = Q.leverage(s, Ai, Bi);
                 rg(g)  = rg(g)  + numel(li) - sum(h);
                 v      = li - Ai*x - Bi*y;
-                vtv(g) = vtv(g) + v.'*v;
+                vPv(g) = vPv(g) + v.'*v;
             end
         end
-        sig = sig .* sqrt(vtv ./ max(rg,1));
+        sig = sig .* sqrt(vPv ./ max(rg,1));
     end
 
     M = nSys*nGrp*mG;  u = nc + nSys*nl;
@@ -369,18 +367,18 @@ end
 function testPriorRejectsBadTarget(tc)
 % categories: contract
     K = eye(6);
-    tc.verifyError(@() lsqvce.engine.CommonPrior(K, ones(3,1)), 'lsqvce:prior:badTarget');
+    tc.verifyError(@() lsqvce.engine.CommonPrior(K, ones(3,1)), 'lsqvce:CommonPrior:badTarget');
     tc.verifyError(@() lsqvce.engine.CommonPrior(K, [], -1),    'MATLAB:lsqvce:engine:CommonPrior:expectedPositive');
     % R7 WP-119: one positive integer group per row, or refused by name
-    tc.verifyError(@() lsqvce.engine.CommonPrior(K, [], 1, ones(5, 1)), 'lsqvce:prior:badGroup');
-    tc.verifyError(@() lsqvce.engine.CommonPrior(K, [], 1, [0; ones(5, 1)]), 'lsqvce:prior:badGroup');
+    tc.verifyError(@() lsqvce.engine.CommonPrior(K, [], 1, ones(5, 1)), 'lsqvce:CommonPrior:badGroup');
+    tc.verifyError(@() lsqvce.engine.CommonPrior(K, [], 1, [0; ones(5, 1)]), 'lsqvce:CommonPrior:badGroup');
     pri = lsqvce.engine.CommonPrior(K, [], 1, [1; 1; 2; 2; 2; 3]);
     tc.verifyEqual(pri.withSigma(2).group, [1; 1; 2; 2; 2; 3], 'withSigma keeps the groups');
     tc.verifyEqual(lsqvce.engine.CommonPrior(K).group, ones(6, 1), 'the default is one group');
     % WP-133 (review 3): an all-zero row constrains nothing -- it passed the
     % datum test as a datum row and its re-weighting c = |S| / |Kd| = Inf made
     % Cxx all NaN on the QR backend
-    tc.verifyError(@() lsqvce.engine.CommonPrior([K(1:2, :); zeros(1, 6)]), 'lsqvce:prior:zeroRow');
+    tc.verifyError(@() lsqvce.engine.CommonPrior([K(1:2, :); zeros(1, 6)]), 'lsqvce:CommonPrior:zeroRow');
 end
 
 %% ================================================== separable multi-axis
@@ -449,7 +447,7 @@ function testSeparableRejectsPartialEpoch(tc)
     sig = ones(10, 3);
     A = zeros(29, 2);  B = zeros(29, 1);  l = zeros(29, 1);   % 29 is not 3*k
     tc.verifyError(@() lsqvce.kernel.separableWhiten(a, 1, r, sig, 3, A, B, l, true), ...
-                   'lsqvce:separable:notWholeEpochs');
+                   'lsqvce:separableWhiten:notWholeEpochs');
 end
 
 function testKernelWhitenersAcceptSparseBlocks(tc)

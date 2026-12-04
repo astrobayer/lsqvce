@@ -26,16 +26,18 @@ function R = adjustBlock(systems, days, opt)
 %                    .loader  1x1        a Loader from LSQVCE.ENGINE.MAKELOADER, or a raw
 %                                        4-arg loader closure
 %                                        @(day,obsType,arcID,opt)
-%                    .days    1xD  (opt) per-system day list; else the DAYS arg
-%                  These are the names of LSQVCE.ENGINE.BLOCKACCUMULATOR/addSystems
-%                  under others: .loader becomes its .dataFcn (a Loader's
-%                  L.closure), .days its .dayList.
+%                    .dayList 1xD  (opt) per-system day list; else the DAYS arg
+%                                  (the name LSQVCE.ENGINE.BLOCKACCUMULATOR/
+%                                  addSystems uses)
+%                  .loader is not addSystems' .dataFcn: it may also be a
+%                  Loader, whose L.closure becomes the .dataFcn.
 %              (b) cell array of Loader objects (LSQVCE.ENGINE.MAKELOADER), each of which
 %                  already carries its own .sysID, .nl, .nc and (optionally) .days.
 %                              Required.
 %     days     1xD   numeric   Default day list for systems that do not carry
 %                              their own. Required (may be [] if every system
-%                              specifies .days). Days and validity windows:
+%                              specifies .dayList, or its Loader .days).
+%                              Days and validity windows:
 %                              MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   NOTE ON nc. There is no nc argument. The common-parameter count is DERIVED
@@ -51,7 +53,7 @@ function R = adjustBlock(systems, days, opt)
 %       'PsdMode'    string 1x1  "toeplitz" | "ar" | "arma": how a declared
 %                                'psd' law whitens (default "": the
 %                                covariance model's own default, AR(30));
-%                                LSQVCE.FIT passes Options.Noise.Whitener
+%                                LSQVCE.FIT passes Options.NoiseEstimation.Whitener
 %       'Reg'        string 1x1  "none"|"tikhonov"|"tsvd"|"lm"|"auto"
 %                                                               (default "none")
 %       'RegLambda'  double 1x1 >= 0  regularisation weight     (default 0)
@@ -128,8 +130,8 @@ function R = adjustBlock(systems, days, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009, A-010; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     systems
     days

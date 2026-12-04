@@ -12,9 +12,9 @@ function tests = test_ellmer
 %
 %   Run with:  results = runtests('tests/test_ellmer.m')
 %
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-147: psdVCE's per-bin .dev and
-%   .redundancy. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-001, D-003,
+%   A-006, A-010, A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: two copied tol comments
 %   ("fixed-point identity om==s") replaced by the source of their own
 %   assertions. With assistance from Claude (Anthropic), model Claude Opus
@@ -215,10 +215,10 @@ function test_sharedProbe_shapes_and_solve(tc)
     P = 5;  Z = 30;
     M = randn(P); Nm = M.'*M + P*eye(P);      % SPD
     U = chol(Nm);                             % upper: Nm = U'*U
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'seed', 7);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 7);
     verifySize(tc, sp.UiZ , [P Z]);
     verifySize(tc, sp.Zbar, [P Z]);
-    verifyEqual(tc, sp.probes, Z);
+    verifyEqual(tc, sp.numProbes, Z);
     verifyEqual(tc, sp.P, P);
     % tol: probe construction identity (sign/sqrt bookkeeping, one triangular solve); eps-level, house bounds give headroom
     verifyEqual(tc, U*sp.UiZ, sp.Zbar, 'AbsTol', 1e-10, 'UiZ must solve U*UiZ=Zbar');
@@ -229,7 +229,7 @@ function test_sharedProbe_rademacher_normalisation(tc)
     % Zbar = raw/sqrt(Z) with raw entries +-1, so every entry is +-1/sqrt(Z).
     P = 4;  Z = 16;
     U = eye(P);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'seed', 3);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 3);
     % tol: probe construction identity (sign/sqrt bookkeeping, one triangular solve); eps-level, house bounds give headroom
     verifyEqual(tc, abs(sp.Zbar), ones(P,Z)/sqrt(Z), 'AbsTol', 1e-12);
 end
@@ -237,8 +237,8 @@ end
 function test_sharedProbe_seed_reproducible(tc)
 % categories: precision | tags: provenance
     U = chol(eye(6)*2);
-    a = lsqvce.engine.sharedProbe(U, 'numProbes', 20, 'seed', 11);
-    b = lsqvce.engine.sharedProbe(U, 'numProbes', 20, 'seed', 11);
+    a = lsqvce.engine.sharedProbe(U, 'numProbes', 20, 'TraceSeed', 11);
+    b = lsqvce.engine.sharedProbe(U, 'numProbes', 20, 'TraceSeed', 11);
     % tol: 0 -- an EXACT identity claim (same stored value, no arithmetic)
     verifyEqual(tc, a.UiZ, b.UiZ, 'AbsTol', 0, 'a fixed seed must reproduce');
 end
@@ -249,7 +249,7 @@ function test_sharedProbe_accepts_fixed_probes(tc)
     P = 3;  Z = 5;
     U = chol(eye(P)*3);
     raw = sign(randn(P,Z));  raw(raw==0) = 1;
-    sp = lsqvce.engine.sharedProbe(U, 'probes', raw);
+    sp = lsqvce.engine.sharedProbe(U, 'ProbeBlock', raw);
     % tol: probe construction identity (sign/sqrt bookkeeping, one triangular solve); eps-level, house bounds give headroom
     verifyEqual(tc, sp.Zbar, raw/sqrt(Z), 'AbsTol', 1e-12);
 end
@@ -301,7 +301,7 @@ function test_redundancyLags_Rbar_converges_to_exact(tc)
     Abar = W.' \ A;                                   % W^-T A
     Nm   = Abar.'*Abar;
     U    = chol(Nm);
-    sp   = lsqvce.engine.sharedProbe(U, 'numProbes', 20000, 'seed', 5);
+    sp   = lsqvce.engine.sharedProbe(U, 'numProbes', 20000, 'TraceSeed', 5);
     r    = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], 3, 'WantRbar', true);
     Sinv    = Sig \ eye(N);
     Rexact  = Sinv - Sinv*A*(Nm\(A.'*Sinv));
@@ -347,7 +347,7 @@ function test_redundancyLags_nugget_matches_the_general_path(tc)
     c  = zeros(N, 1);  c([5 17 18 40 77]) = [0.3 2 1e12 0.7 1e12];
     W  = chol(T + diag(c));
     Abar = W.' \ randn(rs, N, P);
-    sp   = lsqvce.engine.sharedProbe(chol(Abar.'*Abar), 'numProbes', 40, 'seed', 9);
+    sp   = lsqvce.engine.sharedProbe(chol(Abar.'*Abar), 'numProbes', 40, 'TraceSeed', 9);
     ebar = W.' \ randn(rs, N, 1);
     rN = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, ebar, nLag, 'Nugget', c, 'LawW', WT);
     rG = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, ebar, nLag);
@@ -502,7 +502,7 @@ end
 
 function test_psdVCE_freeze_redundancy_holds_weak_bins(tc)
 % categories: contract, robustness
-    % R7-22: Options.Noise.FreezeRedundancy was documented ("a frequency whose
+    % R7-22: Options.NoiseEstimation.FreezeRedundancy was documented ("a frequency whose
     % redundancy is below this holds its value") and reached nothing. psdVCE
     % holds a bin whose redundancy Sprior_j * sum_m T(j, m) is below the
     % threshold: bin 3's redundancy is 0.5. WP-152: a held bin holds its place
@@ -521,7 +521,7 @@ function test_psdVCE_freeze_redundancy_holds_weak_bins(tc)
     % the redundancy, not the bare denominator: the same bin with a 4x prior is free
     tc.verifyFalse(any(lsqvce.engine.psdVCE(Q, T, [1; 1; 4; 1], 'FreezeRedundancy', 1).frozen));
     % and the Options knob reaches the joint driver (it was forwarded nowhere)
-    a = lsqvce.Options(Noise=struct('FreezeRedundancy', 100, 'Smooth', 2)).engineArgs('adjustVCEjoint');
+    a = lsqvce.Options(NoiseEstimation=struct('FreezeRedundancy', 100, 'Smooth', 2)).engineArgs('adjustVCEjoint');
     k = find(strcmp(a.nv(1:2:end), 'FreezeRedundancy'));
     tc.verifyEqual(a.nv{2*k}, 100);
     k = find(strcmp(a.nv(1:2:end), 'Smooth'));
@@ -759,7 +759,7 @@ function test_adjustVCEjoint_runs_and_returns_shapes(tc)
     cfg  = jointCfg();
     nLag = 8;
     r = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-            'NumLags', nLag, 'MaxIter', 2, 'Probes', 40, 'Seed', 3, ...
+            'NumLags', nLag, 'MaxIter', 2, 'NumProbes', 40, 'TraceSeed', 3, ...
             'Verbose', false);
     verifySize(tc, r.C, [nLag 1]);
     verifySize(tc, r.S, [nLag 1]);
@@ -779,7 +779,7 @@ function test_adjustVCEjoint_history_grows_per_iteration(tc)
     cfg  = jointCfg();
     nLag = 6;
     r = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-            'NumLags', nLag, 'MaxIter', 3, 'Probes', 30, 'Seed', 5, ...
+            'NumLags', nLag, 'MaxIter', 3, 'NumProbes', 30, 'TraceSeed', 5, ...
             'Tol', 1e-12);                       % force all iterations
     verifyEqual(tc, numel(r.history.maxDev), r.nIter);
     verifySize(tc, r.history.S, [r.nIter nLag]);
@@ -797,7 +797,7 @@ function test_adjustVCEjoint_model_reaches_accFcn(tc)
     rec = containers.Map('KeyType', 'double', 'ValueType', 'any');
     accF = @(model) recordAndBuild(rec, cfg, model);
     lsqvce.engine.adjustVCEjoint(accF, 'NumLags', 5, 'MaxIter', 2, ...
-                          'Probes', 20, 'Seed', 7, 'Tol', 1e-12);
+                          'NumProbes', 20, 'TraceSeed', 7, 'Tol', 1e-12);
     verifyGreaterThanOrEqual(tc, rec.Count, 2, 'accFcn called once per pass');
     verifyTrue(tc, rec.isKey(1) && rec.isKey(2), 'iterations 1 and 2 recorded');
     m1 = rec(1);
@@ -817,7 +817,7 @@ function test_adjustVCEjoint_default_start_is_white(tc)
     cfg = jointCfg();
     rec = containers.Map('KeyType', 'double', 'ValueType', 'any');
     lsqvce.engine.adjustVCEjoint(@(model) recordAndBuild(rec, cfg, model), 'NumLags', 5, ...
-                                 'MaxIter', 1, 'Probes', 20, 'Seed', 9);
+                                 'MaxIter', 1, 'NumProbes', 20, 'TraceSeed', 9);
     m1 = rec(1);
     % tol: 1e-12 -- a flat spectrum interpolates exactly to white noise
     verifyEqual(tc, m1.C, [1; 0; 0; 0; 0], 'AbsTol', 1e-12, 'the default start is white');
@@ -825,7 +825,7 @@ function test_adjustVCEjoint_default_start_is_white(tc)
     verifyEqual(tc, m1.S / m1.S(1), ones(5, 1), 'RelTol', 1e-12);
     rec2 = containers.Map('KeyType', 'double', 'ValueType', 'any');
     lsqvce.engine.adjustVCEjoint(@(model) recordAndBuild(rec2, cfg, model), 'NumLags', 5, ...
-                                 'MaxIter', 1, 'Probes', 20, 'Seed', 9, 'S0', [5; 4; 3; 2; 1]);
+                                 'MaxIter', 1, 'NumProbes', 20, 'TraceSeed', 9, 'S0', [5; 4; 3; 2; 1]);
     m2 = rec2(1);
     % tol: 1e-12 -- the normalisation r(0) = 1 of the given S0
     verifyEqual(tc, m2.C(1), 1, 'AbsTol', 1e-12, 'S0 arrives as a shape');
@@ -844,7 +844,7 @@ function test_adjustVCEjoint_sigma2_0_weights_pass_1_per_arc(tc)
     cfg = jointCfg();                                     % one stream, two arcs
     rec = containers.Map('KeyType', 'double', 'ValueType', 'any');
     lsqvce.engine.adjustVCEjoint(@(model) recordEvery(rec, cfg, model), 'NumLags', 5, ...
-        'MaxIter', 2, 'Probes', 20, 'Seed', 11, 'Tol', 1e-12, 'Sigma2_0', [4; 1]);
+        'MaxIter', 2, 'NumProbes', 20, 'TraceSeed', 11, 'Tol', 1e-12, 'Sigma2_0', [4; 1]);
     iters = cellfun(@(k) rec(k).iter, keys(rec));
     m1 = rec(find(iters == 1, 1, 'last'));                % the model pass 1 accumulated with
     tc.assertTrue(isfield(m1, 'arcFactor') && m1.arcFactor.Count == 2, ...
@@ -856,7 +856,7 @@ function test_adjustVCEjoint_sigma2_0_weights_pass_1_per_arc(tc)
     tc.verifyEqual(cell2mat(values(m1.streamSigma2)), 2.5, 'AbsTol', 1e-12, 'the level is their mean');
     % and a Sigma2_0 that does not match the enumeration is refused by name
     tc.verifyError(@() lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-        'NumLags', 5, 'MaxIter', 1, 'Probes', 20, 'Seed', 11, 'Sigma2_0', [1; 2; 3]), ...
+        'NumLags', 5, 'MaxIter', 1, 'NumProbes', 20, 'TraceSeed', 11, 'Sigma2_0', [1; 2; 3]), ...
         'lsqvce:adjustVCEjoint:badSigma2_0');
 end
 
@@ -917,7 +917,7 @@ function test_joint_policy_none_and_scale_and_pool(tc)
     key = 'x91|pos';
     E = containers.Map({key}, {'none'});
     rN = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), 'NumLags', 6, ...
-             'MaxIter', 2, 'Probes', 80, 'Seed', 3, 'Verbose', false, 'Estimate', E);
+             'MaxIter', 2, 'NumProbes', 80, 'TraceSeed', 3, 'Verbose', false, 'Estimate', E);
     % tol: exact -- no factor is ever written back under 'none'
     tc.verifyEqual(rN.sigma2, ones(size(rN.sigma2)), 'none: factors untouched');
     uoN = lsqvce.engine.jointModelOpt(struct('S', rN.S, 'sigma2', rN.sigma2, 'iter', 2, ...
@@ -926,7 +926,7 @@ function test_joint_policy_none_and_scale_and_pool(tc)
 
     E = containers.Map({key}, {'scale'});
     rS = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), 'NumLags', 6, ...
-             'MaxIter', 2, 'Probes', 80, 'Seed', 3, 'Verbose', false, 'Estimate', E);
+             'MaxIter', 2, 'NumProbes', 80, 'TraceSeed', 3, 'Verbose', false, 'Estimate', E);
     tc.verifyTrue(any(rS.sigma2 ~= 1), 'scale: factors are estimated');
     uoS = lsqvce.engine.jointModelOpt(struct('S', rS.S, 'sigma2', rS.sigma2, 'iter', 2, ...
              'Estimate', E, 'streamSigma2', containers.Map({key}, {mean(rS.sigma2)})), {key});
@@ -936,14 +936,14 @@ function test_joint_policy_none_and_scale_and_pool(tc)
     tc.verifyEqual(sp.sigmaScale, sqrt(mean(rS.sigma2)), 'AbsTol', 1e-12);
 
     rP = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), 'NumLags', 6, ...
-             'MaxIter', 2, 'Probes', 80, 'Seed', 3, 'Verbose', false, 'Pool', "stream");
+             'MaxIter', 2, 'NumProbes', 80, 'TraceSeed', 3, 'Verbose', false, 'Pool', "stream");
     tc.verifyEqual(keys(rP.Sgroups), {key}, 'one law per stream');
     tc.verifyEqual(keys(rP.Cgroups), {key});
     % tol: exact -- out.S IS the single group's S
     tc.verifyEqual(rP.S, rP.Sgroups(key));
     % parity: with one stream, Pool "stream" and Pool "all" estimate the same law
     rA = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), 'NumLags', 6, ...
-             'MaxIter', 2, 'Probes', 80, 'Seed', 3, 'Verbose', false);
+             'MaxIter', 2, 'NumProbes', 80, 'TraceSeed', 3, 'Verbose', false);
     % tol: exact -- same arcs, same probes (seeded), same arithmetic on one group
     tc.verifyEqual(rP.S, rA.S);
 end
@@ -1016,8 +1016,8 @@ function test_jointModelOpt_emits_the_arc_factors_as_a_std(tc)
     model = struct('S', [1; 0.3], 'sigma2', [], 'iter', 2);
     uo = lsqvce.engine.jointModelOpt(model, {'x1|a'});
     verifyFalse(tc, isfield(uo.covOverride, 'byArc'), 'no factors, no per-arc layer');
-    k1 = lsqvce.util.rowWeightKey(1, 3, 'a', 2);
-    k2 = lsqvce.util.rowWeightKey(1, 3, 'a', 1);
+    k1 = lsqvce.util.rowWeightKey(1, 'a', 3, 2);
+    k2 = lsqvce.util.rowWeightKey(1, 'a', 3, 1);
     model.arcFactor = containers.Map({k1, k2}, {9, 0.25});
     uo = lsqvce.engine.jointModelOpt(model, {'x1|a'});
     % tol: value plumbing identity (sqrt of a stored number); house round-trip bound 1e-12
@@ -1217,7 +1217,7 @@ function test_redundancyLags_local_block_matches_joint_inverse(tc)
     AtilBar = Aw - Bw*G;                      % = W^-T (A - B G), whitened G
     Nred = AtilBar.'*AtilBar;                 % the reduced common normal
     U    = chol((Nred+Nred.')/2);
-    sp   = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'seed', 5);
+    sp   = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 5);
     Ll   = chol((Nll+Nll.')/2, 'lower');
     r = lsqvce.kernel.redundancyLags(AtilBar, W, sp.UiZ, [], 3, ...
             'LocalBbar', Bw, 'LocalLl', Ll, 'WantRbar', true);
@@ -1273,7 +1273,7 @@ function test_joint_alpha2_unity_at_truth_with_locals(tc)
     G  = Nll \ Nlc;
     Ll = chol((Nll+Nll.')/2, 'lower');
     U  = chol((Nred+Nred.')/2);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 800, 'seed', 7);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 800, 'TraceSeed', 7);
     W  = eye(m);                              % white noise
     om0 = 0;  s0 = 0;  om0Old = 0;  s0Old = 0;
     for k = 1:nArc
@@ -1303,13 +1303,13 @@ function test_joint_signature_typed_arguments(tc)
 % categories: contract
     % WP-39 stage (a) (fails on the old code): adjustVCEjoint's typed
     % `arguments` block -- unknown names error, StepSchedule is a strict
-    % member set, Probes must be a positive integer. Names were already
+    % member set, NumProbes must be a positive integer. Names were already
     % UpperCamelCase; matching is now EXACT.
     accFcn = @(varargin) struct();               % never reached: parse errors first
     mustErr = { ...
         @() lsqvce.engine.adjustVCEjoint(accFcn, 'probes', 30), ...        % old-style lowercase
         @() lsqvce.engine.adjustVCEjoint(accFcn, 'StepSchedule', 'Decay'), ...
-        @() lsqvce.engine.adjustVCEjoint(accFcn, 'Probes', 2.5), ...
+        @() lsqvce.engine.adjustVCEjoint(accFcn, 'NumProbes', 2.5), ...
         @() lsqvce.engine.adjustVCEjoint(accFcn, 'NoSuchOption', 1) };
     for k = 1:numel(mustErr)
         ok = false;
@@ -1398,7 +1398,7 @@ function test_lags_structured_sums_match_dense_toeplitz(tc)
     Aw = W.'\A;  Bw = W.'\B;
     Nll = Bw.'*Bw;  G = Nll\(Bw.'*Aw);  At = Aw - Bw*G;
     U  = chol((At.'*At + (At.'*At).')/2);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 40, 'seed', 9);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 40, 'TraceSeed', 9);
     Ll = chol((Nll+Nll.')/2, 'lower');
     r  = lsqvce.kernel.redundancyLags(At, W, sp.UiZ, [], 6, ...
              'LocalBbar', Bw, 'LocalLl', Ll);
@@ -1431,7 +1431,7 @@ function test_lags_structured_sums_match_dense_general(tc)
     W = chol((Sig+Sig.')/2);
     A = randn(N, P);
     U = chol(A.'*(Sig\A));
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 30, 'seed', 11);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 30, 'TraceSeed', 11);
     Abar = W.'\A;
     r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], 5);
     X  = W \ eye(N);
@@ -1462,7 +1462,7 @@ function test_lags_per_row_sigma_is_not_toeplitz(tc)
     W = chol(Sig);
     A = randn(N, P);
     U = chol(A.'*(Sig\A));
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 30, 'seed', 11);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 30, 'TraceSeed', 11);
     Abar = W.'\A;
     r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], 5);
     X  = W \ eye(N);
@@ -1542,7 +1542,7 @@ function test_lags_long_arc_speed_no_cubic_term(tc)
     W = chol(Sig);
     A = randn(RandStream('twister','Seed',7), N, 2);
     U = chol(A.'*A);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 8, 'seed', 3);
+    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 8, 'TraceSeed', 3);
     tStart = tic;
     r = lsqvce.kernel.redundancyLags(W.'\A, W, sp.UiZ, [], 4);
     tElapsed = toc(tStart);
@@ -1583,7 +1583,7 @@ function test_adjustVCEjoint_flat_psd_on_white_noise_with_locals(tc)
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % provoked on purpose here (WP-47, gate rule 7)
     cfg  = jointCfg();
     r = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-            'NumLags', 6, 'MaxIter', 1, 'Probes', 200, 'Seed', 11, ...
+            'NumLags', 6, 'MaxIter', 1, 'NumProbes', 200, 'TraceSeed', 11, ...
             'Verbose', false);
     S = r.S;
     verifyLessThan(tc, mean(S(1:2)) / mean(S(3:end)), 2.6, ...
@@ -1609,7 +1609,7 @@ function test_joint_stabilised_alternation_beats_collapse(tc)
     nLag = 10;
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     r = lsqvce.engine.adjustVCEjoint(@(model) jointAccMapped(cfg, model), ...
-            'NumLags', nLag, 'MaxIter', 12, 'Probes', 300, 'Seed', 13, ...
+            'NumLags', nLag, 'MaxIter', 12, 'NumProbes', 300, 'TraceSeed', 13, ...
             'StepSchedule', 'decay', 'AvgTail', 4, 'Verbose', false);
     Strue = armaSpecLocal(cfg.cov.pos.ar, cfg.cov.pos.ma, nLag);   % the truth on the bins
     cc = corrcoef(r.S(2:end), Strue(2:end));
@@ -1634,10 +1634,10 @@ function test_joint_default_schedule_is_plain_step(tc)
     cfg = jointCfg();
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     a = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-            'NumLags', 6, 'MaxIter', 1, 'Probes', 100, 'Seed', 5, ...
+            'NumLags', 6, 'MaxIter', 1, 'NumProbes', 100, 'TraceSeed', 5, ...
             'Verbose', false);
     b = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-            'NumLags', 6, 'MaxIter', 1, 'Probes', 100, 'Seed', 5, ...
+            'NumLags', 6, 'MaxIter', 1, 'NumProbes', 100, 'TraceSeed', 5, ...
             'StepSchedule', 'none', 'AvgTail', 0, 'Verbose', false);
     verifyEqual(tc, b.S, a.S);                   % NO tolerance: bitwise
     verifyEqual(tc, b.C,    a.C);
@@ -1667,7 +1667,7 @@ function test_adjustVCEjoint_psd_recovery_coloured_with_locals(tc)
     nLag = 10;
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     r = lsqvce.engine.adjustVCEjoint(@(model) jointAcc(cfg, model), ...
-            'NumLags', nLag, 'MaxIter', 1, 'Probes', 300, 'Seed', 13, ...
+            'NumLags', nLag, 'MaxIter', 1, 'NumProbes', 300, 'TraceSeed', 13, ...
             'Verbose', false);
     Strue = armaSpecLocal(cfg.cov.pos.ar, cfg.cov.pos.ma, nLag);   % the truth on the bins
     cc = corrcoef(r.S(:), Strue);
@@ -1679,7 +1679,7 @@ end
 %% ========================== WP-34: keyed arc identity in adjustVCEjoint (F-02)
 function test_joint_keyed_skip_keeps_factors_aligned(tc)
 % categories: precision, robustness
-    muteWarn(tc, 'lsqvce:decorrFactor:notPD');   % R7-30: the PD-toggle fixture makes an arc indefinite on purpose
+    muteWarn(tc, 'lsqvce:decorrFactor:notPDFloored');   % R7-30: the PD-toggle fixture makes an arc indefinite on purpose
     % Spec test (a)+(b): induce a mid-run skip (one arc's covariance goes
     % non-PD on pass 2) and verify the factors stay ALIGNED BY KEY. Exact
     % assertions: the key sets are pinned and identical across runs; the
@@ -1698,17 +1698,17 @@ function test_joint_keyed_skip_keeps_factors_aligned(tc)
     badArc = 2;                          % skipped on pass 2 in run B
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     runA1 = lsqvce.engine.adjustVCEjoint(@(m) jointAccPDToggle(cfg, m, [], badArc), ...
-                'NumLags', 6, 'MaxIter', 1, 'Probes', 150, 'Seed', 5, ...
+                'NumLags', 6, 'MaxIter', 1, 'NumProbes', 150, 'TraceSeed', 5, ...
                 'Verbose', false);
     runA  = lsqvce.engine.adjustVCEjoint(@(m) jointAccPDToggle(cfg, m, [], badArc), ...
-                'NumLags', 6, 'MaxIter', 2, 'Probes', 150, 'Seed', 5, ...
+                'NumLags', 6, 'MaxIter', 2, 'NumProbes', 150, 'TraceSeed', 5, ...
                 'Verbose', false);
     % 1 of 2 arcs skipped is a 50 % skip RATE: above the default
     % SkipThreshold the run REFUSES (R5 M1, tested below); this test is
     % about the alignment of the survivors, so the threshold is raised
     % deliberately -- the documented way.
     runB  = lsqvce.engine.adjustVCEjoint(@(m) jointAccPDToggle(cfg, m, 2, badArc), ...
-                'NumLags', 6, 'MaxIter', 2, 'Probes', 150, 'Seed', 5, ...
+                'NumLags', 6, 'MaxIter', 2, 'NumProbes', 150, 'TraceSeed', 5, ...
                 'SkipThreshold', 1, 'Verbose', false);
 
     verifyEqual(tc, runB.arcKeys, runA.arcKeys, ...
@@ -1734,7 +1734,7 @@ end
 
 function test_joint_skip_rate_above_threshold_refuses(tc)
 % categories: contract, robustness
-    muteWarn(tc, 'lsqvce:decorrFactor:notPD');   % R7-30: the PD-toggle fixture makes an arc indefinite on purpose
+    muteWarn(tc, 'lsqvce:decorrFactor:notPDFloored');   % R7-30: the PD-toggle fixture makes an arc indefinite on purpose
     % R5 M1 (WP-80): a skip RATE above SkipThreshold is a REFUSAL, not a
     % smaller estimate. Same fixture as the alignment test: pass 2 makes one
     % of two arcs non-PD (50 %), which exceeds the default 20 %.
@@ -1743,11 +1743,11 @@ function test_joint_skip_rate_above_threshold_refuses(tc)
     badArc = 2;
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     verifyError(tc, @() lsqvce.engine.adjustVCEjoint(@(m) jointAccPDToggle(cfg, m, 2, badArc), ...
-                'NumLags', 6, 'MaxIter', 2, 'Probes', 150, 'Seed', 5, 'Verbose', false), ...
+                'NumLags', 6, 'MaxIter', 2, 'NumProbes', 150, 'TraceSeed', 5, 'Verbose', false), ...
                 'lsqvce:adjustVCEjoint:skipThreshold');
     % at exactly the rate (0.5) the run is NOT refused: strictly greater refuses
     runB = lsqvce.engine.adjustVCEjoint(@(m) jointAccPDToggle(cfg, m, 2, badArc), ...
-                'NumLags', 6, 'MaxIter', 2, 'Probes', 150, 'Seed', 5, ...
+                'NumLags', 6, 'MaxIter', 2, 'NumProbes', 150, 'TraceSeed', 5, ...
                 'SkipThreshold', 0.5, 'Verbose', false);
     verifyEqual(tc, size(runB.skips, 1), 1);
 end
@@ -1761,7 +1761,7 @@ function test_joint_arc_mismatch_raises(tc)
     % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here
     verifyError(tc, @() lsqvce.engine.adjustVCEjoint( ...
             @(m) jointAccDropArc(cfg, m, 2), ...
-            'NumLags', 6, 'MaxIter', 2, 'Probes', 150, 'Seed', 5, ...
+            'NumLags', 6, 'MaxIter', 2, 'NumProbes', 150, 'TraceSeed', 5, ...
             'Verbose', false), ...
         'lsqvce:adjustVCEjoint:arcMismatch');
 end
@@ -1918,7 +1918,7 @@ function [Abar, W, sp, ebar, N] = lagFixture(tc, N, P, Z) %#ok<INUSL>
     A      = randn(N, P);
     Abar   = W.' \ A;                                 % W^-T A
     U      = chol(Abar.'*Abar);
-    sp     = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'seed', 9);
+    sp     = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 9);
     ebar   = W.' \ randn(N,1);                        % W^-T ehat
 end
 
@@ -1961,7 +1961,7 @@ function test_joint_common_factor_is_scale_equivariant(tc)
     % scaled estimate must not move.
     cfg = jointCfg();
     run = @(c) lsqvce.engine.adjustVCEjoint(@(m) jointAccScaled(cfg, m, c), ...
-              'NumLags', 6, 'MaxIter', 2, 'Probes', 50, 'Seed', 5, 'Verbose', false);
+              'NumLags', 6, 'MaxIter', 2, 'NumProbes', 50, 'TraceSeed', 5, 'Verbose', false);
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % MaxIter 2: a contract point
     r1 = run(1);
     r8 = run(1e-8);
@@ -1980,7 +1980,7 @@ function test_joint_skip_rate_is_per_stream(tc)
     % of kbr's arcs non-PD: 2 of 10 arcs overall (20 %, which the old global
     % rate let through) but 2 of kbr's 5 (40 % > 20 %) -- refused. At a
     % threshold of 40 % the same run passes and records the two skips.
-    muteWarn(tc, 'lsqvce:decorrFactor:notPD');            % the indefinite arcs, on purpose
+    muteWarn(tc, 'lsqvce:decorrFactor:notPDFloored');            % the indefinite arcs, on purpose
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     cfg = jointCfg();
     cfg.obsTypes = {'pos', 'kbr'};
@@ -1988,7 +1988,7 @@ function test_joint_skip_rate_is_per_stream(tc)
     cfg.arcsPerDay = 5;
     cfg.seed = 9134;                                      % a distinct cache key: arcsPerDay is not in it
     run = @(thr) lsqvce.engine.adjustVCEjoint(@(m) jointAccSkipKbr(cfg, m, 2, [1 2]), ...
-              'NumLags', 6, 'MaxIter', 2, 'Probes', 60, 'Seed', 5, 'Verbose', false, ...
+              'NumLags', 6, 'MaxIter', 2, 'NumProbes', 60, 'TraceSeed', 5, 'Verbose', false, ...
               'SkipThreshold', thr);
     tc.verifyError(@() run(0.2), 'lsqvce:adjustVCEjoint:skipThreshold');
     out = run(0.4);                                       % exactly the stream's rate: not refused
@@ -2007,7 +2007,7 @@ function test_joint_prior_dev_is_in_the_stop_rule(tc)
     cfg = jointCfg();
     E = containers.Map({'x91|pos'}, {'none'});
     run = @(pd) lsqvce.engine.adjustVCEjoint(@(m) jointAcc(cfg, m), 'NumLags', 6, 'MaxIter', 3, ...
-              'Probes', 40, 'Seed', 3, 'Verbose', false, 'Estimate', E, 'PriorDev', pd);
+              'NumProbes', 40, 'TraceSeed', 3, 'Verbose', false, 'Estimate', E, 'PriorDev', pd);
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     r0 = run(@() deal(0, false));
     tc.verifyTrue(r0.converged);
@@ -2028,7 +2028,7 @@ function test_joint_avgtail_averages_every_pool_group(tc)
     cfg = jointCfg();
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % Tol 1e-12: three passes by design
     out = lsqvce.engine.adjustVCEjoint(@(m) jointAcc(cfg, m), 'NumLags', 6, 'MaxIter', 3, ...
-              'Tol', 1e-12, 'AvgTail', 2, 'Probes', 40, 'Seed', 3, 'Verbose', false, ...
+              'Tol', 1e-12, 'AvgTail', 2, 'NumProbes', 40, 'TraceSeed', 3, 'Verbose', false, ...
               'Pool', "all");                        % stated: "stream" is the default since WP-157
     tc.verifyEqual(out.nIter, 3);
     % tol: 1e-12 relative -- the same average of the same two passes
@@ -2057,7 +2057,7 @@ function test_jointModelOpt_carries_the_pass_and_the_robust_factors(tc)
     % levels by their truncation factor.
     S = ones(6, 1);
     W = containers.Map({'k'}, {[1; 0.5]});
-    uo = lsqvce.engine.jointModelOpt(struct('S', S, 'iter', 3, 'rowWeights', W), {'x1|pos'});
+    uo = lsqvce.engine.jointModelOpt(struct('S', S, 'iter', 3, 'epochWeights', W), {'x1|pos'});
     tc.verifyEqual(uo.pass, 3);
     tc.verifySameHandle(uo.epochWeights, W);
     uo1 = lsqvce.engine.jointModelOpt(struct('S', S), {'x1|pos'});

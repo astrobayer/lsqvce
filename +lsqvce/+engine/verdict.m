@@ -15,7 +15,7 @@ classdef verdict
 %         the five-level verdict of a solved block accumulator in one call:
 %         source + diagnose (what every driver runs; Name-Value forwarded)
 %     sol = supersede(sol, D, acc)
-%         a refused (cancelled) v'Pv replaced by D's residual pass: vtv,
+%         a refused (cancelled) v'Pv replaced by D's residual pass: vPv,
 %         s0sq, sigma0 and Cxx (what lsqvce.Results stores; WP-149)
 %     [dsol, src, nB] = source(acc, sol)
 %         the full-parameter solution (its cofactor as blocks,
@@ -108,8 +108,8 @@ function sol = supersede(sol, D, acc)
 %
 %   sol = LSQVCE.ENGINE.VERDICT.SUPERSEDE(sol, D, acc) returns sol unchanged
 %   unless the backend refused a cancellation-destroyed v'Pv (sol.s0sq NaN,
-%   and with it sol.sigma0 and every entry of sol.Cxx; lsqvce:accum:cancellation,
-%   lsqvce:normalEq:cancellation). Then vtv, s0sq and sigma0 are the verdict's
+%   and with it sol.sigma0 and every entry of sol.Cxx; lsqvce:BlockAccumulator:cancellation,
+%   lsqvce:NormalEqSystem:cancellation). Then vPv, s0sq and sigma0 are the verdict's
 %   own -- D.vPv, the DIRECT sum of the whitened residuals of its second pass,
 %   which is what those warnings promise supersedes the refused number
 %   (WP-49) -- and Cxx is the solve's cofactor scaled by it,
@@ -120,13 +120,13 @@ function sol = supersede(sol, D, acc)
 %   ran anyway, no data is read again.
 %
 %   INPUT
-%     sol   1x1 struct  the solution (.s0sq .sigma0 .vtv .Cxx): .vtv is its
+%     sol   1x1 struct  the solution (.s0sq .sigma0 .vPv .Cxx): .vPv is its
 %                       v'Pv, .sigma0 = sqrt(.s0sq) the A-POSTERIORI value
 %     D     1x1 struct  its verdict (LSQVCE.ENGINE.VERDICT.FROMACCUMULATOR's D:
 %                       .vPv .s0sq .s0); anything without them leaves sol as is
 %     acc   lsqvce.engine.BlockAccumulator | []  the accumulator that solved it
 %   OUTPUT
-%     sol   1x1 struct  as the input, or with .vtv .s0sq .sigma0 .Cxx replaced
+%     sol   1x1 struct  as the input, or with .vPv .s0sq .sigma0 .Cxx replaced
 %
 %   ACCURACY
 %     No arithmetic beyond the one scaling. On a tight fit refused on every
@@ -150,13 +150,13 @@ function sol = supersede(sol, D, acc)
 %   R.sigma0 = NaN and NaN formal errors after a refused v'Pv, although the
 %   warning said the residual pass supersedes it. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     if ~isa(acc, 'lsqvce.engine.BlockAccumulator') || isfinite(lsqvce.util.getfielddef(sol, 's0sq', 1)) ...
             || ~all(isfield(D, {'vPv', 's0sq', 's0'})) || ~isfinite(D.s0sq)
         return
     end
-    sol.vtv    = D.vPv;
+    sol.vPv    = D.vPv;
     sol.s0sq   = D.s0sq;
     sol.sigma0 = D.s0;
     sol.Cxx    = D.s0sq * acc.commonCofactor();
@@ -171,7 +171,7 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %                 vPv, vPvSource, condR, condN, condIsBound, nBatch, nExcluded,
 %                 datumRows, prior, priorBatch} (sigma0 = 1: the A-PRIORI sigma0
 %                 of the whitened rows, NOT sol.sigma0; s0sq: the solve's
-%                 a-posteriori s0^2; vPv: the solve's v'Pv, sol.vtv;
+%                 a-posteriori s0^2; vPv: the solve's v'Pv, sol.vPv;
 %                 n: every replayed row, r: the
 %                 live rows' redundancy -- n - nExcluded - rank plus a ridge's
 %                 defect sum tr(Q_ll Lambda), WP-133; nExcluded: the rows of
@@ -255,37 +255,35 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %     inverse of the same system to 1e-12 relative (test_lsqAccum). WP-138.
 %
 %   ERRORS
-%     lsqvce:diagnoseAccum:noSystems     the accumulator carries no systems
-%     lsqvce:diagnoseAccum:needKeepLocal the local blocks were not retained, so
+%     lsqvce:verdict:noSystems           the accumulator carries no systems
+%     lsqvce:verdict:needKeepLocal       the local blocks were not retained, so
 %                                   the common redundancies cannot be corrected;
 %                                   construct the accumulator with 'KeepLocal', true
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SNOOP, LSQVCE.REPORT, LSQVCE.ENGINE.REDUNDANCY,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
-%   A-002, D-006, E-015): diagSol.sigma0 named the a-priori value, s0sq/vPv
-%   the solve's, options UpperCamel, needKeepLocal's remedy. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % The bridge needs the per-system Schur blocks (the cofactor's local
     % factors, the back-substitution, the arc replay). They are only retained
     % when the accumulator was built with 'KeepLocal', true; refuse loudly
     % rather than return a silently degenerate (zero-batch) diagSol.
     if ~lsqvce.util.getfielddef(acc.opt, 'KeepLocal', true)
-        error('lsqvce:diagnoseAccum:needKeepLocal', ...
-            ['diagnoseAccum needs the per-system Schur blocks to rebuild the ' ...
+        error('lsqvce:verdict:needKeepLocal', ...
+            ['verdict.source needs the per-system Schur blocks to rebuild the ' ...
              'full block-arrow system, but the accumulator was built with ' ...
              '''KeepLocal'', false. Reconstruct it with ''KeepLocal'', true ' ...
              '(the default) before bridging into diagnostics.']);
     end
 
-    sysIds = acc.systems();
+    sysIds = acc.systemIDs();
     nSys   = numel(sysIds);
     if nSys == 0
-        error('lsqvce:diagnoseAccum:noSystems', ...
+        error('lsqvce:verdict:noSystems', ...
             ['The accumulator has no stored systems to diagnose. Add at ' ...
-             'least one system and solve before calling diagnoseAccum.']);
+             'least one system and solve before calling verdict.source.']);
     end
     nc     = numel(sol.x);
 
@@ -370,7 +368,7 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
         'defect', 0, ...
         'sigma0', 1, ...
         's0sq',   sol.s0sq, ...
-        'vPv',    sol.vtv, ...
+        'vPv',    sol.vPv, ...
         'vPvSource', 'accumulator (v''v)', ...
         'condR',  sqrt(kN), ...
         'condN',  kN, ...
@@ -404,7 +402,6 @@ function D = diagnose(sol, batchFcn, opt)
 %       D.rNum redundancy number r_i = (Qvv P)_ii (D.r is the TOTAL
 %              redundancy, a scalar)
 %       D.qpp  (P Qvv P)_ii, the denominator of the test (diag(Qvv) when P = I)
-%       D.qv   identical to D.qpp, kept for compatibility; to be removed in 8.0.0
 %       D.w    SIGNED test statistic w_i = (P v)_i / (scale * sqrt((P Qvv P)_ii)),
 %              scale = the A-PRIORI sol.sigma0 (Baarda), s0 (Pope) or the MAD
 %              scale ('mad'); 0 where the observation is uncontrolled
@@ -542,7 +539,7 @@ function D = diagnose(sol, batchFcn, opt)
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-001).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface E-010; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
@@ -651,10 +648,10 @@ if storeAll
     state.v_all  = zeros(n, 1);
     state.r_all  = zeros(n, 1);
     state.w_all  = zeros(n, 1);
-    state.qv_all = zeros(n, 1);
+    state.qpp_all = zeros(n, 1);
     state.mdb_all = zeros(n, 1);
 else
-    state.v_all = []; state.r_all = []; state.w_all = []; state.qv_all = []; state.mdb_all = [];
+    state.v_all = []; state.r_all = []; state.w_all = []; state.qpp_all = []; state.mdb_all = [];
 end
 
 % Running scalars -- these are the honest recomputations.
@@ -1487,7 +1484,7 @@ function F = ftest(solFull, solRed, opt)
 %                          .rank (the field must exist; [] falls back to .u);
 %                          OPTIONAL .u and .r (the redundancy; n - rank
 %                          without it). An accumulator's sol (R.sol) has no
-%                          .vPv, .n or .rank and is refused by MATLAB.
+%                          .n or .rank and is refused by MATLAB.
 %     solRed   1x1 struct  solution of the nested REDUCED model, same fields.
 %
 %   NAME-VALUE
@@ -1545,7 +1542,7 @@ function F = ftest(solFull, solRed, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-016).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
@@ -2380,7 +2377,7 @@ function state = diagnoseBatch(state, setup, k, batchFcn, sol, opt, robustScale)
         % diagonal P these differ only by a factor p_i^2, and the generalised
         % one is the quantity the test actually uses -- so it is what the user
         % needs if they want to reproduce w by hand.
-        state.qv_all(sl)  = qpp;
+        state.qpp_all(sl)  = qpp;
         state.mdb_all(sl) = mdbk;
     end
 
@@ -2616,8 +2613,7 @@ function D = assembleDiagnostics(state, setup, sol, opt, robustScale, madAvailab
         D.v   = state.v_all;
         D.rNum = state.r_all;
         D.w   = state.w_all;
-        D.qpp = state.qv_all;      % (P Qvv P)_ii -- the denominator of the test statistic
-        D.qv  = state.qv_all;      % backwards-compatible alias
+        D.qpp = state.qpp_all;      % (P Qvv P)_ii -- the denominator of the test statistic
         D.mdb = state.mdb_all;
     end
 
@@ -3065,7 +3061,7 @@ function [sol, D] = resolveSurvivors(sol, D, REJ, Q, batchFcn, nB, rejected, siz
 %   (blockResolveAccumulator), solved and re-diagnosed with the thresholds of the D
 %   it was handed, in the original indices (WP-191, C-016: lifted out of snoop).
 %   OUTPUT sol  the caller's fields with the clean solve (x, s0sq, sigma0, Cxx, n,
-%               dof, Q, r, vPv, datumRows);  D  the re-diagnosis, D.rejectedIdx = REJ.idx
+%               Q, r, vPv, datumRows);  D  the re-diagnosis, D.rejectedIdx = REJ.idx
     if lsqvce.util.verbosity.progress(opt.Verbose)
         lsqvce.util.log.msg(['\n  Re-accumulating from scratch over the %d surviving ' ...
                  'observations\n  (purges downdate roundoff; the reported ' ...
@@ -3089,7 +3085,7 @@ function [sol, D] = resolveSurvivors(sol, D, REJ, Q, batchFcn, nB, rejected, siz
     % the returned sol keeps the caller's fields and carries the clean solve
     sol.x = dsol.x(:);  sol.s0sq = solB.s0sq;  sol.sigma0 = solB.sigma0;   % commons + locals
     if isfield(solB, 'Cxx'), sol.Cxx = solB.Cxx; end
-    sol.n = dsol.n;  sol.dof = solB.dof;  sol.Q = dsol.Q;  sol.r = dsol.r;  sol.vPv = dsol.vPv;
+    sol.n = dsol.n;  sol.Q = dsol.Q;  sol.r = dsol.r;  sol.vPv = dsol.vPv;
     sol.datumRows = dsol.datumRows;                    % WP-130: r, vPv, datum rows follow too
 end
 

@@ -73,32 +73,32 @@ classdef QRSystem < handle
 %         Ab = randn(50, 3);  lb = Ab*x0 + 0.1*randn(50, 1);
 %         acc.add(Ab, lb);
 %     end
-%     [x, Cxx, s0sq, dof] = acc.solve();         % x ~ x0, s0sq ~ 0.01, dof = 197
+%     [x, Cxx, s0sq, r] = acc.solve();         % x ~ x0, s0sq ~ 0.01, r = 197
 %
 %   ERRORS
-%     lsqvce:qr:badWidth       a block's column count disagrees with the first
-%     lsqvce:qr:sizeMismatch   A and l disagree on their row count
-%     lsqvce:qr:badMerge       merging two systems of different widths
-%     lsqvce:qr:noData         solve() before anything was added
-%     lsqvce:qr:rankDeficient  R is rank deficient and no datum was supplied
-%     lsqvce:qr:singularR      a pivot of the factor is below RankTol (relative):
-%                              a parameter or combination is not determined
-%     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
-%                              reproduces the data exactly by construction)
+%     lsqvce:QRSystem:badWidth       a block's column count disagrees with the first
+%     lsqvce:QRSystem:sizeMismatch   A and l disagree on their row count
+%     lsqvce:QRSystem:badMerge       merging two systems of different widths
+%     lsqvce:QRSystem:noData         solve() before anything was added
+%     lsqvce:QRSystem:rankDeficient  R is rank deficient and no datum was supplied
+%     lsqvce:QRSystem:singularR      a pivot of the factor is below RankTol (relative):
+%                                    a parameter or combination is not determined
+%     lsqvce:QRSystem:noRedundancy   n = rank, so sigma0 is undefined (the model
+%                                    reproduces the data exactly by construction)
 %
 %   WARNINGS
-%     lsqvce:qr:cancellation   the residual mass was destroyed by
-%                              cancellation -- either in a merge() fold of a
-%                              pre-eliminated (normal-form) contribution, or
-%                              by rotation round-off at extreme dynamic
-%                              range -- and vtv/s0sq are returned as NaN,
-%                              never as a plausible number (WP-50).
-%                              lsqvce.engine.residuals() supersedes them.
+%     lsqvce:QRSystem:cancellation  the residual mass was destroyed by
+%                                   cancellation -- either in a merge() fold of a
+%                                   pre-eliminated (normal-form) contribution, or
+%                                   by rotation round-off at extreme dynamic
+%                                   range -- and vPv/s0sq are returned as NaN,
+%                                   never as a plausible number (WP-50).
+%                                   lsqvce.engine.residuals() supersedes them.
 %
 %   ACCURACY
 %     x from Householder/Givens updates: relative error ~ eps*cond(A) (the
 %     reason this backend exists; see the measured comparison in
-%     test_precision). vtv is carried as the squared residual row of the
+%     test_precision). vPv is carried as the squared residual row of the
 %     augmented factor: exact to ~eps*mass through ROTATIONS. Since 6.7
 %     (R7 WP-112) a pre-eliminated contribution arrives as rows with its
 %     residual row, so this holds through merge() too; only a contribution
@@ -113,8 +113,8 @@ classdef QRSystem < handle
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %
 %   Generated with assistance from Claude (Anthropic), model Claude
 %   Opus 4.8.
@@ -135,9 +135,9 @@ classdef QRSystem < handle
         dim                     % parameter count
         colMass                 % dim x 1  sum of squares of each column as ADDED, before any
                                 % local elimination (WP-183): the scale of the rank decision
-        vtvPoisoned = false     % WP-50: a merge() fold destroyed the residual
+        vPvPoisoned = false     % WP-50: a merge() fold destroyed the residual
                                 % mass by cancellation; solve() returns
-                                % vtv/s0sq = NaN, never a plausible number
+                                % vPv/s0sq = NaN, never a plausible number
     end
 
     properties (Constant)
@@ -182,18 +182,18 @@ classdef QRSystem < handle
         function add(o, A, l)
         %ADD  Accumulate one already-whitened batch by re-triangularisation.
             if size(A,2) ~= o.dim
-                error('lsqvce:qr:badWidth', ...
+                error('lsqvce:QRSystem:badWidth', ...
                       'The batch has %d columns but the system has %d parameters.', ...
                       size(A,2), o.dim);
             end
             if size(A,1) ~= numel(l)
-                error('lsqvce:qr:sizeMismatch', ...
+                error('lsqvce:QRSystem:sizeMismatch', ...
                       'A has %d rows but l has %d elements.', size(A,1), numel(l));
             end
             if isempty(l), return, end
 
             % WP-133 (review 3 finding 3): the factor is kept FULL -- a sparse
-            % batch (a sparse B) made it sparse, and with it x, vtv, the local
+            % batch (a sparse B) made it sparse, and with it x, vPv, the local
             % factor (svd, cholupdate take full only); it is (dim+1)^2 and dense
             % after one batch anyway, the batch itself stays sparse for the QR
             % (flush). WP-178: the rows wait until dim+1 of them are pending;
@@ -234,7 +234,7 @@ classdef QRSystem < handle
         %   the validation path is dev/validation. With assistance from Claude
         %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.QRSystem') || other.dim ~= o.dim
-                error('lsqvce:qr:badMerge', ...
+                error('lsqvce:QRSystem:badMerge', ...
                       'mergeRaw needs an lsqvce.engine.QRSystem of dimension %d.', o.dim);
             end
             if isempty(other.R), return, end
@@ -324,12 +324,15 @@ classdef QRSystem < handle
         %   this system (a day's raw partial system: the other days' locals). A
         %   dropped column that is not zero is refused, never ignored.
         %   OUTPUT as reducedRows: rows (numel(ic)+1 columns), R11, R12, r1
-        %   ERRORS  lsqvce:qr:droppedNonzero  a dropped column carries data
+        %   ERRORS  lsqvce:QRSystem:droppedNonzero  a dropped column carries data
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             d = o.dim;
             il = il(:).';  ic = ic(:).';
             drop = setdiff(1:d, [il, ic]);
             if ~isempty(drop) && any(any(o.R(:, drop) ~= 0))
-                error('lsqvce:qr:droppedNonzero', ...
+                error('lsqvce:QRSystem:droppedNonzero', ...
                       'reducedRowsOf: %d of the dropped columns carry observations.', nnz(any(o.R(:, drop) ~= 0, 1)));
             end
             Rp = triu(qr(o.R(:, [il, ic, d+1]), 0));
@@ -352,14 +355,14 @@ classdef QRSystem < handle
         %   regularised (the regularisation is defined on Nll).
             if ~isempty(red.Rows)
                 if size(red.Rows, 2) ~= o.dim + 1
-                    error('lsqvce:qr:badMerge', ...
+                    error('lsqvce:QRSystem:badMerge', ...
                           'The contribution has %d columns but the system has %d parameters.', ...
                           size(red.Rows, 2) - 1, o.dim);
                 end
                 Rn = triu(qr([o.R ; red.Rows], 0));
                 k   = min(size(Rn,1), o.dim+1);
                 o.Rf = Rn(1:k, :);
-                o.m = o.m + red.dof;
+                o.m = o.m + red.r;
                 o.colMass = o.colMass + massOf(red, sum(red.Rows(:, 1:end-1).^2, 1).');
                 return
             end
@@ -371,7 +374,7 @@ classdef QRSystem < handle
         %       ltl_red = ||rhs||^2 + rho^2
         %   where rho^2 is the residual mass NOT representable in the
         %   triangular factor. It must be appended as an extra pseudo-
-        %   observation row. Omitting it makes vtv -- and therefore sigma0 and
+        %   observation row. Omitting it makes vPv -- and therefore sigma0 and
         %   every formal error -- collapse towards zero, while still producing
         %   a perfectly plausible-looking parameter vector.
             [Rc, fail] = chol(red.N);
@@ -402,13 +405,13 @@ classdef QRSystem < handle
             % backend -- the same l'Pl-minus cancellation the other routes
             % guard (and the Schur stage upstream subtracts once more). A
             % destroyed rho2 used to be silently treated as "no residual
-            % row", collapsing vtv towards an EXACT ZERO sigma0 -- the wrong
+            % row", collapsing vPv towards an EXACT ZERO sigma0 -- the wrong
             % plausible number observed in WP-49 (10.11 finding c). Same
             % rule as everywhere: refuse, warn once HERE (the site with the
             % numbers), and let solve() return NaN; lsqvce.engine.residuals()
-            % supersedes it. A dof-free contribution legitimately carries
+            % supersedes it. A contribution with r = 0 legitimately carries
             % rho2 ~ 0 and is exempt.
-            if red.dof > 0
+            if red.r > 0
                 % History (2026-08-20 to WP-183): the threshold was 15 digits
                 % lost against ltl_red, measured on the pf50 fixtures; WP-183
                 % replaced it by the 8 digits below.
@@ -421,25 +424,25 @@ classdef QRSystem < handle
                 % elimination, as WP-151 did on the normal backend, and with
                 % its 8 digits: this fold is normal-form arithmetic (ltl_red =
                 % ltl - z'z was formed upstream), and against ltl_red a local
-                % signal of 1e7 sigma under a ridge cost 4 % of vtv unguarded.
+                % signal of 1e7 sigma under a ridge cost 4 % of vPv unguarded.
                 mass = max(red.ltl, red.ltlMass);
                 destroyed = mass > 0 && (rho2 <= 0 || ...
                     log10(max(mass / max(rho2, realmin), 1)) > 8);
                 if destroyed
-                    lsqvce.util.log.warn('lsqvce:qr:cancellation', ...
+                    lsqvce.util.log.warn('lsqvce:QRSystem:cancellation', ...
                         ['The residual mass of a pre-eliminated contribution ' ...
                          'was destroyed by cancellation in the normal-form ' ...
-                         'fold (l''Pl = %.6e before the local elimination, rho^2 = %.6e, dof = %d). ' ...
-                         'vtv/s0sq of this system will be NaN, never a ' ...
+                         'fold (l''Pl = %.6e before the local elimination, rho^2 = %.6e, r = %d). ' ...
+                         'vPv/s0sq of this system will be NaN, never a ' ...
                          'plausible number; lsqvce.engine.residuals() recomputes ' ...
                          'them honestly and SUPERSEDES them.'], ...
-                         mass, rho2, red.dof);
-                    o.vtvPoisoned = true;
+                         mass, rho2, red.r);
+                    o.vPvPoisoned = true;
                 end
             end
 
             blk = [Rc, rhs];
-            if rho2 > 0 && ~o.vtvPoisoned
+            if rho2 > 0 && ~o.vPvPoisoned
                 resRow      = zeros(1, o.dim+1);
                 resRow(end) = sqrt(rho2);
                 blk         = [blk ; resRow];
@@ -448,26 +451,26 @@ classdef QRSystem < handle
             Rn = triu(qr([o.R ; blk], 0));
             k   = min(size(Rn,1), o.dim+1);
             o.Rf = Rn(1:k, :);
-            o.m = o.m + red.dof;
+            o.m = o.m + red.r;
             o.colMass = o.colMass + massOf(red, diag(red.N));
         end
 
-        function [x, Cxx, s0sq, dof, vtv] = solve(o)
+        function [x, Cxx, s0sq, r, vPv] = solve(o)
         %SOLVE  Triangular back-substitution.
             if o.m == 0
-                error('lsqvce:qr:noData', 'No observations were accumulated.');
+                error('lsqvce:QRSystem:noData', 'No observations were accumulated.');
             end
 
             d = o.dim;
             if size(o.R,1) < d
-                error('lsqvce:qr:rankDeficient', ...
+                error('lsqvce:QRSystem:rankDeficient', ...
                     ['The triangular factor has only %d of %d rows: the common ' ...
                      'block is rank deficient by %d. Add datum constraints.'], ...
                      size(o.R,1), d, d - size(o.R,1));
             end
 
             R1 = o.R(1:d, 1:d);
-            r  = o.R(1:d, end);
+            rhs = o.R(1:d, end);
 
             % WP-183 (N-005): each pivot relative to its COLUMN's norm -- the
             % sine of the column's angle to the ones before it, which no
@@ -491,50 +494,50 @@ classdef QRSystem < handle
             rtol = lsqvce.engine.QRSystem.RankTol * max(dR);
             if min(dR) <= rtol
                 [~, k] = min(dR);
-                error('lsqvce:qr:singularR', ...
+                error('lsqvce:QRSystem:singularR', ...
                     ['The triangular factor is singular at parameter %d ' ...
                      '(|R(%d,%d)| / its column norm = %.3e vs max %.3e, tolerance %.3e). That parameter, ' ...
                      'or a combination involving it, is not determined by the data. ' ...
                      'Add a datum constraint or remove it.'], k, k, k, dR(k), max(dR), rtol);
             end
 
-            x   = R1 \ r;
-            vtv = 0;
+            x   = R1 \ rhs;
+            vPv = 0;
             if size(o.R,1) > d
-                vtv = o.R(d+1,end)^2;
+                vPv = o.R(d+1,end)^2;
             end
-            if o.vtvPoisoned
-                vtv = NaN;                 % refused at merge(); warned there
+            if o.vPvPoisoned
+                vPv = NaN;                 % refused at merge(); warned there
             elseif o.m > d
                 % WP-50 rotation guard, MEASURED (pf50 ramp, 2026-08-20):
                 % the rotation route is robust far beyond the fold -- at
-                % log10(mass/vtv) = 21.3 the error is only 4e-7. The guard
+                % log10(mass/vPv) = 21.3 the error is only 4e-7. The guard
                 % at 24 (relerr ~ 2*eps*10^(dl/2) ~ 2e-4) is a backstop for
                 % the exact-zero underflow and beyond; healthy use never
                 % reaches it.
                 mass = o.R(1:min(d+1, size(o.R,1)), end);
                 mass = mass.'*mass;
-                if mass > 0 && (vtv == 0 || ...
-                        log10(max(mass / max(vtv, realmin), 1)) > 24)
-                    lsqvce.util.log.warn('lsqvce:qr:cancellation', ...
+                if mass > 0 && (vPv == 0 || ...
+                        log10(max(mass / max(vPv, realmin), 1)) > 24)
+                    lsqvce.util.log.warn('lsqvce:QRSystem:cancellation', ...
                         ['The residual row of the triangular factor lost its ' ...
                          'signal to rotation round-off (quadratic mass ' ...
-                         '%.6e, vtv %.6e). RETURNING NaN rather than a ' ...
+                         '%.6e, vPv %.6e). RETURNING NaN rather than a ' ...
                          'plausible-looking number; lsqvce.engine.residuals() ' ...
                          'recomputes it honestly and SUPERSEDES it.'], ...
-                         mass, vtv);
-                    vtv = NaN;
+                         mass, vPv);
+                    vPv = NaN;
                 end
             end
 
-            dof = o.m - d;
-            if dof <= 0
-                error('lsqvce:qr:noRedundancy', ...
+            r = o.m - d;
+            if r <= 0
+                error('lsqvce:QRSystem:noRedundancy', ...
                     ['Redundancy is %d (m = %d observations, %d parameters). ' ...
-                     'sigma0 is undefined.'], dof, o.m, d);
+                     'sigma0 is undefined.'], r, o.m, d);
             end
 
-            s0sq = vtv / dof;
+            s0sq = vPv / r;
             Ri   = R1 \ eye(d);
             Cxx  = s0sq * (Ri*Ri.');
             Cxx  = (Cxx + Cxx.')/2;
