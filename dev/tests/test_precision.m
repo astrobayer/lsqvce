@@ -1253,6 +1253,81 @@ function testSnoopingFindsSmallBlundersOnARedStream(tc)
         sprintf('clean epochs rejected: %d of %d', nFa, nClean));
 end
 
+function testWSnoopMatchesTheDenseOracleWithExclusions(tc)
+% categories: precision, reference, robustness
+% WP-184 (L-001): wSnoop's exclusion paths -- a row excluded on one axis (a
+% unit column projected out of that axis alone), a row excluded on every
+% axis (out of the law), a snooped epoch (projected out of both) -- were
+% reached by no test, and two injected faults went unseen. The oracle
+% deletes those rows from the dense system and forms each axis's w = (R e)_i
+% / sqrt(R_ii) directly; the epoch statistic as the kernel's (one live axis:
+% w; two: the chi2_2 tail mapped to a normal deviate).
+    m = 96;  Sig = toeplitz(0.8 .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);
+    t = (1:m).' / m;  X = {[ones(m, 1), t], [ones(m, 1), t]};
+    rs = RandStream('mt19937ar', 'Seed', 17);
+    E = chol(Sig, 'lower') * randn(rs, m, 2);  E(40, :) = E(40, :) + 12;
+    excl = false(m, 2);  excl(10, 1) = true;  excl(70, :) = true;
+    [z, ~, del] = lsqvce.kernel.wSnoop(P, E, X, excl, 5, 1);
+    tc.verifyTrue(del(40), 'the 12-sigma epoch is snooped');
+    tc.verifyTrue(isinf(z(40)) && isnan(z(70)), 'snooped: +-Inf; excluded on every axis: NaN');
+    W = nan(m, 2);
+    for k = 1:2
+        K = ~excl(:, k) & ~del;
+        PK = inv(Sig(K, K));  Xk = X{k}(K, :);  G = PK * Xk;
+        R = PK - G * ((Xk.' * G) \ G.');
+        W(K, k) = (R * E(K, k)) ./ sqrt(diag(R));
+    end
+    zo = nan(m, 1);
+    for i = find(~del & ~all(excl, 2)).'
+        w = W(i, ~excl(i, :));
+        if isscalar(w)
+            zo(i) = w;
+        else
+            sg = sign(sum(w));  if sg == 0, sg = 1; end
+            zo(i) = sg * min(sqrt(2) * erfcinv(exp(-sum(w.^2) / 2)), 40);
+        end
+    end
+    ok = isfinite(zo);
+    % tol: 1e-9 -- dense inverses of an 95-epoch AR(1) law against the kernel's
+    % projections; the claim is 1e-10 relative on v'Pv
+    tc.verifyEqual(z(ok), zo(ok), 'AbsTol', 1e-9, 'every live epoch''s statistic is the dense one');
+    tc.verifyEqual(z(10), W(10, 2), 'AbsTol', 1e-9, 'a row excluded on one axis is judged on the other alone');   % tol: as above
+end
+
+function testWSnoopAndTheDeficitAreUnitFree(tc)
+% categories: precision, reference, metamorphic
+% WP-184 (N-006, N-007): both kernels project the arc's parameters out
+% through an eigenvalue cut of Z' P Z, relative to its largest eigenvalue;
+% with locals [1 t t^2] in seconds of day the cut dropped the snooped
+% epoch's own unit column -- its neighbour's w read -10.65 against -1.07,
+% and truncationDeficit's du moved 3.8e-5 against the equilibrated design.
+% Jacobi-scaled first, the cut reads angles. Oracle: the reduced GLS with
+% the snooped epoch deleted (equilibrated QR); the deficit is invariant to
+% column scaling.
+    m = 256;  phi = 0.9;  j = 100;
+    Sig = toeplitz(phi .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);  Lc = chol(Sig, 'lower');
+    for t0 = [0 43200]
+        t = t0 + 5 * (0:m-1).';  X = [ones(m, 1), t, t.^2];
+        rs = RandStream('mt19937ar', 'Seed', 1);
+        e = Lc * randn(rs, m, 1);  e(j) = e(j) + 6;
+        Xw = Lc \ X;  sc = vecnorm(Xw);  b = ((Xw ./ sc) \ (Lc \ e)) ./ sc.';  v = e - X * b;
+        z = lsqvce.kernel.wSnoop(P, v, {X}, false(m, 1), 12, 1);
+        K = setdiff(1:m, j);  Mi = chol(Sig(K, K), 'lower') \ eye(m - 1);
+        Xk = Mi * X(K, :);  [Q, ~] = qr(Xk ./ vecnorm(Xk), 0);  R = Mi.' * (Mi - Q * (Q.' * Mi));
+        wo = (R * v(K)) ./ sqrt(diag(R));
+        tc.verifyTrue(isinf(z(j)), sprintf('t0 %g: the 6-sigma epoch is snooped', t0));
+        % tol: 1e-6 -- the review's bar; mirror: 2e-14 at t0 = 0, 9e-9 at 43200 (raw cut: 9.4)
+        tc.verifyLessThan(max(abs(z(K) - wo)), 1e-6, sprintf('t0 %g: every w is the oracle''s', t0));
+    end
+    t = 43200 + 5 * (0:m-1).';  X = [ones(m, 1), t, t.^2];  Xs = X ./ vecnorm(X);
+    del = false(m, 1);  del(100) = true;
+    [du, dt] = lsqvce.kernel.truncationDeficit(P, {X}, false(m, 1), del, 0.9733, 10);
+    [du0, dt0] = lsqvce.kernel.truncationDeficit(P, {Xs}, false(m, 1), del, 0.9733, 10);
+    % tol: 1e-8 relative -- the scaled cut on a design of cond ~1e4 (was 3.8e-5)
+    tc.verifyLessThan(max(abs(du - du0)) / max(abs(du0)), 1e-8, 'du does not depend on the units');
+    tc.verifyEqual(dt, dt0, 'RelTol', 1e-8, 'nor dt');   % tol: as above
+end
+
 function testTruncationDeficitMatchesDenseForm(tc)
 % categories: precision, reference
 % lsqvce.kernel.truncationDeficit forms the lag sums of (1 - tau) R D^-1 R in

@@ -13866,5 +13866,41 @@ against the column-equilibrated dense solve to 1e-6 formal sd; dayContributions 
 and reference categories, so those two exemptions are retired. DEVELOPMENT.md 852 -> 856
 (+4 on WP-181's count).
 
+### 12.117 WP-184 — wSnoop and the truncation deficit without units; a tight rejection point warned (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 184 | wSnoop (axisW) and truncationDeficit Jacobi-scale the normal matrix before the eigenvalue cut and map back with T = (G .* dc') U S^-1/2; the deficit's claim restricted to a rejection point k >= 3, a tighter one warns lsqvce:adjustVCEjoint:tightRejection; wSnoop's excluded-rows path and raw-unit locals under test. Three test points (the review probes A1, A1b, M1 and the L-001 oracle); no version | 179 | **DONE** (2026-12-04, PR #240; no version) |
+
+**The number.** Opened as WP-183 (branch `claude/wp-183`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** "Fix all" (§12.114). This WP takes the robust pass's kernels: N-006, N-008
+(High), N-007 (Medium) and L-001 (High, test gap).
+
+**Findings and fixes.**
+- N-006: wSnoop's deletion projection took an eig-based pseudo-inverse of the unequilibrated
+  [G(u,:); X'G], and the relative cut (1e3 eps of the largest eigenvalue) dropped live
+  directions when the columns' scales differ: locals [1 t t^2] with t in seconds of day gave
+  max |w - w_oracle| = 9.95 (probe A1), so false snoops follow. N is now Jacobi-scaled
+  (dc = 1/sqrt(diag N), 1 where the diagonal is not positive) before the cut and the factor
+  is mapped back, T = (G .* dc') (U ./ sqrt(s)'). The Python mirror: 9e-9 at t0 = 43200 (raw
+  cut 9.4), 2e-14 at t0 = 0, against the dense deleted-epoch oracle.
+- N-007: truncationDeficit had the same cut: du 3.8e-5 relative between the raw and the
+  equilibrated design against its 1e-12 claim (probe A1b). The same scaling.
+- N-008: the help said the first-order deficit is consistent "for ANY law"; on a red stream
+  it is biased for a rejection point k < 3 (probe M1, AR(1) 0.9: k 2.5 lag 0 +1.83 %, k 2
+  +9.52 %, k 3 +0.12 % +- 0.22). The claim is restricted to k >= 3, and robustState warns
+  lsqvce:adjustVCEjoint:tightRejection when a law's rejection point is tighter (registered
+  in error_ids.csv, listed in the help). A warning, not a refusal: the bias is a few percent
+  and documented, the run stays usable.
+- L-001: no test reached wSnoop's partly-excluded rows or raw-unit locals (fault injection
+  0/2). Both are now under a dense oracle.
+
+**Tests.** test_precision `testWSnoopMatchesTheDenseOracleWithExclusions` (rows excluded on
+one axis, 1e-9 against the dense statistic), `testWSnoopAndTheDeficitAreUnitFree` (A1 at
+t0 = 0 and 43200 against the deleted-epoch oracle, the review's 1e-6; A1b du/dt raw against
+equilibrated, 1e-8); test_vcePolicy `testTightRejectionPointIsWarned`. DEVELOPMENT.md
+856 -> 859 (+3 on WP-183's count).
+
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
