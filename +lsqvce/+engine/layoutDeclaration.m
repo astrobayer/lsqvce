@@ -44,26 +44,11 @@ function lay = layoutDeclaration(data)
 %   See also LSQVCE.LAYOUT, LSQVCE.ENGINE.FITDECLARATION, LSQVCE.ENGINE.DECLARATION,
 %            the API reference
 %
+%   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.1 -- R5-D8 round 5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the struct layout moved here
 %   from lsqvce.layout, which takes a lsqvce.TaskDefinition only. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-160: a lsqvce.TaskDefinition
-%   is laid out with names. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3 finding 13): a
-%   system without localParams gets nl = 0 and an empty column table (it
-%   stopped on the loader's empty plan). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.1 -- R5-D8 round 5.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: development history taken
-%   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
-%   references point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
     [spec, systems] = lsqvce.engine.declaration(data);
     cp = spec.commonPlan;
     common = struct('row', cell(cp.nc, 1), 'day', cell(cp.nc, 1));

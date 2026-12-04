@@ -65,22 +65,6 @@ function arcBatchWhiten(a, uo, cb)
 %            LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.REDUNDANCY,
 %            LSQVCE.ENGINE.STREAMCONTRIBUTION, LSQVCE.KERNEL.DECORRFACTOR
 %
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-155: the dense path solves with the
-%   law's Cholesky factor (denseLawWhiten), no explicit inverse. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-125: a dense law, or an overlap the
-%   batch cannot hold, is whitened as ONE batch. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-115 part 3b: an arc that
-%   carries wholeArc (a nugget arc) is whitened in ONE batch. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 4: the diagnostics
-%   replay is lsqvce.engine.verdict.source. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-91 (E-09): the whole-epoch
-%   rounding and the dense-W branch moved in from the accumulator; the
-%   residual sweep and the diagnostic re-read became callbacks. With
-%   assistance from Claude (Anthropic), model Claude Fable 5.1.
 %   Created 2026-08-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005): a.W

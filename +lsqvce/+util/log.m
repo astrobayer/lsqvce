@@ -99,17 +99,6 @@ classdef log
 %   See also FPRINTF, WARNING, PARALLEL.POOL.DATAQUEUE, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.ENGINE.MAPREDUCE
 %
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
-%   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 2 (R7-41): the
-%   parallel sink reaches the workers (attachWorker), worker warnings reach
-%   the run inventory (mergeInventory), and a warnOnce id is shown once per
-%   run, not once per worker. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022, E-027,

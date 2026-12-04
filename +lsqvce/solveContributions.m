@@ -83,9 +83,6 @@ function out = solveContributions(C, c, opt)
 %
 %   See also LSQVCE.FIT, LSQVCE.RESULTS
 %
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
-%   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-10-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-158 (issue #183).
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001): tau

@@ -105,17 +105,10 @@ function [R, s] = demo_noisePolicy(varargin)
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE,
 %   LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS, DEMO_PRIORS, DEMO_GRACE
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, policies on addStream. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-07 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5 -- R6 WP-96: the per-stream policy fields
 %   and the 'psd' law had no worked example (HANDOVER 12.19, carried; 12.20).
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: the run converges
-%   (Noise.Smooth 1, budget 10, settles in 3), ACCURACY re-measured. With
+%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, policies on addStream. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;

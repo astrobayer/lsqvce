@@ -108,46 +108,11 @@ function [cfg, task] = demo_grace_dataLoader()
 %            LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA, LSQVCE.FIT, LSQVCE.OPTIONS, DEMO_GRACE,
 %            DEMO_GRAVITY_DATALOADER
 %
+%   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
+%   Claude (Anthropic), model Claude Opus 4.8.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the outputs are [cfg, task];
 %   the compiled struct is task.declaration() wherever the engine tier needs
 %   it. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, one Build per stream. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): THE CELLS ARE THE
-%   ARCS -- demoBuildDay returns A, B, l, t and Cep as one cell per arc and
-%   the declaration carries no `arcs` (the cells are the schedule; the
-%   locals are 'system'-scoped). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.1.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the contract is named v5,
-%   the column catalogue is renumbered onto the 15 columns the tables really
-%   carry (the scope token is column 1, checked by the toolbox), and the dead
-%   DEMO_SEPARABLE See also is replaced by live units.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: the error information
-%   travels with the day -- the positions declare the temporal law only
-%   ('diag', deliberately wrong) and return D.Cep; the epochCovariance hook
-%   and the 'separable' type are gone. With assistance from Claude
-%   (Anthropic), model Claude Fable 5.1.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): USER surface only -- returns [cfg, data], the declaration
-%   (obsTypes from the covariance fieldnames, localParams tables, id);
-%   the ENGINE-tier loader construction moved to dev/tests/fixture_grace.m.
-%   With assistance from Claude (Anthropic), model Claude Fable 5.
-%   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
-%   Claude (Anthropic), model Claude Opus 4.8.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the declaration is the data
-%   struct of the API reference (it was called "v5"; since v6 a day is one
-%   cell per arc). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
     cfg  = demoCfg();
     task = graceTask(cfg);
 end

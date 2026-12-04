@@ -71,23 +71,13 @@ function L = batchSystem(u, batchFcn, nBatch, opt)
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.ADJUSTNONLINEAR
 %
+%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'
+%   (moved out of lsqvce.fit so the engine drivers can build the same system).
 %   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): 'NumGroups' --
 %   observation groups as arcs, a variance factor per group from
 %   xState('factors'). With assistance from Claude (Anthropic), model Claude
 %   Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: m x 1 weights must be >= 0
-%   and finite; a zero weight marks its row excluded (out of the dof). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24):
-%   'LocalColumns' / 'SystemId': a batch source of full-width rows can stand
-%   for a system WITH locals (snoop's block re-solve). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): the batch day
-%   returns its one arc as one cell (the v6 day contract). With assistance
-%   from Claude (Anthropic), model Claude Fable 5.1.
-%   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'
-%   (moved out of lsqvce.fit so the engine drivers can build the same system).
 
 arguments
     u (1,1) double {mustBeInteger, mustBePositive}

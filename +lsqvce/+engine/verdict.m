@@ -40,32 +40,6 @@ classdef verdict
 %
 %   See also LSQVCE.RESULTS, LSQVCE.REPORT, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.STAT
 %
-%   Updated 2026-12-03 (CET, UTC+01:00), WP-177: source keeps diag(Qxx) on
-%   the cofactor (BlockCofactor.withDiagonal) and diagnose passes the half
-%   rows of its redundancy numbers to the external reliability's qxxTimes;
-%   two nc x nc triangular inverses and one triangular solve per batch fewer,
-%   every number bitwise unchanged. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
-%   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-149: supersede, the refused v'Pv
-%   replaced by the verdict's residual pass. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   every method states its ACCURACY; the contamination gauge -- fhat's null
-%   law and the ladder -- is the private contaminationOf (the class stays one,
-%   WP-86 part 4); one redundancy formula (redundancyNumbers) for diagnose's
-%   passes, its datum pre-pass and snoop's scan; one list of the prior batches
-%   (priorBatchesOf); snoop reads D's thresholds. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3 findings 5, 19 and
-%   the diagnostics lows): local prior groups get the datum rule and the no-
-%   rejection rule; the contamination ladder is calibrated for every n;
-%   snoopVacuous is a practical criterion; systematic leaves the priors' rows
-%   out; snoop keeps the caller's options. CI round: P(K = 0) of the ladder's
-%   null law is the closed form at every n (the normal limit read an empty
-%   table). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 4 (user decision:
 %   the full absorption): diagnoseAccum, diagnose, snoop, systematic, ftest
 %   and ellipse are this class's static methods, their bodies unchanged but
@@ -118,9 +92,6 @@ function [D, diagSol, batchFcn, nBatch] = fromAccumulator(acc, sol, varargin)
 %
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-150 (F6): a refused v'Pv is
 %   diagnosed again with the pass's own s0^2. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY; it adds no arithmetic of its own. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
     [diagSol, batchFcn, nBatch] = lsqvce.engine.verdict.source(acc, sol);
     D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'nBatch', nBatch, varargin{:});
@@ -287,43 +258,6 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SNOOP, LSQVCE.REPORT, LSQVCE.ENGINE.REDUNDANCY,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3 finding 5, lane 1):
-%   diagSol.localPriorBatches (a local prior group's rows: a datum in
-%   diagnose, never a snoop candidate) and diagSol.accOpt (snoop re-solves
-%   with the solve's Backend and Reg). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: the rows of weight 0
-%   (arc.excluded) are replayed with p = 0 and leave r (diagSol.nExcluded);
-%   r adds a regularised local block's defect. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-130: r and rank count a
-%   rank-deficient local block by its rank. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-128: diagSol.prior and
-%   .priorBatch -- snoop re-solves with the prior instead of as data rows.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-127: diagSol.datumRows -- the
-%   global indices of the prior's datum rows (BlockAccumulator.datumRows),
-%   which diagnose does not test or count. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the dense
-%   full-width factor replaced by the block cofactor; one batch per arc,
-%   indexed from the meta answers, n from the accumulator -- the bridge reads
-%   no data. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 1 (R7-24): the
-%   batches are rebuilt on demand from their address, one arc cached, instead
-%   of being stored at full width (n x u_full). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34): the
-%   deleted engine.adjust reference replaced. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
 %   A-002, D-006, E-015): diagSol.sigma0 named the a-priori value, s0sq/vPv
 %   the solve's, options UpperCamel, needKeepLocal's remedy. With assistance
@@ -601,74 +535,6 @@ function D = diagnose(sol, batchFcn, opt)
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
-%   N-011): under Test 'mad' delta0 is the Student-t one (nu = r/2), the
-%   non-centrality at which the applied t threshold has power 1 - beta; it
-%   was the normal value (reverses the WP-135 label-only decision). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY; a local prior batch with a full weight matrix is judged by the
-%   generalised redundancy (it was skipped without a word, its datum row
-%   counted uncontrolled); one redundancy formula for every pass. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3 findings 5, 19, lane
-%   1): a local prior group's row with r_i <= 1e-6 is a datum row (D.datumRows,
-%   not tested or counted; it made the verdict SUSPECT); D.priorRows; the
-%   contamination ladder from fhat's measured null law at every n (D.fhatTol,
-%   D.collapseDetectable, the level 'indeterminate' -- n = 30 clean data raised
-%   severe in 3 %, a sigma0 3.5x too small read 'breakdown' in 50 %);
-%   D.snoopVacuous from kCrit^2 / r >= 0.9 (D.vacuityShare; the old test could
-%   not fire); a mad replay that differs is batchMismatch; the dead badTest
-%   branch and the unused inv(P) diagonal removed. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133 (review 3 finding 14): a row
-%   of weight 0 is "rejected" -- not tested, not counted, its own quadrant
-%   (D.quad.rejected, D.excludedIdx); a robust fit's rejections were
-%   "verified" and in the dof. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: the MDB of a correlated
-%   batch is delta0 / sqrt((P Qvv P)_ii), the generalised test's own (it was
-%   the diagonal-P formula). With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-130: Test 'mad' leaves the datum
-%   rows out of its scale (as the fused path does since WP-127); D.rank is the
-%   solve's rank. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-128: Test 'mad' uses
-%   lsqvce.kernel.stat.madCrit (Student t, nu = r/2), not Pope's tau.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-127: a prior's datum rows
-%   (sol.datumRows; r = 0 by construction) stay in sum(r) and vPv but are not
-%   tested or counted -- uncontrolled, MDB, quadrants, the smallest r and the
-%   Bonferroni n (D.nTests, D.datumRows); every free network was SUSPECT.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), R7 WP-121: the robust check's raw
-%   scores are formed in the main pass -- one read of the data and one
-%   halfRows per row instead of two; only 'test','mad' sweeps first. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the
-%   cofactor comes as blocks (sol.Q); the dense R, Qxx and correlation matrix
-%   (D.R, D.Qxx, D.corr) and the largeU warning about them are retired. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 3 (R7-24): the help
-%   separates this function's own working set from its batch source's --
-%   diagnoseAccum keeps all whitened rows at full width (WP-86). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34..36): the
-%   dead 'verify' option retired, RobustCheck / Progress documented, rMin
-%   defaults to Options.Diagnostics.RMin (0.01), the MDB reservoir draws
-%   from its own stream. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
 %   A-002, A-003, A-004, D-006, E-010, E-024, E-027): the per-observation fields
 %   as the code sets them (sign of D.v, D.rNum vs D.r, D.qv = D.qpp, the signed
@@ -1657,63 +1523,6 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-137: the level 'indeterminate'
-%   (WP-135) has its case -- a warning, lsqvce:snoop:indeterminate, and snoop
-%   proceeds (it ran on in silence); ERRORS names breakdown's real trigger.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: a row of weight 0 (p = 0,
-%   sol.nExcluded) is no rejection candidate and is out of the Bonferroni n,
-%   the caps and the MAD pool (its score was a 0 there); rdf is sol.r less the
-%   rejections, so a ridge's defect stays in. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-130: the Bonferroni n and the caps
-%   leave the datum rows out (diagnose's nTests); 'mad' forms no datum score;
-%   sol (n, r, vPv, s0sq, datumRows) is the solution after rejection on both
-%   paths, and Reaccumulate=false re-diagnoses D on the downdated cofactor over
-%   the survivors (.rejectedIdx); REJ.history carries kCrit. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-128: the clean re-solve keeps a
-%   prior as a prior (it went in as data rows: a datum's cofactor grew with its
-%   sigma); a prior row is never a rejection candidate; the returned D counts
-%   in the ORIGINAL observation indices (D.obsIdx maps its per-observation
-%   vectors); Test 'mad' uses madCrit. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY; the re-diagnosis and the candidate floor read D's thresholds
-%   (they restated diagnose's defaults). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3 finding 5, lane 1): a
-%   local prior group's row is never a candidate (the common prior's rule,
-%   WP-128), its datum rows count like the common prior's; candidates are the
-%   rows diagnose calls controlled (r > D.rMin, not 1e-6); the re-diagnosis
-%   keeps D's Store / NWorst / RobustCheck and the re-solve the solve's Backend
-%   and Reg. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): the clean
-%   re-solve rebuilds the block-arrow system (each system from its surviving
-%   batches, with its locals) instead of re-solving every parameter as a
-%   common one. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the
-%   downdate runs on the block cofactor (sol.Q) and the estimate follows in
-%   closed form; the row search and the b re-accumulation passes, and the
-%   badBatch / badIndex refusals of the retired helpers, are gone; the clean
-%   re-solve reads one batch at a time. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34, R7-35):
-%   the runtime remedy names live units; the Name-Value list matches the
-%   arguments block; the re-diagnosis inherits D's thresholds. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-004,
 %   B-005, D-006, E-024, E-025): the sign of v_i, REJ.w unsigned, options
 %   UpperCamel, the stamps after See also, one plain cause per identifier,
@@ -2108,22 +1917,6 @@ function S = systematic(D, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.FTEST.
 %
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 1): the priors'
-%   pseudo-observations (D.priorRows) leave every sequence test, and a covariate
-%   may be given over the data rows only. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003,
 %   D-006, E-011, E-024, E-025): the second, wrong INPUT/OUTPUT block replaced
 %   by the real INPUT and OUTPUT (D.w, Store "all"; .pMin, .n, .nControlled),
@@ -2476,31 +2269,6 @@ function F = ftest(solFull, solRed, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
-%   N-014, S-001): the critical value is stat.fCrit(alpha), not
-%   fInv(1 - alpha); the roundoff gate on a negative dvPv is relative to
-%   v'Pv (its floor of 1 passed a better reduced model when v'Pv < 1e-6).
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY, the p-value and the critical value pinned against the closed
-%   form of F(2, r). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 1): the p-value
-%   is betainc's upper tail (1 - lower lost every p below ~1e-16). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34): the
-%   deleted engine.adjust reference replaced. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-002,
 %   D-006, E-012, E-024, E-025): INPUT names the fields read (.vPv, .n, .rank
 %   required), the example uses Rfull.compare(Rred), CheckD documented,
@@ -2716,25 +2484,6 @@ function E = ellipse(D, pair, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
-%   ACCURACY. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the 2 x 2
-%   cofactor comes from D.Q.block (the dense D.Qxx is retired). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34, R7-39): 2
-%   F(2, r) with the estimated s0^2 (chi2(2) under-covered at small r);
-%   output .k2. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
 %   D-006, E-013, E-024): .xy is NPts x 2, sigma0 a-priori vs s0, options
 %   UpperCamel, a stamp moved after See also. With assistance from Claude

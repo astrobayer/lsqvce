@@ -88,28 +88,6 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the determinism paragraph
-%   says why parfor is not bitwise (single-threaded workers, a multithreaded
-%   client: 1e-14 in test_parallel); v4verify's path is dev/validation; the
-%   2026-08-19 stamp moved after See also. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 2 (R7-41): the log
-%   queue is handed to every parfor task and spmd block, and their warning
-%   ids are merged into the run inventory in task order. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (c) c1 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-009):
 %   Mode and Threshold name the accumulator options they receive (Parallel,
 %   ParallelThreshold). With assistance from Claude (Anthropic), model Claude

@@ -244,85 +244,8 @@ lsqvce:Options:badTarget     engineArgs target is unknown</pre>
 
 See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 
-Updated 2026-11-30 (CET, UTC+01:00), WP-174: RobustOpts.Stall (default
-1e-3), the noise-floor stop of the stand-alone IRLS. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): MaxPasses and
-Tolerance also govern the group-factor loop of a nonlinear batched task.
-With assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
-lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-18 (CEST, UTC+02:00), WP-157: Pool defaults to &quot;stream&quot; (it
-was &quot;all&quot;, which put streams of different physics in one law -- measured:
-no gain from pooling identical spectra, eff 37-132 for different ones).
-With assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-29 (CET, UTC+01:00), WP-159: the OnPass ctx lists .s0sq,
-.S and .Sgroups, which the noise loop has always passed. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-18 (CEST, UTC+02:00), WP-154 (review 12.84, M1): Noise.Smooth
-defaults to 1 (it was 0): measured better in x, formal errors and passes,
-the levels as unbiased; a Grid tied to the arc length was measured too and
-biased the level low at high phi. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.
-Updated 2026-10-16 (CEST, UTC+02:00), WP-147: Tolerance states the
-bins&#x27; stop rule; the noise ctx carries binRatio and xStep. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-16 (CEST, UTC+02:00), WP-142: CacheDays says that a
-system&#x27;s prepareDay result is the current day&#x27;s only. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-accuracy, &quot;Not applicable&quot; with its reason. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 4):
-Noise.Whitener is validated (lsqvce:Options:badWhitener, any case) -- it
-was forwarded raw and an upper-case value died mid-run under Estimate
-&quot;noise&quot;. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-134: Noise.Whitener&#x27;s cost under
-Estimate &quot;noise&quot; and SkipThreshold per stream stated. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-12 (CEST, UTC+02:00), WP-125: Noise.Whitener also governs
-declared psd laws (engineArgs passes PsdMode to adjustBlock and
-adjustRobust). With assistance from Claude (Anthropic), model Claude Opus
-5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3: Noise.Grid is the
-number of spectral bins of the positive-component law; the law is exact at
-every lag of every arc whatever the Grid. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 2: Noise.MeanType
-retired (user decision 2026-10-10): since 6.1.6 the arc factors are
-absolute and gamma-bar no longer scaled them; setting it is refused as
-an unknown group field. With assistance from Claude (Anthropic), model
-Claude Opus 5.5.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34): the
-EXAMPLE no longer says Robust with Estimate = &quot;noise&quot; is refused (it
-runs since 6.1). With assistance from Claude (Anthropic), model Claude
-Opus 5.5.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 2 (R7-13): the arc
-factors are absolute and weight the solve; MeanType&#x27;s remaining role
-(the clamp floor&#x27;s scale) stated. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-105: Robust is forwarded to
-the joint estimator as its &#x27;Influence&#x27; (with RobustOpts.Tuning). With
-assistance from Claude (Anthropic), model Claude Fable 5.1.
-Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-104: the two remaining
-&quot;auto&quot; claims about Noise.Grid corrected -- WP-101 retired the value in
-the code and in the Manual but left it standing on THIS page, which is
-what `doc lsqvce.Options` opens. With assistance from Claude (Anthropic),
-model Claude Fable 5.1.
-Updated 2026-09-08 (CEST, UTC+02:00), R6 WP-100: ArcFactors says how to
-read an arc&#x27;s sigma back -- all three terms, sigma0 included. With
-assistance from Claude (Anthropic), model Claude Opus 5.
-Updated 2026-09-08 (CEST, UTC+02:00), R6 WP-98: ArcFactors says what is
-identifiable (the ratio) now that F-01 is fixed. With assistance from
-Claude (Anthropic), model Claude Opus 5.
 Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
-
-Updated 2026-10-12 (CEST, UTC+02:00), WP-124: development history taken
-out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
-references point at the API reference. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-011,
 E-021, E-027, D-011, low items): Pool, Robust&#x27;s scope, Verbose&#x27;s range, when the knobs
 are checked and the Diagnostics / GaussNewton fields stated in user-tier names.

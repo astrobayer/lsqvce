@@ -61,17 +61,13 @@ function [R, s] = demo_tutorialStreaming(varargin)
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %   DEMO_TUTORIALMATRIX, DEMO_TUTORIALBATCH, DEMO_WORKFLOW, DEMO_FIT
 %
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: renamed from demo_tutorial, the
-%   third of three tutorials (matrix, batched, streaming). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a
-%   lsqvce.TaskDefinition -- Prepare on the system, one Build per stream, the
-%   arc's bias by name. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
 %   Created 2026-10-29 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-159: the Manual had no runnable
 %   first streaming case, and prepareDay no worked example outside
 %   template/kbr_variational.
+%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: renamed from demo_tutorial, the
+%   third of three tutorials (matrix, batched, streaming). With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('verbose', false);

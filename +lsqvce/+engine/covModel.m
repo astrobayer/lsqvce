@@ -259,65 +259,6 @@ function [Cfcn, Wfcn, info] = covModel(cm, t, opt)
 %   See also LSQVCE.ENGINE.CHECKPSD, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.KERNEL.SEPARABLEWHITEN,
 %            LSQVCE.KERNEL.DECORRFACTOR, LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.MAKELOADER
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the API reference's buildDay and
-%   Cep sections now live in its chapter The compiled declaration. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-155 (review 12.84 P1): a dense law
-%   is whitened by forward substitutions with its Cholesky factor
-%   (denseLawWhiten), no explicit inverse; the dense Toeplitz forms are built
-%   by column copies (symToeplitz, bitwise toeplitz). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-153 (review 12.84): (C4) .deleteRows
-%   deletes rows exactly where the epoch nugget does not reach (a 'var' law, an
-%   epoch excluded on some axes); (C5) maxDenseArc bounds an MA part's start-up
-%   block and the nugget / deletion work arrays, and the nugget reads the law's
-%   variance epoch by epoch; (C2, C3) the help states the Cholesky composition's
-%   frame dependence and that a d = 1 Cep is sigmas. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: a deleted nugget epoch is
-%   rotated onto its own rows (the normals unchanged), so row-wise consumers
-%   count the live rows exactly. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-127: an ARMA law with an MA part
-%   passes the whitener its ACV over the whole filter memory (the exact
-%   startup; the psd 'arma' route the ARMA's own ACV). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-126: a dense law refuses an arc
-%   longer than cm.maxDenseArc epochs (lsqvce:covModel:denseArcTooLong); the
-%   cost table states the whole-arc factor. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-125: a dense law is whitened over
-%   the whole arc (info.wholeArc); an MA part extends filterMemory by the decay
-%   of 1/B(z); lsqvce:covModel:maNotInvertible. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 2 (R7-01): the
-%   'toeplitz' PSD law is no longer resampled onto floor(m/2)+1 points; its
-%   ACV is psd2acv's exact integral (no circulant). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-115 part 3b (R7-10, user
-%   decision (b)): the robust factors compose as an additive nugget
-%   (cm.nugget) instead of the multiplicative fold through Cep. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-106: the retired 'separable'
-%   type no longer listed under noAR (found by audit check 28 on its first
-%   run). With assistance from Claude (Anthropic), model Claude Fable 5.1.
-%   Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: ONE composition of any
-%   temporal law with the per-epoch Cep replaces the 'separable' type; the
-%   law is built on the epoch grid. With assistance from Claude (Anthropic),
-%   model Claude Fable 5.1.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: Cep reference -> API reference.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review, finding 10 and
-%   lows): 'var' takes a VAR(1)'s d x d ar (ndims 2 -- every VAR(1) was
-%   refused); 'acf' honours a per-row sigma (C = D R D; it was averaged
-%   silently); 'arma' refuses a non-scalar sigma by name (an unnamed ||
-%   error); an uneven epoch grid under an index-lag law is reported. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-016,
 %   E-025, E-026, D-007): six types, the noACF / noPSD causes, .fNorm / .sigma
 %   and psdRidge documented; warnings in their own section. With assistance from

@@ -76,14 +76,6 @@ function chk = checkPSD(cm, dt, opt, doPlot)
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.AR2ARMA
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-017,
 %   E-025): it checks the AR reduction only; ERRORS and WARNINGS state one plain
 %   cause each. With assistance from Claude (Anthropic), model Claude Opus 5.5.

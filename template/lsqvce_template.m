@@ -147,33 +147,10 @@ function [L, task] = lsqvce_template(procOpt)
 %            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.ENGINE.DECLARATION,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT, DEMO_TUTORIAL
 %
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: points at the three tutorials
-%   (demo_tutorialMatrix / Batch / Streaming). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the case is declared as a
-%   lsqvce.TaskDefinition from procOpt (one addCommon / addLocal per table row,
-%   one system per group, one stream per type); the stub is myBuild(day, ctx);
-%   the Loaders come from lsqvce.engine.declaration(task.declaration()), and the
-%   task is the second output. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): myBuildDay returns
-%   one cell per arc (the cells are the arcs; arcIdx is gone). With
-%   assistance from Claude (Anthropic), model Claude Fable 5.1.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: one stub, not two; the
-%   overview fid goes to lsqvce.util.log.set (there is no 'logFid'); procOpt
-%   reaches a hook only through 'OnPassContext' (ctx.processingOptions is a
-%   LSQVCE.FIT service) and there is no ctx.sysID; the parametrisation tables
-%   are Rc x C / Rl x C, the column count your own convention.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-06 (CEST, UTC+02:00), R6 WP-90: the error information
-%   comes back from myBuildDay with the day (D.Cep) -- the myEpochCov stub,
-%   the epochCovariance hook and the retired plot-hook / adjustVCE text are
-%   gone. With assistance from Claude (Anthropic), model Claude Fable 5.1.
 %   Created 2026-07-19 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
+%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: points at the three tutorials
+%   (demo_tutorialMatrix / Batch / Streaming). With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 
     narginchk(1, 1);

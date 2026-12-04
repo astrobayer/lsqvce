@@ -129,37 +129,10 @@ function [R, score] = demo_gravity(opt)
 %   See also DEMO_GRAVITY_DATALOADER, DEMO_GRAVITY_DESIGN, DEMO_GRACE,
 %   LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's lsqvce.TaskDefinition. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-150 (F7): the formal error is
-%   sqrt(diag(R.sol.Cxx)) -- it was multiplied by sigma0 a second time. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: the run converges --
-%   Noise.Smooth 1 and the toolbox's pass budget 10 (it settles in 4; the
-%   plain 60-bin law needed 72), the ACCURACY block re-measured. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the ACCURACY block
-%   re-measured on the run this file performs today (v5.3, MATLAB R2026a),
-%   the documented option name is MaxPasses, and See also drops the deleted
-%   engine.adjustVCE. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): USER surface only -- the run is lsqvce.fit over the v4 data
-%   struct (Estimate="noise", Pool="stream", ArcFactors=false); the loaders and the engine call are gone from
-%   the example. With assistance from Claude (Anthropic), model Claude
-%   Fable 5.
-%   Updated 2026-08-21 (CEST, UTC+02:00), WP-53: the printed self-assessment
-%   is also RETURNED (second output), and the measured numbers of the default
-%   run are pinned in the ACCURACY block above -- the quality debt of the
-%   demo's first round, settled by a real run. With assistance from Claude
-%   (Anthropic), model Claude Fable 5.
 %   Created 2026-08-21 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
+%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's lsqvce.TaskDefinition. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     opt.MaxPasses (1,1) double {mustBePositive, mustBeInteger} = 10

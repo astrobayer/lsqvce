@@ -121,59 +121,14 @@ classdef BlockCofactor
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
+%   Created 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the
+%   block-native cofactor replacing the dense full-width factor of the
+%   diagnostics. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-03 (CET, UTC+01:00), WP-177 (numerics review of 7.5.0,
 %   speed at nc 1e4): withDiagonal keeps diag(Qxx) once for the three
 %   readers that each formed the nc x nc triangular inverse; qxxTimes takes
 %   the caller's W = halfRows(Q, A) and skips the solve it repeats. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
-%   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-151 (review 12.84, S1): a local
-%   block's switch to the pseudo-inverse and its solves on the Jacobi-
-%   equilibrated block, its factor solves on the column-equilibrated factor --
-%   the accumulator's own rule. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133 (review 3 finding 3): the
-%   local factor is made full (a sparse B left it sparse and the downdate's
-%   cholupdate failed); a block of rank 0 (kept basis nl x 0) is a zero block,
-%   not a full-rank one. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-130: a block reduced by the
-%   solve's pseudo-inverse (blocks .Vll) gives H, G on its kept basis and
-%   downdates there; an eigen block downdates with its own cut (sys .tol). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-129: downdate of a block kept
-%   on its QR factor downdates that factor (cholupdate of Rll), no longer
-%   the squared Nll. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-128: a local block the solve
-%   eliminated on the QR factor (blocks .Rll, .Rlc) gives H and G from that
-%   factor, not from the eigen pseudo-inverse of the squared Nll. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-125: leverage() returns the common
-%   term hc as its second output. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), R7 WP-119: the datum part may sit
-%   beside regularising prior groups (BlockAccumulator.datumPart per group).
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-114 (R7-05): the optional
-%   datum part -- the parameter cofactor of a datum-constrained problem is the
-%   minimum-constraint one; downdate updates its factor too. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 4: the absorbed
-%   diagnostics units are named as lsqvce.engine.verdict methods. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): leverage
-%   (per system, without widening the rows), systemOf, fromAccumulator;
-%   local-free systems keep their index; the Hutchinson note moved here from
-%   the retired leverage. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Created 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the
-%   block-native cofactor replacing the dense full-width factor of the
-%   diagnostics. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Rc          % nc x nc upper triangular, Rc'*Rc = N_red (prior included)

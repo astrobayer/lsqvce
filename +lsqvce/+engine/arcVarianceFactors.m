@@ -130,45 +130,8 @@ function out = arcVarianceFactors(Q, T, sigma2, opt)
 %
 %   See also LSQVCE.ENGINE.PSDVCE, LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-152 (review 12.84): an arc is
-%   held when its denominator is not above rounding, sqrt(eps) of the group's
-%   largest -- a zero redundancy that rounding made positive was clamped to
-%   ClampEps (1e8 times the weight). With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: one options block: ClampEps
-%   had a second one after the example, which had lost its last line to it.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review, finding 20):
-%   an arc whose denominator (its probe-estimated redundancy) is not positive
-%   is held (alpha2 = 1, .held, warned once) -- a negative one passed and the
-%   clamp gave the arc 1e8 times the weight; the help names the closed-form
-%   pair and the absolute factors the joint estimator reads. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-126: output .pooled, the group's
-%   pooled Helmert factor (the joint estimator's stream level). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3: no DCT -- the
-%   factor is the column-sum ratio of what the caller passes (the joint
-%   estimator: the arc's whole covariance as one component); 'Norm' retired.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
-%   typed `arguments` signature, canonical UpperCamelCase option names
-%   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
-%   case-sensitive lowercase). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-35 (fixes F-05): negative /
-%   degenerate sigma2hat_m are clamped at ClampEps (documented above), the
-%   arcs are warned about, and .clamped reports the mask; healthy inputs
-%   are byte-identical. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020,
 %   B-002, E-025, E-027): distinct symbols for the law and T, relative vs
 %   absolute sigma2; the example names redundancyLags fields; ERRORS and

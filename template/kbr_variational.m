@@ -191,32 +191,12 @@ function [task, kit] = kbr_variational(cfg)
 %            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.LAYOUT,
 %            GRAVFIRE_DATA
 %
+%   Created 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Opus 5.5 -- WP-122.
 %   Updated 2026-12-01 (CET, UTC+01:00), WP-176: reads the GRACE-FO L1B archives
 %   of the data pool as downloaded (cfg.dataPool, extraction to the pool's cache,
 %   kit.dayFiles, the cache marker with an Adler-32 checksum; a partial
 %   cfg.files or cfg.formats keeps the other defaults); cfg.dataDir is retired. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: returns [task, kit]; the compiled
-%   struct is task.declaration(). With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition
-%   (named commons and locals, units as Info, Prepare on the system, one Build per
-%   stream); the columns of B come from ctx.cols, no offset arithmetic; returns
-%   [task, kit, data] with data = task.declaration(). With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-16 (CEST, UTC+02:00), WP-142: the hook runs once per
-%   build of the day; kit.buildDay called directly needs po.prepared (since
-%   6.25.0). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-141: on the toolbox's prepareDay
-%   hook -- prepareKbrDay integrates every arc of the pair once per day,
-%   buildKbrDay picks its stream from procOpt.prepared; the template's own day
-%   cache is retired. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
-%   Created 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Opus 5.5 -- WP-122.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 
 arguments

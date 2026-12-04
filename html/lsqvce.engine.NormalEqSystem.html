@@ -118,26 +118,6 @@ WARNINGS
 
 See also LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
-N-003): the cancellation guard adds n&#x27;x&#x27;s own error, eps || |R| |x| ||^2,
-which cond(N) amplifies. With assistance from Claude (Anthropic), model
-Claude Opus 5.5.
-Updated 2026-10-18 (CEST, UTC+02:00), WP-151 (review 12.84, S2): the
-cancellation guard counts the digits lost against ltlMass, the l&#x27;Pl before
-the local elimination. With assistance from Claude (Anthropic), model
-Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-133: discount(k) takes k rows of
-weight 0 out of the count m (mExcl keeps them; merge adds them). With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-08-20 (CEST, UTC+02:00), WP-49: a poisoned vtv is returned
-as NaN (negative OR &gt; 8 digits lost), never clamped to 0 or left as a
-wrong plausible number; both warnings name the lsqvce.engine.residuals repair
-path. With assistance from Claude (Anthropic), model Claude Fable 5.
-Generated with assistance from Claude (Anthropic), model Claude
-Opus 4.8.
-Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
 sizeMismatch is listed under ERRORS with its plain cause. With assistance
 from Claude (Anthropic), model Claude Opus 5.5.</pre>

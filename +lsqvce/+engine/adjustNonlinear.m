@@ -162,48 +162,6 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-186 (numerics review of 7.5.0,
-%   N-002): a TolX/TolF stop is a candidate confirmed by the undamped step
-%   left at x (TolX met, F not rising), else the loop goes on; a converged
-%   run can no longer carry a rejected final step. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): observation
-%   groups ('Groups') and their variance factors ('EstimateGroups'), the loop
-%   of Gauss-Newton runs in a local function. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-20 (CET, UTC+01:00), WP-167: a floor whose undamped step
-%   meets TolX is "converged", without a warning. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-20 (CET, UTC+01:00), WP-166: 'NoiseFloor' -- a run whose F
-%   cannot resolve the step stops at the measured floor and says so (stopReason
-%   "noiseFloor"). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133 (review 3): a non-finite trial
-%   point is a rejected step, not an abort; R.sol.xLin names the
-%   linearisation point, so R.residuals() measures the residuals at x (it
-%   applied the increments' rows to the full x: sigma0 off by orders). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-130: sigma0, Cxx and the
-%   diagnostics are evaluated AT the returned point (its linearisation, a zero
-%   step, vtv = F); D.x is the estimate; a diverged run's stopReason is
-%   "diverged". With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-127: a converged run's final
-%   undamped step is kept only when F does not rise (on a plateau TolX met a
-%   tiny damped step and the undamped one was never evaluated). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-113 (R7-14, R7-04): the step
-%   damps the common block (Marquardt rows) and shifts the prior to x; the
-%   descent check runs from pass 1 on the declared objective; a rejected step
-%   is re-solved on the same accumulation; an unconverged run returns the best
-%   accepted point. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 4: the verdict comes
-%   from lsqvce.engine.verdict.fromAccumulator (diagnoseAccum + diagnose
-%   absorbed). With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34, R7-35):
-%   the deleted SOLVENONLINEAR reference removed; Prior / Diagnostics /
-%   OnPass / OnPassContext documented. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020,

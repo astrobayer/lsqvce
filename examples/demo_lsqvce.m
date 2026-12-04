@@ -28,25 +28,6 @@
 %   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
 %   an example leaves the caller's session alone. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as lsqvce.TaskDefinition, one Build per group. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the verdict is R.report()'s,
-%   not R.source's, and the per-lag redundancies are Hutchinson-probed -- the
-%   joint estimator has no exact route.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74; v5 R5 M5): USER surface only -- the flat drivers of v1 are gone; every
-%   kind runs on the one accumulator through lsqvce.fit --
-%   lsqvce.fit on the in-memory kind and, for the wrong-weights cure, by
-%   Estimate="noise", Pool="stream", ArcFactors=false on a two-type streaming declaration. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
 
 rs = RandStream('mt19937ar', 'Seed', 2026);
 

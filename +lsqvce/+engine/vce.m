@@ -144,45 +144,6 @@ function vc = vce(accFcn, opt)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.OUTLIERS
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the unpinned "recovers the
-%   truth from a 3x wrong initial weight in 2 iterations" is replaced by what
-%   testVceConvergesFast pins: within 5 iterations from unit weights, true
-%   ratio 1 : 2.5. With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134: accFcn is untyped in the
-%   arguments block, so lsqvce:vce:badAccFcn -- documented, never reachable
-%   behind the block's own type check -- is what a non-handle raises. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): the
-%   retired leverage references point at lsqvce.engine.BlockCofactor. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) (F-07): typed
-%   `arguments` signature, canonical UpperCamelCase option names (legacy
-%   casings keep matching; enum VALUES case-sensitive lowercase). With
-%   assistance from Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-40 (fixes F-10): groups with
-%   r_g < 'FreezeR' are FROZEN and warned about instead of silently
-%   floored. With assistance from Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-36 (fixes F-06): an empty
-%   TraceSeed is pinned ONCE up front from the package-private probe
-%   stream (global RNG untouched), so the final vc.r probes with the
-%   loop's identical Z; new output vc.traceSeedUsed. With assistance from
-%   Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-18 (CEST, UTC+02:00), WP-32 (fixes F-01, CRITICAL):
-%   'hutchinson' now divides by the streamed REDUNDANCY
-%   r_g = n_g - local_g - tr(N^-1 N_g^cc) (LSQVCE.ENGINE.STREAMCONTRIBUTION .r)
-%   instead of substituting the bare cc-trace, which sums to nc rather than
-%   m-u and inflated sigma without bound; vc.r follows. Evidence:
-%   validation/v10review.py T2. With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
 %   A-018, D-001, D-002, E-014, E-025): Sigma0 is a starting value, .sigma a std
 %   scale, badSigma0's real cause, MinRedundancy's per-group scope and the name

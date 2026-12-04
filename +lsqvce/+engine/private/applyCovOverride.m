@@ -46,12 +46,6 @@ function cm = applyCovOverride(cm, ovr, obsType, opt, day, arcID)
 %   See also LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.SYNTHLOADER, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.ENGINE.JOINTMODELOPT, LSQVCE.UTIL.MERGESTRUCT, LSQVCE.UTIL.ROWWEIGHTKEY
 %
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: a layer with its own
-%   frequency axis replaces the declared one (mergeLayer). With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-116 part 2 (R7-13): layer (3),
-%   the per-arc factor, so the joint estimator's arc factors weight the
-%   solve. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-08-31 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5 -- R4 G-06, Level L1. Moved verbatim
 %   from the makeLoader local function so there is ONE implementation.

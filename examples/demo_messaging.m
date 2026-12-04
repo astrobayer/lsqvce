@@ -68,24 +68,10 @@ function demo_messaging(varargin)
 %   See also LSQVCE.UTIL.VERBOSITY, LSQVCE.UTIL.LOG, LSQVCE.FIT,
 %            LSQVCE.OPTIONS, DEMO_GRACE, DEMO_GRACE_DATALOADER
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's
-%   lsqvce.TaskDefinition. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: level 2 is documented as
-%   not reachable through LSQVCE.FIT, the level-1 line names what is actually
-%   printed, the retired case convention is replaced by the capitalised-label
-%   rule, and the dead demo_separable cross-references are re-pointed.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): the run is lsqvce.fit over the demo's v3 data struct;
-%   Options.Verbose carries the level. With assistance from Claude
-%   (Anthropic), model Claude Fable 5.
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
+%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's
+%   lsqvce.TaskDefinition. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;  p.FunctionName = 'demo_messaging';
     p.addParameter('levels', [0 1 2], @(v) isnumeric(v) && all(v >= 0 & v <= 2));

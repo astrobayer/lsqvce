@@ -119,38 +119,6 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-144 (A2): the one-day cache is
-%   keyed on the whole configuration by value, and the help states the rule
-%   for a copy. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-%   in full, lsqvce.engine.synthLoader, as HANDOVER 6.2.1 asks (it read the
-%   bare name). With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (review 3, lane 4): robust
-%   factors for an arc are refused (lsqvce:synthLoader:robustFactors) -- the
-%   template ignored them while the driver reported them applied. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): the internal day
-%   is cut into arc CELLS (the v6 day contract; the raw closure's arc slice
-%   is a cell pick). With assistance from Claude (Anthropic), model Claude
-%   Fable 5.1.
-%   Updated 2026-08-31 (CEST, UTC+02:00), R4 G-06 (Level L1): the covariance
-%   override is resolved by the package-private APPLYCOVOVERRIDE, so the
-%   per-satellite shape LSQVCE.ENGINE.ADJUSTVCEJOINT emits is honoured by this template
-%   (it used to read only the flat shape and silently dropped every variance
-%   component under adjustVCE). With assistance from Claude (Anthropic),
-%   model Claude Fable 5.
-%   Updated 2026-08-19 (CEST, UTC+02:00), WP-40 r2: the 'psd' GENERATION
-%   path floors cm.S before psd2acv (the one raw-S call in the toolbox).
-%   With assistance from Claude (Anthropic), model Claude Fable 5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, Low):
 %   every call is qualified (lsqvce.engine.); makeLoader's current option names;
 %   the retired plot hooks are no longer named; day refers to TaskDefinition;

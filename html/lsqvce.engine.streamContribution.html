@@ -214,51 +214,8 @@ stays the authority. WP-139.</pre>
 See also LSQVCE.ENGINE.CONTRIBUTION, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR,
          LSQVCE.ENGINE.TRACEESTIMATE, LSQVCE.ENGINE.VCE
 
-Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-accuracy, every number traced to the test that pins it. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (review 3 lows): se is NaN
-for one probe (it read 0, the estimate as if exact); out.seedUsed; the
-help states the sums with a common prior and the per-group memory. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-133: n_g counts observations,
-not the rows of weight 0 (arc.excluded). With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-131: the leverage split
-N_g = Z_g&#x27;Z_g (Level 1&#x27;s) replaces the symmetric half-Schur split, so a
-group&#x27;s Level-2 diagonal sums to its Level-1 share and is non-negative;
-localAbsorbed = tr(Qll Mll_g) on the solve&#x27;s local cofactor. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): the
-retired leverage / leverageBlocks references point at
-lsqvce.engine.BlockCofactor. With assistance from Claude (Anthropic),
-model Claude Opus 5.5.
-Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) (F-07): typed
-`arguments` signature, canonical UpperCamelCase option names (legacy
-casings keep matching; enum VALUES case-sensitive lowercase). With
-assistance from Claude (Anthropic), model Claude Fable 5.
-Updated 2026-08-19 (CEST, UTC+02:00), WP-38 (fixes F-08): key presets
-and the batch-and-whiten skeleton live in the ONE private makeKeyFcn /
-arcBatchWhiten (byte-identical numerics; GroupBy error id now
-lsqvce:makeKeyFcn:badGroupBy). With assistance from Claude
-(Anthropic), model Claude Fable 5.
-Updated 2026-08-19 (CEST, UTC+02:00), WP-36 (fixes F-06): probes from
-the ONE private generator probeMatrix; empty seed = private
-session-stream draw, global RNG untouched; seeded realisations
-unchanged. With assistance from Claude (Anthropic), model Claude
-Fable 5.
-Updated 2026-08-18 (CEST, UTC+02:00), WP-32: every group additionally
-carries .n, .localAbsorbed and the streamed redundancy .r/.rSE (see the
-OUTPUT block for the derivation); arcCommonProbe streams B_g&#x27;B_g and the
-row count in the same pass; per-system leverage blocks X = Sxx G&#x27; and
-G Sxx G&#x27; are built once per system with one nc-solve. Numerical evidence:
-validation/v10review.py T2d/T2e. With assistance from Claude (Anthropic),
-model Claude Fable 5.
 Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
 D-003, E-015): &#x27;Probes&#x27; stated as a count, GroupBy&#x27;s argument order, the name
 pairs (.trace/tcc, .relSE/relse, Seed/TraceSeed) and the ERRORS causes and

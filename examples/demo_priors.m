@@ -107,18 +107,11 @@ function [R, s] = demo_priors(varargin)
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.LAYOUT,
 %   LSQVCE.FIT, LSQVCE.OPTIONS, DEMO_NOISEPOLICY, DEMO_WORKFLOW
 %
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: a lsqvce.TaskDefinition; each prior variant is its own task. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-150: the drift group is declared
-%   estimate "none" for the single solves and switched to "scale" for the one
-%   run that estimates it. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-112 (R7-16): the refusal
-%   without priors is lsqvce:qr:singularR, the rank decision on the pivots.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-07 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5 -- R6 WP-96: lsqvce.layout had no worked
 %   example (HANDOVER 12.19, carried; 12.20).
+%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: a lsqvce.TaskDefinition; each prior variant is its own task. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('verbose', false);

@@ -58,31 +58,6 @@ function bench_qr_vs_normal(varargin)
 %
 %   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the batches declared as lsqvce.TaskDefinition.fromBatches. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the cond(N) recipe says
-%   that SOL carries no condN field (R.diag.condN does exist), not that the
-%   block path reports none.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-92 (E-15): the bench read the
-%   flat driver's R.sol.condN, gone since 5.0 -- cond(N) is now read as
-%   cond(R.sol.Cxx), exact. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.1.
-%   Generated with assistance from Claude (Anthropic), Claude Opus 4.8,
-%   2026-07-11.
-%   Updated 2026-09-01 (CEST, UTC+02:00), postflight L11: the sweep's last
-%   two steps (cond(N) ~1e14, ~1e16) make the normal path REFUSE with
-%   lsqvce:acc:rankDeficient -- the bench now prints that as the verdict
-%   instead of stopping (found by the first local example smoke run after
-%   the L11 merge). With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): USER surface only -- both backends run through lsqvce.fit on the
-%   batched declaration; Options(Backend=...) is the one switch. With
-%   assistance from Claude (Anthropic), model Claude Fable 5.
 
 ip = inputParser;
 addParameter(ip, 'u',    [10 30 50 100], @isnumeric);

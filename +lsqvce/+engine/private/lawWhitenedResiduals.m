@@ -55,11 +55,6 @@ function [vw, keys, sizes, live] = lawWhitenedResiduals(res, W)
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT,
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.UTIL.ROWWEIGHTKEY
 %
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-150 (F4): the live mask. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135): the
-%   prior pseudo-streams are recognised by lsqvce.util.priorStream. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-09 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R6 WP-105 (lifted verbatim from
 %   adjustRobust>collectWhitened, where it lived since R5 M2 2b).

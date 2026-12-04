@@ -100,25 +100,6 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %
 %   See also LSQVCE.KERNEL.DECORRFACTOR, LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134: the overlap note names the
-%   MA part's memory (p plus the decay of 1/B(z)). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
-%   WP-64a): the KERNEL tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-127: with an MA part the exact
-%   startup covers numel(r) rows and the recursion continues from their exact
-%   innovations (the rows after p were not chol(C)^-1). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%
-%   Sparse blocks: 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Opus 5.5 -- WP-123.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, D-014, E-025, E-027):
 %   the call form names its argument groups; the factor is written
 %   chol(C,'lower')^-1; EXACTNESS says its numbers are measured and ACCURACY's

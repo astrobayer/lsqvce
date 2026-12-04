@@ -24,17 +24,12 @@ function go = onPass(hook, ctxExtra, ctx)
 %           WP-139.
 %   ERRORS  lsqvce:callUser:threw  the hook threw (its error is the cause)
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-%   in full, lsqvce.util.onPass, as HANDOVER 6.2.1 asks (it read the bare
-%   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 round 5c'
 %   (the per-pass inspection seam of the project's opening brief, restored).
+%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
+%   in full, lsqvce.util.onPass, as HANDOVER 6.2.1 asks (it read the bare
+%   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     go = true;
     if isempty(hook), return, end
     f = fieldnames(ctxExtra);

@@ -80,21 +80,6 @@ function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
 %
 %   See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAACV, LSQVCE.ENGINE.CHECKPSD
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-134: aHi is normalised on entry
-%   (b and s2 carried 1/aHi(1) and its square when aHi(1) ~= 1). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-126: the Hankel fit runs the
-%   recursion forwards (it returned reciprocal roots); a non-invertible MA part
-%   falls back to the AR (lsqvce:ar2arma:nonInvertibleMA). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
-%   WP-64a): the KERNEL tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
 %   the three warnings sit under ERRORS with plain causes. With assistance from
 %   Claude (Anthropic), model Claude Opus 5.5.

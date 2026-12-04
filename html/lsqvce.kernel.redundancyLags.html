@@ -203,51 +203,8 @@ WP-139.</pre>
 See also LSQVCE.ENGINE.COVCOMPONENT, LSQVCE.KERNEL.TOEPLITZCOFACTOR, LSQVCE.KERNEL.DCTI,
          LSQVCE.ENGINE.TRACEESTIMATE, LSQVCE.ENGINE.STREAMCONTRIBUTION
 
-Updated 2026-10-18 (CEST, UTC+02:00), WP-155 (review 12.84 P1): the Toeplitz
-path&#x27;s sub-diagonal sums of Sigma^-1 for every lag by FFT (weightedCorr),
-not a loop over the lags; equal to 4e-16. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-accuracy, every number traced to the test that pins it. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-132: .sLaw / .omegaLaw, the
-Helmert pair of the arc&#x27;s whole law as one component in closed form (the
-joint estimator&#x27;s arc factor; it assumed a Toeplitz law before). With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-131: the Toeplitz fast path
-is taken only after a structure probe (Sigma y against toeplitz(c1) y);
-three probe columns let a per-row sigma or a gap through. With assistance
-from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-111 part 3: the general
-(non-Toeplitz) Sigma^-1 lag sums run in BLAS-3 column blocks -- the
-joint estimator now asks for every lag of an arc. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-115 part 3b: &#x27;Nugget&#x27; /
-&#x27;LawW&#x27; -- a stationary law plus a per-row nugget keeps the structured
-Sigma^-1 sums (Woodbury over the nugget rows). With assistance from
-Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): the
-retired leverageBlocks references point at lsqvce.engine.BlockCofactor.
-With assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) (F-07): typed
-`arguments` signature, canonical UpperCamelCase option names (legacy
-casings keep matching; enum VALUES case-sensitive lowercase). With
-assistance from Claude (Anthropic), model Claude Fable 5.
 Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-08-19 (CEST, UTC+02:00), WP-37 (fixes F-09): the dense
-X = W\eye(N) is gone from the main path -- Sigma^-1 sub-diagonal SUMS
-come from Levinson + Gohberg-Semencul on Toeplitz (stationary) arcs
-(O(N^2)/O(N)) and from an nLag-ring column stream of W^-T otherwise
-(O(N*nLag) memory); &#x27;WantRbar&#x27; alone still materialises. With
-assistance from Claude (Anthropic), model Claude Fable 5.
-Updated 2026-08-18 (CEST, UTC+02:00), WP-33 (fixes F-03, CRITICAL): the
-projector can now absorb the LOCAL parameter block exactly via
-&#x27;LocalBbar&#x27;/&#x27;LocalLl&#x27; (see OPTIONS); the nl = 0 path is verbatim the old
-code. With assistance from Claude (Anthropic), model Claude Fable 5.
-Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
-WP-64a): the KERNEL tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, A-015, B-006, E-025, E-027):
 W is stated as the upper Cholesky factor of Sigma, not the whitener; nMaxLag
 is a count; MEMORY describes the FFT and Levinson/Gohberg-Semencul sums of

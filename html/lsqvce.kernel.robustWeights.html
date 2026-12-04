@@ -100,32 +100,9 @@ ACCURACY  exact arithmetic on the inputs; no tolerance of its own.</pre>
 
 See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
-Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-in full, lsqvce.kernel.robustWeights, as HANDOVER 6.2.1 asks (it read the
-bare name). With assistance from Claude (Anthropic), model Claude Opus
-5.5.
-Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review, finding 9):
-the near-tie test measured the MAD against the LARGEST deviation, the
-worst blunder -- one residual beyond ~4.5e12 MAD switched the scale to
-the std it inflates (Huber&#x27;s estimate x 2e8, 8-sigma rows factor 1);
-the reference is the 75th percentile now. Tuning values are validated
-(a c &lt;= 0 zeroed or negated every factor). With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
-Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-115 part 3b: the rejection
-point kReject is returned (one table of tuning constants). With
-assistance from Claude (Anthropic), model Claude Opus 5.5.
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-118 part 1 (R7-34): names
-its live callers. With assistance from Claude (Anthropic), model Claude
-Opus 5.5.
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b
 (extracted verbatim from lsqvce.engine.robust so there is ONE definition).
-Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-115 (finding R7-21): the
-MAD -&gt; std -&gt; 1 fallback was silent, and a NEAR-tie MAD (3.5e-15) was
-accepted, giving every ordinary row a factor of ~1e-14 that the collapse
-guard could not see. Near-ties now count as degenerate, the fallback
-warns once and returns its path. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.
 Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003):
 output w is defined as vw / s, signed, apart from the whitened residual and
 Baarda&#x27;s w; the example passes vw. With assistance from Claude (Anthropic),

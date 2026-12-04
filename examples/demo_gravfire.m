@@ -36,19 +36,11 @@ function R = demo_gravfire(bundleFile, opt)
 %   See also TEMPLATE/GRAVFIRE_DATA, LSQVCE.TASKDEFINITION, LSQVCE.FIT,
 %            dev/GRAVFIRE_INTERFACE.md
 %
+%   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.1 -- R5 Level M6, WP-88 (gracefoReading).
 %   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the bundle becomes a
 %   lsqvce.TaskDefinition (gravfire_data's task) and fit reads the task. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the v5 data struct, the
-%   machine-specific timing dropped from the Estimate line, and Verbose 0..2
-%   (level 3 was merged into 2). With assistance from Claude (Anthropic),
-%   model Claude Opus 5.
-%   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.1 -- R5 Level M6, WP-88 (gracefoReading).
-%   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the declaration is the data
-%   struct of the API reference (it was called "v5"; since v6 a day is one
-%   cell per arc). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
 arguments
     bundleFile (1,1) string = ""
     opt.Estimate (1,1) string {mustBeMember(opt.Estimate, ["none","noise"])} = "none"

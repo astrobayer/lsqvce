@@ -128,45 +128,11 @@ function [cfg, task] = demo_gravity_dataLoader()
 %   LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT,
 %   LSQVCE.FIT
 %
+%   Created 2026-08-21 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the outputs are [cfg, task];
 %   the compiled struct is task.declaration() wherever the engine tier needs
 %   it. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, one Build per stream. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-09-09 (CEST, UTC+02:00), R6 WP-102 (v6): buildGravityDay
-%   returns one cell per scheduled arc (the cells are the arcs; arcIdx /
-%   arcId are gone). With assistance from Claude (Anthropic), model Claude
-%   Fable 5.1.
-%   Updated 2026-09-07 (CEST, UTC+02:00), R6 WP-95: the contract is named v5,
-%   and the stale third output L "ready for LSQVCE.ENGINE.ADJUSTVCE" is gone --
-%   the signature is [cfg, data] and that engine unit no longer exists; the
-%   remaining field list is retitled CFG IN DETAIL so it no longer poses as a
-%   second OUTPUT block. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v4 SCOPED tables (Level L11,
-%   WP-77): the declaration tables carry the scope column (commonParams
-%   'common'|'day', localParams 'arc'|'day'|'system'); localsPerArc left the
-%   USER surface. With assistance from Claude (Anthropic), model
-%   Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), v3 data contract (Level L10,
-%   WP-74): USER surface only -- returns [cfg, data], the v3 declaration
-%   (commonParams = the degree/order/term table, obsTypes from the
-%   covariance fieldnames, systemId -> id); the ENGINE-tier loader
-%   construction moved to dev/tests/fixture_gravity.m. With assistance
-%   from Claude (Anthropic), model Claude Fable 5.
-%   Updated 2026-08-31 (CEST, UTC+02:00), R4 Level L7 (WP-67): third output
-%   DATA -- the same declaration as a 2.0 data struct for LSQVCE.FIT. With
-%   assistance from Claude (Anthropic), model Claude Fable 5.
-%   Created 2026-08-21 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.
-%
-%   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
-%   contract point at the API reference. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the declaration is the data
-%   struct of the API reference (it was called "v5"; since v6 a day is one
-%   cell per arc). With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
 
     cfg  = gravityCfg();
     task = gravityTask(cfg);

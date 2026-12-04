@@ -64,9 +64,6 @@ function [AtilBar, Bbar, ebar] = jointArcParts(A, B, l, W, x, y, G)
 %   See also LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.REDUNDANCY,
 %            LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
-%   Updated 2026-10-11 (CEST, UTC+02:00), R7 WP-86 part 3 (R7-24): the
-%   retired leverage references point at lsqvce.engine.BlockCofactor. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-08-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005): W

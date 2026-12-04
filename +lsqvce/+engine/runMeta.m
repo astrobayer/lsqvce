@@ -39,17 +39,11 @@ function meta = runMeta(seeds, options)
 %
 %   See also LSQVCE.RESULTS, LSQVCE.REPORT
 %
+%   Created 2026-08-19 (CEST, UTC+02:00) with assistance from Claude
+%   (Anthropic), model Claude Fable 5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
 %   in full, lsqvce.engine.runMeta, as HANDOVER 6.2.1 asks (it read the bare
 %   name). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
-%   Created 2026-08-19 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.
-%   Moved 2026-09-01 (CEST, UTC+02:00) from +lsqvce/private to the public
-%   ENGINE tier (R4-D1, WP-64a): used by USER (Results, fit) and ENGINE
-%   (adjustBlock, adjustVCE), so it cannot stay package-private.
 
     narginchk(2, 2);
     if ~isstruct(seeds) || ~isscalar(seeds)

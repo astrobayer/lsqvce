@@ -98,27 +98,12 @@ classdef CommonPrior
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.APPLYREGULARISATION
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the absorbed DoF of the
-%   accuracy statement is pinned against the dense trace trace((A'A + Nk)^-1
-%   K'K) / sigma^2 (its test had checked only the identity rK = nk -
-%   absorbed). With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, every number traced to the test that pins it. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: an all-zero row of K is
-%   refused (lsqvce:prior:zeroRow). With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
-%
-%   Generated with assistance from Claude (Anthropic), model Claude
-%   Opus 4.8.
-%   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
-%   WP-64a): the ENGINE tier leaves the USER surface; every qualified
-%   reference was rewritten mechanically by docs_src/refactor_tiers.py.
-%   2026-10-12 (CEST, UTC+02:00), R7 WP-119: the per-row group (the datum test's
-%   unit). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-019):
 %   the example sets the prior with acc.setPrior; solve takes no arguments. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%
+%   Generated with assistance from Claude (Anthropic), model Claude
+%   Opus 4.8.
 
     properties (SetAccess = immutable)
         K            % nk x nc  constraint matrix
