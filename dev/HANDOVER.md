@@ -14444,7 +14444,7 @@ compares concatenated ids); the declaration door refuses both.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 196 | The two leftovers the bug WPs reported (§12.126, §12.127), on the owner's word "Fix the two leftovers as a WP": `R.plot("residuals", Stream=)` with a key that matches none raises `lsqvce:Results:unknownStream` (as "convergence" does since WP-193), before the figure opens; `BlockAccumulator.addSystem` / `addSystems` refuse a sysID that is not one value (new id `lsqvce:BlockAccumulator:badId`), as the declaration door does (`lsqvce:fit:badId`). Two test points. Version 8.0.2 with RELEASE_NOTES | 194 | **DONE** (2026-12-04, PR #PRNUM; v8.0.2) |
+| 196 | The two leftovers the bug WPs reported (§12.126, §12.127), on the owner's word "Fix the two leftovers as a WP": `R.plot("residuals", Stream=)` with a key that matches none raises `lsqvce:Results:unknownStream` (as "convergence" does since WP-193), before the figure opens; `BlockAccumulator.addSystem` / `addSystems` refuse a sysID that is not one value (new id `lsqvce:BlockAccumulator:badId`), as the declaration door does (`lsqvce:fit:badId`). Two test points. Version 8.0.2 with RELEASE_NOTES | 194 | **DONE** (2026-12-04, PR #252; v8.0.2) |
 
 **1. plot("residuals") with an unmatched Stream — BUG, fixed.** The branch opened its
 figure, filtered the panels by exact key, and only then raised `lsqvce:Results:badPlotKind`
