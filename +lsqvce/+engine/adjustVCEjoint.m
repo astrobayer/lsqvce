@@ -255,11 +255,11 @@ function out = adjustVCEjoint(accFcn, opt)
 %     l = arrayfun(@(a) A{a} * [1; -1] + e(:, a), 1:4, 'UniformOutput', false);
 %     bd = @(d, ot) struct('A', {A}, 'B', {repmat({zeros(m, 0)}, 1, 4)}, 'l', {l}, ...
 %                          't', {repmat({t}, 1, 4)});
-%     L = lsqvce.engine.makeLoader(bd, 'ObservationTypes', {'pos'}, 'NumCommon', 2, ...
+%     loader = lsqvce.engine.makeLoader(bd, 'ObservationTypes', {'pos'}, 'NumCommon', 2, ...
 %             'NumLocal', 0, 'Days', 1, 'Covariance', struct('pos', struct('type', 'diag', 'sigma', 1)));
 %     % accFcn adds the system to a NEW accumulator under each model (addSystem returns it)
 %     newAcc = @(uo) lsqvce.engine.BlockAccumulator(2, 'KeepLocal', true, 'Verbose', false, 'UserOpt', uo);
-%     filled = @(acc) acc.addSystem(L.sysID, L.nl, L.closure, L.days);
+%     filled = @(acc) acc.addSystem(loader.sysID, loader.nl, loader.closure, loader.days);
 %     accFcn = @(model) filled(newAcc(lsqvce.engine.jointModelOpt(model, {'x1|pos'})));
 %     r = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 20, 'MaxIter', 30);
 %     semilogy(r.S);             % the estimated noise spectrum (the bins)
@@ -370,8 +370,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-003, A-006,
-%   C-008, A-010, A-018; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-195 (EXAMPLE: the loader is `loader`, L is NumLags).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (a): typed `arguments` signature (rule 5) replaces

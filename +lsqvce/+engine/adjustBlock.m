@@ -70,6 +70,14 @@ function R = adjustBlock(systems, days, opt)
 %       'Verbose'    logical 1x1  accumulator chatter           (default false)
 %       'Prior'      [] | lsqvce.engine.CommonPrior  the prior on the common
 %                                block (lsqvce.fit stacks data.priors)   (default [])
+%       'Diagnostics' cell 1x2K  Name-Value pairs forwarded verbatim to
+%                                LSQVCE.ENGINE.VERDICT.DIAGNOSE (through
+%                                LSQVCE.ENGINE.VERDICT.FROMACCUMULATOR): Alpha,
+%                                Bonferroni, Beta, RMin, RWeak, Test,
+%                                RobustCheck, Store, NWorst, Progress. They
+%                                shape R.diag only, never the solve. {} =
+%                                diagnose's own defaults; LSQVCE.FIT passes
+%                                Options.Diagnostics             (default {})
 %
 %   PLOTTING (R5 M5 5c): the post-solve plot hooks of v4 are retired; plot
 %     from the returned Results -- R.plot("residuals" | "contribution" | ...).
@@ -130,7 +138,7 @@ function R = adjustBlock(systems, days, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009, A-010; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-195 (help documents the 'Diagnostics' option).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     systems

@@ -1,5 +1,37 @@
 # lsqvce release notes
 
+## 8.0.1 — 2026-12-04 (WP-193 to WP-195: the bug candidates of the 8.0.0 review)
+
+A patch release. Each candidate was confirmed or refuted; every confirmed bug has a test
+point. Estimates of valid calls are unchanged.
+
+### Fixed
+- `R.convergence(Stream=)` and `R.plot("convergence", Stream=)` refuse a text that matches
+  no stream key, listing the keys, instead of widening silently to every stream. New id
+  `lsqvce:Results:unknownStream` (WP-193).
+- `traceEstimate` refuses a `Size` (or `ProbeBlock`) that contradicts an explicit matrix;
+  before, Size was ignored for an explicit M (`sizeMismatch`, WP-193).
+- `vce` refuses a zero, negative or non-finite `InitialSigma` (`badInitialSigma`); before,
+  only the count was checked and a negative start came out as a negative `vc.sigma` (WP-193).
+- `verdict.ftest` refuses a malformed solution (not a scalar struct, or a field among
+  `vPv`, `n`, `rank`, `u` missing) by id. New id `lsqvce:ftest:missingField` (WP-194).
+- `applyRegularisation` 'lm' takes one non-negative scalar lambda: a vector stopped in
+  MATLAB's `||`, and a negative one was accepted (`badLambda`, WP-194). The accumulator's
+  own `RegLambda` option was already a non-negative scalar.
+- `snoop`'s and `diagnose`'s messages name options as they are typed (`Force=true`,
+  `MaxRejectFrac`, `Test="mad"`, `NBatch`); the ids are unchanged (WP-194).
+
+### Help and dead code (no behaviour change)
+- `BlockAccumulator.addSystem`/`addSystems`: sysID is a numeric scalar or a single
+  character (WP-194). `jointModelOpt`'s psdMode, `adjustBlock`'s `'Diagnostics'`,
+  `truncationDeficit` and the `adjustVCEjoint` EXAMPLE are corrected; the dead `pri`
+  argument of `fitDeclaration`'s noise fit is removed (WP-195).
+
+### Checked, not a bug
+- `outliers` with sigma0 = 1: v is whitened, so `|v|/sqrt(r_i)` is Baarda's w-test with the
+  a-priori sigma0 and a normal-quantile threshold, as documented.
+- `Verbose = 2` through `fit` behaves as 1: documented (WP-101 decision).
+
 ## 8.0.0 — 2026-12-04 (WP-181 to WP-192: the numerics and readability reviews of 7.5.1)
 
 **A major version: names change, with no aliases.** Every name below is renamed or removed

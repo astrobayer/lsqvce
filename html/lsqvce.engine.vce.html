@@ -77,8 +77,9 @@ case-sensitive lowercase.)
                 sigma is indexed. If omitted, taken from the first pass.
   &#x27;GroupBy&#x27;     as LSQVCE.ENGINE.REDUNDANCY (default &#x27;arc&#x27;)
   &#x27;InitialSigma&#x27; 1xG STARTING values of the per-group sigma scale, one per
-                group (default all ones). Not the a-priori sigma0 of the
-                rows and not the solve&#x27;s a-posteriori sigma0.
+                group, each finite and &gt; 0 (default all ones). Not the
+                a-priori sigma0 of the rows and not the solve&#x27;s
+                a-posteriori sigma0.
   &#x27;MaxIter&#x27;     default 8
   &#x27;Tol&#x27;         convergence on max|sigma_new/sigma_old - 1| (default 1e-3)
   &#x27;MinRedundancy&#x27;  default 50; passed to LSQVCE.ENGINE.REDUNDANCY: its
@@ -180,7 +181,8 @@ each group&#x27;s v&#x27;Pv/r is 1 within 0.10 (test_vceFunction
 T2 port: HANDOVER 6.1.4 row &quot;Python mirrors (second language)&quot;). WP-139.</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:vce:badAccFcn           the accumulator handle is not callable
-  lsqvce:vce:badInitialSigma     InitialSigma does not have one entry per group
+  lsqvce:vce:badInitialSigma     InitialSigma does not have one entry per group,
+                                 or an entry is not finite and &gt; 0
   lsqvce:vce:groupMismatch       the group labelling disagrees with the
                                  accumulated batches
   lsqvce:vce:hutchGroupMismatch  likewise, in the Hutchinson backend
@@ -191,7 +193,7 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 
 See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.OUTLIERS
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-001, A-002, A-018, D-001; 8.0.0).
+Updated 2026-12-04 (CET, UTC+01:00), WP-193 (a non-positive InitialSigma is refused).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

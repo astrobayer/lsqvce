@@ -275,7 +275,7 @@ end
             %   each stream's covariance.<type>.estimate ("none" | "scale" | "law")
             % (the separate-mode engine adjustVCE, whose AR law was fitted to
             % the BIASED raw residual ACV -- finding H-03 -- was deleted in M4 4c)
-            R = fitNoiseModel(systems, days, opts, pri, onPassContext(data, systems), priorGroups, froms);
+            R = fitNoiseModel(systems, days, opts, onPassContext(data, systems), priorGroups, froms);
     end
 end
 
@@ -425,16 +425,15 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
     R = lsqvce.engine.adjustNonlinear(u, batchFcn, nBatch, x0, a.nv{:}, gnv{:}, 'Provenance', prov, 'Prior', pri, ...
                                       'OnPassContext', struct('data', data, 'processingOptions', {{}}));
 end
-function R = fitNoiseModel(systems, days, opts, pri, opc, priorGroups, froms)
+function R = fitNoiseModel(systems, days, opts, opc, priorGroups, froms)
 %FITNOISEMODEL  Estimate "noise" on kind A: LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
 %   Two bridges (R4 WP-56c): (1) the accFcn the driver wants -- a fresh
 %   BlockAccumulator per outer pass whose UserOpt carries the current model
 %   through LSQVCE.ENGINE.JOINTMODELOPT for every (system, obsType) stream; (2) the
 %   driver's out struct -> a Results with the streaming contract.
-    if nargin < 4, pri = []; end
-    if nargin < 5, opc = struct(); end
-    if nargin < 6, priorGroups = []; end
-    if nargin < 7, froms = zeros(0, 1); end
+    if nargin < 4, opc = struct(); end
+    if nargin < 5, priorGroups = []; end
+    if nargin < 6, froms = zeros(0, 1); end
     nc    = lsqvce.engine.resolveNc(systems);
     specs = accSpecs(systems, days);
     [streams, isPrior] = streamKeys(systems, specs);
@@ -451,9 +450,10 @@ function R = fitNoiseModel(systems, days, opts, pri, opc, priorGroups, froms)
     %   'rec'      one priorUpdate record per pass that updated them
     %   'dev'      the largest relative change of that update (PriorDev reads it)
     %   'pending'  a "scale" group is in this solve but not yet updated
-    %   'pri'      the stacked prior of the last pass -- written, never read
+    % (no stacked prior is passed in: priorFor rebuilds it from 'groups' on
+    % every pass -- WP-195 removed the dead argument and its dead key 'pri')
     priState = containers.Map('KeyType', 'char', 'ValueType', 'any');
-    priState('groups') = priorGroups;  priState('pri') = pri;  priState('rec') = {};
+    priState('groups') = priorGroups;  priState('rec') = {};
     priState('dev') = 0;  priState('pending') = false;
     accFcn = @(model) jointAccumulator(nc, specs, opts, ...
                  lsqvce.engine.jointModelOpt(model, streams, 'PsdMode', psdMode), ...   % WP-134: + pass, epochWeights
@@ -884,7 +884,6 @@ function pri = priorFor(priState, model)
     end
     priState('pending') = any(strcmp({groups.estimate}, 'scale') & [groups.from] == pass);
     pri = stackPriors(groups, pass);                   % R5-D8: activation by pass (from)
-    priState('pri') = pri;
 end
 
 function rejectUnknown(names, allowed, where)

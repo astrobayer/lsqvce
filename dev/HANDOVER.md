@@ -14274,11 +14274,112 @@ unit.
 **Closes the readability review of 7.5.1** (scratchpad report, 2026-12-04): T in WP-187,
 E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.
 
+### 12.126 WP-193 — wrong results: outliers' sigma0, convergence's stream filter, traceEstimate's Size, vce's starting sigma (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 193 | Four candidates found in WP-187/189 (§12.120, §12.122): outliers' sigma0 (not a bug, unchanged); `R.convergence(Stream=)` / `R.plot("convergence", Stream=)` refuse a text contained in no stream key (new id `lsqvce:Results:unknownStream`) instead of widening to every stream; traceEstimate refuses a 'Size' (or 'ProbeBlock') that contradicts an explicit M (`sizeMismatch`, before: Size ignored); vce refuses a zero, negative or non-finite InitialSigma (`badInitialSigma`, before: count only). Three test points; no version | 192 | **DONE** (2026-12-04, PR #250; no version) |
+
+**1. outliers' `w = |v|/sqrt(r)` with sigma0 = 1 — NOT a bug, unchanged.** v is
+redundancy's WHITENED residual (row i of W(l - Ax - By), W from the declared covariance),
+so its a-priori variance is sigma0^2 = 1 by construction, and `w_i = |v_i| / (1 * sqrt(r_i))`
+is exactly Baarda's w-test (a-priori sigma0). The help says so (outliers.m lines 10-12:
+"assumes sigma0 = 1 (it is not divided by any sigma0)"; line 2 "Data snooping (Baarda)";
+'Threshold' is a NORMAL quantile, 3.29 = 99.9 %). Dividing by the a-posteriori s0 would be
+Pope's tau test, whose critical value is a tau quantile, not the normal one the Threshold
+documents -- mixing the two would make the flag wrong. verdict's 'baarda' mode does the
+same (verdict.m 357-369: sigma0 = 1 of the law-whitened rows); 'pope' is verdict's.
+outliers' only caller is `BlockAccumulator.outliers` (a pass-through). What the A-003 note
+records is the documented design, not a defect; a badly scaled stochastic model makes
+Baarda flag many rows, which is the global test's job to reveal (verdict's varRatio).
+
+**2. `R.convergence(Stream=)` — bug, fixed.** `plotConvergence` did `keep =
+contains(streams, filter); if ~any(keep), keep = true(...)`: a typo drew EVERY stream and
+returned the full table, silently. Now a private static `streamsContaining` refuses a
+non-empty text contained in no key with `lsqvce:Results:unknownStream`, listing the keys;
+`convergence()` calls it whether Plot is on or not, `plot("convergence")` through
+plotConvergence. plot("residuals") keeps its exact match and its `badPlotKind` (unchanged).
+Test `test_vcePolicy/testConvergenceRefusesAStreamThatMatchesNone`: Stream "x9|nothing" --
+old: a table (no error), and a figure with every stream; new: `unknownStream` from both
+paths; a real key keeps exactly the streams containing it.
+
+**3. traceEstimate's 'Size' with an explicit M — bug, fixed.** The `sizeMismatch` check was
+guarded by `isHandle`; for a matrix, Size was documented "ignored". Now every source of P
+must agree: Size vs P (the ProbeBlock row count, else size(M,1)), and an explicit M vs the
+ProbeBlock (before: MATLAB's inner-dimension error). Test
+`test_traceEstimate/test_explicit_matrix_size_must_agree`: eye(5), Size 3 -- old: 5 (every
+Rademacher form z'Iz = 5 exactly), new: `sizeMismatch`; Size 5 gives 5 (tol 4 eps(5): four
+exact integers times 1/4); eye(5) with a 4-row ProbeBlock -- old: MATLAB:innerdim, new:
+`sizeMismatch`. `unfired_ids_baseline.csv` loses the sizeMismatch row (now fired).
+
+**4. vce's InitialSigma — bug, fixed.** `badInitialSigma` checked only the count. A zero
+entry weights its group by 1/0; a negative one survives the loop (`sig = sig .* upd`, upd =
+sqrt(vPv/r) > 0) and is reported as a NEGATIVE vc.sigma. Now every entry must be finite and
+> 0 (same id). Test `test_vceFunction/testVceRefusesABadInitialSigma`: with Groups given,
+the first accFcn call is the loop's; old: the accFcn is reached with [1 -1], [0 1], [NaN 1],
+[1 Inf] (its own test id); new: `badInitialSigma` before any call; [2 0.5] still reaches it.
+`unfired_ids_baseline.csv` loses the badInitialSigma row.
+
+**Gates.** Audit: only [docdrift] (Results, traceEstimate, vce html), [manual] and the
+[readme] count (879 -> 882 points), all the lead's. ci_gate on CI.
+
+**CI correction (2026-12-04).** The first gate run on the PR was red at 842/843:
+testVceRefusesABadInitialSigma's stand-in accFcn was the anonymous
+`@(sigma) error(...)`, and vce calls `acc = accFcn(sig)` with one output, so the
+valid case stopped with MATLAB:maxlhs instead of the test's own id. A probe on the
+runner showed vce itself right (all five bad inputs refused with badInitialSigma).
+The stand-in is now the local function `accFcnReached` with one output; the probe
+then passed it 1/1.
+
+### 12.128 WP-195 — dead code and help that is wrong (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 195 | Dead code and wrong help (8.0.0 fixes): fitDeclaration>fitNoiseModel's dead `pri` argument removed; jointModelOpt's convention 3 names whose default `'ar'` is; adjustBlock documents `'Diagnostics'`; dctI's `inv` -> `doInverse`; BlockAccumulator.reduceDay's right-hand-side locals `rhsL`/`rhsC`; truncationDeficit's broken sentence repaired; adjustVCEjoint's EXAMPLE loader is `loader`; covModel -> ar2arma checked, no change. No behaviour change, no test point | 192 | **DONE** (2026-12-04, PR #249; no version) |
+
+Eight candidates, traced by reading (no MATLAB in the session; the gate runs on CI).
+
+1. **fitNoiseModel's `pri`: dead, not a bug.** Its only use was `priState('pri') = pri`, and
+   the key `'pri'` was never read (priorFor wrote it again, nothing read it either). The prior
+   of every pass is `priorFor(priState, model)`, which re-stacks `priState('groups')` =
+   `priorGroups` with the pass's activation (`stackPriors(groups, pass)`). The removed `pri`
+   was itself `stackPriors(priorGroups)` (priorsOf) -- a function of the same groups -- so the
+   noise path never ignored the priors: it rebuilds them per pass, which it must (from, scale).
+   Removed: the argument (signature, its one call, the nargin defaults renumbered) and the dead
+   key in both writers (fitNoiseModel's initialisation, priorFor's last line).
+2. **jointModelOpt psdMode: help fix.** The code default `"toeplitz"` (arguments block) is
+   right: it is Options.NoiseEstimation.Whitener's default and what the OPTIONS line already
+   said. Convention 3 said "the default is 'ar'" -- true of LSQVCE.ENGINE.COVMODEL's fallback
+   (`getfielddef(opt, 'psdMode', 'ar')`) for a UserOpt WITHOUT psdMode, wrong as read for this
+   function. The sentence now names covModel's fallback and says this function emits
+   'toeplitz' by default.
+3. **adjustBlock 'Diagnostics': documented.** `opt.Diagnostics cell = {}` is forwarded verbatim
+   to verdict.fromAccumulator -> verdict.diagnose (Alpha, Bonferroni, Beta, RMin, RWeak, Test,
+   RobustCheck, Store, NWorst, Progress; NBatch is set there), after the solve: it shapes
+   R.diag only. `{}` = diagnose's defaults; fit passes `Options.diagnoseNV()`.
+4. **dctI `inv`**: renamed `doInverse` (two lines; the builtin is no longer shadowed).
+5. **reduceDay `nll`/`ncc`**: the locals are the right-hand-side vectors of loc.blocks; renamed
+   `rhsL`/`rhsC`. The struct FIELD `it.nll` stays: solveContributions reads it.
+6. **truncationDeficit**: "... and T = inv(P) is the temporal law itself. and the estimator's
+   expectation ..." -> "... and T = inv(P) the temporal law itself. The estimator's expectation
+   of Omega_n is therefore s_n - du_n, not s_n."
+7. **adjustVCEjoint EXAMPLE**: the loader `L` (L is NumLags in the help) is `loader`; the
+   example is otherwise unchanged (the help-example gate test runs it).
+8. **covModel -> ar2arma: no change.** WP-192 (ce9e1d8) dropped covModel's `opt` from the
+   `ar2arma(a, s2, q)` call (ArmaP/ArmaN take ar2arma's defaults 10 / 4096). No documented
+   option reached it: covModel's OPTIONS list psdMode, arOrder, maOrder, psdFloor, psdRidge,
+   whitenMode, BatchSize/BatchOverlap; `armaP`/`ArmaP` appears only in ar2arma's own help,
+   its html page, its tests, RELEASE_NOTES' ar2arma rename and a validation mirror -- never in
+   covModel, Noise, Options or the Manual.
+
+Audit: clean but for the four [docdrift] pages of the changed help blocks (adjustBlock,
+adjustVCEjoint, jointModelOpt, truncationDeficit), which the lead rebuilds.
+
 ### 12.127 WP-194 — validation and messages: ftest, applyRegularisation, Verbose, snoop, sysID (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 194 | Five candidates found in WP-187/189 (12.120, 12.122), each confirmed or refuted by reading: ftest refuses a malformed solution by id (`lsqvce:ftest:missingField`, new); applyRegularisation 'lm' refuses a vector RegLambda (`badLambda`) and a negative one; snoop's and diagnose's messages name the options as typed (`Force=true`, `MaxRejectFrac`, `Test="mad"`, `NBatch`); BlockAccumulator's help states what sysID is (numeric scalar or single character). Options `Verbose = 2` through fit: NOT a defect, left as documented (WP-101 decision). Three test points | 192 | **DONE** (2026-12-04, PR #251; no version) |
+| 194 | Five candidates found in WP-187/189 (12.120, 12.122), each confirmed or refuted by reading: ftest refuses a malformed solution by id (`lsqvce:ftest:missingField`, new); applyRegularisation 'lm' refuses a vector RegLambda (`badLambda`) and a negative one; snoop's and diagnose's messages name the options as typed (`Force=true`, `MaxRejectFrac`, `Test="mad"`, `NBatch`); BlockAccumulator's help states what sysID is (numeric scalar or single character). Options `Verbose = 2` through fit: NOT a defect, left as documented (WP-101 decision). Three test points. Version 8.0.1 with RELEASE_NOTES (WP-193..195) | 192 | **DONE** (2026-12-04, PR #251; v8.0.1) |
 
 **1. ftest without `.rank` — BUG, fixed.** `uF = solFull.rank` (verdict.m, ftest) read the
 field unguarded: a struct without it (an accumulator's `R.sol` has no `.n` or `.rank`, as

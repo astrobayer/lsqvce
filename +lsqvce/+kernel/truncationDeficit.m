@@ -13,8 +13,8 @@ function [du, dTrace] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %       (1 - tau) R D^-1 R,     D = diag(R) over the kept epochs,
 %   where R = P_k - P_k X (X' P_k X)^+ X' P_k is the residual matrix of one
 %   axis (REDUNDANCYLAGS' Rbar), P_k the law's inverse P with the deleted and
-%   excluded epochs eliminated, and T = inv(P) is the temporal law itself.
-%   and the estimator's expectation of Omega_n is s_n - du_n instead of s_n.
+%   excluded epochs eliminated, and T = inv(P) the temporal law itself. The
+%   estimator's expectation of Omega_n is therefore s_n - du_n, not s_n.
 %   This returns du in LSQVCE.KERNEL.REDUNDANCYLAGS' convention for s (lag 0,
 %   then twice each sub-diagonal sum) and dTrace, the deficit of the whole
 %   law's Helmert pair, trace(R D^-1 R T) = the kept count (R T R = R for this R).
@@ -74,7 +74,7 @@ function [du, dTrace] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %
 %   Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-014).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-195 (help: the broken sentence on T and Omega_n repaired).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     m = size(P, 1);
