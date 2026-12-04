@@ -13715,3 +13715,59 @@ rasterised and read.
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+### 12.113 WP-180 — the critical values hold at every redundancy (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 180 | `stat.tCrit` from the Cornish-Fisher expansion for nu >= 1e4 (`tInv` through it); `stat.delta0(alpha, beta, nu)` for a Student-t statistic, used by `diagnose` under Test "mad"; `stat.fInv` forms 1 - xb as its own inverse; `stat.fCrit`, the upper-tail F critical value, in `verdict.ftest`; `ftest`'s roundoff gate relative to v'Pv; `Results.coefficients` on Student t (sol.dof). Mirror `dev/validation/wp180_tcrit_mirror.py`; five test points; no version | 179 | **DONE** (2026-12-04, PR #237; no version) |
+
+**The request.** The owner: "Fix all" -- every finding of the numerics review of 7.5.0
+(2026-12-03, kept outside the tree; measured through `measure.yml` on A8). This WP takes the
+statistics: N-009 (High), N-010, N-011, N-014 (Medium) and the suspected S-001. The other
+findings follow in WP-181 .. WP-185.
+
+**Findings and fixes.**
+- N-009: `tCrit` = sqrt(nu (1 - x)/x), x = betaincinv(alpha, nu/2, 1/2): for large nu x -> 1,
+  and betaincinv itself is inaccurate there. Measured: <= 9.8e-10 relative up to nu = 1e7, then
+  1.5e-2 from nu = 3e7 (0.22 at alpha 1e-17); Pope's tau one-to-one. The owner's typical
+  redundancy is 1e6 .. 1e7, so the jump lay less than one order above it. From nu = 1e4 on the
+  four-term Cornish-Fisher expansion in z = normCrit(alpha) (Abramowitz & Stegun 26.7.5)
+  replaces it: against 50-digit mpmath roots, 3.3e-14 at nu = 1e4 (alpha 1e-30) and <= 3e-16
+  from nu = 1e5, alpha in [1e-30, 0.5]. Below 1e4 the beta form stays (6e-11 measured at 1e6).
+- N-011: under Test "mad" the threshold is Student t with nu = r/2 (WP-128), but delta0 was
+  the normal one: n 30, u 10 gave 4.99 where the t test needs 8.47, so the "80 %" MDB was
+  found 15 % of the time. `delta0(alpha, beta, nu)` solves P(|Z + d| > k S) = 1 - beta with
+  k = tCrit(alpha, nu), S^2 = chi2_nu/nu, the power integrated over y = log S^2 with the
+  density's constant cancelled (`stat.tPower`); Monte Carlo (2e6 draws) agrees within 1.2 se
+  for nu = 1 .. 1e6. **This reverses the WP-135 user decision** (2026-10-14: "the MDB under the
+  MAD test is labelled the Baarda (known-sigma) value in the report, not recomputed"): the
+  owner's "Fix all" covers N-011, whose fix is the recomputation. The REL_HEAD note now says
+  the MDB belongs to the MAD threshold. Pope and Baarda keep Baarda's delta0.
+- N-014: `fInv` clamped xb at 1 - eps and formed 1 - xb by subtraction; `ftest` called
+  fInv(1 - alpha), so the argument had lost the digits before the inversion (F(1,1): 1.5e-7
+  at alpha 1e-5, 0.989 at 1e-9). `fCrit(alpha)` inverts the upper tail itself,
+  y = I^-1(alpha; d2/2, d1/2), x = (d2/d1)(1 - y)/y; `fInv` takes 1 - xb from
+  betaincinv(p, d2/2, d1/2, 'upper') where xb > 1/2. `ftest` uses fCrit.
+- N-010: `Results.coefficients` used the normal z on the premise "redundancy in the
+  thousands", which nothing checked: dof 5 gave "95 %" bounds that covered 89 %. It is
+  tCrit(Alpha, sol.dof) now; a Results without a positive dof keeps z.
+- S-001 (suspected, not probed in the review): `ftest`'s gate on a negative dvPv was
+  abs(dvPv) < 1e-8 max(vPv, 1); the floor of 1 waved a reduced model 1 % better through as
+  "roundoff" whenever v'Pv < 1e-6 (small units, unit weights). It is relative to v'Pv now;
+  the new test is the probe.
+
+**Tests.** test_lsqvce `test_tCrit_holds_at_large_dof` (precision, reference: eight mpmath
+values to 1e-13, nu = 9999 on the beta form to 1e-9, tInv's sign, tau at r = 1e9 + 1),
+`test_delta0_under_student_t` (precision, reference, metamorphic: four mirror values, nu ->
+Inf is the normal law, above it at every finite nu, nu <= 0 refused -- its metamorphic
+category retires the stale `kernel.stat,metamorphic` exemption),
+`test_fCrit_and_fInv_on_the_squared_cauchy` (precision, reference: cot / tan closed forms to
+1e-10 down to alpha 1e-15); test_fit `testCoefficientsUseStudentT` (t(0.975, 5) =
+2.570581835636316 to 1e-12) and the updated `testCoefficientsTable` and REL_HEAD test;
+test_errorDoctrine `testFtestRoundoffGateIsRelative` (metamorphic, robustness).
+DEVELOPMENT.md 847 -> 852. `diagnose` keeps its length ceiling: the choice of delta0 is a
+local function (`delta0Of`); `report`'s ceiling is lowered to 525 (the note is shorter).
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.
