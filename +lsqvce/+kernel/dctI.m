@@ -97,8 +97,7 @@ arguments
     opt.Inverse (1,1) logical = false
 end
 
-    o = struct('Norm', char(opt.Norm), 'Inverse', logical(opt.Inverse));
-    inv = logical(o.Inverse);
+    inv = logical(opt.Inverse);
 
     wasRow = isrow(x);
     if wasRow, x = x(:); end
@@ -108,9 +107,9 @@ end
               'The transform needs at least N = 2 samples (got %d).', N);
     end
 
-    X = dctIMatrix(N, o.Norm);
+    X = dctIMatrix(N, opt.Norm);
     if inv
-        if strcmpi(o.Norm, 'ortho')
+        if strcmpi(opt.Norm, 'ortho')
             A = X;                       % orthonormal: X^-1 = X
         else
             A = invWellCond(X);          % ellmer: explicit inverse

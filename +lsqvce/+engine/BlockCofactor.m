@@ -133,8 +133,8 @@ classdef BlockCofactor
 %   Created 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the
 %   block-native cofactor replacing the dense full-width factor of the
 %   diagnostics. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-021).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Rc          % nc x nc upper triangular, Rc'*Rc = N_red (prior included)
@@ -146,8 +146,10 @@ classdef BlockCofactor
                     % the systems in the order given
         Rm = []     % [] | nc x nc, Rm'*Rm = N_red + Ki'Ki + c^2 Kd'Kd (the datum re-weighted, R7 WP-114/119)
         Dm = []     % nc x k, Dm*Dm' = K'(KK')^-2 K / c^2: Qcc = inv(Rm'Rm) - Dm*Dm'
-        dq = []     % [] | u x 1, diag(Qxx) kept by withDiagonal; downdate empties it (WP-177).
-                    % NOT the Jacobi scale diag(Nll)^-1/2 that dq names in BlockAccumulator
+    end
+
+    properties (SetAccess = private, Hidden)
+        diagQxx = []    % [] | u x 1, diag(Qxx) kept by withDiagonal; downdate empties it (WP-177)
     end
 
     methods
@@ -294,8 +296,8 @@ classdef BlockCofactor
         %DIAGONAL  diag(Qxx) (u x 1). One O(nc^3) triangular inverse, then
         %   O(nl*nc^2) per system; nothing u x u is formed. The copy kept by
         %   withDiagonal when there is one (WP-177).
-            if ~isempty(Q.dq)
-                d = Q.dq;
+            if ~isempty(Q.diagQxx)
+                d = Q.diagQxx;
                 return
             end
             Ri = parFactor(Q) \ eye(Q.nc);              % Qcc = Ri*Ri' - Dm*Dm'
@@ -316,8 +318,8 @@ classdef BlockCofactor
         %   nc 1e4, numerics review of 7.5.0). downdate drops the copy, so a
         %   downdated Q computes it afresh. A Q that already holds it is
         %   returned as it is.
-            if isempty(Q.dq)
-                Q.dq = diagonal(Q);
+            if isempty(Q.diagQxx)
+                Q.diagQxx = diagonal(Q);
             end
         end
 
@@ -425,7 +427,7 @@ classdef BlockCofactor
                 Q.Rm = Rm2;
             end
             Q.Rc = Rn;
-            Q.dq = [];                                   % WP-177: the kept diagonal is stale
+            Q.diagQxx = [];                              % WP-177: the kept diagonal is stale
             if ~isempty(hit)
                 S.Nll = S.Nll - p * (b * b.');
                 nlb = numel(b);

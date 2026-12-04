@@ -124,16 +124,14 @@ classdef NormalEqSystem < handle
             o.m   = o.m   + numel(l);
         end
 
-        function [Nll,Nlc,Ncc,nl,nc,ltl,m] = blocks(o, ic, il)
+        function [Nll,Nlc,Ncc,rhsL,rhsC,ltl,m] = blocks(o, ic, il)
         %BLOCKS  Partition into common (ic) and local (il) index sets.
-        %   OUTPUT nl, nc are the right-hand-side VECTORS n(il), n(ic) (B'Pl
-        %   and A'Pl), NOT the local and common counts that nl and nc name
-        %   elsewhere; ltl = l'Pl, m the observation count.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
-        %   nl and nc outputs are right-hand-side vectors, not counts. With assistance
-        %   from Claude (Anthropic), model Claude Opus 5.5.
+        %   OUTPUT rhsL, rhsC are the right-hand-side VECTORS n(il), n(ic) (B'Pl
+        %   and A'Pl); ltl = l'Pl, m the observation count.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             Nll = o.N(il,il);   Nlc = o.N(il,ic);   Ncc = o.N(ic,ic);
-            nl  = o.n(il);      nc  = o.n(ic);
+            rhsL = o.n(il);     rhsC = o.n(ic);
             ltl = o.ltl;        m   = o.m;
         end
 

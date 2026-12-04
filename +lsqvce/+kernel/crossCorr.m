@@ -108,11 +108,6 @@ end
 
     narginchk(2,inf);
 
-    % WP-39 stage (b) b2: typed `arguments` signature (canonical
-    % UpperCamelCase; legacy casings keep matching -- MATLAB NV
-    % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('maxLag', opt.MaxLag, 'alpha', opt.Alpha, 'plot', opt.Plot);
-
     validateattributes(w, {'double'}, {'vector','finite','nonempty'}, mfilename, 'w', 1);
     validateattributes(d, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'd', 2);
 
@@ -124,21 +119,21 @@ end
               ['w has %d values: %d whole epochs of %d axes are needed (rows epoch-major), ' ...
                'and at least two of them.'], numel(w), nE, d);
     end
-    if nE < 10*o.maxLag
+    if nE < 10*opt.MaxLag
         lsqvce.util.log.warn('lsqvce:crossCorr:shortSeries', ...
             ['Only %d epochs for a max lag of %d. The cross-covariance estimates ' ...
-             'will be noisy.'], nE, o.maxLag);
+             'will be noisy.'], nE, opt.MaxLag);
     end
 
     W = reshape(w(1:nE*d), d, nE).';           % nEpoch x d, epoch-major
 
-    mx = min(o.maxLag, nE-2);
+    mx = min(opt.MaxLag, nE-2);
     R  = zeros(mx+1, d, d);
     for tau = 0:mx
         R(tau+1,:,:) = (W(1:nE-tau,:).' * W(1+tau:end,:)) / (nE - tau);
     end
 
-    zcrit = norminvApprox(1 - o.alpha/2);
+    zcrit = norminvApprox(1 - opt.Alpha/2);
     band  = zcrit ./ sqrt(nE - (0:mx).');      % R-001: lag tau averages nE - tau products
 
     % WP-131: the band z/sqrt(nE) is that of a CORRELATION; the verdict tested
@@ -186,7 +181,7 @@ end
         lsqvce.util.log.warn(wid, '%s', advice);
     end
 
-    if o.plot
+    if opt.Plot
         figure('Name', sprintf('crossCorr: %s', verdict));
         for i = 1:d
             for j = 1:d

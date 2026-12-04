@@ -1,11 +1,11 @@
-function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
+function out = synthLoader(cfg, sysID, day, obsType, arcID, opt)
 %LSQVCE.ENGINE.SYNTHLOADER  Synthetic ground-truth loader -- and the loader TEMPLATE.
 %
-%   Bind it as a closure over cfg and the satellite, so the accumulator sees
+%   Bind it as a closure over cfg and the system, so the accumulator sees
 %   the four-argument signature it expects:
 %
-%       loader = @(d,ot,a,uo) lsqvce.engine.synthLoader(cfg, satID, d, ot, a, uo);
-%       acc.addSystem(satID, nl, loader, days);
+%       loader = @(d,ot,a,uo) lsqvce.engine.synthLoader(cfg, sysID, d, ot, a, uo);
+%       acc.addSystem(sysID, nl, loader, days);
 %
 %   COPY THIS FILE as the starting point for a real loader. The structure --
 %   meta call, single-day cache, arc slicing, covariance closure -- is exactly
@@ -29,7 +29,7 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %   CONFIGURATION (cfg)
 %     .nc, .nl        parameter counts
 %     .x_c            nc x 1  true common parameters
-%     .y              containers.Map: sat -> nl x 1 true local parameters
+%     .y              containers.Map: sysID -> nl x 1 true local parameters
 %     .obsTypes       cellstr, e.g. {'pos','kbr'}
 %     .arcsPerDay     arcs per (day, obsType)
 %     .mArc           rows per arc
@@ -58,7 +58,7 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %
 %   THE CACHE KEY IS A CORRECTNESS ISSUE
 %     The key must hold EVERYTHING that changes what buildDay returns. This
-%     template keys on (sat, day, obsType, opt.forceModelTag) AND on the WHOLE
+%     template keys on (sysID, day, obsType, opt.forceModelTag) AND on the WHOLE
 %     configuration, compared by value (a containers.Map by its keys and
 %     values, so a map changed in place is seen): two runs that differ only in
 %     cfg.mArc, cfg.x_c, cfg.cov or any other field never share a day (WP-144:
@@ -91,7 +91,7 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %
 %   INPUT
 %     cfg      1x1 struct  the synthetic configuration
-%     sat      1x1         which system (satellite) to build for
+%     sysID    1x1         which system to build for
 %     day      1x1         day identifier (days and validity windows: MJD,
 %                          GPS time; see LSQVCE.TASKDEFINITION)
 %     obsType  1xk  char   which stream
@@ -119,11 +119,8 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, Low):
-%   every call is qualified (lsqvce.engine.); makeLoader's current option names;
-%   the retired plot hooks are no longer named; day refers to TaskDefinition;
-%   INPUT names sat as the signature does. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-012).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     persistent CACHE
     if isempty(CACHE), CACHE = struct('key', '', 'cfg', [], 'D', []); end
@@ -145,11 +142,11 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
     % cov, mArc, arcsPerDay, dt and the collinear settings -- reproduced, a run
     % with mArc 2 after one with mArc 400 received 400-row arcs.
     tag  = lsqvce.util.getfielddef(opt, 'forceModelTag', '');
-    key  = sprintf('%d|%d|%s|%s', sat, day, obsType, tag);
+    key  = sprintf('%d|%d|%s|%s', sysID, day, obsType, tag);
     snap = cfgSnapshot(cfg);
 
     if ~strcmp(CACHE.key, key) || ~isequal(CACHE.cfg, snap)
-        CACHE.D   = buildDay(cfg, sat, day, obsType);
+        CACHE.D   = buildDay(cfg, sysID, day, obsType);
         CACHE.key = key;                        % the previous day is released here
         CACHE.cfg = snap;
     end
@@ -165,7 +162,7 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
     % makeLoader does (epochWeights as a nugget before the law, rowWeights
     % after it). A factor meant for this arc was ignored while the driver
     % reported it applied; it is refused instead.
-    rk = lsqvce.util.rowWeightKey(lsqvce.util.getfielddef(opt, 'sysID', sat), day, obsType, arcID);
+    rk = lsqvce.util.rowWeightKey(lsqvce.util.getfielddef(opt, 'sysID', sysID), day, obsType, arcID);
     for f = {'rowWeights', 'epochWeights'}
         if isfield(opt, f{1}) && ~isempty(opt.(f{1})) && isKey(opt.(f{1}), rk)
             error('lsqvce:synthLoader:robustFactors', ...
@@ -180,7 +177,7 @@ function out = synthLoader(cfg, sat, day, obsType, arcID, opt)
     out.t = D.t{arcID};
 
     % Runtime override of the covariance model, if the caller asked for one.
-    % R4 G-06: resolved by the ONE package-private merge, so the per-satellite
+    % R4 G-06: resolved by the ONE package-private merge, so the per-system
     % shape LSQVCE.ENGINE.ADJUSTVCEJOINT emits (opt.covOverride.bySys.(satKey).(obsType))
     % reaches a template-derived loader exactly as it reaches a makeLoader
     % batch. The flat shape opt.covOverride.(obsType) keeps working.
@@ -216,7 +213,7 @@ function snap = cfgSnapshot(cfg)
 end
 
 %==========================================================================
-function D = buildDay(cfg, sat, day, obsType)
+function D = buildDay(cfg, sysID, day, obsType)
 %BUILDDAY  Build one day of design matrix and observations.
 %   In a real loader this is where the orbit integration, partial derivatives
 %   and observation modelling happen. Everything else in this file is plumbing
@@ -224,9 +221,9 @@ function D = buildDay(cfg, sat, day, obsType)
 
     M  = cfg.arcsPerDay * cfg.mArc;
 
-    % Deterministic per-(sat, day, obsType) stream: the loader MUST return the
+    % Deterministic per-(sysID, day, obsType) stream: the loader MUST return the
     % same data on the second pass, or LSQVCE.ENGINE.RESIDUALS cannot reproduce sigma0.
-    sd = mod(cfg.seed + 1000*sat + 7*day + 31*sum(double(obsType)), 2^31 - 1);
+    sd = mod(cfg.seed + 1000*sysID + 7*day + 31*sum(double(obsType)), 2^31 - 1);
     rs = RandStream('mt19937ar', 'Seed', sd);
 
     D.t = (0:M-1).' * cfg.dt;
@@ -246,7 +243,7 @@ function D = buildDay(cfg, sat, day, obsType)
     end
 
     e   = synthNoise(rs, cfg.cov.(obsType), M, cfg.dt);
-    y   = cfg.y(sat);
+    y   = cfg.y(sysID);
     l   = D.A*cfg.x_c + D.B*y + e;
 
     % v6 (R6 WP-102): THE CELLS ARE THE ARCS -- cut the day's M rows into

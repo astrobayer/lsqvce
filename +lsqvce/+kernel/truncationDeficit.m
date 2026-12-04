@@ -1,7 +1,7 @@
-function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
+function [du, dTrace] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %LSQVCE.KERNEL.TRUNCATIONDEFICIT  The redundancy a robust sample loses to its truncation, lag by lag.
 %
-%   [du, dt] = LSQVCE.KERNEL.TRUNCATIONDEFICIT(P, X, excl, del, tauBar, nL)
+%   [du, dTrace] = LSQVCE.KERNEL.TRUNCATIONDEFICIT(P, X, excl, del, tauBar, nL)
 %     argument groups: the law (P) | the arc's designs and masks (X, excl,
 %     del) | the truncation (tauBar) | the lag count (nL)
 %
@@ -16,8 +16,8 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %   excluded epochs eliminated, and T = inv(P) is the temporal law itself.
 %   and the estimator's expectation of Omega_n is s_n - du_n instead of s_n.
 %   This returns du in LSQVCE.KERNEL.REDUNDANCYLAGS' convention for s (lag 0,
-%   then twice each sub-diagonal sum) and dt, the deficit of the whole law's
-%   Helmert pair, trace(R D^-1 R T) = the kept count (R T R = R for this R).
+%   then twice each sub-diagonal sum) and dTrace, the deficit of the whole
+%   law's Helmert pair, trace(R D^-1 R T) = the kept count (R T R = R for this R).
 %   Subtracting them from the redundancy makes every lag -- the law's shape,
 %   its level and sigma0 -- consistent to first order in the rejection rate
 %   for any law at a rejection point k >= 3 (WP-156, design F; the claim
@@ -27,7 +27,7 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %   IGG3's and bisquare's defaults are 3 and 4.685): a uniform division by tau is exact for the
 %   total only, and over-corrected a red stream's marginal variance by up to
 %   1 / tau - 1 = 2.7 % (HANDOVER 12.91). The arc is d single-axis series
-%   sharing the temporal law (the separable model); du and dt are summed
+%   sharing the temporal law (the separable model); du and dTrace are summed
 %   over the axes.
 %
 %   INPUT
@@ -41,10 +41,10 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %     nL      1x1     number of lags wanted, a COUNT (lags 0..nL-1), <= m
 %
 %   OUTPUT
-%     du   nL x 1  the deficit of s, summed over the axes
-%     dt   1x1     the deficit of the whole law's trace, tauBar x kept rows:
-%                    a TRACE deficit (a count of rows), not a sampling
-%                    interval
+%     du      nL x 1  the deficit of s, summed over the axes
+%     dTrace  1x1     the deficit of the whole law's trace, tauBar x kept rows:
+%                     a TRACE deficit (a count of rows), not a sampling
+%                     interval
 %
 %   COST. O(m^2) to form R per axis and O(m^2 log m) for the lag sums (one
 %   FFT per column, in blocks of 512 columns).
@@ -56,8 +56,8 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %
 %   ACCURACY
 %     Exact linear algebra on P: du equals the lag sums of the dense (1 -
-%     tau) R D^-1 R to 1e-12 and dt the kept count to 1e-10 (test_precision
-%     (testTruncationDeficitMatchesDenseForm)); with it the per-lag Omega of
+%     tau) R D^-1 R to 1e-12 and dTrace the kept count to 1e-10
+%     (test_precision (testTruncationDeficitMatchesDenseForm)); with it the per-lag Omega of
 %     4000 snooped AR(1) arcs, phi 0.9, matches s - du at lags 0 and 1 within
 %     four Monte Carlo standard errors, where tau s misses lag 1 by 3 %
 %     (testDeficitMakesEveryLagConsistent). In the full loop (20 seeds,
@@ -74,10 +74,8 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %
 %   Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-014, A-015, D-014, E-027):
-%   the call form names its argument groups; R and T are defined; dt is a trace
-%   deficit; nL is a count of lags. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-014).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     m = size(P, 1);
     d = size(excl, 2);
@@ -86,7 +84,7 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
               'P must be square and excl / del / X match its %d rows (got excl %d x %d, del %d, %d designs).', ...
               m, size(excl, 1), d, numel(del), numel(X));
     end
-    du = zeros(nL, 1);  dt = 0;
+    du = zeros(nL, 1);  dTrace = 0;
     if tauBar == 0, return, end
     excl = logical(excl);  del = logical(del(:));
     gone = all(excl, 2) | del;
@@ -124,6 +122,6 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
             u = u + columnLagSums(R(:, cc) ./ sq(cc).', nL);
         end
         du = du + tauBar * [u(1); 2 * u(2:end)];
-        dt = dt + tauBar * numel(kept);
+        dTrace = dTrace + tauBar * numel(kept);
     end
 end

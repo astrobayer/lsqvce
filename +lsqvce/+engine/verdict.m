@@ -564,9 +564,7 @@ arguments
     opt.Progress (1,1) logical = false
 end
 
-o = struct('nBatch', opt.NBatch, 'alpha', opt.Alpha, 'bonferroni', opt.Bonferroni, 'beta', opt.Beta, 'rMin', opt.RMin, 'rWeak', opt.RWeak, 'test', char(opt.Test), 'robustCheck', opt.RobustCheck, 'store', char(opt.Store), 'nWorst', opt.NWorst, 'progress', opt.Progress);
-
-nB = o.nBatch;
+nB = opt.NBatch;
 if isempty(nB)
     if isfield(sol, 'nBatch') && sol.nBatch > 0
         nB = sol.nBatch;
@@ -599,12 +597,12 @@ exIdx = lsqvce.util.getfielddef(sol, 'datumRows', zeros(0, 1));
 % stronger than the data along its row is a constraint in practice.
 [locDatum, nLocDatum] = localDatumOf(batchFcn, Q, lsqvce.util.getfielddef(sol, 'localPriorBatches', []));
 nTest = n - numel(exIdx) - nLocDatum - lsqvce.util.getfielddef(sol, 'nExcluded', 0);
-alphaEff = o.alpha;
-if o.bonferroni
-    alphaEff = o.alpha / max(nTest, 1);
+alphaEff = opt.Alpha;
+if opt.Bonferroni
+    alphaEff = opt.Alpha / max(nTest, 1);
 end
 
-testName = lower(o.test);
+testName = lower(char(opt.Test));
 if strcmp(testName, 'auto'), testName = 'pope'; end
 
 switch testName
@@ -630,7 +628,7 @@ switch testName
                 % the unknown-test error branch here was unreachable)
         kCrit = lsqvce.kernel.stat.normCrit(alphaEff);
 end
-delta0 = delta0Of(testName, alphaEff, o.beta, rdf);   % WP-181: the applied test's
+delta0 = delta0Of(testName, alphaEff, opt.Beta, rdf);   % WP-181: the applied test's
 
 % Pope's tau is bounded by sqrt(rdf): under a hard Bonferroni correction on a
 % weak network the critical value creeps up to that bound, and the snooping
@@ -645,7 +643,7 @@ vacuityShare = kCrit^2 / max(rdf, 1);
 snoopVacuous = strcmp(testName, 'pope') && (rdf <= 1 || vacuityShare >= 0.9);
 
 % ---------------------------------------------------------- allocate output
-storeAll = strcmpi(o.store, 'all');   % 'none' stores what 'flagged' does
+storeAll = strcmpi(opt.Store, 'all');   % 'none' stores what 'flagged' does
 if storeAll
     v_all  = zeros(n, 1);
     r_all  = zeros(n, 1);
@@ -666,7 +664,7 @@ flagIdx = [];  flagW = [];  flagR = [];  flagV = [];  flagMDB = [];  exclIdx = z
 locIdx = zeros(0, 1);                          % WP-135: the local prior groups' datum rows
 priIdx = zeros(0, 1);                          % WP-135: every prior row (systematic leaves them out)
 priBatches = priorBatchesOf(sol);              % WP-138: one list with snoop's
-worstW  = -inf(min(o.nWorst, n), 1);
+worstW  = -inf(min(opt.NWorst, n), 1);
 worstI  = zeros(numel(worstW), 1);
 
 nUncontrolled = 0;   idxUncontrolled = [];
@@ -763,7 +761,7 @@ nScored = 0;
 % P v -- one read of the data and one halfRows per row instead of two, values
 % bitwise those of the separate sweep. Only 'mad' needs the robust scale before
 % it can classify, and keeps its own first sweep.
-fuseRobust = o.robustCheck && ~strcmp(testName, 'mad');
+fuseRobust = opt.RobustCheck && ~strcmp(testName, 'mad');
 if fuseRobust, rawAll = zeros(n, 1); end
 if strcmp(testName, 'mad')
     rawAll = zeros(n, 1);
@@ -971,7 +969,7 @@ for k = 1:nB
     denom = scl * sqrt(qpp);
 
     wk = zeros(nk, 1);
-    ctrl = rk > o.rMin & qpp > 0 & ~ex;  % controlled observations only
+    ctrl = rk > opt.RMin & qpp > 0 & ~ex;  % controlled observations only
     wk(ctrl) = Pvk(ctrl) ./ denom(ctrl);
     % Uncontrolled: w is 0/0. Report 0, and record the index -- an uncontrolled
     % observation is not "fine", it is UNTESTABLE, which is a different and
@@ -1023,7 +1021,7 @@ for k = 1:nB
 
     % --- flags
     isFlag = ctrl & (abs(wk) > kCrit);
-    isWeak = ctrl & (rk < o.rWeak);
+    isWeak = ctrl & (rk < opt.RWeak);
     nWeak  = nWeak + sum(isWeak);
 
     % ---- JOINT (w, r) QUADRANTS -------------------------------------
@@ -1045,7 +1043,7 @@ for k = 1:nB
     %   |w| lo, r hi -> VERIFIED        well tested, and it passed
     %   |w| lo, r lo -> UNTESTED        NOT "fine". The silent quadrant.
     hiW = ctrl & (abs(wk) > kCrit);
-    loR = rk < o.rWeak;                       % includes uncontrolled
+    loR = rk < opt.RWeak;                       % includes uncontrolled
     nQ_cleanOut  = nQ_cleanOut  + sum(hiW & ~loR);
     nQ_ambiguous = nQ_ambiguous + sum(hiW &  loR);
     nQ_verified  = nQ_verified  + sum(~hiW & ~loR & ~ex);
@@ -1129,7 +1127,7 @@ for k = 1:nB
     nSeen = nSeen + nk;
 
     % ---- progress
-    if o.progress
+    if opt.Progress
         el = toc(tProg);
         if el - lastProg > 2 || k == nB
             lastProg = el;
@@ -1258,12 +1256,12 @@ D.sumR       = sumR;
 D.sumRExpect = sumR_expect;
 D.sumRRelErr = sumR_err;
 
-D.test        = testName;  D.store = o.store;   % store: what R.reliability can read
-D.nWorst      = o.nWorst;  D.robustCheck = o.robustCheck;   % WP-135: snoop's re-diagnosis keeps them
-D.alpha       = o.alpha;
+D.test        = testName;  D.store = char(opt.Store);   % store: what R.reliability can read
+D.nWorst      = opt.NWorst;  D.robustCheck = opt.RobustCheck;   % WP-135: snoop's re-diagnosis keeps them
+D.alpha       = opt.Alpha;
 D.alphaEff    = alphaEff;
-D.bonferroni  = o.bonferroni;
-D.beta        = o.beta;
+D.bonferroni  = opt.Bonferroni;
+D.beta        = opt.Beta;
 D.kCrit       = kCrit;
 D.delta0      = delta0;
 D.tauBound    = tauBound;
@@ -1282,8 +1280,8 @@ D.nExpectedFalse = alphaEff * nTest;  % how many flags are chance alone
 D.nTests = nTest;  D.datumRows = sort([exIdx(:); locIdx]);  D.excludedIdx = exclIdx;
 D.priorRows = priIdx;                          % WP-135: pseudo-observations, not data
 
-D.rMin        = o.rMin;
-D.rWeak       = o.rWeak;
+D.rMin        = opt.RMin;
+D.rWeak       = opt.RWeak;
 D.rMinSeen    = rmin_seen;
 D.rMinIdx     = rmin_idx;
 D.nUncontrolled   = nUncontrolled;
@@ -1551,9 +1549,7 @@ arguments
     opt.MaxRejectFrac (1,1) double {mustBePositive, mustBeLessThanOrEqual(opt.MaxRejectFrac,1)} = 0.25
 end
 
-o = struct('maxReject', opt.MaxReject, 'rMinReject', opt.RMinReject, 'alpha', opt.Alpha, 'bonferroni', opt.Bonferroni, 'reaccumulate', opt.Reaccumulate, 'verbose', opt.Verbose, 'nBatch', opt.NBatch, 'test', char(opt.Test), 'force', opt.Force, 'maxRejectFrac', opt.MaxRejectFrac);
-
-nB = o.nBatch;
+nB = opt.NBatch;
 if isempty(nB), nB = D.nBatch; end
 
 n0 = sol.n;
@@ -1565,9 +1561,9 @@ dRows = lsqvce.util.getfielddef(sol, 'datumRows', zeros(0, 1));
 % row, common or local, is a candidate; candidates are rows above D.rMin
 [dRowsAll, priorBatches, rMinCand] = snoopScope(sol, D, dRows);
 nExcl = lsqvce.util.getfielddef(sol, 'nExcluded', 0);  nObs0 = n0 - numel(dRowsAll) - nExcl;
-maxRej = o.maxReject;  if isempty(maxRej), maxRej = max(10, ceil(0.01 * nObs0)); end
+maxRej = opt.MaxReject;  if isempty(maxRej), maxRej = max(10, ceil(0.01 * nObs0)); end
 
-if sol.defect > 0 && o.verbose
+if sol.defect > 0 && opt.Verbose
     lsqvce.util.log.msg(['\nNote: this is a free network (datum defect %d). Rejection is\n' ...
              'still valid -- residuals are datum-invariant -- but rejecting an\n' ...
              'observation can INCREASE the defect if it was the last one tying\n' ...
@@ -1580,7 +1576,7 @@ rejected = false(n0, 1);
 REJ  = struct('idx', [], 'w', [], 'r', [], 'refused', [], ...
               'nIter', 0, 'converged', false, 'history', []);
 
-if lsqvce.util.verbosity.progress(o.verbose)
+if lsqvce.util.verbosity.progress(opt.Verbose)
     lsqvce.util.log.msg('\n--- ITERATIVE DATA SNOOPING\n');
     lsqvce.util.log.msg('  %4s %10s %12s %10s %12s %10s\n', ...
             'iter', 'nFlag', 'worst |w|', 'r_i', 'obs', 's0');
@@ -1588,7 +1584,7 @@ if lsqvce.util.verbosity.progress(o.verbose)
 end
 
 converged = false;
-useRobust = strcmpi(o.test, 'mad');
+useRobust = strcmpi(opt.Test, 'mad');
 
 % ---------------------------------------------------------------------------
 % CONTAMINATION GUARDS
@@ -1614,10 +1610,10 @@ useRobust = strcmpi(o.test, 'mad');
 % does not depend on any: COUNTING. "You are asking me to delete a third of
 % your data" is a statement no amount of contamination can falsify.
 
-guardContamination(D, o, useRobust, nObs0);   % WP-137: lifted out of snoop
+guardContamination(D, opt, useRobust, nObs0);   % WP-137: lifted out of snoop
 
 % The hard ceiling. Independent of every estimator above.
-maxRejFrac = o.maxRejectFrac;
+maxRejFrac = opt.MaxRejectFrac;
 hardCap = floor(maxRejFrac * nObs0);
 
 for it = 1:(maxRej + 1)
@@ -1627,14 +1623,14 @@ for it = 1:(maxRej + 1)
     % candidate, so this is cheaper than a call to diagnose().
     nAlive = n0 - nExcl - sum(rejected);  rdf = sol.r - sum(rejected);   % WP-133: sol.r has a ridge's defect
     if rdf <= 0
-        if lsqvce.util.verbosity.progress(o.verbose)
+        if lsqvce.util.verbosity.progress(opt.Verbose)
             lsqvce.util.log.msg('  Redundancy exhausted. Stopping.\n');
         end
         break;
     end
 
-    alphaEff = o.alpha;
-    if o.bonferroni, alphaEff = o.alpha / max(nAlive - numel(dRowsAll), 1); end   % WP-130: diagnose's nTests
+    alphaEff = opt.Alpha;
+    if opt.Bonferroni, alphaEff = opt.Alpha / max(nAlive - numel(dRowsAll), 1); end   % WP-130: diagnose's nTests
     kCrit = snoopCrit(useRobust, alphaEff, rdf);   % WP-128: madCrit for 'mad', tau otherwise
 
     [bestW, bestI, bestR, bestV, bestP, vPvCur, nFlag, bestA, sizes, sysOf] = ...
@@ -1645,7 +1641,7 @@ for it = 1:(maxRej + 1)
 
     if nFlag == 0 || ~isfinite(bestW) || bestW <= kCrit
         converged = true;
-        if lsqvce.util.verbosity.progress(o.verbose)
+        if lsqvce.util.verbosity.progress(opt.Verbose)
             lsqvce.util.log.msg('  %4d %10d %12.4f %10s %12s %10.4f   -> clean\n', ...
                     it, 0, bestW, '-', '-', s0cur);
         end
@@ -1658,7 +1654,7 @@ for it = 1:(maxRej + 1)
     % -- but counting cannot be fooled. If the loop wants to delete a quarter
     % of the data, the premise of "outlier rejection" has already failed.
     if numel(REJ.idx) >= hardCap
-        if o.force
+        if opt.Force
             lsqvce.util.log.warn('lsqvce:snoop:forcedOverCap', ...
                 ['snoop: rejected %d of %d observations (%.0f%%), past the ' ...
                  '%.0f%% ceiling, continuing only because ''force'' is set.'], ...
@@ -1693,9 +1689,9 @@ for it = 1:(maxRej + 1)
     end
 
     % ---- GUARD 1: refuse a low-redundancy observation.
-    if bestR < o.rMinReject
+    if bestR < opt.RMinReject
         REJ.refused(end+1) = bestI; %#ok<AGROW>
-        if lsqvce.util.verbosity.progress(o.verbose)
+        if lsqvce.util.verbosity.progress(opt.Verbose)
             lsqvce.util.log.msg('  %4d %10d %12.4f %10.4f %12d %10.4f   REFUSED (r too low)\n', ...
                     it, nFlag, bestW, bestR, bestI, s0cur);
         end
@@ -1743,7 +1739,7 @@ for it = 1:(maxRej + 1)
     % x~ = x + p_i v_i Qxx~ a_i (Sherman-Morrison; Qxx~ is the downdated cofactor).
     sol.x = sol.x + bestP * bestV * Q.qxxTimes(bestA);
 
-    if lsqvce.util.verbosity.progress(o.verbose)
+    if lsqvce.util.verbosity.progress(opt.Verbose)
         s0new = sqrt(max(vPvCur / max(rdf - 1, 1), 0));
         lsqvce.util.log.msg('  %4d %10d %12.4f %10.4f %12d %10.4f   rejected\n', ...
                 it, nFlag, bestW, bestR, bestI, s0new);
@@ -1754,14 +1750,14 @@ REJ.nIter     = size(REJ.history, 1);
 REJ.converged = converged;
 REJ.rejected  = rejected;
 sol.Q         = Q;               % the downdated cofactor, consistent with sol.x
-if ~isempty(REJ.idx), [sol, D] = afterRejection(sol, D, REJ.idx, rejected, vPvCur, dRows, batchFcn, nB, sizes, o); end
+if ~isempty(REJ.idx), [sol, D] = afterRejection(sol, D, REJ.idx, rejected, vPvCur, dRows, batchFcn, nB, sizes, opt); end
 
 % ------------------------------------------------------------ final solution
 % Re-accumulate from scratch. Two reasons: it purges any accumulated downdate
 % roundoff, and it gives a clean, fully consistent D for the surviving data --
 % which is what the user will actually report.
-if o.reaccumulate && ~isempty(REJ.idx)
-    if lsqvce.util.verbosity.progress(o.verbose)
+if opt.Reaccumulate && ~isempty(REJ.idx)
+    if lsqvce.util.verbosity.progress(opt.Verbose)
         lsqvce.util.log.msg(['\n  Re-accumulating from scratch over the %d surviving ' ...
                  'observations\n  (purges downdate roundoff; the reported ' ...
                  'result is a clean solve, not a\n  sequence of subtractions).\n'], ...
@@ -1778,7 +1774,7 @@ if o.reaccumulate && ~isempty(REJ.idx)
     % and snoop's D could call one observation controlled and uncontrolled.
     % WP-135: and with its Store / NWorst / RobustCheck (Store "flagged" came
     % back "all": five n-sized vectors at the scale it was chosen to avoid)
-    nvR = rediagnoseNV(D, o);
+    nvR = rediagnoseNV(D, opt);
     D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'nBatch', nBd, nvR{:});
     D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = REJ.idx;   % WP-128: the original indices
     % the returned sol keeps the caller's fields and carries the clean solve
@@ -1788,7 +1784,7 @@ if o.reaccumulate && ~isempty(REJ.idx)
     sol.datumRows = dsol.datumRows;                    % WP-130: r, vPv, datum rows follow too
 end
 
-if lsqvce.util.verbosity.progress(o.verbose)
+if lsqvce.util.verbosity.progress(opt.Verbose)
     lsqvce.util.log.msg('\n  %d rejected, %d refused, %d surviving.\n', ...
             numel(REJ.idx), numel(REJ.refused), n0 - numel(REJ.idx));
     if ~converged && isempty(REJ.refused)
@@ -1936,8 +1932,6 @@ arguments
     opt.Verbose (1,1) logical = true
 end
 
-o = struct('covariates', opt.Covariates, 'nbins', opt.NBins, 'lags', opt.Lags, 'alpha', opt.Alpha, 'verbose', opt.Verbose);
-
 if ~isfield(D, 'w')
     error('lsqvce:systematic:noResiduals', ...
         ['The diagnostics struct has no residual vector. Re-run ' ...
@@ -1968,7 +1962,7 @@ wc = w(ctrl);
 nc = numel(wc);
 
 S = struct();
-S.n = n; S.nControlled = nc; S.alpha = o.alpha;
+S.n = n; S.nControlled = nc; S.alpha = opt.Alpha;
 
 if nc < 20
     lsqvce.util.log.warn('lsqvce:systematic:tooFew', ...
@@ -2004,7 +1998,7 @@ else
 end
 
 %% -------------------------------------------------------------- (b) Ljung-Box
-h = min(o.lags, floor(nc / 5));
+h = min(opt.Lags, floor(nc / 5));
 if h < 1
     S.ljungBox = struct('Q', NaN, 'p', NaN, 'h', 0, 'reliable', false);
 else
@@ -2044,12 +2038,12 @@ else
 end
 
 %% ----------------------------------------------------------- (c) binned means
-names = fieldnames(o.covariates);
+names = fieldnames(opt.Covariates);
 bins = struct('name', {}, 'z', {}, 'p', {}, 'worstBin', {}, 'worstZ', {}, ...
               'edges', {}, 'counts', {}, 'means', {});
 
 for ii = 1:numel(names)
-    cv = o.covariates.(names{ii});
+    cv = opt.Covariates.(names{ii});
     cv = cv(:);
     if numel(cv) == sum(isData) && sum(isData) < n   % WP-135: over the DATA rows
         cvAll = nan(n, 1);  cvAll(isData) = cv;  cv = cvAll;
@@ -2063,14 +2057,14 @@ for ii = 1:numel(names)
     end
     cvc = cv(ctrl);
     good = isfinite(cvc);
-    if sum(good) < 2 * o.nbins
+    if sum(good) < 2 * opt.NBins
         continue;
     end
 
     % Quantile edges: equal-count bins, so every bin has power. Equal-WIDTH
     % bins would leave the tails nearly empty and waste the Bonferroni budget
     % on bins that cannot reject anything.
-    q  = linspace(0, 1, o.nbins + 1);
+    q  = linspace(0, 1, opt.NBins + 1);
     ed = quantile(cvc(good), q);
     ed = unique(ed);
     nb = numel(ed) - 1;
@@ -2119,17 +2113,17 @@ else
     [pmin, im] = min(ps);
     S.pMin     = pmin;
     S.worst    = lbl{im};
-    S.detected = pmin < o.alpha;
+    S.detected = pmin < opt.Alpha;
 end
 
 %% ------------------------------------------------------------------- print
-if ~o.verbose, return; end
+if ~opt.Verbose, return; end
 
-lsqvce.util.log.msg('\n--- SYSTEMATIC ERROR TESTS  (alpha = %.3g)\n', o.alpha);
+lsqvce.util.log.msg('\n--- SYSTEMATIC ERROR TESTS  (alpha = %.3g)\n', opt.Alpha);
 
 if isfinite(S.runs.p)
     lsqvce.util.log.msg('  runs test  : z = %+7.3f   p = %.3e   (%d runs, expected %.1f)%s\n', ...
-        S.runs.z, S.runs.p, S.runs.nRuns, S.runs.expected, mark(S.runs.p, o.alpha));
+        S.runs.z, S.runs.p, S.runs.nRuns, S.runs.expected, mark(S.runs.p, opt.Alpha));
 end
 if isfinite(S.ljungBox.p)
     rel = '';
@@ -2138,7 +2132,7 @@ if isfinite(S.ljungBox.p)
     end
     lsqvce.util.log.msg('  Ljung-Box  : Q = %8.2f   p = %.3e   (h = %d)%s%s\n', ...
         S.ljungBox.Q, S.ljungBox.p, S.ljungBox.h, ...
-        mark(S.ljungBox.p, o.alpha), rel);
+        mark(S.ljungBox.p, opt.Alpha), rel);
 end
 
 if isempty(bins)
@@ -2152,7 +2146,7 @@ else
         b = bins(ii);
         lsqvce.util.log.msg('  bins:%-8s: worst bin %d/%d, mean w = %+.4f (n=%d), z = %+.3f, p = %.3e%s\n', ...
             b.name, b.worstBin, numel(b.z), b.means(b.worstBin), ...
-            b.counts(b.worstBin), b.worstZ, b.p, mark(b.p, o.alpha));
+            b.counts(b.worstBin), b.worstZ, b.p, mark(b.p, opt.Alpha));
     end
 end
 
@@ -2174,7 +2168,7 @@ else
     lsqvce.util.log.msg(['  ==> No systematic structure detected at alpha = %.3g.\n' ...
              '      Note this is only as good as the covariates you supplied:\n' ...
              '      a systematic in a variable you did not pass is invisible\n' ...
-             '      to every test here.\n'], o.alpha);
+             '      to every test here.\n'], opt.Alpha);
 end
 lsqvce.util.log.msg('\n');
 end
@@ -2288,8 +2282,6 @@ arguments
     opt.CheckD = []
 end
 
-o = struct('alpha', opt.Alpha, 'verbose', opt.Verbose, 'checkD', opt.CheckD);
-
 uF = solFull.rank;   if isempty(uF), uF = solFull.u; end
 uR = solRed.rank;    if isempty(uR), uR = solRed.u;  end
 
@@ -2340,13 +2332,13 @@ if s0sqF <= 0
 end
 
 Fstat = (dvPv / df1) / s0sqF;
-crit  = lsqvce.kernel.stat.fCrit(o.alpha, df1, df2);   % WP-181: no 1 - alpha
+crit  = lsqvce.kernel.stat.fCrit(opt.Alpha, df1, df2);   % WP-181: no 1 - alpha
 % p-value from the F CDF, via the incomplete beta
 xb = (df1 * Fstat) / (df1 * Fstat + df2);
 pval = betainc(xb, df1/2, df2/2, 'upper');   % WP-135: 1 - lower lost every p below ~1e-16
 
 F = struct('F', Fstat, 'p', pval, 'df1', df1, 'df2', df2, ...
-           'crit', crit, 'alpha', o.alpha, 'dvPv', dvPv, ...
+           'crit', crit, 'alpha', opt.Alpha, 'dvPv', dvPv, ...
            'significant', Fstat > crit, ...
            'vPvFull', solFull.vPv, 'vPvRed', solRed.vPv);
 
@@ -2364,12 +2356,12 @@ F = struct('F', Fstat, 'p', pval, 'df1', df1, 'df2', df2, ...
 % which is precisely how a spurious parameter gets into a model and stays there.
 F.valid = true;
 F.validityWarning = '';
-if ~isempty(o.checkD) && isstruct(o.checkD)
+if ~isempty(opt.CheckD) && isstruct(opt.CheckD)
     bad = '';
-    if isfield(o.checkD, 'contamLevel') && ...
-       any(strcmp(o.checkD.contamLevel, {'moderate','severe','refuse','breakdown'}))
-        bad = sprintf('contamination (level "%s")', o.checkD.contamLevel);
-    elseif isfield(o.checkD, 'detected') && o.checkD.detected
+    if isfield(opt.CheckD, 'contamLevel') && ...
+       any(strcmp(opt.CheckD.contamLevel, {'moderate','severe','refuse','breakdown'}))
+        bad = sprintf('contamination (level "%s")', opt.CheckD.contamLevel);
+    elseif isfield(opt.CheckD, 'detected') && opt.CheckD.detected
         bad = 'an unmodelled systematic error';
     end
     if ~isempty(bad)
@@ -2388,7 +2380,7 @@ if ~isempty(o.checkD) && isstruct(o.checkD)
     end
 end
 
-if lsqvce.util.verbosity.progress(o.verbose)
+if lsqvce.util.verbosity.progress(opt.Verbose)
     lsqvce.util.log.msg('\n--- F-TEST: are the %d extra parameter(s) justified?\n', df1);
     lsqvce.util.log.msg('  vPv (reduced, %d par) = %.6e\n', uR, solRed.vPv);
     lsqvce.util.log.msg('  vPv (full,    %d par) = %.6e\n', uF, solFull.vPv);
@@ -2502,8 +2494,6 @@ arguments
     opt.NPts (1,1) double {mustBeGreaterThanOrEqual(opt.NPts,8)} = 200
 end
 
-o = struct('conf', opt.Conf, 'scale', char(opt.Scale), 'npts', opt.NPts);
-
 if numel(pair) ~= 2 || any(pair < 1) || any(pair > D.u) || any(pair ~= fix(pair))
     error('lsqvce:ellipse:badPair', ...
           'pair must be two integer parameter indices in 1..%d.', D.u);
@@ -2517,7 +2507,7 @@ Q = D.Q.block([i j]);          % Qxx([i j], [i j]) from the block cofactor (WP-8
 Q = (Q + Q') / 2;
 
 estimated = false;
-if strcmpi(o.scale, 'aposteriori')
+if strcmpi(opt.Scale, 'aposteriori')
     fac = D.s0sq;
     estimated = isfinite(fac) && fac > 0;
     if ~estimated, fac = D.sigma0^2; end
@@ -2544,16 +2534,16 @@ end
 % R7 mirror m7_ellipse.py) and converges to it as r grows.
 r = lsqvce.util.getfielddef(D, 'r', Inf);
 if estimated && isfinite(r) && r >= 1
-    k2 = 2 * lsqvce.kernel.stat.fInv(o.conf, 2, r);
+    k2 = 2 * lsqvce.kernel.stat.fInv(opt.Conf, 2, r);
 else
-    k2 = lsqvce.kernel.stat.chi2Inv(o.conf, 2);
+    k2 = lsqvce.kernel.stat.chi2Inv(opt.Conf, 2);
 end
 
 a = sqrt(k2 * lam(1));      % semi-major
 b = sqrt(k2 * lam(2));      % semi-minor
 ang = atan2(V(2,1), V(1,1));
 
-th = linspace(0, 2*pi, o.npts);
+th = linspace(0, 2*pi, opt.NPts);
 % npts x 2, NOT 2 x npts: this is the orientation plot() expects, so the caller
 % can write plot(E.xy(:,1), E.xy(:,2)) directly.
 %
@@ -2569,9 +2559,9 @@ rho = Q(1,2) / sqrt(max(Q(1,1)*Q(2,2), realmin));
 E = struct('semiMajor', a, 'semiMinor', b, 'angle', ang, ...
            'ratio', a / max(b, realmin), ...
            'xy', xy + cx.', 'centre', cx, 'corr', rho, ...
-           'sigInd', si, 'conf', o.conf, 'pair', [i j], ...
+           'sigInd', si, 'conf', opt.Conf, 'pair', [i j], ...
            'worstDir', V(:,1), 'bestDir', V(:,2), ...
-           'lambda', lam, 'scale', o.scale, 'k2', k2);
+           'lambda', lam, 'scale', char(opt.Scale), 'k2', k2);
 end
 
 end   % methods (Static)
@@ -2797,19 +2787,21 @@ end
 
 %% ======================================================== helpers
 
-function guardContamination(D, o, useRobust, nObs0)
+function guardContamination(D, opt, useRobust, nObs0)
 %GUARDCONTAMINATION  snoop's guard on diagnose's contamination level (WP-137:
 %   lifted out of snoop, which gained the 'indeterminate' case): breakdown and
-%   refuse stop snoop unless o.force (then a warning), indeterminate warns and
+%   refuse stop snoop unless opt.Force (then a warning), indeterminate warns and
 %   proceeds (user decision), severe warns under Pope's tau. Raises snoop's
 %   identifiers unchanged.
-%   INPUT  D (contamLevel, fhat, backstop), o (snoop's options: force,
-%          maxRejectFrac), useRobust 1x1 logical (Test 'mad'), nObs0 the
+%   INPUT  D (contamLevel, fhat, backstop), opt (snoop's options: Force,
+%          MaxRejectFrac), useRobust 1x1 logical (Test 'mad'), nObs0 the
 %          observations snoop may reject from
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-019).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     if isfield(D, 'contamLevel')
         switch D.contamLevel
         case 'breakdown'
-            if o.force
+            if opt.Force
                 lsqvce.util.log.warn('lsqvce:snoop:forcedBreakdown', ...
                     ['snoop: proceeding under ''force'' despite total breakdown ' ...
                      'of the outlier machinery. The rejections below are very ' ...
@@ -2842,10 +2834,10 @@ function guardContamination(D, o, useRobust, nObs0)
                  'small (the rejections below are sound) or more than half the data bad, ' ...
                  'the robust scale captured by them (the rejections are GOOD ' ...
                  'observations). Proceeding, at most %.0f%% of the data; check sigma0 ' ...
-                 'first.'], D.backstop, D.fhat, nObs0, 100 * o.maxRejectFrac);
+                 'first.'], D.backstop, D.fhat, nObs0, 100 * opt.MaxRejectFrac);
 
         case 'refuse'
-            if o.force
+            if opt.Force
                 lsqvce.util.log.warn('lsqvce:snoop:forcedContaminated', ...
                     ['snoop: proceeding under ''force'' with an estimated %.0f%% ' ...
                      'contamination. The surviving parameters will be confidently ' ...
@@ -2902,18 +2894,18 @@ function pb = priorBatchesOf(sol)
           reshape(lsqvce.util.getfielddef(sol, 'localPriorBatches', []), [], 1)];
 end
 
-function nv = rediagnoseNV(D, o)
+function nv = rediagnoseNV(D, opt)
 %REDIAGNOSENV  The Name-Value list of snoop's re-diagnosis: snoop's alpha /
 %   Bonferroni / test, and the thresholds and storage of the D it was handed
 %   (R7-35: rMin / rWeak / beta; WP-135: store / nWorst / robustCheck).
 %   WP-138: read from D, which diagnose always fills -- the fallbacks here
 %   restated diagnose's defaults, a second authority for six values.
-    nv = {'alpha', o.alpha, 'bonferroni', o.bonferroni, 'test', o.test, ...
+    nv = {'alpha', opt.Alpha, 'bonferroni', opt.Bonferroni, 'test', opt.Test, ...
           'rMin', D.rMin, 'rWeak', D.rWeak, 'beta', D.beta, 'store', D.store, ...
           'nWorst', D.nWorst, 'robustCheck', D.robustCheck};
 end
 
-function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batchFcn, nB, sizes, o)
+function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batchFcn, nB, sizes, opt)
 %AFTERREJECTION  WP-130: the returned sol is the solution AFTER rejection on
 %   either path -- vPvCur (the 1/r_i identity) was computed and dropped, so
 %   with Reaccumulate=false s0sq, n, r and vPv still held the blunders. Without
@@ -2926,9 +2918,9 @@ function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batc
     sol.n = numel(obsIdx);  sol.vPv = vPvCur;
     sol.s0sq = vPvCur / max(sol.r, 1);
     sol.datumRows = find(ismember(obsIdx, dRows));   % in the survivors' numbering
-    if o.reaccumulate, return, end
+    if opt.Reaccumulate, return, end
     edges = [0; cumsum(sizes(:))];
-    nvR = rediagnoseNV(D, o);
+    nvR = rediagnoseNV(D, opt);
     D = lsqvce.engine.verdict.diagnose(sol, @(k) maskedBatch(batchFcn, k, rejected, edges), ...
                            'nBatch', nB, nvR{:});
     D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = rejIdx;   % in rejection order, as REJ.idx

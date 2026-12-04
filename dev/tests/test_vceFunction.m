@@ -328,16 +328,16 @@ function testBlockCofactorCachedDiagonalIsTheComputedOne(tc)
 % downdate drops it, so the downdated cofactor's diagonal is its own.
     [Rc, blocks, N, A] = blockArrow(177);
     Q = lsqvce.engine.BlockCofactor(Rc, blocks);
-    tc.verifyEmpty(Q.dq, 'nothing is kept until asked');
+    tc.verifyEmpty(Q.diagQxx, 'nothing is kept until asked');
     Qk = Q.withDiagonal();
     d = Q.diagonal();
-    tc.verifyEqual(Qk.dq, Qk.diagonal(), 'diagonal returns the kept copy itself');
+    tc.verifyEqual(Qk.diagQxx, Qk.diagonal(), 'diagonal returns the kept copy itself');
     sc = max(abs(d));
     % tol: the same triangular inverse formed twice; equal to roundoff (BLAS
     % order on aligned copies), 1e-14 relative is far above that
     tc.verifyEqual(Qk.diagonal(), d, 'AbsTol', 1e-14 * sc);
     Qk2 = Qk.withDiagonal();
-    tc.verifyTrue(isequal(Qk2.dq, Qk.dq), 'a kept copy is returned as it is, not re-formed');
+    tc.verifyTrue(isequal(Qk2.diagQxx, Qk.diagQxx), 'a kept copy is returned as it is, not re-formed');
     [c0, p0] = Q.maxCorrelation();  [c1, p1] = Qk.maxCorrelation();
     % tol: as above, through sqrt and one division
     tc.verifyEqual(c1, c0, 'AbsTol', 1e-13);
@@ -348,7 +348,7 @@ function testBlockCofactorCachedDiagonalIsTheComputedOne(tc)
     a = A(1, :);  p = 1.3;
     [Qd, ok] = Qk.downdate(sqrt(1/p) * a, p);
     tc.assertTrue(ok);
-    tc.verifyEmpty(Qd.dq, 'the downdate drops the kept diagonal');
+    tc.verifyEmpty(Qd.diagQxx, 'the downdate drops the kept diagonal');
     Qdd = inv(N - a.' * a);
     % tol: rank-one downdate vs a dense re-inverse (testBlockCofactorDowndateMatchesDense)
     Qd = Qd.withDiagonal();

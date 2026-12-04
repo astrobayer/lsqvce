@@ -254,18 +254,16 @@ classdef QRSystem < handle
             o.m = o.m - k;  o.mExcl = o.mExcl + k;
         end
 
-        function [Nll,Nlc,Ncc,nl,nc,ltl,m] = blocks(o, ic, il)
+        function [Nll,Nlc,Ncc,rhsL,rhsC,ltl,m] = blocks(o, ic, il)
         %BLOCKS  Recover the normal-equation blocks from R.
         %   N = R1'*R1 and n = R1'*r -- in normal form, for the local block's
         %   diagnostics, its regularisation and the back-substitution store.
         %   NOT the route of the common solution (R7 WP-112, R7-03: reducedRows
         %   and merge keep that square-root; this method squares cond).
-        %   OUTPUT nl, nc are the right-hand-side VECTORS n(il), n(ic) (B'Pl
-        %   and A'Pl), NOT the local and common counts that nl and nc name
-        %   elsewhere; ltl = l'Pl, m the observation count.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-013):
-        %   nl and nc outputs are right-hand-side vectors, not counts. With assistance
-        %   from Claude (Anthropic), model Claude Opus 5.5.
+        %   OUTPUT rhsL, rhsC are the right-hand-side VECTORS n(il), n(ic) (B'Pl
+        %   and A'Pl); ltl = l'Pl, m the observation count.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             d  = o.dim;
             R1 = zeros(d, d);
             r  = zeros(d, 1);
@@ -276,7 +274,7 @@ classdef QRSystem < handle
             N   = R1.'*R1;
             nn  = R1.'*r;
             Nll = N(il,il);   Nlc = N(il,ic);   Ncc = N(ic,ic);
-            nl  = nn(il);     nc  = nn(ic);
+            rhsL = nn(il);    rhsC = nn(ic);
 
             ltl = r.'*r;
             if size(o.R,1) > d

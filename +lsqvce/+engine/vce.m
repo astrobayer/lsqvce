@@ -180,38 +180,30 @@ end
               'accFcn must be a function handle @(sigma) -> accumulator.');
     end
 
-    % WP-39 stage (b): typed `arguments` signature (canonical UpperCamel
-    % names; NV NAME matching stays case-insensitive per MATLAB semantics;
-    % enum VALUES case-sensitive lowercase). The lowercase o-struct keeps
-    % the body untouched.
-    o = struct('groups', {opt.Groups}, 'groupBy', opt.GroupBy, ...
-               'sigma0', opt.Sigma0, 'maxIter', opt.MaxIter, ...
-               'tol', opt.Tol, 'minRedundancy', opt.MinRedundancy, ...
-               'freezeR', opt.FreezeR, 'verbose', opt.Verbose, ...
-               'traceMethod', char(opt.TraceMethod), 'probes', opt.Probes, ...
-               'traceSeed', opt.TraceSeed);
+    % traceSeed: opt.TraceSeed, or the seed pinned just below
+    traceSeed = opt.TraceSeed;
     % WP-36 (fixes F-06): with 'hutchinson' and an EMPTY TraceSeed, pin one
     % concrete seed up front (drawn from the package-private probe stream,
     % global RNG untouched). Every loop pass AND the final vc.r pass then
     % probe with IDENTICAL Z, so vc.r is exactly the converged loop
     % redundancy -- previously the final pass drew fresh probes and vc.r
     % was a different realisation than the denominators the loop used.
-    if strcmpi(o.traceMethod, 'hutchinson') && isempty(o.traceSeed)
-        [~, o.traceSeed] = probeMatrix(1, 1, 'rademacher', []);
+    if strcmpi(opt.TraceMethod, 'hutchinson') && isempty(traceSeed)
+        [~, traceSeed] = probeMatrix(1, 1, 'rademacher', []);
     end
 
     % ---- pass 0: discover the groups --------------------------------------
-    groups = o.groups;
+    groups = opt.Groups;
     if isempty(groups)
         acc0 = accFcn([]);                          % [] -> unit weights
         sol0 = acc0.solve();
-        red0 = lsqvce.engine.redundancy(acc0, sol0, 'GroupBy', o.groupBy, ...
+        red0 = lsqvce.engine.redundancy(acc0, sol0, 'GroupBy', opt.GroupBy, ...
                               'Collect', false, 'Verbose', false);
         groups = {red0.group.key};
     end
     nG = numel(groups);
 
-    sig = o.sigma0;
+    sig = opt.Sigma0;
     if isempty(sig), sig = ones(1, nG); end
     sig = sig(:).';
     if numel(sig) ~= nG
@@ -219,19 +211,20 @@ end
               'Sigma0 has %d entries but there are %d groups.', numel(sig), nG);
     end
 
-    hist = zeros(o.maxIter, nG);
+    hist = zeros(opt.MaxIter, nG);
     conv = false;
 
-    if lsqvce.util.verbosity.progress(o.verbose)
-        lsqvce.util.log.msg('%s%d groups, grouping by ''%s''\n', lsqvce.util.verbosity.banner('Variance components'), nG, groupByLabel(o.groupBy));
+    if lsqvce.util.verbosity.progress(opt.Verbose)
+        lsqvce.util.log.msg('%s%d groups, grouping by ''%s''\n', ...
+            lsqvce.util.verbosity.banner('Variance components'), nG, groupByLabel(opt.GroupBy));
     end
 
     warnedFreeze = false;                        % WP-40: one warning per run
-    for it = 1:o.maxIter
+    for it = 1:opt.MaxIter
         acc = accFcn(sig);
         sol = acc.solve();
-        red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', o.groupBy, ...
-                             'MinRedundancy', o.minRedundancy, ...
+        red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
+                             'MinRedundancy', opt.MinRedundancy, ...
                              'Collect', false, 'Verbose', false);
 
         % align the groups with sigma
@@ -257,9 +250,9 @@ end
         % it sums to nc, not m-u, and the Helmert update then divides by a
         % denominator that is orders of magnitude too small (F-01: measured
         % 8.4x inflation / divergence to 1e23; v10review.py T2b/c).
-        if strcmpi(o.traceMethod, 'hutchinson')
-            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', o.groupBy, ...
-                     'Groups', groups, 'Probes', o.probes, 'Seed', o.traceSeed, ...
+        if strcmpi(opt.TraceMethod, 'hutchinson')
+            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
+                     'Groups', groups, 'Probes', opt.Probes, 'Seed', traceSeed, ...
                      'WantDiag', false, 'Verbose', false);
             [tf2, loc2] = ismember(cellstr(string({sc.group.key})), ...
                                    cellstr(string(groups)));
@@ -277,7 +270,7 @@ end
         % group with true r_g < 1, without a word. A group below freezeR
         % redundant observations has no estimable factor this pass: its
         % sigma is FROZEN (upd = 1) and the group is warned about once.
-        frozen = rg(:) < o.freezeR;
+        frozen = rg(:) < opt.FreezeR;
         if any(frozen) && ~warnedFreeze
             warnedFreeze = true;
             fk = find(frozen);
@@ -285,7 +278,7 @@ end
                ['%d group(s) have redundancy below freezeR = %g and their ' ...
                 'sigma is FROZEN this pass (not estimable): %s (r_g = %s). ' ...
                 'Merge tiny groups or lower freezeR knowingly.'], ...
-                numel(fk), o.freezeR, ...
+                numel(fk), opt.FreezeR, ...
                 strjoin(cellstr(string(groups(fk))), ', '), ...
                 mat2str(round(rg(fk(:)).', 3)));
         end
@@ -295,12 +288,12 @@ end
         hist(it,:) = sig;
 
         dmax = max(abs(upd - 1));
-        if lsqvce.util.verbosity.progress(o.verbose)
+        if lsqvce.util.verbosity.progress(opt.Verbose)
             lsqvce.util.log.msg(['[vce %2d  ] max|dsigma| = %.3e   sigma in [%.4f, %.4f]  ' ...
                      'min r_g = %.0f\n'], it, dmax, min(sig), max(sig), min(rg));
         end
 
-        if dmax < o.tol
+        if dmax < opt.Tol
             conv = true;
             break
         end
@@ -312,16 +305,16 @@ end
         lsqvce.util.log.warn('lsqvce:vce:notConverged', ...
             ['VCE did not converge in %d iterations (last change %.3e > tol ' ...
              '%.3e). If sigma is oscillating, some groups probably have too ' ...
-             'little redundancy -- pool them.'], o.maxIter, dmax, o.tol);
+             'little redundancy -- pool them.'], opt.MaxIter, dmax, opt.Tol);
     end
 
     % ---- final state, with the converged weighting ------------------------
     acc = accFcn(sig);
     sol = acc.solve();
-    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', o.groupBy, ...
-                         'MinRedundancy', o.minRedundancy, 'Verbose', o.verbose, ...
-                         'TraceMethod', o.traceMethod, 'Probes', o.probes, ...
-                         'TraceSeed', o.traceSeed);
+    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
+                         'MinRedundancy', opt.MinRedundancy, 'Verbose', opt.Verbose, ...
+                         'TraceMethod', opt.TraceMethod, 'Probes', opt.Probes, ...
+                         'TraceSeed', traceSeed);
 
     % Per-group redundancy aligned to the pinned group order. In 'hutchinson'
     % mode vc.r is the STREAMED REDUNDANCY (WP-32: n_g - local_g - trace, the
@@ -331,9 +324,9 @@ end
     [~, locF] = ismember(cellstr(string({red.group.key})), ...
                          cellstr(string(groups)));
     rFinal(locF) = [red.group.r];
-    if strcmpi(o.traceMethod, 'hutchinson')
-        scF = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', o.groupBy, ...
-                  'Groups', groups, 'Probes', o.probes, 'Seed', o.traceSeed, ...
+    if strcmpi(opt.TraceMethod, 'hutchinson')
+        scF = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
+                  'Groups', groups, 'Probes', opt.Probes, 'Seed', traceSeed, ...
                   'WantDiag', false, 'Verbose', false);
         [~, locS] = ismember(cellstr(string({scF.group.key})), ...
                              cellstr(string(groups)));
@@ -343,14 +336,14 @@ end
     vc = struct('sigma', sig, 'groups', {groups}, 'r', rFinal, ...
                 'history', hist, 'converged', conv, 'nIter', it, ...
                 'sol', sol, 'red', red, 'acc', acc, ...
-                'traceSeedUsed', o.traceSeed);   % [] on 'exact'; the pinned
+                'traceSeedUsed', traceSeed);   % [] on 'exact'; the pinned
                                                  % probe seed otherwise
                                                  % (WP-36: replay with
                                                  % 'TraceSeed', this value
                                                  % reproduces vc bit-
                                                  % identically)
 
-    if lsqvce.util.verbosity.progress(o.verbose)
+    if lsqvce.util.verbosity.progress(opt.Verbose)
         lsqvce.util.log.msg('%s%s after %d iterations\n', lsqvce.util.verbosity.banner('Variance components'), ...
                 ternary(conv, 'converged', 'STOPPED (not converged)'), it);
     end

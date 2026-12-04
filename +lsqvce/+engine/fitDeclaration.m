@@ -253,7 +253,7 @@ end
     % R5 M2 2b: robust IRLS is a POLICY on the block path -- on the streaming
     % kind it is Estimate "none" with reweighting (H-02: the same accumulator).
     % R6 WP-105: with Estimate "noise" the robust pass runs INSIDE the joint
-    % loop (adjustVCEjoint 'Influence'), so it falls through to fitEllmer.
+    % loop (adjustVCEjoint 'Influence'), so it falls through to fitNoiseModel.
     if ~strcmp(opts.Robust, "none") && strcmp(opts.Estimate, "none")
         a = opts.engineArgs('adjustRobust');
         prov = opts.toStruct();  prov.kind = 'stream';
@@ -277,7 +277,7 @@ end
             %   each stream's covariance.<type>.estimate ("none" | "scale" | "law")
             % (the separate-mode engine adjustVCE, whose AR law was fitted to
             % the BIASED raw residual ACV -- finding H-03 -- was deleted in M4 4c)
-            R = fitEllmer(systems, days, opts, pri, onPassContext(data, systems), priorGroups, froms);
+            R = fitNoiseModel(systems, days, opts, pri, onPassContext(data, systems), priorGroups, froms);
     end
 end
 
@@ -391,9 +391,9 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
 %   (R5 M5 5b): linear (gls / IRLS) through the batch adapter, nonlinear
 %   through adjustNonlinear; a datum or any regularisation is a declared
 %   prior (data.priors), so the flat drivers have no user-surface caller left.
-    groups = strings(1, 0);          % OBSERVATION groups (data.groups), not prior groups
-    if isfield(data, 'groups') && ~isempty(data.groups), groups = string(data.groups(:).'); end
-    if ~strcmp(opts.Estimate, "none") && isempty(groups)
+    obsGroups = strings(1, 0);          % OBSERVATION groups (data.groups), not prior groups
+    if isfield(data, 'groups') && ~isempty(data.groups), obsGroups = string(data.groups(:).'); end
+    if ~strcmp(opts.Estimate, "none") && isempty(obsGroups)
         error('lsqvce:fit:modelKind', ...
             ['Estimate = "noise" needs the streaming kind (variance components are ' ...
              'per stream of a system) or a nonlinear batched task with observation ' ...
@@ -419,22 +419,20 @@ function R = runBatch(u, batchFcn, nBatch, x0, opts, kind, data)
     end
     a = opts.engineArgs('adjustNonlinear');
     prov = opts.toStruct();  prov.kind = kind;
-    gnv = {};                                  % WP-170: the groups, and whether to estimate them
-    if ~isempty(groups)
-        gnv = {'Groups', groups, 'EstimateGroups', strcmp(opts.Estimate, "noise"), ...
+    gnv = {};                                  % WP-170: the observation groups, and whether to estimate them
+    if ~isempty(obsGroups)
+        gnv = {'Groups', obsGroups, 'EstimateGroups', strcmp(opts.Estimate, "noise"), ...
                'GroupMaxIter', opts.MaxPasses, 'GroupTol', opts.Tolerance};
     end
     R = lsqvce.engine.adjustNonlinear(u, batchFcn, nBatch, x0, a.nv{:}, gnv{:}, 'Provenance', prov, 'Prior', pri, ...
                                       'OnPassContext', struct('data', data, 'processingOptions', {{}}));
 end
-function R = fitEllmer(systems, days, opts, pri, opc, priorGroups, froms)
+function R = fitNoiseModel(systems, days, opts, pri, opc, priorGroups, froms)
     if nargin < 4, pri = []; end
     if nargin < 5, opc = struct(); end
     if nargin < 6, priorGroups = []; end
     if nargin < 7, froms = zeros(0, 1); end
-%FITELLMER  Estimate "noise" on kind A: LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
-%   (The name is historical: it runs the "noise" path, whatever Pool and
-%   ArcFactors say.)
+%FITNOISEMODEL  Estimate "noise" on kind A: LSQVCE.ENGINE.ADJUSTVCEJOINT over the built systems.
 %   Two bridges (R4 WP-56c): (1) the accFcn the driver wants -- a fresh
 %   BlockAccumulator per outer pass whose UserOpt carries the current model
 %   through LSQVCE.ENGINE.JOINTMODELOPT for every (system, obsType) stream; (2) the
@@ -510,12 +508,12 @@ function specs = accSpecs(systems, days)
 %ACCSPECS  BlockAccumulator.addSystems specs from the built Loaders.
     specs = struct('sysID', {}, 'nl', {}, 'dataFcn', {}, 'dayList', {}, 'name', {});
     for k = 1:numel(systems)
-        L = systems{k};
+        loader = systems{k};
         dl = days;
-        if isfield(L, 'days') && ~isempty(L.days), dl = L.days; end
+        if isfield(loader, 'days') && ~isempty(loader.days), dl = loader.days; end
         nm = '';
-        if isfield(L, 'name'), nm = char(L.name); end
-        specs(k) = struct('sysID', L.sysID, 'nl', L.nl, 'dataFcn', L.closure, ...
+        if isfield(loader, 'name'), nm = char(loader.name); end
+        specs(k) = struct('sysID', loader.sysID, 'nl', loader.nl, 'dataFcn', loader.closure, ...
                           'dayList', dl, 'name', nm);
     end
 end
@@ -715,14 +713,14 @@ function R = runBatchOnBlockPath(u, batchFcn, nBatch, opts, kind, pri, data)
 %   through LSQVCE.ENGINE.BATCHSYSTEM (R5 M2 WP-81 2a/2c'; priors M5 5b).
     if nargin < 6, pri = []; end
     if nargin < 7, data = struct(); end
-    L = lsqvce.engine.batchSystem(u, batchFcn, nBatch, 'Name', kind);
+    loader = lsqvce.engine.batchSystem(u, batchFcn, nBatch, 'Name', kind);
     prov = opts.toStruct();  prov.kind = kind;   % provenance = the user's resolved Options
     if strcmp(opts.Robust, "none")
         a = opts.engineArgs('adjustBlock');
-        R = lsqvce.engine.adjustBlock({L}, 1:nBatch, a.nv{:}, 'Provenance', prov, 'Prior', pri);
+        R = lsqvce.engine.adjustBlock({loader}, 1:nBatch, a.nv{:}, 'Provenance', prov, 'Prior', pri);
     else
         a = opts.engineArgs('adjustRobust');
-        R = lsqvce.engine.adjustRobust({L}, 1:nBatch, a.nv{:}, 'Provenance', prov, 'Prior', pri, ...
+        R = lsqvce.engine.adjustRobust({loader}, 1:nBatch, a.nv{:}, 'Provenance', prov, 'Prior', pri, ...
                                        'OnPassContext', struct('data', data, 'processingOptions', {{}}));
     end
 end
@@ -746,12 +744,12 @@ function [estMap, afMap] = streamPolicy(systems, specs, streams, isPrior, afDefa
         afMap(char(string(streams{k}))) = logical(afDefault) && ~isPrior(k);
     end
     for k = 1:numel(systems)
-        L = systems{k};
-        if ~isfield(L, 'cov') || ~isstruct(L.cov), continue, end
+        loader = systems{k};
+        if ~isfield(loader, 'cov') || ~isstruct(loader.cov), continue, end
         [~, satKey] = lsqvce.util.streamKey(specs(k).sysID);
-        ots = fieldnames(L.cov);
+        ots = fieldnames(loader.cov);
         for j = 1:numel(ots)
-            cm = L.cov.(ots{j});
+            cm = loader.cov.(ots{j});
             key = lsqvce.util.streamKey(specs(k).sysID, ots{j});
             % R7-07: a 'var' law carries its own cross-axis structure, which the
             % joint sweep cannot use -- it would treat the d-interleaved block-
@@ -815,12 +813,12 @@ function [names, models] = streamModels(systems, specs, out, pool, estMap)
         sMean(sk) = [sMean(sk); out.sigma2(i)];
     end
     for k = 1:numel(systems)
-        L = systems{k};
-        if ~isfield(L, 'cov') || ~isstruct(L.cov), continue, end
-        ots = fieldnames(L.cov);
+        loader = systems{k};
+        if ~isfield(loader, 'cov') || ~isstruct(loader.cov), continue, end
+        ots = fieldnames(loader.cov);
         for j = 1:numel(ots)
             sk = lsqvce.util.streamKey(specs(k).sysID, ots{j});
-            s0 = lsqvce.util.getfielddef(L.cov.(ots{j}), 'sigma', 1);
+            s0 = lsqvce.util.getfielddef(loader.cov.(ots{j}), 'sigma', 1);
             if ~isscalar(s0), s0 = 1; end
             f = 1;  s2 = [];
             if isKey(sMean, sk) && ~isempty(sMean(sk))

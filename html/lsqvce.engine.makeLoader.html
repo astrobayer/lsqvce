@@ -207,7 +207,7 @@ lowerCamelCase casings keep matching -- MATLAB NV semantics):
                               Inf = the calendar (one build per run); the
                               PrepareDay result is the current day&#x27;s only, whatever
                               CacheDays (WP-142)                   (default 1)</pre>
-<h3>THE RUNTIME opt (the 4th argument of .closure / .batch)</h3>
+<h3>THE RUNTIME runOpt (the 4th argument of .closure / .batch)</h3>
 <pre class="example">  A struct the ENGINE hands in on every call -- not the Name-Value options
   above: the accumulator&#x27;s UserOpt plus .sysID .nc .nl .BatchSize (and
   .BatchOverlap) that LSQVCE.ENGINE.BLOCKACCUMULATOR sets. The loader
@@ -216,36 +216,36 @@ lowerCamelCase casings keep matching -- MATLAB NV semantics):
   default 1), and the three fields below; every other field is ignored.
 
 RUNTIME ROBUST FACTORS -- TWO CHANNELS, ONE FACT EACH (R5 M2, R6 WP-105)
-  opt.rowWeights   containers.Map &#x27;sysID|day|obsType|arcId&#x27; -&gt; m_arc x 1
-                   factors applied AFTER the law filter (rows scaled by
-                   sqrt(w) inside Wfcn; Cfcn made consistent as L D^-2 L&#x27;):
-                   the innovation is weighted -- lsqvce.engine.adjustRobust.
-  opt.epochWeights the same map with ONE factor per EPOCH, applied BEFORE
-                   the temporal law as an ADDITIVE nugget q = 1/w - 1 on
-                   the temporal covariance (covModel&#x27;s cm.nugget; R7
-                   WP-115 part 3b -- it was a fold into Cep): the
-                   observation is weighted -- the robust pass of
-                   lsqvce.engine.adjustVCEjoint. Never both on one arc. A
-                   nugget arc carries .nugget and .wholeArc (whitened in
-                   ONE batch).
+  runOpt.rowWeights   containers.Map &#x27;sysID|day|obsType|arcId&#x27; -&gt; m_arc x 1
+                      factors applied AFTER the law filter (rows scaled by
+                      sqrt(w) inside Wfcn; Cfcn made consistent as L D^-2 L&#x27;):
+                      the innovation is weighted -- lsqvce.engine.adjustRobust.
+  runOpt.epochWeights the same map with ONE factor per EPOCH, applied BEFORE
+                      the temporal law as an ADDITIVE nugget q = 1/w - 1 on
+                      the temporal covariance (covModel&#x27;s cm.nugget; R7
+                      WP-115 part 3b -- it was a fold into Cep): the
+                      observation is weighted -- the robust pass of
+                      lsqvce.engine.adjustVCEjoint. Never both on one arc. A
+                      nugget arc carries .nugget and .wholeArc (whitened in
+                      ONE batch).
 
-RUNTIME COVARIANCE OVERRIDE (opt.covOverride)
+RUNTIME COVARIANCE OVERRIDE (runOpt.covOverride)
   Every batch merges a runtime override into the base spec, so an outer
   loop can reshape the law per pass WITHOUT rebuilding the loader. Two
-  shapes, later wins: opt.covOverride.(obsType) (flat) and
-  opt.covOverride.bySys.(satKey).(obsType) (per system, satKey = the
+  shapes, later wins: runOpt.covOverride.(obsType) (flat) and
+  runOpt.covOverride.bySys.(satKey).(obsType) (per system, satKey = the
   system&#x27;s key, matlab.lang.makeValidName of the sysID) -- the shape
   LSQVCE.ENGINE.JOINTMODELOPT emits. The override carries the temporal law
   and a level; the day&#x27;s Cep composes with it unchanged.</pre>
 <h3>Output</h3>
 <pre class="example">L  1x1 struct  the Loader:
-   .closure  @(day,obsType,arcID,opt)  the 4-arg callback the accumulator drives
-                                       (answers the &#x27;meta&#x27; probe too)
+   .closure  @(day,obsType,arcID,runOpt)  the 4-arg callback the accumulator drives
+                                          (answers the &#x27;meta&#x27; probe too)
    .meta     @([day])  -&gt; .obsTypes, .arcs (the arc ids per stream on that day)
-   .batch    @(day,obsType,arcID,opt)  one arc&#x27;s batch (.A .B .l .t .Cfcn .Wfcn
-                                       .filterMemory; .Cep and .nAxis when the
-                                       day carries error information); [] for a
-                                       data gap (an empty cell)
+   .batch    @(day,obsType,arcID,runOpt)  one arc&#x27;s batch (.A .B .l .t .Cfcn .Wfcn
+                                          .filterMemory; .Cep and .nAxis when the
+                                          day carries error information); [] for a
+                                          data gap (an empty cell)
    .day      @(day,obsType)  the cached, validated whole day
    .isLoader .sysID .nc .nl .obsTypes .cov .name .days .plan .priors
    .commonPlan .discover    the common plan and the discovery instrument the
@@ -355,8 +355,8 @@ See also LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.DECLAR
 
 Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-019).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

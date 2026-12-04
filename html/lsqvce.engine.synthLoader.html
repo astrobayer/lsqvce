@@ -44,11 +44,11 @@ a { color: #0b5ea8; }
 <h1>lsqvce.engine.synthLoader</h1>
 <div class="purpose">Synthetic ground-truth loader -- and the loader TEMPLATE.</div>
 <h2>Description</h2>
-<pre class="example">Bind it as a closure over cfg and the satellite, so the accumulator sees
+<pre class="example">Bind it as a closure over cfg and the system, so the accumulator sees
 the four-argument signature it expects:
 
-    loader = @(d,ot,a,uo) lsqvce.engine.synthLoader(cfg, satID, d, ot, a, uo);
-    acc.addSystem(satID, nl, loader, days);
+    loader = @(d,ot,a,uo) lsqvce.engine.synthLoader(cfg, sysID, d, ot, a, uo);
+    acc.addSystem(sysID, nl, loader, days);
 
 COPY THIS FILE as the starting point for a real loader. The structure --
 meta call, single-day cache, arc slicing, covariance closure -- is exactly
@@ -72,7 +72,7 @@ is taken by LSQVCE.ENGINE.MAKELOADER; call it or bind a raw closure instead.
 CONFIGURATION (cfg)
   .nc, .nl        parameter counts
   .x_c            nc x 1  true common parameters
-  .y              containers.Map: sat -&gt; nl x 1 true local parameters
+  .y              containers.Map: sysID -&gt; nl x 1 true local parameters
   .obsTypes       cellstr, e.g. {&#x27;pos&#x27;,&#x27;kbr&#x27;}
   .arcsPerDay     arcs per (day, obsType)
   .mArc           rows per arc
@@ -98,7 +98,7 @@ must then get the arc boundaries from a lightweight scan of the
 observation timestamps, without touching the design matrix.</pre>
 <h3>The Cache Key Is A Correctness Issue</h3>
 <pre class="example">  The key must hold EVERYTHING that changes what buildDay returns. This
-  template keys on (sat, day, obsType, opt.forceModelTag) AND on the WHOLE
+  template keys on (sysID, day, obsType, opt.forceModelTag) AND on the WHOLE
   configuration, compared by value (a containers.Map by its keys and
   values, so a map changed in place is seen): two runs that differ only in
   cfg.mArc, cfg.x_c, cfg.cov or any other field never share a day (WP-144:
@@ -129,7 +129,7 @@ sol = acc.solve();
 max(abs(sol.x - cfg.x_c))          % recovers the truth</pre>
 <h3>Input</h3>
 <pre class="example">cfg      1x1 struct  the synthetic configuration
-sat      1x1         which system (satellite) to build for
+sysID    1x1         which system to build for
 day      1x1         day identifier (days and validity windows: MJD,
                      GPS time; see LSQVCE.TASKDEFINITION)
 obsType  1xk  char   which stream
@@ -154,11 +154,8 @@ The &#x27;psd&#x27; generator (an AR(200) fit) is not pinned. WP-139.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.COVMODEL
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, E-019, Low):
-every call is qualified (lsqvce.engine.); makeLoader&#x27;s current option names;
-the retired plot hooks are no longer named; day refers to TaskDefinition;
-INPUT names sat as the signature does. With assistance from Claude
-(Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-012).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

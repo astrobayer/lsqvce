@@ -44,7 +44,7 @@ a { color: #0b5ea8; }
 <h1>lsqvce.engine.applyRegularisation</h1>
 <div class="purpose">Regularise a local block before pre-elimination.</div>
 <h2>Description</h2>
-<pre class="example">[Nr, nr, dg] = LSQVCE.ENGINE.APPLYREGULARISATION(Nll, nl, dg, opt, mObs, ltl)
+<pre class="example">[Nr, nr, dg] = LSQVCE.ENGINE.APPLYREGULARISATION(Nll, rhsLocal, dg, opt, mObs, ltl)
 
 METHODS (opt.Reg)
   &#x27;none&#x27;      no action
@@ -64,8 +64,7 @@ METHODS (opt.Reg)
                  &#x27;rank-deficient&#x27;  -&gt; tsvd</pre>
 <h3>Input</h3>
 <pre class="example">Nll  k x k    local normal matrix (k local parameters)
-nl   k x 1    local right-hand-side VECTOR B&#x27;Pl -- NOT the local count
-              that nl names elsewhere in the engine
+rhsLocal k x 1  local right-hand-side VECTOR B&#x27;Pl
 dg   struct   from LSQVCE.ENGINE.LOCALDIAGNOSTICS
 opt  struct   .Reg, .RegLambda, .RegMatrix, .TruncTol
 mObs 1x1      rows of the system (whitened observations) -- GCV&#x27;s m
@@ -113,11 +112,11 @@ CHOOSING LAMBDA
 <pre class="example">% a local block with two near-collinear columns
 t = (1:50).&#x27;/50;  B = [ones(50,1), t, t + 1e-5*randn(50,1)];
 l = B*[1; 2; 0] + 0.1*randn(50,1);
-Nll = B.&#x27;*B;  nl = B.&#x27;*l;
+Nll = B.&#x27;*B;  rhsLocal = B.&#x27;*l;
 opt = struct(&#x27;Reg&#x27;,&#x27;tikhonov&#x27;, &#x27;RegLambda&#x27;,1e-6, ...   % 0 -&gt; GCV (GCVLAMBDA)
              &#x27;RegMatrix&#x27;,[], &#x27;TruncTol&#x27;,1e-10, &#x27;CondWarn&#x27;,1e8, &#x27;CondAbort&#x27;,1e14);
 dg  = lsqvce.engine.localDiagnostics(Nll, opt);         % status &#x27;ill-conditioned&#x27;
-[Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, nl, dg, opt, 50, l.&#x27;*l);
+[Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, rhsLocal, dg, opt, 50, l.&#x27;*l);
 y = Nr \ nr;                                            % the damped locals
 lsqvce.util.log.msg(&#x27;%s, lambda = %.3e\n&#x27;, dg.regUsed, dg.lambdaUsed);</pre>
 <h3>Accuracy</h3>
@@ -137,14 +136,14 @@ LSQVCE.ENGINE.GCVLAMBDA&#x27;s (see its ACCURACY). WP-139.</pre>
   lsqvce:applyReg:badRegMatrix  RegMatrix&#x27;s column count is not k
   lsqvce:applyReg:notPD         &#x27;tsvd&#x27;: the local block has no positive
                                 eigenvalue, so there is nothing to keep
-  lsqvce:applyReg:sizeMismatch  nl does not have k entries
+  lsqvce:applyReg:sizeMismatch  rhsLocal does not have k entries
   lsqvce:applyReg:unknown       opt.Reg is none of &#x27;none&#x27;, &#x27;tikhonov&#x27;,
                                 &#x27;tsvd&#x27;, &#x27;lm&#x27;, &#x27;auto&#x27;
 
 See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

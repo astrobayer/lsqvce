@@ -44,10 +44,11 @@ a { color: #0b5ea8; }
 <h1>lsqvce.kernel.varACV</h1>
 <div class="purpose">Cross-autocovariance of a stationary VAR(p) process.</div>
 <h2>Description</h2>
-<pre class="example">G = LSQVCE.KERNEL.VARACV(A, Sigma, K)
+<pre class="example">G = LSQVCE.KERNEL.VARACV(Avar, Sigma, maxLag)
 
 For  z_t = sum_{k=1}^p A_k z_{t-k} + e_t,  C{e} = Sigma, returns
-Gamma(j) = E[z_t z_{t-j}&#x27;] for j = 0..K as a d x d x (K+1) array.
+Gamma(j) = E[z_t z_{t-j}&#x27;] for j = 0..maxLag as a d x d x (maxLag+1)
+array (A_k = Avar(:,:,k), the VAR coefficient matrices).
 
 METHOD
   Companion (state-space) form X_t = F X_{t-1} + G e_t; the stationary
@@ -61,17 +62,18 @@ VERIFIED (dev/validation/v6verify.py)
   * Gamma(0) - sum A_k Gamma(k)&#x27; = Sigma and the recursion hold to 1e-11.
   * Matches the empirical ACV of a 4e5-sample simulation to a few percent.</pre>
 <h3>Input</h3>
-<pre class="example">  A       d x d x p   coefficient matrices A_1..A_p; p = 0 (d x d x 0)
-                      is white noise: Gamma(0) = Sigma, zero beyond
+<pre class="example">  Avar    d x d x p   the VAR coefficient matrices A_1..A_p
+                      (Avar(:,:,k) = A_k); p = 0 (d x d x 0) is white
+                      noise: Gamma(0) = Sigma, zero beyond
   Sigma   d x d       innovation covariance (symmetric positive definite)
-  K       scalar      highest lag (a highest lag, not a count: the
-                      output has K+1 lags, 0..K)
+  maxLag  scalar      the highest lag, not a count: the output has
+                      maxLag+1 lags, 0..maxLag
 
 STATIONARITY IS CHECKED
   The companion spectral radius must be &lt; 1, or there is no stationary
   covariance to compute.</pre>
 <h3>Output</h3>
-<pre class="example">G  d x d x (K+1)  Gamma(0..K), the cross-autocovariance sequence</pre>
+<pre class="example">G  d x d x (maxLag+1)  Gamma(0..maxLag), the cross-autocovariance sequence</pre>
 <h3>Accuracy</h3>
 <pre class="example">Closed form: the Yule-Walker identities on the returned sequence.
 Gamma(0) - sum A_k Gamma(k)&#x27; = Sigma to 1e-10 relative and Gamma(j) =
@@ -90,8 +92,8 @@ norm(G(:,:,1) - A1*G(:,:,2).&#x27; - Sigma)    % ~ 1e-16: Yule-Walker at lag 0</
 
 See also LSQVCE.KERNEL.WHITTLE, LSQVCE.KERNEL.VARWHITEN, LSQVCE.KERNEL.ARMAACV
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-015).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

@@ -146,11 +146,6 @@ end
 
     narginchk(2,inf);
 
-    % WP-39 stage (b) b2: typed `arguments` signature (canonical
-    % UpperCamelCase; legacy casings keep matching -- MATLAB NV
-    % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('whitened', opt.Whitened, 'collect', opt.Collect, 'verbose', opt.Verbose);
-
     if ~isstruct(sol) || ~isfield(sol,'x')
         error('lsqvce:residuals:badSol', 'sol must be the struct returned by acc.solve().');
     end
@@ -174,7 +169,7 @@ end
     otMap   = containers.Map('KeyType','char','ValueType','any');
     otKeys  = {};
 
-    stageDetail = lsqvce.util.verbosity.detail(o.verbose);
+    stageDetail = lsqvce.util.verbosity.detail(opt.Verbose);
     if stageDetail
         % Mirrors the accumulation block: same heading -> day -> line
         % shape, so the SECOND pass over the data reads like the first.
@@ -222,7 +217,7 @@ end
                         continue
                     end
 
-                    [v, w] = arcResiduals(arc, x, y, uo, o);
+                    [v, w] = arcResiduals(arc, x, y, uo);
                     % WP-133: rows of weight 0 keep their place, not the solve's count
                     ex  = lsqvce.util.getfielddef(arc, 'excluded', []);  nEx = nnz(ex);
 
@@ -238,14 +233,14 @@ end
                     g.vtv = g.vtv + w.'*w;
                     otMap(uo.obsType) = g;
 
-                    if o.collect
+                    if opt.Collect
                         e = struct('obsType', uo.obsType, 'day', d, 'arc', a, ...
                                    't', lsqvce.util.getfielddef(arc,'t',[]), ...
                                    'nAxis', lsqvce.util.getfielddef(arc, 'nAxis', 1), ...   % R6 WP-105
                                    'Cep', lsqvce.util.getfielddef(arc, 'Cep', []), ...
                                    'excluded', logical(ex(:)), ...                       % WP-133
                                    'v', v, 'w', []);
-                        if o.whitened, e.w = w; end
+                        if opt.Whitened, e.w = w; end
                         if isempty(S.obs), S.obs = e; else, S.obs(end+1) = e; end
                     end
                 end
@@ -265,7 +260,7 @@ end
                         sysIdx, t, dayType(t).obsType, sysName, ...
                         sprintf('%d obs', dayType(t).m), dayType(t).seconds));
                 end
-            elseif lsqvce.util.verbosity.progress(o.verbose)
+            elseif lsqvce.util.verbosity.progress(opt.Verbose)
                 lsqvce.util.log.msg('%ssystem %s, day %s : %d residual(s)   %.2f s\n', ...
                     lsqvce.util.verbosity.banner('Residuals'), string(ids(k)), string(d), ...
                     S.m - mDay0, toc(tDay));
@@ -279,7 +274,7 @@ end
 
         if isempty(res.sys), res.sys = S; else, res.sys(end+1) = S; end
 
-        if lsqvce.util.verbosity.progress(o.verbose)
+        if lsqvce.util.verbosity.progress(opt.Verbose)
             % A SUMMARY, and it now says so. It used to open with a bare system
             % id followed by 'm = ... rms(w) = ... |y| = ...', which read like
             % one more per-day line rather than the total for the system.
@@ -329,7 +324,7 @@ end
         else,                    res.obsType(end+1) = e; end       %#ok<AGROW>
     end
 
-    if lsqvce.util.verbosity.progress(o.verbose)
+    if lsqvce.util.verbosity.progress(opt.Verbose)
         % A TITLED BLOCK, like every other summary. It used to put the title in
         % the LABEL COLUMN with 'vtv = ...' on the same line, and then indent the
         % per-type rows by that column's width to line up under it -- so the
@@ -385,7 +380,7 @@ end
 end
 
 %==========================================================================
-function [v, w] = arcResiduals(arc, x, y, uo, o)
+function [v, w] = arcResiduals(arc, x, y, uo)
 %ARCRESIDUALS  Residuals of one arc, batched exactly as in accumulation.
 
     m = size(arc.A,1);

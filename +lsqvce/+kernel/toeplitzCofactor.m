@@ -86,14 +86,12 @@ arguments
     opt.Check (1,1) logical = true
 end
 
-    o = struct('Form', char(opt.Form), 'Check', opt.Check);
-
     c = c(:);
     N = numel(c);
     if N < 1
         error('lsqvce:toeplitzCofactor:empty', 'The lag vector c is empty.');
     end
-    if logical(o.Check)
+    if logical(opt.Check)
         if c(1) <= 0
             lsqvce.util.log.warn('lsqvce:toeplitzCofactor:badVariance', ...
                 ['C^0 = c(1) = %.3g is not positive; a cofactor matrix needs a ' ...
@@ -105,7 +103,7 @@ end
         end
     end
 
-    if strcmpi(o.Form, 'apply')
+    if strcmpi(opt.Form, 'apply')
         out = @(x) toeplitzApply(c, x);
     else
         out = toeplitz(c);               % symmetric: first row = first col = c

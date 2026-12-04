@@ -1245,16 +1245,16 @@ end
 
 %==========================================================================
 function [Qb, Tb, qa, ta, keys, keysAll, skips, wstats, rowAll, streamAll, keyStream, lagRaw, robS] = ...
-    sweepArcs(acc, sol, UiZ, L, v, rc)
+    sweepArcs(acc, sol, UiZ, nLag, v, rc)
 %SWEEPARCS  Steps 7-8: re-stream every arc and return its Helmert statistics,
 %   one COLUMN per arc (R7 WP-111 part 3):
-%     Qb(:, m) = lambda_m K' Omega^m,  Tb(:, m) = lambda_m K' s^m   (L x M)
+%     Qb(:, m) = lambda_m K' Omega^m,  Tb(:, m) = lambda_m K' s^m   (nLag x M)
 %       the per-BIN numerators / denominators psdVCE sums per pool group, with
 %       Omega^m / s^m the arc's lag sums over ALL its lags
-%       (LSQVCE.KERNEL.REDUNDANCYLAGS), K = LSQVCE.KERNEL.HATACV(L, arc length)
+%       (LSQVCE.KERNEL.REDUNDANCYLAGS), K = LSQVCE.KERNEL.HATACV(nLag, arc length)
 %       and lambda_m = r_m(0) the arc's own law variance (level x factor, as
 %       weighted): the bin component of the arc is lambda_m S_j toeplitz(K_j);
-%       K' is applied in hatACV's projection form (fold + one FFT, no m x L K)
+%       K' is applied in hatACV's projection form (fold + one FFT, no m x nLag K)
 %     qa(m) = etilde' T etilde,  ta(m) = trace(Rbar T)              (1 x M)
 %       the arc's numerator / denominator with its WHOLE law covariance T as
 %       the component -- the arc factor (eq. 6.5.27), in closed form
@@ -1362,18 +1362,18 @@ function [Qb, Tb, qa, ta, keys, keysAll, skips, wstats, rowAll, streamAll, keySt
             lsqvce.util.log.msg('%sswept system %s\n', lsqvce.util.verbosity.banner('Joint estimation'), string(st.sysID));
         end
     end
-    [Qb, Tb] = projectLags(lagRaw, L);                % WP-154: the arcs' raw statistics are kept
+    [Qb, Tb] = projectLags(lagRaw, nLag);             % WP-154: the arcs' raw statistics are kept
 end
 
-function [Qb, Tb] = projectLags(lagRaw, L)
+function [Qb, Tb] = projectLags(lagRaw, nLag)
 %PROJECTLAGS  The bin statistics of every arc, lambda_m K' [Omega^m s^m]
-%   (LSQVCE.KERNEL.HATACV's projection form, no m x L K), one COLUMN per arc.
+%   (LSQVCE.KERNEL.HATACV's projection form, no m x nLag K), one COLUMN per arc.
 %   WP-154: the sweep keeps each arc's raw lag statistics (lagRaw), whose
 %   lengths the model checks read (the arcs' median, M4).
     M = numel(lagRaw.om);
-    Qb = zeros(L, M);  Tb = zeros(L, M);
+    Qb = zeros(nLag, M);  Tb = zeros(nLag, M);
     for a = 1:M
-        qt = lagRaw.lam(a) * lsqvce.kernel.hatACV(L, numel(lagRaw.om{a}), [lagRaw.om{a} lagRaw.sn{a}]);
+        qt = lagRaw.lam(a) * lsqvce.kernel.hatACV(nLag, numel(lagRaw.om{a}), [lagRaw.om{a} lagRaw.sn{a}]);
         Qb(:, a) = qt(:, 1);  Tb(:, a) = qt(:, 2);
     end
 end
@@ -1435,15 +1435,15 @@ function checks = modelChecks(hist, Cmap, dispMap, lagRaw, streamOf, o)
 %        on 256-epoch arcs (Grid 60, Smooth 1): phi 0.99 (true 100 epochs,
 %        estimated 59-103) level 0.976 -- not flagged; phi 0.995 (200,
 %        estimated 138-202) level 0.88 -- flagged
-%   OUTPUT  checks  struct .stream, .group, .whitePval, .dispersion, .dispersionBound (S x 1),
+%   OUTPUT  checks  struct .stream, .group, .whitePval, .dispersion, .dispersionBound (nStream x 1),
 %                   .lawGroup, .corrTime, .arcMedian (G x 1)
     streams = hist.streams(:);
-    S = numel(streams);
+    nStream = numel(streams);
     grp = cellfun(@(sk) groupKeyOf(o.Pool, sk), streams, 'UniformOutput', false);
     pol = cellfun(@(sk) policyOf(o.Estimate, sk), streams, 'UniformOutput', false);
-    p = nan(S, 1);  if ~isempty(hist.whitePval), p = hist.whitePval(end, :).'; end
-    D = nan(S, 1);  Dmax = nan(S, 1);
-    for s = 1:S
+    p = nan(nStream, 1);  if ~isempty(hist.whitePval), p = hist.whitePval(end, :).'; end
+    D = nan(nStream, 1);  Dmax = nan(nStream, 1);
+    for s = 1:nStream
         if isKey(dispMap, streams{s}), Dt = dispMap(streams{s});  D(s) = Dt(1);  Dmax(s) = Dt(2); end
     end
     law = strcmp(pol, 'law');
@@ -1473,15 +1473,15 @@ function checks = modelChecks(hist, Cmap, dispMap, lagRaw, streamOf, o)
              streams{bad(1)}, D(bad(1)), Dmax(bad(1)));
     end
     gk = Cmap.keys;  G = numel(gk);
-    tau = nan(G, 1);  mMed = nan(G, 1);   % tau HERE: the correlation time, not the truncation factor
+    corrTime = nan(G, 1);  mMed = nan(G, 1);   % -1 / log(rho_1), in epochs
     arcGrp = cellfun(@(sk) groupKeyOf(o.Pool, sk), streamOf(:), 'UniformOutput', false);
     for gi = 1:G
         Cg = Cmap(gk{gi});
         m = cellfun(@numel, lagRaw.om(strcmp(arcGrp, gk{gi})));
         if numel(Cg) < 2 || isempty(m) || ~(Cg(2) > 0 && Cg(2) < Cg(1)), continue, end
-        tau(gi) = -1 / log(Cg(2) / Cg(1));  mMed(gi) = median(m);
+        corrTime(gi) = -1 / log(Cg(2) / Cg(1));  mMed(gi) = median(m);
     end
-    bad = find(tau > mMed / 2);
+    bad = find(corrTime > mMed / 2);
     if ~isempty(bad)
         lsqvce.util.log.warnOnce('lsqvce:adjustVCEjoint:memoryVsArc', ...
             ['The law of %s has a correlation time of %.3g epochs, more than half of its ' ...
@@ -1489,11 +1489,11 @@ function checks = modelChecks(hist, Cmap, dispMap, lagRaw, streamOf, o)
              'its level comes out low (measured: -12 %% at 200 against 256 epochs). Longer ' ...
              'arcs, or a law that models the low frequencies, read it (out.checks; lsqvce.fit: ' ...
              'R.noise.checks).'], ...
-             gk{bad(1)}, tau(bad(1)), round(mMed(bad(1))));
+             gk{bad(1)}, corrTime(bad(1)), round(mMed(bad(1))));
     end
     checks = struct('stream', {streams}, 'group', {grp}, 'whitePval', p, 'dispersion', D, ...
                     'dispersionBound', Dmax, ...
-                    'lawGroup', {gk(:)}, 'corrTime', tau, 'arcMedian', mMed);
+                    'lawGroup', {gk(:)}, 'corrTime', corrTime, 'arcMedian', mMed);
 end
 
 %==========================================================================
@@ -1699,9 +1699,9 @@ function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l
     end
     P = lsqvce.kernel.lawInverse(Sig);
     s = 1;  if isKey(rc.scale, sk), s = rc.scale(sk); end
-    L = 1;  if isKey(rc.level, sk), L = rc.level(sk); end
+    lvl = 1;  if isKey(rc.level, sk), lvl = rc.level(sk); end
     if rc.on
-        sw = s / sqrt(L);                                    % w units: w ~ 1 / sqrt(L)
+        sw = s / sqrt(lvl);                                  % w units: w ~ 1 / sqrt(lvl)
         if rc.lawUnits, sw = 1; end                          % Huber: the arc's law (Proposal 2)
         zE = lsqvce.kernel.wSnoop(P, E, X, dataEx, rc.thr, sw);
     end
@@ -1837,12 +1837,12 @@ function skipGuard(skips, keysAll, streamAll, it, thr)
     end
 end
 
-function L = logLaws(Smap)
+function logMap = logLaws(Smap)
 %LOGLAWS  A snapshot of every pool group's law, log domain (AvgTail, WP-134).
-%   OUTPUT L containers.Map, group -> log S (L here is a map, not NumLags).
-    L = containers.Map('KeyType', 'char', 'ValueType', 'any');
+%   OUTPUT logMap containers.Map, group -> log S.
+    logMap = containers.Map('KeyType', 'char', 'ValueType', 'any');
     for g = keys(Smap)
-        L(g{1}) = log(max(Smap(g{1}), realmin));
+        logMap(g{1}) = log(max(Smap(g{1}), realmin));
     end
 end
 
@@ -2026,10 +2026,10 @@ function [streams, sig, white, pval] = whitenessRow(wstats, pinnedStream, sigma2
 %   stream gets its level, white = false and p = NaN.
     streams = unique(pinnedStream(:)).';         % sorted
     sMeans  = streamMeans(pinnedStream, sigma2);
-    S = numel(streams);
-    sig = ones(1, S);  white = false(1, S);  pval = nan(1, S);
+    nStream = numel(streams);
+    sig = ones(1, nStream);  white = false(1, nStream);  pval = nan(1, nStream);
     K = WHITE_LAGS();
-    for j = 1:S
+    for j = 1:nStream
         if isKey(sMeans, streams{j}), sig(j) = sqrt(max(sMeans(streams{j}), eps)); end
         if ~isKey(wstats, streams{j}), continue, end
         w = wstats(streams{j});

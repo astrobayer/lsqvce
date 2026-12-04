@@ -1,17 +1,17 @@
-function x = collectResiduals(res, satId, obsType, field)
+function x = collectResiduals(res, sysID, obsType, field)
 %LSQVCE.ENGINE.COLLECTRESIDUALS  Stack one residual field over the arcs of a stream.
-%   x = lsqvce.engine.collectResiduals(res, satId, obsType)
-%   x = lsqvce.engine.collectResiduals(res, satId, obsType, field)
+%   x = lsqvce.engine.collectResiduals(res, sysID, obsType)
+%   x = lsqvce.engine.collectResiduals(res, sysID, obsType, field)
 %
 %   Walks the collected-residual structure returned by
 %   LSQVCE.ENGINE.BLOCKACCUMULATOR/residuals and vertically concatenates one field of
-%   every arc that matches obsType (and the system satId, unless satId is empty).
+%   every arc that matches obsType (and the system sysID, unless sysID is empty).
 %
 %   INPUT
 %     res      1x1   struct   Residual structure with res.sys(:).sysID and
 %                             res.sys(:).obs(:).{obsType, v, w}. Required.
-%     satId    1x1   char|string|numeric|[]   System identifier (the sysID of
-%                             res.sys(k).sysID; a satellite in GRACE) to select,
+%     sysID    1x1   char|string|numeric|[]   System identifier (matched against
+%                             res.sys(k).sysID) to select,
 %                             or [] to pool across ALL systems. Required (may be []).
 %     obsType  1xk   char|string   Observation type to select, e.g. 'pos'.
 %                             Required.
@@ -54,8 +54,8 @@ function x = collectResiduals(res, satId, obsType, field)
 %
 %   Created 2026-07-15 13:40 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-012).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     narginchk(3, 4);
     if nargin < 4 || isempty(field), field = 'w'; end
     field = char(field);
@@ -66,7 +66,7 @@ function x = collectResiduals(res, satId, obsType, field)
 
     x = [];
     for iSys = 1:numel(res.sys)
-        if ~isempty(satId) && ~isequal(res.sys(iSys).sysID, satId), continue, end
+        if ~isempty(sysID) && ~isequal(res.sys(iSys).sysID, sysID), continue, end
         arcObs = res.sys(iSys).obs;
         % WP-43 (T-03a): the help text promises badRes for an ABSENT FIELD,
         % but a missing field used to surface as a raw MATLAB:nonExistentField
