@@ -13715,3 +13715,51 @@ rasterised and read.
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+### 12.117 WP-184 — the spectral kernels: armaACV's scale, hatACV's envelope, crossCorr's band per lag (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 184 | armaACV refuses an unnormalised a or b (lsqvce:armaACV:notNormalised) and states its measured accuracy near the unit root; hatACV's envelope as 2 sin^2(w d/2); crossCorr's band per lag z/sqrt(nE - tau), c.band a column; psd2acv's small-x series and psdVCE's end-bin weight under test. Six test points (the review probes A2, A3, A5, C_armaACVAR1 and the L-004/L-005 fault injections); no version | 179 | **DONE** (2026-12-04, PR #241; no version) |
+
+**The request.** "Fix all" (§12.113). This WP takes the spectral and diagnostic kernels:
+N-013 (High by rule: a refuted claim), N-012, L-004, L-005, R-001 (Medium), N-015 (Low).
+
+**Findings and fixes.**
+- N-012: armaACV normalised a and b apart (a/a1, b/b1), which changes the process by
+  (b1/a1)^2: [2 -1.8] gave r(0) 4x the literal process, b = [2 1] 1/4 (probe A3). The help
+  already required a(1) = b(1) = 1, and every caller passes normalised polynomials
+  (levinsonDurbin, ar2arma, covModel's 'arma' through cm.ar/cm.ma). Rather than choose a
+  scale convention the neighbours do not share, an unnormalised polynomial is refused by
+  name, with the remedy in the message. zeroLeadingAR stays for a(1) = 0.
+- N-013: "r(0) to a few eps" was refuted near the unit root (63 eps at 0.999, 2757 eps =
+  6.1e-13 at 0.99997, the FFT's roundoff on ~1e5 terms). ACCURACY states 1e-13 to 0.999 and
+  2e-12 to the 2^20 decay; a test pins both against 1/((1-phi)(1+phi)).
+- N-015: hatACV's envelope (1 - cos(w d))/(d w^2) cancels as d -> 0 (lag 1: 3.2e-11 at L 2160,
+  4.1e-9 at L 20000). 2 sin^2(w d/2) has no cancellation; tested against the series
+  2 d (1/2 - y^2/24 + y^4/720) at L 20000 to 1e-14.
+- R-001: crossCorr's band z/sqrt(nE) for every lag ignored that lag tau averages nE - tau
+  products, and maxLag reaches nE - 2: white noise, d = 3, read non-ok in 54.5 % of
+  20-epoch series and 1.8 % of 30-epoch series (probe A2; mirror 52 %, 1.5 %). The band is
+  per lag; the mirror reads 0 of 4000 at 10, 20, 30, 50 and 100 epochs. The review's
+  alternatives (cap maxLag at nE/4, refuse nE < 30) were not needed for the rate and would
+  have taken lags from a caller who asked for them. c.diagT and c.crossT stay the raw
+  maxima; the verdict compares each lag with its own band. On 4000-epoch series the band is
+  unchanged to 0.2 %.
+- L-004: psdVCE's end-bin weight c([1 L]) = 1 was reached by no test. A hand case with
+  both ends free and two inner bins held: abar = 10/3 (3.5 with ends weighted 2).
+- L-005: psd2acv's small-x series x/3 - x^3/30 was untested below x = 1e-2. A fine grid
+  (L 1001, lags 0..7, every x < 1.1e-2) against hatACV's closed form of the same law, 1e-12
+  of r(0): the mirror reads 3.4e-16, a dropped cubic 1.4e-10. hatACV shares no formula with
+  psd2acv, and with N-015 fixed it is itself exact there.
+
+**Tests.** test_reliability `testArmaAcvRefusesAnUnnormalisedPolynomial`; test_precision
+`testArmaAcvNearTheUnitRootMeetsItsClaim`, `testPsd2acvSmallArgumentSeriesMeetsItsClaim`,
+`testHatAcvEnvelopeHasNoCancellation`; test_vceMath `testCrossCorrWhiteShortSeriesIsOK`
+(200 series of 20 epochs, at most 2 non-ok, and c.band per lag); test_ellmer
+`test_psdVCE_end_bins_weigh_as_r0_does`. The kernel.crossCorr precision exemption and the
+crossCorr:shortSeries row of the unfired baseline are retired (the audit). DEVELOPMENT.md
+847 -> 853 (this branch alone).
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.
