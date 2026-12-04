@@ -1277,6 +1277,35 @@ function testWinsorDeficitClipsOneEpochExactly(tc)
     tc.verifyTrue(all(isfinite(du2)), 'the exclusions leave a finite deficit');
 end
 
+function testWinsorDeficitClipsARedArc(tc)
+% categories: robustness, precision
+% WP-182 review round: on a red arc the shift must clip in the space whose
+% coordinates are independent. Six blunders of 10 sigma on AR(1) phi 0.9:
+% after the shift every standardised innovation u = (C e)_i / sqrt(W_ii)
+% and every Baarda w stay near c. The first form shifted each epoch on its
+% own w, whose neighbours correlate -0.5, and left max |w| at 10 .. 22 c
+% (mirror, 200 arcs).
+    m = 256;  c = 1.345;  phi = 0.9;
+    Sig = toeplitz(phi .^ (0:m-1));  L = chol(Sig, 'lower');  P = lsqvce.kernel.lawInverse(Sig);
+    B = [ones(m, 1), ((0:m-1).' - (m-1)/2) / m];
+    G = P * B;  R = P - G * ((B.' * P * B) \ G.');  R = (R + R.') / 2;
+    Cu = chol((P + P.') / 2);  W = Cu.' \ R / Cu;  dW = sqrt(diag(W));  dR = sqrt(diag(R));
+    rs = RandStream('mt19937ar', 'Seed', 11);
+    mx = zeros(20, 3);
+    for a = 1:20
+        e = L * randn(rs, m, 1);
+        idx = randperm(rs, m, 6);  e(idx) = e(idx) + 10 * sign(randn(rs, 6, 1));
+        D = lsqvce.kernel.winsorDeficit(P, e, {B}, false(m, 1), c, 1, 2);
+        en = e + D;
+        mx(a, :) = [max(abs(R * e) ./ dR), max(abs(Cu.' \ (R * en)) ./ dW), max(abs(R * en) ./ dR)] / c;
+    end
+    tc.assertGreaterThan(min(mx(:, 1)), 5, 'the fixture bites: the blunders stand out in w');
+    % tol: 1.5 c -- the mirror's worst of 200 arcs is 1.38 c for u and 1.42 c
+    % for w (the design's leverage moves clipped innovations a little)
+    tc.verifyLessThan(max(mx(:, 2)), 1.5, sprintf('every innovation is clipped (worst %.3f c)', max(mx(:, 2))));
+    tc.verifyLessThan(max(mx(:, 3)), 1.5, sprintf('and so is every w (worst %.3f c)', max(mx(:, 3))));
+end
+
 function testWinsorDeficitIsScaleEquivariant(tc)
 % categories: metamorphic
 % A level is a scale, never a statistic: residuals x k with the scale x k

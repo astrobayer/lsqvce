@@ -7,31 +7,39 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   rejects nothing, so the deletion machinery of the redescending
 %   influences (LSQVCE.KERNEL.WSNOOP, LSQVCE.KERNEL.TRUNCATIONDEFICIT) leaves
 %   every blunder in the component update, and the level came out 13 x the
-%   clean one (numerics review of 7.5.0, N-001). Here every epoch whose
-%   Baarda w (w_i = (R e)_i / sqrt(R_ii), R = P - P X (X' P X)^-1 X' P) lies
-%   beyond c in units of the scale is WINSORISED: D, added to the residual,
-%   moves its w to psi(w) = sign(w) min(|w|, c) -- a pseudo-observation
-%   (Huber 1981, sec. 7.8). Shifting observation i by D_i moves the
-%   residual along R e_i only, so its contribution to v'Pv becomes psi^2
-%   (bounded: a blunder adds at most c^2 instead of w^2).
+%   clean one (numerics review of 7.5.0, N-001). Here the arc's residual is
+%   WHITENED, z = C e with P = C'C (C the Cholesky factor of the law
+%   inverse on the epochs that remain), and every innovation whose
+%   standardised value u_i = z_i / sqrt(W_ii) lies beyond c in units of the
+%   scale is WINSORISED: W = C^-T R C^-1 (R = P - P X (X' P X)^-1 X' P) is
+%   the projector of the whitened residual, delta_i = (psi(u_i) - u_i)
+%   scale / sqrt(W_ii), psi(u) = sign(u) min(|u|, c), and D = C^-1 delta is
+%   the pseudo-observation shift of the arc's rows (Huber 1981, sec. 7.8).
+%   The innovations of a correct law are independent, so clipping one moves
+%   no other (to the leverage of the design); Baarda's w = R e / sqrt(R_ii)
+%   are not -- R's neighbours correlate -0.5 at AR(1) phi 0.9 -- and a
+%   shift epoch by epoch on w left max |w| at 10 .. 22 c after six
+%   blunders, and the level of a red stream x 7.5 under 2 % of them (WP-182
+%   review round, dev/validation/wp182_winsor_mirror.py). Under a white law
+%   C = I and z = R e: the two are the same.
 %
 %   THE DEFICIT. For Gaussian data the winsorised etilde = R (e + D) has
-%       E[etilde etilde'] = R + R D^-1/2 (2 (k1 - 1) I + H) D^-1/2 R,
-%   D = diag(R), k1 = E[psi'] = 2 Phi(c) - 1, H_ij = E[g(u_i) g(u_j)] for
-%   g = psi - id and the correlation rho_ij = R_ij / sqrt(R_ii R_jj) of the
-%   w's (H_ii = 1 - 2 k1 + k2, k2 = E[psi^2]): Stein's lemma gives the
-%   cross term, H the square. du is minus the lag sums of the second term
-%   in LSQVCE.KERNEL.REDUNDANCYLAGS' convention (lag 0, then twice each
-%   sub-diagonal sum), dt minus its trace against the law,
-%   (1 - k2) n - sum_{i ~= j} H_ij rho_ij (R T R = R). Subtracting them from
-%   the redundancy makes every lag -- the law, its level and sigma0 --
-%   consistent for ANY law, exactly in expectation for Gaussian data (Huber
-%   clips ~18 % of a clean sample at c = 1.345, so the first-order form,
-%   H diagonal, is not enough: 4 % off at lag 0 on AR(1) phi 0.9, measured).
-%   h(rho) = E[g(u_i) g(u_j)] is tabulated on 801 points of [-1, 1] from
-%   the clipped-normal mean and interpolated (pchip). The arc is d
-%   single-axis series sharing the temporal law; every axis is winsorised
-%   on its own w and the deficits add.
+%       E[etilde etilde'] = R + Z (2 (k1 - 1) I + H) Z',
+%   Z = R C^-1 D_W^-1/2, D_W = diag(W), k1 = E[psi'] = 2 Phi(c) - 1, H_ij =
+%   E[g(u_i) g(u_j)] for g = psi - id and the correlation rho_ij = W_ij /
+%   sqrt(W_ii W_jj) of the u's (H_ii = 1 - 2 k1 + k2, k2 = E[psi^2]):
+%   Stein's lemma gives the cross term, H the square. du is minus the lag
+%   sums of the second term in LSQVCE.KERNEL.REDUNDANCYLAGS' convention
+%   (lag 0, then twice each sub-diagonal sum), dt minus its trace against
+%   the law, (1 - k2) n - sum_{i ~= j} H_ij rho_ij (W is a projector).
+%   Subtracting them from the redundancy makes every lag -- the law, its
+%   level and sigma0 -- consistent for ANY law, exactly in expectation for
+%   Gaussian data (Huber clips ~18 % of a clean sample at c = 1.345, so the
+%   first-order form, H diagonal, is not enough). h(rho) = E[g(u_i)
+%   g(u_j)] is tabulated on 801 points of [-1, 1] from the clipped-normal
+%   mean and interpolated (pchip). The arc is d single-axis series sharing
+%   the temporal law; every axis is winsorised on its own innovations and
+%   the deficits add.
 %
 %   INPUT
 %     P      m x m   inverse temporal law (LSQVCE.KERNEL.LAWINVERSE)
@@ -40,17 +48,19 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %                    with this law (the arc's local design, descaled)
 %     excl   m x d   logical, rows excluded from the data
 %     c      1x1     Huber's tuning constant (> 0), in units of the scale
-%     scale  1x1     the scale of w (> 0): the stream's MAD, w units
+%     scale  1x1     the scale (> 0): the stream's MAD of w, which the
+%                    standardised innovations share in law
 %     nL     1x1     lags wanted (<= m)
 %
 %   OUTPUT
-%     D    m x d   the shift per row; 0 on every row within c and excluded
+%     D    m x d   the shift per row; 0 on a row excluded on every axis
+%                    (under a white law also on every row within c)
 %     du   nL x 1  the deficit of s, summed over the axes
 %     dt   1x1     the deficit of the whole law's trace
 %
-%   COST. Per axis O(m^3): the dense R D^-1/2 H D^-1/2 R (the sweep factors
-%   the arc's law at the same order); h on the m^2 correlations by
-%   interpolation.
+%   COST. O(m^3) once per arc (C and C^-1) and per axis (W and the dense
+%   Z K Z'; the sweep factors the arc's law at the same order); h on the
+%   m^2 correlations by interpolation.
 %
 %   EXAMPLE
 %     Sig = toeplitz(0.9 .^ (0:127));  P = lsqvce.kernel.lawInverse(Sig);
@@ -59,18 +69,22 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %                                           false(128, 1), 1.345, 1, 128);
 %
 %   ACCURACY
-%     One winsorised epoch moves its w to +-c to 1e-12 and v'Pv by
-%     psi^2 - w^2 to 1e-10 relative; the expected Omega of 4000 AR(1) arcs
-%     (phi 0.9) and white arcs equals s - du within four Monte Carlo
-%     standard errors at lags 0..2 (test_precision
-%     testWinsorDeficitMakesEveryLagConsistent; the mirror,
-%     dev/validation/wp182_winsor_mirror.py: within 1 se for white, AR(1)
-%     phi 0.5 .. 0.98 and an AR(2), where the first-order form misses lag 0
-%     by up to 12 %). h is interpolated to ~1e-6 absolute (pchip on 801
-%     points, mirrored against direct quadrature). The eigenvalue cut of
-%     the local projection runs on the Jacobi-scaled normal matrix: locals
-%     in raw units (t in s of day) give the equilibrated D to 5e-10
-%     relative (testWinsorDeficitIsUnitFree; unscaled 1.4e-4).
+%     One winsorised epoch of a white arc moves its u to +-c to 1e-12 and
+%     v'Pv by psi^2 - u^2 to 1e-10 relative. After six blunders of 10
+%     sigma on an AR(1) arc (phi 0.9, 256 epochs, offset and trend) every
+%     |u| is within 1.38 c (median 1.03 c: the design's leverage moves the
+%     clipped innovations a little) and every |w| within 1.42 c over 200
+%     arcs of the mirror; the shift epoch by epoch on w left 9.9 .. 22 c
+%     (testWinsorDeficitClipsARedArc: 20 arcs, both within 1.5 c). The expected Omega of 3000 AR(1) arcs (phi 0.9) and white
+%     arcs equals s - du within four Monte Carlo standard errors at lags
+%     0..2 (test_precision testWinsorDeficitMakesEveryLagConsistent; the
+%     mirror, dev/validation/wp182_winsor_mirror.py: within 1 se for white,
+%     AR(1) phi 0.5 .. 0.98, an AR(2), and two axes with exclusions). h is
+%     interpolated to ~1e-6 absolute (pchip on 801 points, mirrored against
+%     direct quadrature). The eigenvalue cut of the local projection runs on
+%     the Jacobi-scaled normal matrix: locals in raw units (t in s of day)
+%     give the equilibrated D to 5e-10 relative (testWinsorDeficitIsUnitFree;
+%     unscaled 1.4e-4).
 %
 %   ERRORS
 %     lsqvce:winsorDeficit:badSize    E, X or excl do not match P
@@ -79,6 +93,11 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   See also LSQVCE.KERNEL.TRUNCATIONDEFICIT, LSQVCE.KERNEL.WSNOOP,
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.KERNEL.REDUNDANCYLAGS
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 review round: the
+%   winsorisation runs on the whitened residual (C e, P = C'C), whose
+%   innovations are independent; the shift on Baarda's w did not clip a
+%   red stream's blunders. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 %   N-001).
@@ -103,6 +122,10 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
         PD = P - Pg * (P(g, g) \ Pg.');
         PD(:, g) = 0;  PD(g, :) = 0;
     end
+    ng = find(~gone);
+    if isempty(ng), return, end
+    Cu = chol(full(PD(ng, ng) + PD(ng, ng).') / 2);    % PD = Cu' Cu on the epochs that remain
+    Ci = Cu \ eye(numel(ng));                      % z = Cu e: the whitened residual
     k1 = erf(c / sqrt(2));                                      % E[psi']
     k2 = k1 - 2 * c * nPdf(c) + 2 * c^2 * erfc(c / sqrt(2)) / 2;   % E[psi^2]
     [rhoGrid, hGrid] = hTable(c, k1, k2);           % cached per c: once per run, not per arc
@@ -124,13 +147,19 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
             R = R - T * T.';
         end
         R = (R + R.') / 2;
-        live = find(~gone & ~excl(:, k) & diag(R) > 0);
+        Rn = R(ng, ng);
+        W = Ci.' * Rn * Ci;  W = (W + W.') / 2;                 % the projector of the whitened residual
+        live = find(diag(W) > 1e3 * eps);
         if isempty(live), continue, end
-        dR = sqrt(diag(R(live, live)));
-        u = (R(live, :) * E(:, k)) ./ dR / scale;               % w in units of the scale
-        D(live, k) = (min(max(u, -c), c) - u) * scale ./ dR;    % to psi(w), one epoch at a time
-        Z = R(:, live) ./ dR.';                                 % R D^-1/2
-        rho = (R(live, live) ./ dR) ./ dR.';
+        dW = sqrt(diag(W(live, live)));
+        z = Ci.' * (Rn * E(ng, k));                             % W Cu e = Cu e for a residual
+        u = z(live) ./ dW / scale;                              % in units of the scale
+        delta = zeros(numel(ng), 1);
+        delta(live) = (min(max(u, -c), c) - u) * scale ./ dW;   % to psi(u), one innovation at a time
+        D(ng, k) = Ci * delta;
+        Zn = Rn * (Ci(:, live) ./ dW.');                        % Cu' W D_W^-1/2 = R Cu^-1 D_W^-1/2
+        Z = zeros(m, numel(live));  Z(ng, :) = Zn;
+        rho = (W(live, live) ./ dW) ./ dW.';
         H = reshape(interp1(rhoGrid, hGrid, min(max(rho(:), -1), 1), 'pchip'), size(rho));
         H(1:numel(live) + 1:end) = 1 - 2 * k1 + k2;
         K = H;  K(1:numel(live) + 1:end) = K(1:numel(live) + 1:end) + 2 * (k1 - 1);
