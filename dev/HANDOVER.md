@@ -13805,5 +13805,66 @@ test_errorDoctrine `testFtestRoundoffGateIsRelative` (metamorphic, robustness).
 DEVELOPMENT.md 847 -> 852. `diagnose` keeps its length ceiling: the choice of delta0 is a
 local function (`delta0Of`); `report`'s ceiling is lowered to 525 (the note is shorter).
 
+### 12.116 WP-183 — guards that see the conditioning, rank decisions without units (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 183 | Normal backend: the cancellation guard adds n'x's own error eps \|\| \|R\| \|x\| \|\|^2 (NormalEqSystem, the prior-folded solve); QR: the regularised fold's guard against the l'Pl before the local elimination with 8 digits; the rank decisions of QRSystem.solve, solveQRWithPrior and reduceDay on column-scaled pivots; the rotation guard pinned. Four test points (the review probes B1-B4 and L-003); no version | 179 | **DONE** (2026-12-04, PR #239; no version) |
+
+**The number.** Opened as WP-182 (branch `claude/wp-182`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** "Fix all" (§12.114). This WP takes the backends' guards and rank
+decisions: N-003, N-004, N-005 (High), R-002 and L-003 (Medium).
+
+**Findings and fixes.**
+- N-003: vtv = l'Pl - n'x on the normal backend, and the guard counted the digits against
+  l'Pl alone. n'x carries Cholesky's own error: with (N + E) x = n, |E| <= c eps |R'||R|, the
+  error of n'x is x'E x <= c eps || |R| |x| ||^2, which a signal in N's weak directions
+  amplifies by up to cond(N). Measured (probe B4): cond(A) 3e6, vtv +18.6 %, sigma0 1.0735
+  against 0.9856, no warning. The guard's mass is now max(l'Pl, l'Pl before the local
+  elimination, || |R| |x| ||^2) -- invariant to column scaling, O(dim^2) -- so 3e6 is
+  refused (NaN, the residual pass supersedes it) and a benign cond 1e2 passes to 1e-6.
+  The review's alternative (condest) would cost an LU of N.
+- N-004: a regularised local block is folded in normal form (rho^2 = ltl_red - |rhs|^2), and
+  ltl_red = l'l - z'z was itself a subtraction. The guard measured against ltl_red with
+  15 digits: a local signal of S sigma under a ridge cost 8.6e-5 of vtv at 1e6, 4 % at 1e7,
+  77 % at 1e8, unguarded (probe B3). It measures against ltlMass now, with the normal
+  backend's 8 digits: the fold is normal-form arithmetic, and the error is eps ltlMass /
+  rho^2. The comment's 15 was calibrated in 2026-08 on folds that WP-112 has since moved to
+  square-root rows; only a regularised block takes this route.
+- N-005: QRSystem.solve's rank test compared raw pivots, so units decided it: commons
+  [1 t t^2 t^3] in seconds over a day (pivot ratio < 2.2e-13) were refused as "not
+  determined by the data"; the normal backend solved them to 8e-12 sd (probe B1). Each pivot
+  is now relative to its column's norm -- the sine of the column's angle to the ones before
+  it, WP-151's test for the locals. Householder QR is columnwise backward stable, so a
+  dependent column's pivot is eps times ITS norm and a free network is still refused.
+  solveQRWithPrior's test the same.
+  CI (run 47247236202) then failed test_fit testDemoPriorsIsTheWorkedLayoutExample: the
+  datum of demo_priors -- a common column the per-day local offsets absorb whole -- was no
+  longer refused. After the local elimination such a column is rounding noise, and
+  measured against its own REDUCED norm its pivot reads O(1) (mirror: 1.0 against 2.7e-16
+  raw). The norm is now the column's as ADDED: QRSystem.colMass sums each column's
+  squares in add/mergeRaw/merge, ReducedContribution carries the common columns' mass
+  before the reduction (colMass, from the local system's colMass or diag(Ncc)), and
+  QRSystem.relPivots divides by max(the reduced norm, that mass); solveQRWithPrior adds the
+  prior rows' mass. Without locals the two are the same, so N-005's commons are unchanged
+  (mirror 5.3e-16: refused). testQrRankDecisionIsUnitFree now also refuses an absorbed
+  common offset. The next CI run (47252387976) failed four rank-deficient local blocks
+  (test_lsqAccum x2, test_reliability x2): the static rankReduced read `loc.colMass`, a
+  variable it does not have; preeliminate now passes the commons' mass in.
+- R-002: reduceDay (WP-158) kept the raw-pivot test WP-151 had removed elsewhere:
+  dayContributions refused locals [1 t^2] at t = 2e7 s that the fit solved (probe B2).
+  Column-scaled, RankTol as everywhere.
+- L-003: the QR solve's rotation guard (24 digits) was reached by no test (fault injection
+  24 -> 240 undetected). A signal 1e13 x the noise (~27 digits) is refused, 1e9 x (~19
+  digits) passes.
+
+**Tests.** test_precision `testNormalGuardSeesTheConditioning`,
+`testQrRidgeFoldGuardSeesTheLocalMass`, `testQrRankDecisionIsUnitFree` (both backends
+against the column-equilibrated dense solve to 1e-6 formal sd; dayContributions at 2e4 and
+2e7 s), `testQrRotationGuardFiresAtItsThreshold`. They cover engine.batchSystem's precision
+and reference categories, so those two exemptions are retired. DEVELOPMENT.md 852 -> 856
+(+4 on WP-181's count).
+
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
