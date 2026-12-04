@@ -18,8 +18,7 @@ function tests = test_errorDoctrine
 %
 %   See also LSQVCE.UTIL.CALLUSER, LSQVCE.UTIL.LOG, LSQVCE.RESULTS, TEST_CI_GATE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-003, C-008,
-%   A-002, A-010, D-004; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-194 (ftest refuses a malformed solution by id).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-137 (code review of WP-135):
 %   Results.compare reads the solve's rank and redundancy. With assistance
@@ -562,6 +561,35 @@ function testFtestContract(tc)
     sr = s(3, 10, 2);  sr.r = 6;
     F = lsqvce.engine.verdict.ftest(sr, s(2, 10, 3), 'Verbose', false);
     verifyEqual(tc, F.df2, 6);
+    verifyEqual(tc, F.df1, 1);
+end
+
+function testFtestRefusesAMalformedSolution(tc)
+% categories: contract
+    % WP-194: a solution without .rank (an accumulator's R.sol has no .n or
+    % .rank) stopped with MATLAB:nonExistentField; it is refused by id now,
+    % the message naming the argument and the missing field.
+    s = @(u, n, v) struct('rank', u, 'u', u, 'n', n, 'vPv', v);
+    noRank = rmfield(s(3, 10, 2), 'rank');
+    verifyError(tc, @() lsqvce.engine.verdict.ftest(noRank, s(2, 10, 3), 'Verbose', false), ...
+                'lsqvce:ftest:missingField');
+    noN = rmfield(s(2, 10, 3), 'n');
+    try
+        lsqvce.engine.verdict.ftest(s(3, 10, 2), noN, 'Verbose', false);
+        tc.verifyFail('a reduced solution without .n was accepted');
+    catch err
+        tc.verifyEqual(err.identifier, 'lsqvce:ftest:missingField');
+        tc.verifyTrue(contains(err.message, "solRed") && contains(err.message, "'n'"), err.message);
+    end
+    % .rank = [] falls back to .u, which must then exist
+    emptyRank = rmfield(s(3, 10, 2), 'u');  emptyRank.rank = [];
+    verifyError(tc, @() lsqvce.engine.verdict.ftest(emptyRank, s(2, 10, 3), 'Verbose', false), ...
+                'lsqvce:ftest:missingField');
+    verifyError(tc, @() lsqvce.engine.verdict.ftest(42, s(2, 10, 3), 'Verbose', false), ...
+                'lsqvce:ftest:missingField');
+    % a well-formed pair still passes (.rank = [] with .u: df1 = 3 - 2)
+    emptyRank.u = 3;
+    F = lsqvce.engine.verdict.ftest(emptyRank, s(2, 10, 3), 'Verbose', false);
     verifyEqual(tc, F.df1, 1);
 end
 

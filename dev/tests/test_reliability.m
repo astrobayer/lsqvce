@@ -10,7 +10,7 @@ function tests = test_reliability
 %
 %   See also TEST_PRECISION, TEST_SPEED, TEST_LSQACCUM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-003, A-002, D-004; 8.0.0).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-194 ('lm' takes one scalar RegLambda).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-137 (code review of WP-135): the
 %   GCV test on deterministic data, no muted id, its tolerance at its source;
@@ -588,6 +588,27 @@ function testRegMatrixDimensionIsChecked(tc)
                  'TruncTol',1e-10);
     tc.verifyError(@() lsqvce.engine.applyRegularisation(Nll, nl, dg, opt, 10, 4), ...
                    'lsqvce:applyRegularisation:badRegMatrix');
+end
+
+function testLmTakesOneScalarLambda(tc)
+% categories: contract, precision
+    % WP-194: 'lm' read `isempty(lam) || lam == 0`, and a vector RegLambda
+    % stopped there with MATLAB's own error; it is refused by id now. A
+    % scalar damps the diagonal in closed form: Nr = Nll + lambda*diag(Nll).
+    Nll = diag([4 9]);   rhs = [1; 1];
+    dg  = lsqvce.engine.localDiagnostics(Nll, struct('TruncTol',1e-10));
+    opt = struct('Reg','lm', 'RegLambda',[0.5 0.5], 'RegMatrix',[], 'TruncTol',1e-10);
+    tc.verifyError(@() lsqvce.engine.applyRegularisation(Nll, rhs, dg, opt, 10, 4), ...
+                   'lsqvce:applyRegularisation:badLambda');
+    opt.RegLambda = -1;   % Nll - diag(Nll) = 0: refused, as under 'tikhonov'
+    tc.verifyError(@() lsqvce.engine.applyRegularisation(Nll, rhs, dg, opt, 10, 4), ...
+                   'MATLAB:applyRegularisation:expectedNonnegative');
+    opt.RegLambda = 0.5;
+    [Nr, nr, dg] = lsqvce.engine.applyRegularisation(Nll, rhs, dg, opt, 10, 4);
+    tc.verifyEqual(Nr, diag([6 13.5]));   % exact: 4 + 2, 9 + 4.5 are representable
+    tc.verifyEqual(nr, rhs);
+    tc.verifyEqual(dg.regUsed, 'lm');
+    tc.verifyEqual(dg.lambdaUsed, 0.5);
 end
 
 function testAccumulatorRefusesMixedIdsAndRepeatedDays(tc)

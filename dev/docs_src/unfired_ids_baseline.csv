@@ -25,7 +25,6 @@ lsqvce:adjustVCEjoint:localNotPD,engine.adjustVCEjoint
 lsqvce:adjustVCEjoint:needCfcn,engine.adjustVCEjoint
 lsqvce:adjustVCEjoint:noArcs,engine.adjustVCEjoint
 lsqvce:adjustVCEjoint:notPD,engine.adjustVCEjoint
-lsqvce:applyRegularisation:badLambda,engine.applyRegularisation
 lsqvce:applyRegularisation:notPD,engine.applyRegularisation
 lsqvce:applyRegularisation:sizeMismatch,engine.applyRegularisation
 lsqvce:applyRegularisation:unknown,engine.applyRegularisation
