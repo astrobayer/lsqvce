@@ -229,6 +229,10 @@ classdef verbosity
         %
         %   ERRORS
         %     lsqvce:verbosity:badTag   empty or not text
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-021):
+        %   case is the call sites' convention, every label capitalised. With
+        %   assistance from Claude (Anthropic), model Claude Opus 5.5.
             if nargin < 1 || isempty(tag) || ~(ischar(tag) || isstring(tag))
                 error('lsqvce:verbosity:badTag', ...
                     'banner needs a non-empty char or string tag.');

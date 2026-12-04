@@ -442,15 +442,28 @@ function D = diagnose(sol, batchFcn, opt)
 %
 %   D = LSQVCE.ENGINE.VERDICT.DIAGNOSE(sol, batchFcn) sweeps the observations a second time
 %   and produces, for every observation, the quantities you actually need in
-%   order to judge the adjustment:
+%   order to judge the adjustment. With 'Store','all' these are n x 1 fields:
 %
-%       v      residual
-%       qv     cofactor of the residual, diag(Qvv)
-%       r      redundancy number,  r_i = (Qvv P)_ii
-%       w      normalised residual (Baarda) or studentised (Pope)
-%       mdb    minimal detectable bias in the units of the observation
-%       ext    external reliability: |dx| induced by an undetected MDB,
-%              expressed as a multiple of the parameter's own sigma
+%       D.v    residual v = A*x - l (computed minus observed: the OPPOSITE sign
+%              of LSQVCE.ENGINE.RESIDUALS' v = l - A*x - B*y), on the batch's
+%              rows -- the whitened rows when SOURCE built the batches
+%       D.rNum redundancy number r_i = (Qvv P)_ii (D.r is the TOTAL
+%              redundancy, a scalar)
+%       D.qpp  (P Qvv P)_ii, the denominator of the test (diag(Qvv) when P = I)
+%       D.qv   identical to D.qpp, kept for compatibility; to be removed in 8.0.0
+%       D.w    SIGNED test statistic w_i = (P v)_i / (scale * sqrt((P Qvv P)_ii)),
+%              scale = the A-PRIORI sol.sigma0 (Baarda), s0 (Pope) or the MAD
+%              scale ('mad'); 0 where the observation is uncontrolled
+%              (r_i <= RMin). Not OUTLIERS' unsigned w = |v|/sqrt(r).
+%       D.mdb  minimal detectable bias delta0 * sigma_i / sqrt(r_i), sigma_i =
+%              1/sqrt(p_i) (a correlated batch: delta0 / sqrt((P Qvv P)_ii)),
+%              in the units of the batch's l, not scaled by s0: on SOURCE's
+%              whitened rows (p = 1) a multiple of the observation's a-priori
+%              sigma, not metres; Inf where uncontrolled
+%
+%   External reliability is a scalar summary, not a per-observation field:
+%   D.extMax is the largest |dx| an undetected MDB induces, as a multiple of
+%   that parameter's own sigma (D.extMaxIdx, D.extMaxPar, D.extRatio).
 %
 %   Nothing of size n-by-n, n-by-u or u-by-u is formed: the cofactor of the
 %   FULL parameter set (commons + every system's locals) is sol.Q, an
@@ -462,6 +475,12 @@ function D = diagnose(sol, batchFcn, opt)
 %   INPUTS
 %     sol       the diagnosed solution (R.source; LSQVCE.ENGINE.VERDICT.SOURCE builds
 %               it): x, Q (the block cofactor), n, u, r, sigma0, s0sq, vPv, ...
+%               sol.sigma0 is the A-PRIORI sigma0 of the rows (1 for the
+%               whitened rows SOURCE builds); Baarda divides by it and
+%               D.varRatio / D.backstop compare s0 with it. Do NOT pass the
+%               accumulator's or R.sol's struct: their sigma0 is the
+%               A-POSTERIORI value, and the backstop could never fire. sol.r
+%               is the redundancy r = n - u, sol.vPv the v'Pv.
 %     batchFcn  function handle, [A,l,p] = batchFcn(k), k = 1..nBatch.
 %               Must reproduce EXACTLY the batches given to the accumulator,
 %               in the same order. This is checked: a replay that sees a
@@ -469,28 +488,28 @@ function D = diagnose(sol, batchFcn, opt)
 %               and D.sumRRelErr / D.vPvRelDiff report the integrity numbers.
 %
 %   NAME-VALUE
-%     'nBatch'      number of batches (default sol.nBatch)
-%     'alpha'       per-test significance          (default 0.001)
-%     'bonferroni'  correct alpha for n tests      (default true)
-%     'beta'        MDB type-II error              (default 0.20)
-%     'rMin'        redundancy below which an observation is declared
+%     'NBatch'      number of batches (default sol.nBatch)
+%     'Alpha'       per-test significance          (default 0.001)
+%     'Bonferroni'  correct alpha for n tests      (default true)
+%     'Beta'        MDB type-II error              (default 0.20)
+%     'RMin'        redundancy below which an observation is declared
 %                   UNCONTROLLED and its w is not reported (default 0.01,
 %                   the same as Options.Diagnostics.RMin -- R7-35)
-%     'rWeak'       redundancy below which an observation is flagged as
+%     'RWeak'       redundancy below which an observation is flagged as
 %                   weakly controlled                        (default 0.10)
-%     'test'        'auto' | 'pope' | 'baarda' | 'mad'   (default 'auto')
+%     'Test'        'auto' | 'pope' | 'baarda' | 'mad'   (default 'auto')
 %                   'baarda' assumes sigma0 is known a priori; 'pope'
 %                   studentises with the estimated s0. 'auto' picks pope,
 %                   because in practice sigma0 is essentially never known.
-%     'store'       'all' | 'flagged' | 'none'   (default 'all')
+%     'Store'       'all' | 'flagged' | 'none'   (default 'all')
 %                   'flagged' keeps only observations that trip a test plus
 %                   the worst offenders -- use this when n is enormous.
-%     'nWorst'      how many worst-|w| observations to retain under
-%                   'store','flagged'                        (default 1000)
-%     'robustCheck' also form the MAD scale and the contamination gauge
-%                   (in the main pass; 'test','mad' needs the scale first and
+%     'NWorst'      how many worst-|w| observations to retain under
+%                   'Store','flagged'                        (default 1000)
+%     'RobustCheck' also form the MAD scale and the contamination gauge
+%                   (in the main pass; 'Test','mad' needs the scale first and
 %                   sweeps once more; always on for 'mad') (default true)
-%     'progress'    print a progress line every ~2 s     (default false)
+%     'Progress'    print a progress line every ~2 s     (default false)
 %
 %   ON BONFERRONI
 %   -------------
@@ -502,9 +521,13 @@ function D = diagnose(sol, batchFcn, opt)
 %   is the difference between a usable outlier list and a meaningless one.
 %
 %   OUTPUT
-%     D  1x1 struct  residuals, redundancy numbers r_i, leverage h_i, the
-%                    standardised w_i / tau_i, MDB, flagIdx and the
-%                    contamination gauge -- everything LSQVCE.REPORT reads.
+%     D  1x1 struct  the per-observation fields listed at the top (Store
+%                    'all'), the flagged rows (flagIdx, flagW, flagV, flagR,
+%                    flagMDB), the scalars n, u, r (total redundancy), vPv,
+%                    s0sq, s0 (a-posteriori), sigma0 (the input's a-priori
+%                    value), varRatio = s0sq/sigma0^2, the external
+%                    reliability and the contamination gauge -- everything
+%                    LSQVCE.REPORT reads.
 %                    The parameter cofactor is D.Q (D.Q.block(idx) is
 %                    Qxx(idx, idx)); D.sigX / D.qxxDiag its diagonal, and
 %                    D.corrMax / D.corrMaxPar the strongest correlation.
@@ -524,7 +547,7 @@ function D = diagnose(sol, batchFcn, opt)
 %       % Re-diagnose with the ROBUST scale instead of Pope's tau. Do this
 %       % whenever D.contamLevel is 'moderate' or worse: Pope goes BLIND at
 %       % ~10%% contamination because the blunders inflate the s0 it divides by.
-%       Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'nBatch', R.nBatch, 'test', 'mad');
+%       Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'NBatch', R.nBatch, 'Test', 'mad');
 %
 %       % Dm.flagIdx    -> [40 150]
 %       % Dm.quad       -> the (w, r) quadrants; read UNTESTED, not just w
@@ -559,14 +582,14 @@ function D = diagnose(sol, batchFcn, opt)
 %     lsqvce:diagnose:noRobustScale   a robust scale was requested but the
 %                                     residuals cannot support one
 %
+%   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
+%   LSQVCE.ENGINE.BLOCKCOFACTOR.
+%
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
-%   LSQVCE.ENGINE.BLOCKCOFACTOR.
-%
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
 %   N-011): under Test 'mad' delta0 is the Student-t one (nu = r/2), the
 %   non-centrality at which the applied t threshold has power 1 - beta; it

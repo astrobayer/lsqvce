@@ -75,7 +75,7 @@ classdef CommonPrior
 %     L   = masconLaplacian(adjacency);           % sparse, nk x nc
 %     pri = lsqvce.engine.CommonPrior(L, [], 1.0);
 %
-%     acc.setPrior(pri);                          % acc: a BLOCKACCUMULATOR
+%     acc.setPrior(pri);              % acc: an lsqvce.engine.BlockAccumulator
 %     sol = acc.solve();
 %     lsqvce.util.log.msg('prior absorbed %.1f of %d DoF\n', sol.priorAbsorbed, pri.nk);
 %
