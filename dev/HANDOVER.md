@@ -13715,3 +13715,64 @@ rasterised and read.
 
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
+
+### 12.114 WP-181 — Huber under Estimate "noise" winsorises (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 181 | `lsqvce.kernel.winsorDeficit` (new): Huber's winsorisation of an arc (every epoch's Baarda w moved to psi(w) by a pseudo-observation shift) and the deficit it costs the redundancy, per lag and in the whole law's pair, exact in expectation for any law; `adjustVCEjoint` under Huber: the sweep winsorises, the final solve keeps the partial factors, sigma0^2 the winsorised Helmert pair. Mirror `dev/validation/wp181_winsor_mirror.py`; seven test points; no version | 179 | **DONE** (2026-12-04, PR #238; no version) |
+
+**The request.** The owner: "Fix all" (§12.113). This WP takes N-001 (Critical): Robust
+"huber" under Estimate "noise" returned the non-robust answer -- the level x 13.2 against
+1.01, x 6.1 sd off, silently (review probe H1: 3 days x 4 arcs x 256 epochs, 5 blunders of
+25 sigma per arc; "none" gave 13.19 / 6.04, IGG3 1.020 / 0.20). The owner's decision of
+2026-12-03: Huber with noise is SUPPORTED, by carrying its factors into the final solution
+and the sweep -- refusing the combination is not an option.
+
+**Cause.** Huber rejects nothing (kRej = Inf). The sweep deletes only the REJECTED epochs
+(R7-12, user decision 2026-10-11: partial factors inside the component update read a clean
+level 14-19 % low), so it saw every blunder; and the hard final solution maps every partial
+factor to 1, so x was the plain solution too.
+
+**The design** (derived and mirrored before the code; the dead ends are on the record):
+- Partial factors as nuggets in the sweep, the weighted Helmert estimator: the level +78 %
+  with blunders (w-nuggets), -21 % on AR(0.9) clean (w^2-nuggets). Rejected.
+- WINSORISATION (Huber 1981, sec. 7.8): the sweep moves every epoch's w beyond c (the
+  stream's scale, level-free, as wSnoop uses it) to +-c by the shift D_i = (psi(w_i) - w_i) s /
+  sqrt(R_ii) on the observation -- the residual moves along R e_i only, its v'Pv share becomes
+  psi^2, bounded. ~18 % of a clean sample is clipped at c = 1.345, so the deficit must hold
+  for the clipped epochs jointly: for Gaussian data
+  E[etilde etilde'] = R + R D^-1/2 (2 (k1 - 1) I + H) D^-1/2 R, k1 = E[psi'] = 2 Phi(c) - 1,
+  H_ij = h(rho_ij) = E[g(u_i) g(u_j)], g = psi - id (Stein's lemma for the cross term).
+  du / dt are minus its lag sums and its trace against the law, (1 - k2) n -
+  sum_{i ~= j} h rho. The first-order form (H diagonal) misses lag 0 by 4 % at AR(1) 0.9 and
+  12 % at AR(2) (mirror); the exact form is within 1 se at lags 0..2 for white, AR(1)
+  0.5 / 0.9 / 0.98, AR(2) and a two-axis arc with excluded rows (3000 / 2000 arcs).
+  h is tabulated on 801 cosine-spaced points from the clipped normal's conditional mean
+  (one quadrature, cached per c) and interpolated (pchip).
+- The final solve keeps Huber's partial factors (the IRLS solution). Its v'Pv is not robust
+  (a blunder adds c |w|), so sigma0^2 is the pooled winsorised Helmert pair of the last pass
+  under the final levels (`winsorSigma0`): 1 where every level is estimated, a fixed level's
+  own ratio otherwise; sol.truncation carries the ratio to the solve's v'Pv, so
+  `residuals`, the verdict and `solveContributions` divide by it as for IGG3's tau. Cxx =
+  sigma0^2 Q: Huber's asymptotic efficiency factor E[psi^2] E[w] / E[psi']^2 (1.0104, white)
+  is NOT applied -- Cxx stays sigma0^2 times the solve's cofactor, as for every other
+  influence.
+- IGG3, bisquare and "none" are untouched (rob.winsor is [] for them).
+
+**Tests.** test_precision `testWinsorDeficitMakesEveryLagConsistent` (Monte Carlo, white and
+AR(1) 0.9, 3000 arcs, lags 0..2 and the law pair within 4 se),
+`testWinsorDeficitClipsOneEpochExactly` (w to c to 1e-12, v'Pv by psi^2 - w^2 to 1e-10, the
+others along R e_i, exclusions), `testWinsorDeficitIsScaleEquivariant`,
+`testWinsorDeficitRefusesWhatItCannotUse`; test_vcePolicy `testHuberUnderNoiseIsRobust`
+(redFixture, 2 % blunders of 10 sigma: levels within 5 % of the clean run, x within 1 sd,
+sigma0 within 5 %, the residual pass agrees) and `testHuberKeepsTheCleanLevel` (clean, 4
+seeds paired with the plain run: levels and sigma0^2 within 1 %); test_fit
+`testContributionsOfANoiseAndARobustRun` also under Huber. DEVELOPMENT.md 847 -> 853 (the
+count of this branch alone; WP-180's +5 meet it at the merge). The new kernel's
+vectorisation and speed categories are exempt as truncationDeficit's are (its cost is the
+sweep's O(m^3) per arc). `adjustVCEjoint` keeps its length ceiling (the s0 update is a local
+function).
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.
