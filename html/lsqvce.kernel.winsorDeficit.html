@@ -104,7 +104,10 @@ testWinsorDeficitMakesEveryLagConsistent; the mirror,
 dev/validation/wp181_winsor_mirror.py: within 1 se for white, AR(1)
 phi 0.5 .. 0.98 and an AR(2), where the first-order form misses lag 0
 by up to 12 %). h is interpolated to ~1e-6 absolute (pchip on 801
-points, mirrored against direct quadrature).</pre>
+points, mirrored against direct quadrature). The eigenvalue cut of
+the local projection runs on the Jacobi-scaled normal matrix: locals
+in raw units (t in s of day) give the equilibrated D to 5e-10
+relative (testWinsorDeficitIsUnitFree; unscaled 1.4e-4).</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:winsorDeficit:badSize    E, X or excl do not match P
   lsqvce:winsorDeficit:badTuning  c or scale is not a positive finite scalar

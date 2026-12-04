@@ -1293,6 +1293,23 @@ function testWinsorDeficitIsScaleEquivariant(tc)
     tc.verifyEqual(dt2, dt1, 'RelTol', 1e-12);   % tol: the same arithmetic
 end
 
+function testWinsorDeficitIsUnitFree(tc)
+% categories: metamorphic, precision
+% The eigenvalue cut runs on the Jacobi-scaled normal matrix (the N-006
+% analogue): locals [1 t t^2] with t in seconds of day give the shift and
+% the deficit of the equilibrated design.
+    m = 128;  Sig = toeplitz(0.9 .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);
+    rs = RandStream('mt19937ar', 'Seed', 5);
+    e = chol(Sig, 'lower') * randn(rs, m, 1);  e(50) = e(50) + 8;
+    t = 43200 + 5 * (0:m-1).';  X = [ones(m, 1), t, t.^2];  Xs = X ./ vecnorm(X);
+    [D1, du1, dt1] = lsqvce.kernel.winsorDeficit(P, e, {X}, false(m, 1), 1.345, 1, 4);
+    [D0, du0, dt0] = lsqvce.kernel.winsorDeficit(P, e, {Xs}, false(m, 1), 1.345, 1, 4);
+    % tol: 1e-7 of the largest shift -- mirror 4.6e-10 (the unscaled cut: 1.4e-4)
+    tc.verifyLessThan(max(abs(D1 - D0)) / max(abs(D0)), 1e-7, 'the shift does not see units');
+    tc.verifyEqual(du1, du0, 'RelTol', 1e-6, 'nor du');   % tol: R as above, through h
+    tc.verifyEqual(dt1, dt0, 'RelTol', 1e-6, 'nor dt');   % tol: as above
+end
+
 function testWinsorDeficitRefusesWhatItCannotUse(tc)
 % categories: contract
 % Pieces that do not match the law, and a tuning constant or scale that is

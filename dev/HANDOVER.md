@@ -13764,11 +13764,13 @@ factor to 1, so x was the plain solution too.
 AR(1) 0.9, 3000 arcs, lags 0..2 and the law pair within 4 se),
 `testWinsorDeficitClipsOneEpochExactly` (w to c to 1e-12, v'Pv by psi^2 - w^2 to 1e-10, the
 others along R e_i, exclusions), `testWinsorDeficitIsScaleEquivariant`,
-`testWinsorDeficitRefusesWhatItCannotUse`; test_vcePolicy `testHuberUnderNoiseIsRobust`
+`testWinsorDeficitRefusesWhatItCannotUse`, `testWinsorDeficitIsUnitFree` (locals in seconds
+of day against the equilibrated design: the cut runs on the Jacobi-scaled normal matrix as
+WP-183 makes wSnoop's; mirror 4.6e-10, unscaled 1.4e-4); test_vcePolicy `testHuberUnderNoiseIsRobust`
 (redFixture, 2 % blunders of 10 sigma: levels within 5 % of the clean run, x within 1 sd,
 sigma0 within 5 %, the residual pass agrees) and `testHuberKeepsTheCleanLevel` (clean, 4
 seeds paired with the plain run: levels and sigma0^2 within 1 %); test_fit
-`testContributionsOfANoiseAndARobustRun` also under Huber. DEVELOPMENT.md 847 -> 853 (the
+`testContributionsOfANoiseAndARobustRun` also under Huber. DEVELOPMENT.md 847 -> 854 (the
 count of this branch alone; WP-180's +5 meet it at the merge). The new kernel's
 vectorisation and speed categories are exempt as truncationDeficit's are (its cost is the
 sweep's O(m^3) per arc). `adjustVCEjoint` keeps its length ceiling (the s0 update is a local

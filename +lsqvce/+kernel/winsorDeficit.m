@@ -67,7 +67,10 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     dev/validation/wp181_winsor_mirror.py: within 1 se for white, AR(1)
 %     phi 0.5 .. 0.98 and an AR(2), where the first-order form misses lag 0
 %     by up to 12 %). h is interpolated to ~1e-6 absolute (pchip on 801
-%     points, mirrored against direct quadrature).
+%     points, mirrored against direct quadrature). The eigenvalue cut of
+%     the local projection runs on the Jacobi-scaled normal matrix: locals
+%     in raw units (t in s of day) give the equilibrated D to 5e-10
+%     relative (testWinsorDeficitIsUnitFree; unscaled 1.4e-4).
 %
 %   ERRORS
 %     lsqvce:winsorDeficit:badSize    E, X or excl do not match P
@@ -111,10 +114,13 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
         R = PD;
         if ~isempty(Xk)
             G = PD * Xk;
-            [U, S] = eig((Xk.' * G + G.' * Xk) / 2);
+            N = (Xk.' * G + G.' * Xk) / 2;
+            dn = diag(N);  dc = ones(size(dn));  dc(dn > 0) = 1 ./ sqrt(dn(dn > 0));
+            Ns = N .* dc .* dc.';                           % Jacobi-scaled: the cut sees no units
+            [U, S] = eig((Ns + Ns.') / 2);
             s = diag(S);
             keep = s > 1e3 * eps * max([s; 0]);
-            T = G * (U(:, keep) ./ sqrt(s(keep)).');
+            T = (G .* dc.') * (U(:, keep) ./ sqrt(s(keep)).');
             R = R - T * T.';
         end
         R = (R + R.') / 2;
