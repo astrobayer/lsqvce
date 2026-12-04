@@ -147,6 +147,48 @@ function testSteadyStateRowsAreTheARCoefficients(tc)
     end
 end
 
+function testArmaAcvNearTheUnitRootMeetsItsClaim(tc)
+% categories: precision, reference
+% WP-185 (review of 7.5.0, N-013, probe C_armaACVAR1): the help claimed r(0)
+% to "a few eps" up to |root| 0.99998; measured 63 eps at 0.999 and 2757 eps
+% (6.1e-13) at 0.99997. It states those now. Reference, AR(1): r(0) =
+% 1/((1 - phi)(1 + phi)), 1 - phi exact (Sterbenz).
+    for row = [0.999 1e-13; 0.99997 2e-12].'
+        phi = row(1);
+        r = lsqvce.kernel.armaACV([1 -phi], 1, 1);
+        % tol: the stated claim, 1e-13 to 0.999 and 2e-12 beyond (measured
+        % 1.4e-14 and 6.1e-13 in the review's run)
+        tc.verifyEqual(r, 1 / ((1 - phi) * (1 + phi)), 'RelTol', row(2), sprintf('phi %g', phi));
+    end
+end
+
+function testPsd2acvSmallArgumentSeriesMeetsItsClaim(tc)
+% categories: precision, reference
+% WP-185 (review of 7.5.0, L-005): on a fine grid every segment's x = 2 pi
+% tau h is below 1e-2 at short lags, where (sin x - x cos x)/x^2 is its
+% series x/3 - x^3/30; dropping the cubic term moved r by 1.4e-10 of r(0)
+% unnoticed. Reference: hatACV's closed form of the same piecewise-linear
+% law (one-sided ordinates 2 S), which shares no formula with psd2acv.
+    L = 1001;  f = linspace(0, 0.5, L);  S = 1 ./ (1 + (f / 0.01).^2) + 0.01;  n = 8;
+    r = lsqvce.kernel.psd2acv(f, 2 * S, 1, n);
+    rh = lsqvce.kernel.hatACV(L, n) * S.';
+    % tol: 1e-12 of r(0) -- the mirror 3.4e-16; the claim 1e-11; the dropped
+    % cubic 1.4e-10
+    tc.verifyLessThan(max(abs(r - rh)) / rh(1), 1e-12, 'the small-x series is exact');
+end
+
+function testHatAcvEnvelopeHasNoCancellation(tc)
+% categories: precision, reference
+% WP-185 (review of 7.5.0, N-015, probe A5): the envelope (1 - cos(w d)) /
+% (d w^2) cancelled as d shrinks -- lag 1 at L 20000 4.1e-9 relative. It is
+% 2 sin^2(w d / 2) now. Reference, the series: at lag 1, y = 2 pi d,
+% K(1, 1) = 2 d (1/2 - y^2/24 + y^4/720) to O(y^6) ~ 1e-25.
+    L = 20000;  d = 1 / (2 * (L - 1));  y = 2 * pi * d;
+    K = lsqvce.kernel.hatACV(L, 2);
+    % tol: 1e-14 relative -- a few eps of one sin and one division
+    tc.verifyEqual(K(2, 1), 2 * d * (1/2 - y^2/24 + y^4/720), 'RelTol', 1e-14);
+end
+
 function testDecorrFactorIsExact(tc)
 % categories: precision
     r = lsqvce.kernel.armaACV([1 -0.9], 1, 120);

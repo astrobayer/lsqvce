@@ -83,7 +83,10 @@ X   m x p double       optional: lag sums to project (lag 0 first)</pre>
 <h3>Accuracy</h3>
 <pre class="example">Closed form; against quadrature of the hat spectra 9e-8 (the quadrature&#x27;s
 own error, mirrors/wp111/positive_components.py). The projection form
-agrees with K&#x27; * X to rounding (the FFT&#x27;s, ~1e-15 of sum |X|).</pre>
+agrees with K&#x27; * X to rounding (the FFT&#x27;s, ~1e-15 of sum |X|). The
+envelope is formed as 2 sin^2(w d / 2), not 1 - cos(w d): the latter
+lost digits as d shrinks (lag 1 at L 20000: 4.1e-9 relative; now
+~eps, test_precision testHatAcvEnvelopeHasNoCancellation).</pre>
 <h3>Example</h3>
 <pre class="example">  K = lsqvce.kernel.hatACV(60, 256);
   r = K * ones(60, 1);          % white: r(1) = 1, r(2:end) ~ 0
@@ -92,7 +95,10 @@ agrees with K&#x27; * X to rounding (the FFT&#x27;s, ~1e-15 of sum |X|).</pre>
 See also LSQVCE.KERNEL.PSD2ACV, LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ADJUSTVCEJOINT
 
 Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
-(Anthropic), model Claude Opus 5.5 -- R7 WP-111 part 3 (R7-02).</pre>
+(Anthropic), model Claude Opus 5.5 -- R7 WP-111 part 3 (R7-02).
+Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+N-015): the envelope as 2 sin^2, without 1 - cos&#x27;s cancellation. With
+assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

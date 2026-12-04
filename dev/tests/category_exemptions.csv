@@ -128,7 +128,6 @@ kernel.ar2arma,vectorisation,already the vectorised form (matrix ops / FFT); a l
 kernel.ar2arma,speed,its cost is inside its caller's budget (test_speedBudget: the lag sums; test_instruments: the timing instrument); a standalone budget would pin BLAS, not the toolbox
 kernel.armaWhiten,reference,covered by the metamorphic and precision points of its callers (test_metamorphic / test_vceMath / test_ellmer name the kernel through them); a standalone textbook value would repeat the same arithmetic
 kernel.armaWhiten,robustness,pure array arithmetic with validated shapes; the edge regime (non-PD, non-stationary) is a named refusal pinned under contract
-kernel.crossCorr,precision,argued in M7: precision does not apply to a kernel unit of this kind
 kernel.crossCorr,reference,covered by the metamorphic and precision points of its callers (test_metamorphic / test_vceMath / test_ellmer name the kernel through them); a standalone textbook value would repeat the same arithmetic
 kernel.crossCorr,vectorisation,already the vectorised form (matrix ops / FFT); a loop reference would be the slower twin, and the speed budget pins the fast one where it matters (redundancyLags)
 kernel.crossCorr,speed,its cost is inside its caller's budget (test_speedBudget: the lag sums; test_instruments: the timing instrument); a standalone budget would pin BLAS, not the toolbox
