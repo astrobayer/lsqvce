@@ -1811,6 +1811,34 @@ function testGaussNewtonDampsAndKeepsTheBestPoint(tc)
 end
 
 
+function testGaussNewtonConvergedMeansAtTheOptimum(tc)
+% categories: precision, reference, robustness
+    % WP-185 (review of 7.5.0, N-002, probe G1): Osborne 1 with unit weights
+    % (sigma0 1.4e-3, so TolX is 700x looser than in a-posteriori sd) stopped
+    % at the fit defaults "converged" with F 1.90 F* and 3 sd off -- the
+    % damped step met TolX and the undamped one it then applied was rejected.
+    % A stop is now confirmed by the undamped step and by F's descent.
+    % Reference: the optimum and its a-posteriori sd (scipy LM, tol 1e-15).
+    t = 10 * (0:32).';
+    y = [.844 .908 .932 .936 .925 .908 .881 .850 .818 .784 .751 .718 .685 .658 .628 .603 ...
+         .580 .558 .538 .522 .506 .490 .478 .467 .457 .448 .438 .431 .424 .420 .414 .411 .406].';
+    f = @(x) x(1) + x(2)*exp(-t*x(4)) + x(3)*exp(-t*x(5));
+    J = @(x) [ones(33, 1), exp(-t*x(4)), exp(-t*x(5)), -t*x(2).*exp(-t*x(4)), -t*x(3).*exp(-t*x(5))];
+    bf = @(k, x) deal(J(x), y - f(x), ones(33, 1));
+    xs = [0.3754100521045516; 1.9358469124043074; -1.4646871363038065; 0.0128675346394455; 0.0221226996629467];
+    se = [0.0020723153551855; 0.2203166920982806; 0.2217570772615159; 0.0004486135810385; 0.0008947199656575];
+    task = lsqvce.TaskDefinition.fromBatches(bf, NumBatches=1, X0=[.5; 1.5; -1; .01; .02]);
+    muteWarn(tc, 'lsqvce:adjustNonlinear:maxIter');
+    R = lsqvce.fit(task, Verbose=false);                    % the defaults: Tolerance 1e-2, 10 passes
+    % tol: 0.1 sd -- the review's bar for a run that calls itself converged
+    tc.verifyTrue(~R.converged || max(abs(R.x - xs) ./ se) < 0.1, ...
+        sprintf('converged %.2f sd off the optimum', max(abs(R.x - xs) ./ se)));
+    R = lsqvce.fit(task, MaxPasses=100, Verbose=false);     % the mirror converges at pass 49
+    tc.verifyEqual(R.stopReason, "converged", 'given the passes it converges');
+    % tol: as above (the mirror: 5e-4 sd)
+    tc.verifyLessThan(max(abs(R.x - xs) ./ se), 0.1, 'at the optimum');
+end
+
 function testGaussNewtonNeverReturnsAnUnevaluatedPoint(tc)
 % categories: robustness, metamorphic
     % WP-127: TolX measures the step in formal-error units; on a plateau the

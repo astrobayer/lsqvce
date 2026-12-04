@@ -70,11 +70,23 @@ grows tenfold (0 -&gt; 1e-3; above 1e12 -&gt; diverged), the shorter step
 re-solved on the SAME accumulation -- so does a trial point where the
 model returns non-finite rows (F = Inf there, WP-133); an accepted step
 shrinks lam tenfold
-(below 1e-12 -&gt; 0, pure Gauss-Newton). Convergence when max|dx_j/sigma_j|
-&lt; TolX, or the relative change of F &lt; TolF. A converged run returns x plus
-the final UNDAMPED step; an unconverged one returns the best ACCEPTED point
+(below 1e-12 -&gt; 0, pure Gauss-Newton). A stop is a CANDIDATE when the
+step taken meets max|dx_j/sigma_j| &lt; TolX, or the relative change of F is
+below TolF; sigma_j is the formal error in the units of the DECLARED
+weights (the cofactor: an a-posteriori sigma0 vanishes with the residuals
+of a zero-residual fit, where no step would ever meet it). The candidate
+is confirmed by the UNDAMPED step left at x: for TolX it must meet TolX
+too, and in either case it is taken only if F does not rise -- otherwise
+the loop goes on (WP-185, review of 7.5.0 N-002: Osborne 1 with unit
+weights at Tolerance 1e-2 stopped &quot;converged&quot; at F 1.90 F*, 3 sd off, its
+final step rejected; now maxPasses within 10 passes and converged at
+the optimum, 5e-4 sd, given 60 -- test_fit
+testGaussNewtonConvergedMeansAtTheOptimum). A converged run returns x
+plus that final step; an unconverged one returns the best ACCEPTED point
 x (never a rejected one). The covariance is that of the undamped
-linearised problem at x.</pre>
+linearised problem at x. Weights that overstate the noise make TolX
+looser by 1/sigma0; the final step&#x27;s descent check is what keeps that
+honest.</pre>
 <h3>THE NOISE FLOOR (WP-166, &#x27;NoiseFloor&#x27; true). A model whose F(x) carries</h3>
 <pre class="example">noise -- an orbit integrated across kinks nobody declares, a table read
 without smoothing -- makes every short step a coin flip: a step rejected
@@ -181,6 +193,11 @@ their own sampling error is sqrt(2 / r_g) relative in f_g.</pre>
 See also LSQVCE.ENGINE.BATCHSYSTEM,
          LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+N-002): a TolX/TolF stop is a candidate confirmed by the undamped step
+left at x (TolX met, F not rising), else the loop goes on; a converged
+run can no longer carry a rejected final step. With assistance from
+Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): observation
 groups (&#x27;Groups&#x27;) and their variance factors (&#x27;EstimateGroups&#x27;), the loop
 of Gauss-Newton runs in a local function. With assistance from Claude
