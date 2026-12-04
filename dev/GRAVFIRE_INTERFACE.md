@@ -89,7 +89,7 @@ Integers (MJD is fine), each once. Every day listed must be a day the bundle has
 
 Today the three groups are addressed by number (`observations{day, g}`, `variance(g)`). `fit`
 addresses them by **name**: one `addStream` per type, processed in the order added. Choose
-short valid MATLAB identifiers (anything else is `lsqvce:TaskDefinition:badName`); the
+short valid MATLAB identifiers (anything else is `lsqvce:SystemDefinition:badName`); the
 template's `obsTypeOf` does:
 
 | group | `name` / `observationQuantity` | stream name |
@@ -410,14 +410,14 @@ scaled twice.
   iteration state stays the toolbox's; a FIXED per-epoch accuracy from an earlier screening
   goes into `Sigma=` (nEpoch × 1 per arc, STEP 9).
 - **`covarianceModel 'fftmodel'`, `correlationLength 2160`**:
-  `Options(Estimate="noise", Noise=struct('Grid', 2160))`; what the estimator may change per
+  `Options(Estimate="noise", NoiseEstimation=struct('Grid', 2160))`; what the estimator may change per
   stream is the stream's `Estimate` (`"law"`, the default; STEP 3).
 - **`maximumIterations 7`, `minimumIterations 3`**: `MaxPasses=7`; **no** minimum knob.
   `MinPasses` was added on this evidence and RETIRED in R6 WP-101, where it was found to have
   had no consumer since the day it was added — help line, property, `disp` table, and nothing
   else. Say the word and it comes back as a floor on the pass loop.
 - **`minimumNumberObservations 100`**: the nearest knob is
-  `Options(Noise=struct('FreezeRedundancy', 100))` — a spectral bin whose redundancy is below it
+  `Options(NoiseEstimation=struct('FreezeRedundancy', 100))` — a spectral bin whose redundancy is below it
   keeps its value instead of being updated.
 - **`limitConditionNumber 1e13`**: not a knob — rank/condition refusals and the reported
   condition.
@@ -435,7 +435,7 @@ R    = lsqvce.fit(task, lsqvce.Options(Verbose=1));        % pipeline check
 
 task = gravfire_data(S.commonData, S.myOptions, S.systemsData, 'DesignFcn', @gravfireDesign);
 R    = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-           MaxPasses=7, Noise=struct('FreezeRedundancy', 100), ...
+           MaxPasses=7, NoiseEstimation=struct('FreezeRedundancy', 100), ...
            OnPass=@(ctx) fprintf('pass %d: max|alpha2-1| = %.3g\n', ctx.pass, ctx.maxDev)));
 R.report;  T = R.coefficients;  C = R.convergence;
 ```
@@ -446,11 +446,12 @@ R.report;  T = R.coefficients;  C = R.convergence;
 > law and return their per-epoch covariance with the day (STEP 9; `Sigma=` since v7) — no
 > separable type, no axis count in the declaration.
 
-If a declaration call is wrong, it fails at once with `lsqvce:TaskDefinition:*` and names the
-argument (`:duplicateName`, `:badName`, `:priorTarget`, …); the checks on the compiled
+If a declaration call is wrong, it fails at once with `lsqvce:TaskDefinition:*` or
+`lsqvce:SystemDefinition:*` and names the argument (`:duplicateName`, `:badName`,
+`:priorTarget`, …); the checks on the compiled
 declaration run when `fit` starts (`lsqvce:fit:badId`, `:badPrior`, …). No data has been read
-in either case. If it fails while reading, the identifier is `lsqvce:makeLoader:*` or
-`lsqvce:DayContext:*` and the day and stream are in the message; your own error inside `Build`
+in either case. If it fails while reading, the identifier is `lsqvce:makeLoader:*`,
+`lsqvce:DayContext:*` or `lsqvce:DayData:*` and the day and stream are in the message; your own error inside `Build`
 or the design function arrives as the **cause** of `lsqvce:makeLoader:buildDay`.
 
 ## Part E — the checklist for GRAVFIRE's next release of the bundle

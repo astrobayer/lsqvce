@@ -1,5 +1,122 @@
 # lsqvce release notes
 
+## 8.0.0 — 2026-12-04 (WP-181 to WP-192: the numerics and readability reviews of 7.5.1)
+
+**A major version: names change, with no aliases.** Every name below is renamed or removed
+outright; the old name raises MATLAB's own error (an unknown option, field or function).
+Scripts written for 7.x need the renames in the list. Estimates are unchanged except where
+the numerics section says otherwise.
+
+### Numerics (the review of 2026-12-03)
+- `stat.tCrit` uses the Cornish-Fisher expansion for nu >= 1e4 (`tInv` through it);
+  `stat.delta0(alpha, beta, nu)` is the Student-t non-centrality used by `diagnose` under
+  Test "mad"; `stat.fCrit` (upper-tail F) in `verdict.ftest`, whose roundoff gate is now
+  relative to v'Pv; `Results.coefficients` uses Student t (WP-181).
+- New `lsqvce.kernel.winsorDeficit`: Huber's winsorisation of an arc under its law and the
+  redundancy deficit it costs. `adjustVCEjoint` under Huber winsorises in the arc's law
+  units, relaxes the law update (0.5) and keeps the partial factors in the final solve
+  (WP-182). New ids `lsqvce:winsorDeficit:badSize`, `badTuning`.
+- Cancellation guards of the normal backend include n'x's own rounding; QR's rank decisions
+  use column-scaled pivots (WP-183).
+- `wSnoop` and `truncationDeficit` Jacobi-scale before the eigenvalue cut; a rejection point
+  k < 3 warns `lsqvce:adjustVCEjoint:tightRejection` (WP-184).
+- `armaACV` refuses an unnormalised a or b (`lsqvce:armaACV:notNormalised`); `crossCorr`'s
+  band is per lag, z/sqrt(nE - tau), and `c.band` is a column (WP-185).
+- `adjustNonlinear`: a TolX/TolF stop is confirmed by the undamped step before the loop ends;
+  the post-loop final step is gone (WP-186).
+
+### New and changed behaviour (readability review)
+- Every EXAMPLE of the public help runs; a gate test runs them (WP-189).
+  `DayData.addArc` and `BlockAccumulator.addSystem` return their handle when asked.
+- `lsqvce.Options(...)` matches names in any case, as `fit` does (WP-191).
+- A system's bad `Id` or `Arcs` is refused at declaration (`lsqvce:SystemDefinition:badId`,
+  `badArcs`) with the rule fit applies (WP-191).
+- `lsqvce.kernel.robustWeights` has a sixth output, `tune`: the tuning constants it used.
+- `lsqvce.util.log.set` takes 'fid' and 'screen' in full (case ignored); abbreviations are
+  refused. `lsqvce:log:noParallelQueue` goes through `util.log.warn` and so reaches
+  `R.meta.warnings`.
+- `lsqvce_setup` reports a missing folder as `lsqvce:setup:missingFolder` (was `badAction`).
+
+### Renamed (old -> new)
+Results and solutions:
+- `sol.vtv` -> `sol.vPv`; `sol.dof` -> `sol.r` (`R.sol`, `BlockAccumulator.solve`).
+- `R.residuals()`: `res.vtv` -> `res.vPv`, `res.dof` -> `res.r`; `.vtv` -> `.vPv` in
+  `res.sys(k)`, `res.obsType(k)`, `res.prior`.
+- `solveContributions`: `out.dof`, `out.vtv` -> `out.r`, `out.vPv`.
+- `engine.redundancy`: `red.group(k).vtv` -> `.vPv`, `red.group(k).tcc` -> `.trace`,
+  `red.traceEstimate.probes` -> `.numProbes`.
+- `R.noise.groups.vtv` -> `.vPv` (nonlinear batched task with Groups).
+- `ReducedContribution.dof` -> `.r` (also the constructor and factory argument).
+- `CommonPrior.vtv(x)` -> `CommonPrior.vPv(x)`; `QRSystem.vtvPoisoned` -> `vPvPoisoned`.
+- `engine.vce`: `vc.traceSeedUsed` -> `vc.seedUsed`.
+
+Options (`lsqvce.Options` and `fit(..., Name=Value)`):
+- `Noise` (the estimator settings group) -> `NoiseEstimation`; `Options.noiseDefaults` ->
+  `noiseEstimationDefaults`. The noise LAW keeps its name (`lsqvce.Noise`, `addStream(...,
+  Noise=)`).
+- `RobustOpts.Tol` -> `RobustOpts.Tolerance`; `RobustOpts.MaxIter` -> `RobustOpts.MaxPasses`.
+- `Probes` -> `NumProbes`; `Seed` -> `TraceSeed`.
+
+Engine and kernel options and fields:
+- The probe count is `NumProbes` everywhere (`redundancy`, `vce`, `streamContribution`,
+  `contribution`, `adjustVCEjoint`); the P x Z probe block of `traceEstimate` and
+  `sharedProbe` is `ProbeBlock` (was `Probes`).
+- The Hutchinson seed is `TraceSeed` everywhere (`traceEstimate`, `streamContribution`,
+  `contribution` and `Results.contribution`, `adjustVCEjoint`, `sharedProbe`).
+- Output fields: `traceEstimate` `info.relse` -> `info.relSE`; `adjustVCEjoint` `out.seed`
+  -> `out.seedUsed`; `.probes` -> `.numProbes` (`sharedProbe`, `streamContribution`,
+  `kernel.redundancyLags`).
+- `engine.vce`: `Sigma0` -> `InitialSigma` (and `lsqvce:vce:badSigma0` ->
+  `lsqvce:vce:badInitialSigma`).
+- `engine.outliers`: `MinRedundancy` -> `RMin`.
+- `adjustVCEjoint`'s model struct: `model.rowWeights` -> `model.epochWeights` (read by
+  `jointModelOpt`).
+- `adjustBlock` / `adjustRobust` system spec: `systems(i).days` -> `.dayList`.
+- `engine.mapreduce`: `Mode`, `Threshold` -> `Parallel`, `ParallelThreshold`.
+- `kernel.ar2arma(aHi, s2Hi, q, opt)` with `opt.armaP`, `opt.armaN` ->
+  `ar2arma(aHi, s2Hi, q, ArmaP=p, ArmaN=n)`; an empty value no longer means the default.
+
+One key order everywhere, (sysID, obsType, day, arcId):
+- `util.rowWeightKey(sysID, day, obsType, arcId)` -> `rowWeightKey(sysID, obsType, day,
+  arcId)`; the key text follows (`'sysID|obsType|day|arcId'`).
+- `util.arcKey`'s argument `arc` -> `arcId`.
+- A `GroupBy` handle receives `(sysID, obsType, day, arcId)` (was `(sysID, obsType, arc,
+  day)`) in `redundancy`, `vce`, `contribution`, `streamContribution`, `outliers`.
+
+Error and warning identifiers (one unit spelling per file):
+- `lsqvce:levinson:*` -> `lsqvce:levinsonDurbin:*`; its truncation WARNING is
+  `lsqvce:levinsonDurbin:notPDTruncated` (the error keeps `notPD`).
+- `lsqvce:decorrFactor:notPD` as a WARNING -> `lsqvce:decorrFactor:notPDFloored` (the
+  error keeps `notPD`).
+- `lsqvce:separable:*` -> `lsqvce:separableWhiten:*`.
+- `lsqvce:diagnoseAccum:*` -> `lsqvce:verdict:*`.
+- `lsqvce:util:log:badKey` -> `lsqvce:log:badKey`.
+- `lsqvce:accum:*` -> `lsqvce:BlockAccumulator:*`; `lsqvce:qr:*` -> `lsqvce:QRSystem:*`;
+  `lsqvce:normalEq:*` -> `lsqvce:NormalEqSystem:*`; `lsqvce:applyReg:*` ->
+  `lsqvce:applyRegularisation:*`; `lsqvce:gcv:*` -> `lsqvce:gcvLambda:*`;
+  `lsqvce:prior:*` -> `lsqvce:CommonPrior:*`; `lsqvce:reduced:*` ->
+  `lsqvce:ReducedContribution:*`.
+- `lsqvce:DayContext:{badArc, badLocal, localAndB}` -> `lsqvce:DayData:*`.
+- `lsqvce:TaskDefinition:{badArcs, badName}` -> `lsqvce:SystemDefinition:*`;
+  `TaskDefinition:incomplete` and `missingArgument` -> `SystemDefinition:*` where a system
+  or a stream raises them (a system without a stream or calendar; addStream without
+  Build or Noise).
+- `lsqvce:sharedProbe:badProbes` -> `lsqvce:sharedProbe:badProbeBlock`.
+- Kept: `lsqvce:fit:*` (fit's declaration contract), and the ids of verdict's methods
+  (`lsqvce:diagnose:*`, `snoop:*`, `systematic:*`, `ftest:*`, `ellipse:*`), reached as
+  `R.diagnose`, `R.snoop`, ... .
+
+### Removed
+- `lsqvce.layout(task)`: use `task.layout()` (`help lsqvce.TaskDefinition.layout`); the id
+  `lsqvce:layout:structDeclaration` went with it.
+- `L.localPlan` of a Loader: use `L.plan`.
+- `BlockAccumulator.systems()`: use `systemIDs()`, now public.
+- `diagnose`'s `D.qv`: an alias of `D.qpp`.
+- The `.dof` field of the solution `R.snoop()` returns (it duplicated `.r`).
+- Out of the public interface: `kernel.stat`'s `tPower`, `mustBeProb`, `expand` (private);
+  `BlockAccumulator.logLocalSummary`, `Results.requireAccumulator` (private);
+  `Results.setIterative` (hidden).
+
 ## 7.5.1 — 2026-12-03 (WP-177, WP-178: a faster fit with many unknowns)
 
 No estimate changes and no interface changes: every number of a fit is the one 7.5.0 gives,

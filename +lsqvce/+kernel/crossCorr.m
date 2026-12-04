@@ -90,13 +90,19 @@ function c = crossCorr(w, d, opt)
 %                                  of d axes, or fewer than two epochs (WP-134:
 %                                  a partial epoch was dropped silently, and
 %                                  one epoch raised an unnamed index error)
-%     lsqvce:crossCorr:shortSeries (warning) fewer than 10*MaxLag epochs:
-%                                  the long-lag estimates are noisy
+%
+%   WARNINGS
+%     lsqvce:crossCorr:shortSeries          fewer than 10*MaxLag epochs: the
+%                                           long-lag estimates are noisy
+%     lsqvce:crossCorr:cross_axis_zero_lag  verdict 'cross-axis-zero-lag'
+%     lsqvce:crossCorr:needs_var            verdict 'needs-var'
+%     lsqvce:crossCorr:ar_order_low         verdict 'ar-order-low'
+%     A verdict warning carries c.advice as its message.
 %
 %   See also LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     w
@@ -176,9 +182,13 @@ end
                'cross0', cross0, 'diagT', diagT, 'crossT', crossT, ...
                'nEpoch', nE, 'd', d);
 
-    if ~strcmp(verdict, 'ok')
-        wid = sprintf('lsqvce:crossCorr:%s', strrep(verdict,'-','_'));
-        lsqvce.util.log.warn(wid, '%s', advice);
+    switch verdict                  % D-005: the ids written out, as listed in WARNINGS
+        case 'cross-axis-zero-lag'
+            lsqvce.util.log.warn('lsqvce:crossCorr:cross_axis_zero_lag', '%s', advice);
+        case 'needs-var'
+            lsqvce.util.log.warn('lsqvce:crossCorr:needs_var', '%s', advice);
+        case 'ar-order-low'
+            lsqvce.util.log.warn('lsqvce:crossCorr:ar_order_low', '%s', advice);
     end
 
     if opt.Plot

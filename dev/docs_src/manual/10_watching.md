@@ -44,4 +44,4 @@ says why the loop ended (`"single"`, `"converged"`, `"maxPasses"`, `"userStop"`,
 
 `R.meta` records the toolbox version, the MATLAB release, the creation time, every random
 seed the run resolved and the options as resolved. Saving `R` keeps all of them; a run with
-the same data, options and `Seed` reproduces the same numbers.
+the same data, options and `TraceSeed` reproduces the same numbers.

@@ -21,7 +21,7 @@ function res = residuals(acc, sol, opt)
 %                                  W'*W = inv(C); same sign as v), whose sum of
 %                                  squares is the quadratic form v'*inv(C)*v
 %                                  = v'Pv; false keeps
-%                                  e.w out of the series only -- vtv, sigma0
+%                                  e.w out of the series only -- vPv, sigma0
 %                                  and rms are the whitened sums either way
 %                                  (WP-131)
 %     'Collect'    true (default)  return the per-observation residual series.
@@ -34,10 +34,10 @@ function res = residuals(acc, sol, opt)
 %     res.sys(k).Cyy          its covariance (commons' uncertainty propagated)
 %                             -- with THIS pass's s0^2 and the solve's cofactor
 %                             when the backend refused a cancellation-destroyed
-%                             vtv (sol.s0sq NaN; WP-132)
-%     res.sys(k).vtv          v'Pv of this system (= w'*w; 'vtv' is the code's name for v'Pv)
+%                             vPv (sol.s0sq NaN; WP-132)
+%     res.sys(k).vPv          v'Pv of this system (= w'*w)
 %     res.sys(k).m            number of observations (not the rows of weight 0)
-%     res.sys(k).rms          sqrt(vtv/m), in units of sigma0
+%     res.sys(k).rms          sqrt(vPv/m), in units of sigma0
 %     res.sys(k).obs(j)       .obsType .day .arc .t .v .w .nAxis .Cep .excluded (weight 0)
 %                             (.v = l - A*x - B*y, original metric, coloured;
 %                             .w = W*v, whitened, unit variance, same sign)
@@ -45,21 +45,21 @@ function res = residuals(acc, sol, opt)
 %                             per-epoch error information as the loader
 %                             returned them -- the joint estimator's robust
 %                             pass descales .v by them, R6 WP-105)
-%     res.vtv, res.dof, res.s0sq, res.sigma0    recomputed globally (vtv is
-%                             v'Pv, dof is the redundancy r, s0sq = v'Pv/r,
+%     res.vPv, res.r, res.s0sq, res.sigma0    recomputed globally (vPv is
+%                             v'Pv, r the redundancy, s0sq = v'Pv/r,
 %                             sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH
 %                             a common prior's pseudo-observations: its
-%                             residual |(K x - x0)/sigma|^2 in vtv and its nk
-%                             rows in dof, as the solve counts them (R7 WP-114,
+%                             residual |(K x - x0)/sigma|^2 in vPv and its nk
+%                             rows in r, as the solve counts them (R7 WP-114,
 %                             R7-15; without them every fit with data.priors
 %                             warned sigma0Mismatch and blamed the loader)
-%     res.prior               [] | .nk .vtv  the common prior's share
+%     res.prior               [] | .nk .vPv  the common prior's share
 %     res.supersedesSol       1x1 logical  true when THESE numbers supersede
-%                             sol.vtv/sol.sigma0 (WP-49): either the backend
-%                             NaN-poisoned a cancellation-destroyed vtv, or
+%                             sol.vPv/sol.sigma0 (WP-49): either the backend
+%                             NaN-poisoned a cancellation-destroyed vPv, or
 %                             the two routes disagree beyond 1e-6
-%     res.obsType(k)          .obsType .m .vtv .rms
-%                             per-obsType QUICK-LOOK: rms = sqrt(vtv/m) in
+%     res.obsType(k)          .obsType .m .vPv .rms
+%                             per-obsType QUICK-LOOK: rms = sqrt(vPv/m) in
 %                             units of sigma0. Uses m, not the exact
 %                             redundancy, so it is biased low by
 %                             1 - sqrt(r/m) (negligible when m >> u). Use it
@@ -69,12 +69,12 @@ function res = residuals(acc, sol, opt)
 %   WARNINGS
 %     lsqvce:residuals:supersedesSol   the accumulated sigma0 is non-finite
 %                                      (backend NaN-poisoned it); quote
-%                                      res.sigma0/res.vtv instead
+%                                      res.sigma0/res.vPv instead
 %     lsqvce:residuals:sigma0Mismatch  finite but disagreeing routes: the
 %                                      loader changed between passes
 %
 %   ACCURACY
-%     res.vtv is the DIRECT sum of squared (whitened) residuals, immune to
+%     res.vPv is the DIRECT sum of squared (whitened) residuals, immune to
 %     the l'Pl - n'x cancellation of the accumulated route; the two agree
 %     to 1e-10 relative on healthy fixtures (regression-locked,
 %     test_precision) and res is the authority when they do not (WP-49).
@@ -133,7 +133,7 @@ function res = residuals(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
@@ -160,10 +160,10 @@ end
              '''KeepLocal'', true.']);
     end
 
-    res = struct('sys', struct([]), 'vtv', 0, 'dof', 0, 's0sq', NaN, ...
+    res = struct('sys', struct([]), 'vPv', 0, 'r', 0, 's0sq', NaN, ...
                  'sigma0', NaN, 'obsType', struct([]));
 
-    vtvTot  = 0;
+    vPvTot  = 0;
     mTot    = 0;
     nParTot = numel(x);
     otMap   = containers.Map('KeyType','char','ValueType','any');
@@ -185,7 +185,7 @@ end
         Cyy = acc.localCovariance(ids(k), sol.Cxx, sol.s0sq);   % R7-40: the ONE formula
 
         S = struct('sysID', ids(k), 'y', y, 'Cyy', Cyy, ...
-                   'vtv', 0, 'm', 0, 'rms', NaN, 'obs', struct([]));
+                   'vPv', 0, 'm', 0, 'rms', NaN, 'obs', struct([]));
 
         uo = st.uo;
         % The readable label travels on UserOpt, published by
@@ -212,8 +212,8 @@ end
             logDay(d, dayType, stageDetail, opt.Verbose, sysIdx, sysName, ids(k), S.m - mDay0, tDay);
         end
 
-        S.rms   = sqrt(S.vtv / max(S.m,1));
-        vtvTot  = vtvTot + S.vtv;
+        S.rms   = sqrt(S.vPv / max(S.m,1));
+        vPvTot  = vPvTot + S.vPv;
         mTot    = mTot   + S.m;
         nParTot = nParTot + lsqvce.engine.BlockAccumulator.localRankOf(st);   % WP-130: the rank
 
@@ -231,22 +231,22 @@ end
         end
     end
 
-    res.vtv    = vtvTot;
+    res.vPv    = vPvTot;
     % R7 WP-114 (R7-15): the common prior is part of the estimate -- the solve
-    % counts its rows in m and its residual in vtv, so this pass does too
+    % counts its rows in m and its residual in vPv, so this pass does too
     res.prior = [];
     nk = 0;
     if ~isempty(acc.prior)
-        res.prior = struct('nk', acc.prior.nk, 'vtv', acc.prior.vtv(x));
-        vtvTot = vtvTot + res.prior.vtv;  res.vtv = vtvTot;  nk = acc.prior.nk;
+        res.prior = struct('nk', acc.prior.nk, 'vPv', acc.prior.vPv(x));
+        vPvTot = vPvTot + res.prior.vPv;  res.vPv = vPvTot;  nk = acc.prior.nk;
     end
     % WP-133: + a ridge's defect (the solve counts it); / the joint hard solution's tau
-    res.dof    = mTot + nk - nParTot + acc.regularisationDefect();
-    res.s0sq   = vtvTot / max(res.dof, 1) / lsqvce.util.getfielddef(sol, 'truncation', 1);
+    res.r      = mTot + nk - nParTot + acc.regularisationDefect();
+    res.s0sq   = vPvTot / max(res.r, 1) / lsqvce.util.getfielddef(sol, 'truncation', 1);
     res.sigma0 = sqrt(res.s0sq);
 
     % WP-132 (review low 19): a backend that refused a cancellation-destroyed
-    % vtv returns s0sq = NaN and with it Cxx = NaN * Q, so every Cyy above was
+    % vPv returns s0sq = NaN and with it Cxx = NaN * Q, so every Cyy above was
     % NaN while THIS pass repairs s0sq. Rescale the solve's own cofactor by it.
     if ~isfinite(sol.s0sq) && isfinite(res.s0sq)
         Cxx = res.s0sq * acc.commonCofactor();
@@ -256,7 +256,7 @@ end
     end
 
     % ---- per-obsType sigma0 QUICK-LOOK -------------------------------------
-    % rms = sqrt(vtv/m) uses m, not the exact redundancy r, so it is biased
+    % rms = sqrt(vPv/m) uses m, not the exact redundancy r, so it is biased
     % LOW by exactly 1 - sqrt(r/m) -- negligible at high redundancy (measured
     % < 2% at u/m ~ 2e-3, v4verify.py) but real for small groups. It costs
     % nothing and tells you "kbr at 1.02, pos at 3.4" BEFORE you decide to pay
@@ -286,12 +286,12 @@ end
 %==========================================================================
 function T = obsTypeTable(T, otMap, otKeys)
 %OBSTYPETABLE  Append one quick-look row per observation type, in first-seen
-%   order otKeys, to T: m, vtv and rms = sqrt(vtv/m) from the map otMap.
+%   order otKeys, to T: m, vPv and rms = sqrt(vPv/m) from the map otMap.
 %   OUTPUT T the extended struct array (res.obsType).
     for k = 1:numel(otKeys)
         g = otMap(otKeys{k});
-        e = struct('obsType', otKeys{k}, 'm', g.m, 'vtv', g.vtv, ...
-                   'rms', sqrt(g.vtv / max(g.m, 1)));
+        e = struct('obsType', otKeys{k}, 'm', g.m, 'vPv', g.vPv, ...
+                   'rms', sqrt(g.vPv / max(g.m, 1)));
         if isempty(T), T = e;
         else,          T(end+1) = e; end       %#ok<AGROW>
     end
@@ -300,7 +300,7 @@ end
 %==========================================================================
 function logSummary(res, verbose)
 %LOGSUMMARY  The residual pass's titled summary block (per-obsType rows, v'Pv,
-%   the degrees of freedom, sigma0), printed at progress level.
+%   the redundancy r, sigma0), printed at progress level.
     if lsqvce.util.verbosity.progress(verbose)
         % A TITLED BLOCK, like every other summary. It used to put the title in
         % the LABEL COLUMN with 'vtv = ...' on the same line, and then indent the
@@ -313,13 +313,13 @@ function logSummary(res, verbose)
             lsqvce.util.log.msg('%s', lsqvce.util.verbosity.labelledRow(e.obsType, ...
                 sprintf('%7d obs   rms(w) = %.4f', e.m, e.rms)));
         end
-        % v'Pv spelled out: 'vtv' is the code's name for it and means nothing to
-        % a reader. It is the WEIGHTED sum of squares -- w is the whitened
+        % v'Pv spelled out (the label used to read 'vtv', which means nothing to
+        % a reader). It is the WEIGHTED sum of squares -- w is the whitened
         % residual, so w'w = v'Pv -- and it is the numerator of sigma0^2.
         lsqvce.util.log.msg('%s', lsqvce.util.verbosity.labelledRow( ...
-            'weighted sum of squares v''Pv', sprintf('%.8g', res.vtv)));
+            'weighted sum of squares v''Pv', sprintf('%.8g', res.vPv)));
         lsqvce.util.log.msg('%s', lsqvce.util.verbosity.labelledRow( ...
-            'degrees of freedom', sprintf('%d', res.dof)));
+            'redundancy r', sprintf('%d', res.r)));
         lsqvce.util.log.msg('%s', lsqvce.util.verbosity.labelledRow( ...
             'sigma0', sprintf('%.8g', res.sigma0)));
     end
@@ -331,7 +331,7 @@ function res = crossCheck(res, sol)
 %   res.supersedesSol and warns lsqvce:residuals:supersedesSol (the solve's
 %   sigma0 is non-finite) or lsqvce:residuals:sigma0Mismatch (beyond 1e-6).
     % WP-49: three outcomes, each named. (1) The accumulated sigma0 is
-    % NON-FINITE -- the backend NaN-poisoned a cancellation-destroyed vtv;
+    % NON-FINITE -- the backend NaN-poisoned a cancellation-destroyed vPv;
     % this pass's number SUPERSEDES it (that is the documented repair path,
     % and the old relative-difference test was BLIND to NaN: |x - NaN| > tol
     % is false). (2) Finite but mismatched beyond 1e-6 -- the loader did not
@@ -343,9 +343,9 @@ function res = crossCheck(res, sol)
             ['The accumulated sigma0 is %g -- the backend refused a ' ...
              'cancellation-destroyed v''Pv rather than return a wrong ' ...
              'plausible number. THIS pass recomputed it honestly: ' ...
-             'sigma0 = %.8g, vtv = %.8g. QUOTE res.sigma0/res.vtv, not ' ...
-             'sol.sigma0/sol.vtv. To avoid the problem entirely, use ' ...
-             '''Backend'',''qr''.'], sol.sigma0, res.sigma0, res.vtv);
+             'sigma0 = %.8g, vPv = %.8g. QUOTE res.sigma0/res.vPv, not ' ...
+             'sol.sigma0/sol.vPv. To avoid the problem entirely, use ' ...
+             '''Backend'',''qr''.'], sol.sigma0, res.sigma0, res.vPv);
     else
         rel = abs(res.sigma0 - sol.sigma0) / max(sol.sigma0, realmin);
         if rel > 1e-6
@@ -376,16 +376,16 @@ function [S, uo, otKeys] = arcPass(st, d, a, uo, x, y, S, otMap, otKeys, opt)
     % WP-133: rows of weight 0 keep their place, not the solve's count
     ex  = lsqvce.util.getfielddef(arc, 'excluded', []);  nEx = nnz(ex);
 
-    S.vtv = S.vtv + w.'*w;
+    S.vPv = S.vPv + w.'*w;
     S.m   = S.m   + numel(v) - nEx;
 
     if ~otMap.isKey(uo.obsType)
-        otMap(uo.obsType) = struct('m', 0, 'vtv', 0);
+        otMap(uo.obsType) = struct('m', 0, 'vPv', 0);
         otKeys{end+1} = uo.obsType;
     end
     g = otMap(uo.obsType);
     g.m   = g.m + numel(v) - nEx;
-    g.vtv = g.vtv + w.'*w;
+    g.vPv = g.vPv + w.'*w;
     otMap(uo.obsType) = g;                     % a containers.Map: the caller's map
 
     if opt.Collect
@@ -431,7 +431,7 @@ function [v, w] = arcResiduals(arc, x, y, uo)
     m = size(arc.A,1);
     v = arc.l(:) - arc.A*x - arc.B*y;      % raw residuals, original metric
     w = v;                                 % overwritten below when the arc has a law
-    % WP-131: always whitened -- res.vtv / sigma0 / rms are the WEIGHTED sums the
+    % WP-131: always whitened -- res.vPv / sigma0 / rms are the WEIGHTED sums the
     % solve formed; 'Whitened', false made them the raw ones, then warned
     % sigma0Mismatch and set supersedesSol. The option governs only e.w now.
 

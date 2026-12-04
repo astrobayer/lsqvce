@@ -18,8 +18,8 @@ function cm = applyCovOverride(cm, ovr, obsType, opt, day, arcID)
 %                                       (LSQVCE.UTIL.STREAMKEY)
 %   Both are optional; an absent layer leaves cm untouched. A third layer
 %   multiplies the result instead of replacing it:
-%     (3) ovr.byArc   containers.Map  LSQVCE.UTIL.ROWWEIGHTKEY(sysID, day,
-%                                       obsType, arcID) -> a RELATIVE standard
+%     (3) ovr.byArc   containers.Map  LSQVCE.UTIL.ROWWEIGHTKEY(sysID, obsType,
+%                                       day, arcID) -> a RELATIVE standard
 %                                       deviation of ONE arc (R7-13: the joint
 %                                       estimator's per-arc factor, divided by
 %                                       its stream's level, which layer (2)
@@ -67,7 +67,7 @@ function cm = applyCovOverride(cm, ovr, obsType, opt, day, arcID)
     % here, once, so both loader kinds agree.
     % R7-13: the per-arc factor scales the stream's level (layer 3).
     if nargin >= 6 && isfield(ovr, 'byArc') && ~isempty(ovr.byArc) && isfield(opt, 'sysID')
-        key = lsqvce.util.rowWeightKey(opt.sysID, day, obsType, arcID);
+        key = lsqvce.util.rowWeightKey(opt.sysID, obsType, day, arcID);
         if isKey(ovr.byArc, key)
             cm.sigmaScale = lsqvce.util.getfielddef(cm, 'sigmaScale', 1) * ovr.byArc(key);
         end

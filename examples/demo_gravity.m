@@ -61,7 +61,7 @@ function [R, score] = demo_gravity(opt)
 %
 %   ACCURACY
 %     MEASURED on the default configuration -- the run this file performs
-%     (Estimate="noise", Pool="stream", ArcFactors=false, Noise.Smooth=1,
+%     (Estimate="noise", Pool="stream", ArcFactors=false, NoiseEstimation.Smooth=1,
 %     MaxPasses=10) -- on 2026-10-16, MATLAB R2026a, v6.25.2:
 %       passes                     4, R.stopReason "converged"
 %       sigma0                     1.0000
@@ -75,7 +75,7 @@ function [R, score] = demo_gravity(opt)
 %                                 -> 1.10 sigma, comfortably recovered
 %       error degree variance / formal, by degree
 %         n=2 0.18  n=3 0.98  n=4 0.62  n=5 0.64  n=6 0.87  n=7 1.00  n=8 0.80
-%     WHY Noise.Smooth = 1 (WP-145, measured). With the plain 60-bin law the
+%     WHY NoiseEstimation.Smooth = 1 (WP-145, measured). With the plain 60-bin law the
 %     loop did not settle in the four passes this demo used to spend: the
 %     zero-frequency bin is what the per-arc locals absorb (redundancy 5-6
 %     against a median of 48 per bin), and the update crept toward it at
@@ -86,7 +86,7 @@ function [R, score] = demo_gravity(opt)
 %     smooth AR spectra (the numbers above match the 60-bin fixed point's:
 %     mean z^2 0.920, max |z| 2.28, the same ratios to 1 %) and settles.
 %     REPEATABILITY: the noise realisation is seeded, but the Hutchinson
-%     probes are NOT (this demo sets no Options.Seed), so the last decimals
+%     probes are NOT (this demo sets no Options.TraceSeed), so the last decimals
 %     move -- a second run gave 1.1716 / 2.0892 / 0.5080, max |z| 2.3175,
 %     mean z^2 0.8507, sigma0 0.9999, again 4 passes.
 %     Reading: the RELATIVE weights come back under REAL column correlation.
@@ -111,8 +111,8 @@ function [R, score] = demo_gravity(opt)
 %     lsqvce:demoGravity:noExportDir  'ExportDir' names a folder that does
 %                                     not exist and could not be created
 %     A declaration mistake is raised by the add-call that makes it
-%     (lsqvce:TaskDefinition:*), a mistake inside a Build while the day is
-%     read (lsqvce:DayContext:*); the engines' refusals keep their own ids.
+%     (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*), a mistake inside a
+%     Build while the day is read (lsqvce:DayContext:*, lsqvce:DayData:*); the engines' refusals keep their own ids.
 %
 %   EXAMPLE
 %     R = demo_gravity();                 % ~1.6 s, prints the three sections
@@ -131,8 +131,8 @@ function [R, score] = demo_gravity(opt)
 %
 %   Created 2026-08-21 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's lsqvce.TaskDefinition. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-018, A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     opt.MaxPasses (1,1) double {mustBePositive, mustBeInteger} = 10
@@ -170,13 +170,13 @@ end
              '                   absent BY ID, the way a real schedule is\n']);
 
     % ---- run ------------------------------------------------------------
-    % Noise.Smooth 1 (WP-145, measured): the zero-frequency bin of the 60-bin
+    % NoiseEstimation.Smooth 1 (WP-145, measured): the zero-frequency bin of the 60-bin
     % law is what the per-arc locals absorb (redundancy 5-6 against a median
     % of 48 per bin), so the unsmoothed loop crept toward it at 0.977 per pass
     % and needed 72 passes. Averaging each bin with its two neighbours costs
     % nothing on these smooth AR spectra and settles in 4 passes.
     R = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, ...
-            Noise=struct('Smooth', 1), Verbose=opt.Verbose));
+            NoiseEstimation=struct('Smooth', 1), Verbose=opt.Verbose));
 
     % ---- 2. the weights --------------------------------------------------
     section('2. The weights VCE had to find');

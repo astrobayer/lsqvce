@@ -21,15 +21,15 @@ function demo_combine()
 %     n - u_total exactly (integer bookkeeping over the eliminated locals).
 %
 %   ERRORS  none of its own; a declaration error is raised by the add-call
-%           that makes it (lsqvce:TaskDefinition:*), a mistake inside a Build
-%           while the day is read (lsqvce:DayContext:*).
+%           that makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*),
+%           a mistake inside a Build while the day is read
+%           (lsqvce:DayContext:*, lsqvce:DayData:*).
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.DAYCONTEXT,
 %   LSQVCE.FIT, LSQVCE.RESULTS, DEMO_SENSORS
 %
-%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
-%   an example leaves the caller's session alone. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 rs = RandStream('mt19937ar', 'Seed', 2026);
 
@@ -103,7 +103,7 @@ n = sum(nDay) * nk;
 fprintf('INTEGRITY\n');
 fprintf('  n = %d,  u_total = %d  (uC = %d + sum uL = %d)\n', ...
         n, uC + sum(uL), uC, sum(uL));
-fprintf('  redundancy r = n - u_total = %d,  reported dof = %d\n', ...
+fprintf('  redundancy r = n - u_total = %d,  reported r = %d\n', ...
         n - uC - sum(uL), R.diag.r);
 
 %% ------------------------------------------------------------------------

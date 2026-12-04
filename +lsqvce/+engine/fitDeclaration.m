@@ -71,7 +71,7 @@ function R = fitDeclaration(data, opts, nv)
 %     opts   1x1 lsqvce.Options   default lsqvce.Options()
 %     Name, Value          any property of lsqvce.Options
 %   OUTPUT
-%     R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, dof, vtv), diag, acc, history,
+%     R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, r, vPv), diag, acc, history,
 %                                 noise (S, Sgroups, C, Cgroups, stream, model, priors,
 %                                 checks -- the model checks, WP-154), stopReason,
 %                                 meta (options as resolved, warnings, seeds, version);
@@ -184,7 +184,7 @@ function R = fitDeclaration(data, opts, nv)
 %     (your buildDay threw: the day, the stream and your error as the cause) /
 %     prepareDay (your prepareDay threw: the day and your error as the cause) /
 %     badDayCep / axisConflict / cepTwice (the day's Cep and
-%     axis count), lsqvce:covModel:cepOnVar, lsqvce:accum:arcBadNc / arcBadNl;
+%     axis count), lsqvce:covModel:cepOnVar, lsqvce:BlockAccumulator:arcBadNc / arcBadNl;
 %     lsqvce:makeLoader:noCep is a once-per-run warning (a multi-axis day
 %     without Cep is composed with D = I)
 %
@@ -196,7 +196,7 @@ function R = fitDeclaration(data, opts, nv)
 %   model Claude Fable 5 -- R4 Level L2, WP-56 (decision R4-D4).
 %   Help rewritten 2026-09-04 for v5.2 (R5 M5 / R5-D8), model Claude Fable 5.1:
 %   the v5 surface (Estimate, priors, paramColumns, OnPass, layout, toTable).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-005).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     data (1,1) struct
@@ -207,7 +207,7 @@ end
     for k = 1:numel(f)
         % WP-131: a partial GROUP struct overrides the fields it names on OPTS,
         % as the help says; the group setter alone merges onto the defaults,
-        % so fit(data, Options(Noise=struct('Whitener',"ar")), Noise=struct('Grid',16))
+        % so fit(data, Options(NoiseEstimation=struct('Whitener',"ar")), NoiseEstimation=struct('Grid',16))
         % ran with the default whitener
         v = nv.(f{k});
         if isstruct(v) && isstruct(opts.(f{k})), v = lsqvce.util.mergeStruct(opts.(f{k}), v); end
@@ -439,7 +439,7 @@ function R = fitNoiseModel(systems, days, opts, pri, opc, priorGroups, froms)
     specs = accSpecs(systems, days);
     [streams, isPrior] = streamKeys(systems, specs);
     a = opts.engineArgs("adjustVCEjoint");
-    psdMode = lower(char(opts.Noise.Whitener));     % WP-135: as engineArgs lowers it
+    psdMode = lower(char(opts.NoiseEstimation.Whitener));     % WP-135: as engineArgs lowers it
     pool = opts.Pool;  afDefault = opts.ArcFactors;      % R5 M5: explicit policy knobs
     [estMap, afMap] = streamPolicy(systems, specs, streams, isPrior, afDefault);   % R5 M3 3d (R5-D4)
     % R5 M7 7b: prior groups with estimate "scale" get one Helmert step per
@@ -479,7 +479,7 @@ function R = fitNoiseModel(systems, days, opts, pri, opc, priorGroups, froms)
                                   opts.engineArgs("diagnose").nv{:});
     resolved = opts.toStruct();
     resolved.kind = 'stream';
-    seeds = struct('jointSeed', out.seed);       % R7-37: the seed USED (pinned when opts.Seed is empty)
+    seeds = struct('jointSeed', out.seedUsed);       % R7-37: the seed USED (pinned when opts.TraceSeed is empty)
     R = lsqvce.Results(out.sol, D, out.acc, dsol, batchFcn, nB, specs, lsqvce.engine.runMeta(seeds, resolved));
     hist = out.history;
     hist.kind  = 'ellmer';

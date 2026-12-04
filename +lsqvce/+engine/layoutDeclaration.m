@@ -3,8 +3,8 @@ function lay = layoutDeclaration(data)
 %   lay = lsqvce.engine.layoutDeclaration(data)
 %
 %   ENGINE TIER (v7.0.0, WP-162): the layout of the compiled struct; a user
-%   asks the task, task.layout() / lsqvce.layout(task), which calls this
-%   function on task.declaration() and adds the names.
+%   asks the task, task.layout(), which calls this function on
+%   task.declaration() and adds the names.
 %
 %   The toolbox derives from your parameter tables (scope tokens, calendar,
 %   arcs, validity) which column of A and of every system's B belongs to
@@ -48,13 +48,13 @@ function lay = layoutDeclaration(data)
 %     (testLayoutOfASystemWithoutLocals,
 %     testSystemWithoutDaysClaimsOnlyTheGlobalCalendar). WP-139.
 %
-%   See also LSQVCE.LAYOUT, LSQVCE.ENGINE.FITDECLARATION, LSQVCE.ENGINE.DECLARATION,
+%   See also LSQVCE.TASKDEFINITION, LSQVCE.ENGINE.FITDECLARATION, LSQVCE.ENGINE.DECLARATION,
 %            the API reference
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5-D8 round 5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     [spec, systems] = lsqvce.engine.declaration(data);
     cp = spec.commonPlan;
     common = struct('row', cell(cp.nc, 1), 'day', cell(cp.nc, 1));

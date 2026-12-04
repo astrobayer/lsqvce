@@ -125,13 +125,19 @@ disp(squeeze(c.Rcorr(1,:,:)))      % R(0) as a correlation -- ~ the identity</pr
                                of d axes, or fewer than two epochs (WP-134:
                                a partial epoch was dropped silently, and
                                one epoch raised an unnamed index error)
-  lsqvce:crossCorr:shortSeries (warning) fewer than 10*MaxLag epochs:
-                               the long-lag estimates are noisy
+
+WARNINGS
+  lsqvce:crossCorr:shortSeries          fewer than 10*MaxLag epochs: the
+                                        long-lag estimates are noisy
+  lsqvce:crossCorr:cross_axis_zero_lag  verdict &#x27;cross-axis-zero-lag&#x27;
+  lsqvce:crossCorr:needs_var            verdict &#x27;needs-var&#x27;
+  lsqvce:crossCorr:ar_order_low         verdict &#x27;ar-order-low&#x27;
+  A verdict warning carries c.advice as its message.
 
 See also LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.COVMODEL
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

@@ -176,7 +176,7 @@ function L = makeLoader(buildDay, opt)
 %     default 1), and the three fields below; every other field is ignored.
 %
 %   RUNTIME ROBUST FACTORS -- TWO CHANNELS, ONE FACT EACH (R5 M2, R6 WP-105)
-%     runOpt.rowWeights   containers.Map 'sysID|day|obsType|arcId' -> m_arc x 1
+%     runOpt.rowWeights   containers.Map 'sysID|obsType|day|arcId' -> m_arc x 1
 %                         factors applied AFTER the law filter (rows scaled by
 %                         sqrt(w) inside Wfcn; Cfcn made consistent as L D^-2 L'):
 %                         the innovation is weighted -- lsqvce.engine.adjustRobust.
@@ -320,7 +320,7 @@ function L = makeLoader(buildDay, opt)
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-003 C-014).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003, B-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
@@ -532,8 +532,6 @@ end
     disc = struct('dayFcn', dayAccessor, 'counts', arcCounts);   % the discovery instrument
     L.meta    = @(varargin) metaOf(obsTypes, opt.Arcs, ...
                                    metaDay(varargin, opt.Days), disc, L);
-    L.localPlan = plan;               % WP-52: the SAME struct as L.plan (the scoped or per-arc layout;
-                                      % [] when neither 'Scoped' nor 'LocalsPerArc'); read by tests only
     L.day     = dayAccessor;
     L.discover = disc;
     L.batch   = @(day, obsType, arcID, runOpt) batchOf(L.day, opt.Arcs, covSpec, day, obsType, arcID, runOpt);
@@ -702,7 +700,7 @@ function e = priorLOf(e, sysID, g, localParams, nameCol, plan)
     end
     if ~isfield(e, 'L') || isempty(e.L) || ~isnumeric(e.L) || size(e.L, 2) ~= plan.nl
         error('lsqvce:makeLoader:badPrior', ...
-              'system %s, Priors(%d): L must be q x %d (the columns of this system''s B; see lsqvce.layout); got %s.', ...
+              'system %s, Priors(%d): L must be q x %d (the columns of this system''s B; see task.layout()); got %s.', ...
               char(string(sysID)), g, plan.nl, mat2str(size(e.L)));
     end
 end
@@ -1559,7 +1557,7 @@ function [epochW, exEp] = epochWeightsOf(out, runOpt, day, obsType, arcID, d)
 %   when the arc has none, exEp the epochs of factor 0 (read only with epochW).
     epochW = [];  exEp = false(0, 1);   % exEp is read only with a nonempty epochW
     if isfield(runOpt, 'epochWeights') && ~isempty(runOpt.epochWeights)
-        key = lsqvce.util.rowWeightKey(runOpt.sysID, day, obsType, arcID);
+        key = lsqvce.util.rowWeightKey(runOpt.sysID, obsType, day, arcID);
         if isKey(runOpt.epochWeights, key)
             epochW = runOpt.epochWeights(key);
             exEp   = epochW(:) <= 0;                  % WP-133: a rejected epoch (factor 0)
@@ -1665,12 +1663,12 @@ function out = wrapRowWeights(out, runOpt, day, obsType, arcID, d)
     % whitener, so every consumer of Wfcn (accumulation, residuals, the
     % diagnostics sweep) sees the same reweighted, law-whitened rows. The
     % driver lsqvce.engine.adjustRobust supplies runOpt.rowWeights, a
-    % containers.Map keyed 'sysID|day|obsType|arcId' -> m_arc x 1 factors in
+    % containers.Map keyed 'sysID|obsType|day|arcId' -> m_arc x 1 factors in
     % [0, 1]; an absent key means unit weights (pass 1). Zero factors are
     % floored at 1e-12 so a row keeps a (negligible) presence and its
     % residual can still be recovered as w / sqrt(factor).
     if isfield(runOpt, 'rowWeights') && ~isempty(runOpt.rowWeights)
-        key = lsqvce.util.rowWeightKey(runOpt.sysID, day, obsType, arcID);
+        key = lsqvce.util.rowWeightKey(runOpt.sysID, obsType, day, arcID);
         if isKey(runOpt.rowWeights, key)
             fac = runOpt.rowWeights(key);
             if numel(fac) ~= numel(out.l)

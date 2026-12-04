@@ -37,12 +37,12 @@ function uo = jointModelOpt(model, streams, opt)
 %                             .sigma2  M x 1     current arc variance factors
 %                             .iter    1x1       iteration number -> uo.pass
 %                                      (the local priors' 'from' reads it)
-%                             .rowWeights containers.Map (optional) the robust
-%                                      pass's per-EPOCH factors -> uo.epochWeights
-%                                      (the loader's nugget, before the law). The
-%                                      name is historical: uo.rowWeights is a
-%                                      different quantity, adjustRobust's per-ROW
-%                                      factors applied after the law
+%                             .epochWeights containers.Map (optional) the
+%                                      robust pass's per-EPOCH factors ->
+%                                      uo.epochWeights (the loader's nugget,
+%                                      before the law). Not uo.rowWeights,
+%                                      adjustRobust's per-ROW factors applied
+%                                      after the law
 %                             .streamSigma2 containers.Map (optional)
 %                                      'satKey|obsType' -> the stream's variance
 %                                      level; without it every stream takes the
@@ -79,7 +79,7 @@ function uo = jointModelOpt(model, streams, opt)
 %                         .covOverride.byArc  (when model.arcFactor is given)
 %                         .psdMode
 %                         .pass          model.iter (1 without it)
-%                         .epochWeights  model.rowWeights, when it holds any
+%                         .epochWeights  model.epochWeights, when it holds any
 %                       WP-134: .pass and .epochWeights were added by LSQVCE.FIT
 %                       alone, so an engine caller following the EXAMPLE below
 %                       never activated a local prior with from > 1 and never
@@ -119,8 +119,8 @@ function uo = jointModelOpt(model, streams, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-006; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (b) b2: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -230,12 +230,12 @@ end
                 'psdMode', lower(char(o.PsdMode)));      % convention 3
     % WP-134: the pass rides on the UserOpt (the local priors' 'from',
     % makeLoader>priorArc), and so do the robust factors of the previous pass
-    % (R6 WP-105: model.rowWeights -> UserOpt.epochWeights, the additive nugget
+    % (R6 WP-105: model.epochWeights -> UserOpt.epochWeights, the additive nugget
     % makeLoader>batchOf composes BEFORE the temporal law -- the Koch convention)
     uo.pass = 1;
     if isfield(model, 'iter') && ~isempty(model.iter), uo.pass = model.iter; end
-    if isfield(model, 'rowWeights') && ~isempty(model.rowWeights) && model.rowWeights.Count > 0
-        uo.epochWeights = model.rowWeights;
+    if isfield(model, 'epochWeights') && ~isempty(model.epochWeights) && model.epochWeights.Count > 0
+        uo.epochWeights = model.epochWeights;
     end
 end
 

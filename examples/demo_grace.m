@@ -61,8 +61,9 @@ function R = demo_grace(varargin)
 %   addStream with one Build per stream (doc lsqvce.TaskDefinition).
 %
 %   ERRORS  none of its own. A declaration mistake is raised by the add-call
-%           that makes it (lsqvce:TaskDefinition:*), a mistake inside a Build
-%           while the day is read (lsqvce:DayContext:*); the engines'
+%           that makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*),
+%           a mistake inside a Build while the day is read
+%           (lsqvce:DayContext:*, lsqvce:DayData:*); the engines'
 %           refusals keep their own identifiers (lsqvce:fit:*, ...).
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
@@ -70,8 +71,8 @@ function R = demo_grace(varargin)
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the run fits the loader's lsqvce.TaskDefinition. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('maxPasses', 10);
@@ -96,7 +97,7 @@ function R = demo_grace(varargin)
     % THE CHOICES BELOW, and why. The toolbox defaults are MaxPasses 10,
     % Tolerance 1e-2 (v5: one budget, one tolerance for every iterative run);
     % this demo keeps the budget and asks for a tighter Tolerance 1e-3, so the
-    % settled values are visible in more digits. Noise.Smooth 1 (WP-145,
+    % settled values are visible in more digits. NoiseEstimation.Smooth 1 (WP-145,
     % measured): the plain 60-bin law met 1e-3 only after 27 passes -- bins
     % the data barely determine creep -- and this demo stopped on its old
     % budget of 6, unconverged. Averaging each bin with its neighbours settles
@@ -107,7 +108,7 @@ function R = demo_grace(varargin)
     % "vce": one spectral shape and one level per stream.
     R = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
             MaxPasses=o.maxPasses, Verbose=o.verbose, ...
-            Tolerance=1e-3, Noise=struct('Smooth', 1)));
+            Tolerance=1e-3, NoiseEstimation=struct('Smooth', 1)));
 
     fprintf('\n--- sigma trajectory (rows = iterations, cols = streams) ---\n');
     fprintf('streams: %s\n', strjoin(R.history.streams, '  '));

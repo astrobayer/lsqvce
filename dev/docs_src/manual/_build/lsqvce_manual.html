@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 7.5.1 — User Manual</title>
+  <title>lsqvce 8.0.0 — User Manual</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 7.5.1 — User Manual</h1>
+<h1 class="title">lsqvce 8.0.0 — User Manual</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -588,11 +588,6 @@ plots</td>
 <td>prints the verdict (<code>R.report</code> calls it for you)</td>
 </tr>
 <tr class="odd">
-<td><code>lsqvce.layout</code></td>
-<td>shows the column layout <code>fit</code> will use, to write priors
-in</td>
-</tr>
-<tr class="even">
 <td><code>lsqvce.solveContributions</code></td>
 <td>re-solves a fit for any weighting of its days (bootstrap)</td>
 </tr>
@@ -750,7 +745,7 @@ class="header-section-number">2.5</span> What is in the folder</h2>
 <tr class="odd">
 <td><code>+lsqvce/</code></td>
 <td>the package: the user tier (<code>fit</code>, <code>Options</code>,
-<code>Results</code>, <code>report</code>, <code>layout</code>,
+<code>Results</code>, <code>report</code>,
 <code>solveContributions</code>) and the <code>engine</code>,
 <code>kernel</code> and <code>util</code> tiers below it</td>
 </tr>
@@ -1265,8 +1260,9 @@ class="header-section-number">4.1.6</span> Step 5 — A free network and
 its datum</h3>
 <p>Drop the benchmark: BM becomes an unknown too, and the network can
 float up and down. The normal equations are singular and
-<code>fit</code> says so by name (<code>lsqvce:qr:singularR</code>). A
-datum is a declared prior, not an option:</p>
+<code>fit</code> says so by name
+(<code>lsqvce:QRSystem:singularR</code>). A datum is a declared prior,
+not an option:</p>
 <div class="sourceCode" id="cb17"><pre
 class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="va">free</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">TaskDefinition</span>.<span class="va">fromMatrices</span>(<span class="va">Af</span><span class="op">,</span> <span class="va">h</span><span class="op">,</span> <span class="va">Weights</span><span class="op">=</span><span class="va">w</span>)<span class="op">;</span></span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="va">free</span>.<span class="va">addPrior</span>(<span class="st">&quot;datum&quot;</span><span class="op">,</span> <span class="va">L</span><span class="op">=</span><span class="va">ones</span>(<span class="fl">1</span><span class="op">,</span> <span class="va">u</span> <span class="op">+</span> <span class="fl">1</span>) <span class="op">/</span> (<span class="va">u</span> <span class="op">+</span> <span class="fl">1</span>)<span class="op">,</span> <span class="va">Value</span><span class="op">=</span><span class="fl">100.9</span><span class="op">,</span> <span class="va">Sigma</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span>   <span class="co">% the mean height</span></span>
@@ -1556,15 +1552,15 @@ that makes it, with its name) and that σ₀ is plausible. Here σ₀ =
 class="header-section-number">4.3.7</span> Step 6 — Estimate the
 noise</h3>
 <div class="sourceCode" id="cb28"><pre
-class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="va">opts</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Seed</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span></span>
+class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="va">opts</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">TraceSeed</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span></span>
 <span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="va">R</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">opts</span>)<span class="op">;</span></span>
 <span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>.<span class="va">report</span></span></code></pre></div>
 <p>The loop solves, looks at the residuals of every stream, updates each
 stream’s noise law and arc factors, and solves again. It stops when
 nothing changes by more than <code>Tolerance</code>; here after four
 passes (<code>R.stopReason</code> is <code>"converged"</code>).
-<code>Seed</code> makes the random probes that estimate the redundancies
-reproducible.</p>
+<code>TraceSeed</code> makes the random probes that estimate the
+redundancies reproducible.</p>
 <p>The report ends in <code>VERDICT: PASS</code>. Its Level 1 says
 <em>“The stochastic model settled in 4 pass(es)”</em> and <em>“Global
 test PASSES”</em>.</p>
@@ -1896,17 +1892,17 @@ top of it.</p>
 class="header-section-number">5.7</span> Step 7 — Estimate the
 stochastic model</h2>
 <div class="sourceCode" id="cb37"><pre
-class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="va">opts</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Pool</span><span class="op">=</span><span class="st">&quot;stream&quot;</span><span class="op">,</span> <span class="va">Seed</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span></span>
+class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="va">opts</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Pool</span><span class="op">=</span><span class="st">&quot;stream&quot;</span><span class="op">,</span> <span class="va">TraceSeed</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span></span>
 <span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="va">R</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">opts</span>)<span class="op">;</span></span>
 <span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>.<span class="va">report</span></span>
 <span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>.<span class="va">plot</span>(<span class="st">&quot;psd&quot;</span>)<span class="op">;</span> <span class="va">R</span>.<span class="va">plot</span>(<span class="st">&quot;convergence&quot;</span>)<span class="op">;</span></span></code></pre></div>
 <p>The loop re-solves until the noise laws settle. <code>Pool</code>
 decides which streams share one spectral shape; <code>ArcFactors</code>
-(default on) gives every arc its own variance factor; <code>Seed</code>
-makes the probe-based redundancies reproducible. What a stream lets the
-estimator change is its <code>Estimate</code> setting on
-<code>addStream</code> (<code>"law"</code>, <code>"scale"</code> or
-<code>"none"</code>).</p>
+(default on) gives every arc its own variance factor;
+<code>TraceSeed</code> makes the probe-based redundancies reproducible.
+What a stream lets the estimator change is its <code>Estimate</code>
+setting on <code>addStream</code> (<code>"law"</code>,
+<code>"scale"</code> or <code>"none"</code>).</p>
 <h2 data-number="5.8"
 id="step-8-add-regularisation-if-the-problem-needs-it"><span
 class="header-section-number">5.8</span> Step 8 — Add regularisation if
@@ -2491,7 +2487,7 @@ class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb48-1"><a h
 <span id="cb48-12"><a href="#cb48-12" aria-hidden="true" tabindex="-1"></a><span class="va">grace</span>.<span class="va">addStream</span>(<span class="st">&quot;posD&quot;</span><span class="op">,</span> <span class="va">Build</span><span class="op">=@</span><span class="va">buildPosD</span><span class="op">,</span> <span class="va">Noise</span><span class="op">=</span><span class="va">lsqvce</span>.<span class="va">Noise</span>.<span class="va">white</span>(<span class="fl">0.02</span>)<span class="op">,</span> <span class="va">Axes</span><span class="op">=</span><span class="fl">3</span>)<span class="op">;</span></span>
 <span id="cb48-13"><a href="#cb48-13" aria-hidden="true" tabindex="-1"></a><span class="va">grace</span>.<span class="va">addStream</span>(<span class="st">&quot;kbr&quot;</span><span class="op">,</span>  <span class="va">Build</span><span class="op">=@</span><span class="va">buildKbr</span><span class="op">,</span>  <span class="va">Noise</span><span class="op">=</span><span class="va">lsqvce</span>.<span class="va">Noise</span>.<span class="va">white</span>(<span class="fl">1e-7</span>))<span class="op">;</span>  <span class="co">% colour: estimated</span></span>
 <span id="cb48-14"><a href="#cb48-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb48-15"><a href="#cb48-15" aria-hidden="true" tabindex="-1"></a><span class="va">R</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Seed</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span></span>
+<span id="cb48-15"><a href="#cb48-15" aria-hidden="true" tabindex="-1"></a><span class="va">R</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">TraceSeed</span><span class="op">=</span><span class="fl">1</span>)<span class="op">;</span></span>
 <span id="cb48-16"><a href="#cb48-16" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>.<span class="va">report</span></span></code></pre></div>
 <p>with the functions of the system:</p>
 <div class="sourceCode" id="cb49"><pre
@@ -2621,7 +2617,8 @@ class="header-section-number">7.2</span> What to declare</h2>
 <td>spectrum</td>
 <td><code>lsqvce.Noise.psd(f, S)</code></td>
 <td>a measured one-sided spectrum, f from 0 Hz</td>
-<td>O(m³) Toeplitz, O(m·p) with <code>Noise.Whitener="ar"</code></td>
+<td>O(m³) Toeplitz, O(m·p) with
+<code>NoiseEstimation.Whitener="ar"</code></td>
 </tr>
 <tr class="even">
 <td>correlation</td>
@@ -2701,7 +2698,7 @@ reference — takes <code>Estimate = "none"</code> on its
 class="header-section-number">7.3</span> Running the estimator</h2>
 <div class="sourceCode" id="cb50"><pre
 class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="va">opts</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Pool</span><span class="op">=</span><span class="st">&quot;obsType&quot;</span><span class="op">,</span> <span class="va">ArcFactors</span><span class="op">=</span><span class="va">true</span><span class="op">,</span> <span class="op">...</span></span>
-<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>                      <span class="va">MaxPasses</span><span class="op">=</span><span class="fl">7</span><span class="op">,</span> <span class="va">Seed</span><span class="op">=</span><span class="fl">1</span><span class="op">,</span> <span class="va">Noise</span><span class="op">=</span><span class="va">struct</span>(<span class="ss">&#39;Grid&#39;</span><span class="op">,</span> <span class="fl">120</span><span class="op">,</span> <span class="ss">&#39;Whitener&#39;</span><span class="op">,</span> <span class="st">&quot;ar&quot;</span>))<span class="op">;</span></span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>                      <span class="va">MaxPasses</span><span class="op">=</span><span class="fl">7</span><span class="op">,</span> <span class="va">TraceSeed</span><span class="op">=</span><span class="fl">1</span><span class="op">,</span> <span class="va">NoiseEstimation</span><span class="op">=</span><span class="va">struct</span>(<span class="ss">&#39;Grid&#39;</span><span class="op">,</span> <span class="fl">120</span><span class="op">,</span> <span class="ss">&#39;Whitener&#39;</span><span class="op">,</span> <span class="st">&quot;ar&quot;</span>))<span class="op">;</span></span>
 <span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a><span class="va">R</span> <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">opts</span>)<span class="op">;</span></span></code></pre></div>
 <p>Per pass the toolbox solves under the current laws, sweeps every arc
 once for its whitened residuals and their redundancies, and updates the
@@ -2743,7 +2740,7 @@ so)</td>
 variance; off for few or short arcs</td>
 </tr>
 <tr class="odd">
-<td><code>Noise.Grid</code></td>
+<td><code>NoiseEstimation.Grid</code></td>
 <td>the spectral resolution of the estimated law; finer grids resolve
 narrow spectral features but give each bin less redundancy per pass.
 Keep 60 with the default <code>Smooth = 1</code>. Fewer bins cut the
@@ -2751,7 +2748,7 @@ estimator’s variance too, but bias the level low when the spectrum has a
 sharp low-frequency peak (16 bins: −12 % at AR(0.98))</td>
 </tr>
 <tr class="even">
-<td><code>Noise.Whitener</code></td>
+<td><code>NoiseEstimation.Whitener</code></td>
 <td>how every <code>psd</code> law — the estimated one and any you
 declare — whitens an arc: <code>"ar"</code> for long arcs (cost O(m·p)
 instead of O(m³) in the solve); <code>"toeplitz"</code> (the default,
@@ -2764,9 +2761,10 @@ about 1 %), biased where AR(30) cannot follow the shape (a 1/f floor:
 tens of percent per bin, and the loop need not settle)</td>
 </tr>
 <tr class="odd">
-<td><code>Probes</code>, <code>Seed</code></td>
+<td><code>NumProbes</code>, <code>TraceSeed</code></td>
 <td>the redundancies are estimated with random probes: 100 probes are
-the standard; a fixed <code>Seed</code> makes the run reproducible</td>
+the standard; a fixed <code>TraceSeed</code> makes the run
+reproducible</td>
 </tr>
 </tbody>
 </table>
@@ -2846,8 +2844,9 @@ optimism is negligible.</p>
 <code>nonPD</code> (the arc’s covariance is not positive definite — a
 mis-scaled <code>Sigma</code> produces exactly this). A skipped arc
 keeps its previous factor; when more than
-<code>Noise.SkipThreshold</code> of a stream’s arcs are skipped, the
-pass is refused rather than estimated on a fraction of the data.</p>
+<code>NoiseEstimation.SkipThreshold</code> of a stream’s arcs are
+skipped, the pass is refused rather than estimated on a fraction of the
+data.</p>
 <h2 data-number="7.5" id="outliers"><span
 class="header-section-number">7.5</span> Outliers</h2>
 <p>Gross outliers belong to preprocessing. Inside the adjustment there
@@ -3080,7 +3079,8 @@ local parameters are not in it; <code>R.toTable</code> and
 <td><code>R.sol</code></td>
 <td>the solver’s raw output: <code>.x</code>, <code>.sigma0</code>,
 <code>.Cxx</code> (the covariance, <strong>already scaled by
-<code>sigma0^2</code></strong>), <code>.vtv</code>, …</td>
+<code>sigma0^2</code></strong>), <code>.vPv</code> (the weighted
+residual square sum), <code>.r</code> (the redundancy), …</td>
 </tr>
 <tr class="even">
 <td><code>R.diag</code></td>
@@ -3589,8 +3589,8 @@ on <code>"diverged"</code> (no downhill step). Every number below rests
 on weights or a point that were still moving</td>
 <td>Treat the result as provisional. The noise loop and Gauss–Newton:
 raise <code>MaxPasses</code> or loosen <code>Tolerance</code>; the
-robust re-weighting: raise <code>RobustOpts.MaxIter</code> or loosen
-<code>RobustOpts.Tol</code>. For the noise loop
+robust re-weighting: raise <code>RobustOpts.MaxPasses</code> or loosen
+<code>RobustOpts.Tolerance</code>. For the noise loop
 <code>R.convergence()</code> shows what was still changing (see “When
 the loop did not settle” below); a robust or Gauss–Newton run lists its
 passes in <code>R.history</code>. For <code>"diverged"</code> more
@@ -4152,7 +4152,7 @@ differently.</strong> Use a finer <code>Pool</code>
 (<code>"obsType"</code>, or <code>"stream"</code> for one law per
 stream).</li>
 <li><strong>The spectral grid is too coarse</strong> for its
-correlation: raise <code>Noise.Grid</code>.</li>
+correlation: raise <code>NoiseEstimation.Grid</code>.</li>
 <li><strong>The functional model is incomplete.</strong> An unmodelled
 signal (a drift, a once-per-revolution term) appears as coloured noise.
 Run <code>R.systematic(Covariates=struct('time', t, ...))</code>: the
@@ -4205,10 +4205,10 @@ the data barely determine.</li>
 passes: raise <code>MaxPasses</code>.</li>
 <li>If it oscillates, there is too little redundancy per component:
 coarsen <code>Pool</code> (<code>"obsType"</code> or
-<code>"all"</code>), use a smaller <code>Noise.Grid</code>, or smooth
-the spectrum (<code>Noise.Smooth</code>). A spectrum that keeps moving
-also points to too few arcs per frequency, or a start far from the
-data.</li>
+<code>"all"</code>), use a smaller <code>NoiseEstimation.Grid</code>, or
+smooth the spectrum (<code>NoiseEstimation.Smooth</code>). A spectrum
+that keeps moving also points to too few arcs per frequency, or a start
+far from the data.</li>
 <li>If one stream stays non-white on every pass, see “Whiteness per
 stream” above.</li>
 </ul>
@@ -4221,8 +4221,8 @@ previous factor</strong>. The reason is <code>'gap'</code> or
 <code>'nonPD'</code> (its covariance could not be factored).
 <code>R.history.skips</code> lists every skip as
 <code>{pass, arcKey, reason}</code>. A pass that skips more than
-<code>Noise.SkipThreshold</code> (0.2) of one stream’s arcs is refused
-with <code>lsqvce:adjustVCEjoint:skipThreshold</code>. A few
+<code>NoiseEstimation.SkipThreshold</code> (0.2) of one stream’s arcs is
+refused with <code>lsqvce:adjustVCEjoint:skipThreshold</code>. A few
 <code>nonPD</code> skips usually mean a <code>Cep</code> or a law that
 is not positive definite on those arcs, so inspect what that day’s
 <code>Build</code> adds.</p>
@@ -4316,7 +4316,7 @@ add redundancy. Read nothing else.</td>
 <td>budget or poorly separable components</td>
 <td><code>R.convergence()</code>, then raise <code>MaxPasses</code>,
 loosen <code>Tolerance</code> or coarsen <code>Pool</code> /
-<code>Noise.Grid</code></td>
+<code>NoiseEstimation.Grid</code></td>
 </tr>
 <tr class="odd">
 <td><code>NOISE_UNSETTLED</code>,
@@ -4403,7 +4403,7 @@ prior</td>
 <td>a stream not white in <code>R.summary()</code></td>
 <td>stream’s law or the functional model</td>
 <td><code>estimate = "law"</code>, finer <code>Pool</code> /
-<code>Noise.Grid</code>, <code>R.systematic</code></td>
+<code>NoiseEstimation.Grid</code>, <code>R.systematic</code></td>
 </tr>
 </tbody>
 </table>
@@ -4539,7 +4539,8 @@ class="header-section-number">10.3</span> Reproducing a run</h2>
 <p><code>R.meta</code> records the toolbox version, the MATLAB release,
 the creation time, every random seed the run resolved and the options as
 resolved. Saving <code>R</code> keeps all of them; a run with the same
-data, options and <code>Seed</code> reproduces the same numbers.</p>
+data, options and <code>TraceSeed</code> reproduces the same
+numbers.</p>
 <h1 data-number="11" id="the-examples"><span
 class="header-section-number">11</span> The examples</h1>
 <p>The folder <code>examples/</code> holds runnable demonstrations of
@@ -4797,9 +4798,9 @@ matrix, the observed-minus-computed vector and the weights
 each line’s σ); a planted 20 mm blunder, flagged by the report and by
 Baarda’s w-test (with its smearing onto neighbouring lines), removed one
 line at a time or down-weighted by <code>Robust="huber"</code>; a free
-network refused without a datum (<code>lsqvce:qr:singularR</code>) and
-solved with a datum prior, with the same height differences to 1.7e-13
-m.</p>
+network refused without a datum (<code>lsqvce:QRSystem:singularR</code>)
+and solved with a datum prior, with the same height differences to
+1.7e-13 m.</p>
 <p><code>s</code> returns the truth, the estimates and errors, σ₀, the
 verdict, the redundancy sums, the blunder’s flags and solutions, and the
 free network’s figures. The test suite checks these claims
@@ -5121,7 +5122,7 @@ arc with <code>ctx.cols("bias", Arc=id)</code> and adds the arc with
 seeded on day and stream, so that every <code>Build</code> is
 deterministic.</li>
 <li>All four policies run in one call with
-<code>Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Noise=struct('Smooth', 1))</code>.
+<code>Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, NoiseEstimation=struct('Smooth', 1))</code>.
 <code>ArcFactors=false</code> is the run default. <code>mag</code>
 overrides it on its own <code>addStream</code>. The loop converges in 3
 passes. Without the smoothing, the 60-bin law of <code>rr</code> needed
@@ -5302,7 +5303,7 @@ is how a data gap is declared. Every sensor is a stream with
 <li>Solve once with <code>Options(Verbose=false)</code> and print
 <code>R.sigma0</code> (the symptom).</li>
 <li>Find the bad day. Run
-<code>Options(Estimate="noise", Pool="obsType", ArcFactors=true, MaxPasses=20, Noise=struct('Grid', 8))</code>.
+<code>Options(Estimate="noise", Pool="obsType", ArcFactors=true, MaxPasses=20, NoiseEstimation=struct('Grid', 8))</code>.
 Every arc, here one system, sensor and day, gets its own variance
 factor. The demo looks each factor up by <code>lsqvce.util.arcKey</code>
 in <code>R.noise.arcKeys</code> and prints it divided by the median of
@@ -5311,13 +5312,13 @@ its stream, because the factors are absolute against the claimed sigma
 <code>&lt;&lt;&lt; EVENT</code>.</li>
 <li>Remove each event’s arc from the store, so the arc resolver returns
 no arc for it, as for an outage. Then run
-<code>Options(Estimate="noise", Pool="obsType", ArcFactors=false, Noise=struct('Grid', 8))</code>.
+<code>Options(Estimate="noise", Pool="obsType", ArcFactors=false, NoiseEstimation=struct('Grid', 8))</code>.
 The KBR streams of both systems share one spectral shape, and every
 stream keeps its own level. The demo prints
 <code>R.summary().sigma</code> per stream against its truth.</li>
 </ol>
-<p><code>Noise.Grid 8</code> is used because an arc holds only 60
-samples. With the default 60-bin law, the bins that the data barely
+<p><code>NoiseEstimation.Grid 8</code> is used because an arc holds only
+60 samples. With the default 60-bin law, the bins that the data barely
 determine decay toward zero, and the loop needed 168 passes. The help
 block records the measured values: the event is 15.9 times its stream’s
 median, every other sensor-day lies between 0.5 and 1.8, and the levels
@@ -5382,11 +5383,11 @@ with <code>Axes=3</code>.</p>
 covariance as <code>Sigma=</code>, and the toolbox combines it with the
 temporal law. Rows are in epoch-major order.</p>
 <p><strong>Run options and output.</strong> The run uses
-<code>Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Tolerance=1e-3, Noise=struct('Smooth', 1))</code>.
+<code>Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Tolerance=1e-3, NoiseEstimation=struct('Smooth', 1))</code>.
 <code>Tolerance=1e-3</code> shows the settled values in more digits.
-With <code>Noise.Smooth 1</code> the loop converges in 4 passes. The
-plain 60-bin law needed 27 passes and settled on the same levels. The
-demo prints:</p>
+With <code>NoiseEstimation.Smooth 1</code> the loop converges in 4
+passes. The plain 60-bin law needed 27 passes and settled on the same
+levels. The demo prints:</p>
 <ul>
 <li>the true sigmas;</li>
 <li><code>R.history.sigma</code>, one row per iteration and one column
@@ -5511,7 +5512,7 @@ sigmas are 1.0, 2.0 and 0.5.</p>
 <code>ctx.ArcIds</code>, with the locals’ columns from
 <code>ctx.cols(names, Arc=a)</code>.</p>
 <p><strong>Run options and output.</strong> The run uses
-<code>Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, Noise=struct('Smooth', 1))</code>.
+<code>Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, NoiseEstimation=struct('Smooth', 1))</code>.
 It converges in 4 passes. The per-arc locals absorb the zero-frequency
 bin of the 60-bin law, so without the smoothing that bin settled slowly
 and the loop needed 72 passes. The demo prints three sections:</p>
@@ -5565,7 +5566,7 @@ the demo prints what it would do and returns <code>[]</code>.</p>
 <li>calls <code>task = gravfire_data(..., 'DryRun', true)</code>;</li>
 <li>runs <code>lsqvce.fit(task, Verbose=...)</code>, or for
 <code>"noise"</code>
-<code>lsqvce.fit(task, Estimate="noise", Pool="obsType", Noise=struct('Grid', 2160), MaxPasses=Passes, CacheDays=Inf, OnPass=watch)</code>,
+<code>lsqvce.fit(task, Estimate="noise", Pool="obsType", NoiseEstimation=struct('Grid', 2160), MaxPasses=Passes, CacheDays=Inf, OnPass=watch)</code>,
 with the not-converged warning suppressed;</li>
 <li>prints <code>R.report</code> when <code>Verbose &gt; 0</code>.</li>
 </ol>
@@ -5700,7 +5701,7 @@ class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb76-1"><a h
 <span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>             <span class="ss">&#39;gravityField&#39;</span><span class="op">,</span> <span class="ss">&#39;/data/models/GOCO06s.gfc&#39;</span><span class="op">,</span> <span class="op">...</span></span>
 <span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a>             <span class="ss">&#39;trf2crf&#39;</span><span class="op">,</span> <span class="op">@</span><span class="va">myIers2010</span><span class="op">,</span> <span class="ss">&#39;degree&#39;</span><span class="op">,</span> [<span class="fl">2</span> <span class="fl">60</span>]<span class="op">,</span> <span class="ss">&#39;arcsPerDay&#39;</span><span class="op">,</span> <span class="fl">4</span>)<span class="op">;</span></span>
 <span id="cb76-4"><a href="#cb76-4" aria-hidden="true" tabindex="-1"></a>[<span class="va">task</span><span class="op">,</span> <span class="va">kit</span>] <span class="op">=</span> <span class="va">kbr_variational</span>(<span class="va">cfg</span>)<span class="op">;</span></span>
-<span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>  <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">Noise</span><span class="op">=</span><span class="va">struct</span>(<span class="ss">&#39;Grid&#39;</span><span class="op">,</span> <span class="fl">1080</span>)))<span class="op">;</span></span>
+<span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a><span class="va">R</span>  <span class="op">=</span> <span class="va">lsqvce</span>.<span class="va">fit</span>(<span class="va">task</span><span class="op">,</span> <span class="va">lsqvce</span>.<span class="va">Options</span>(<span class="va">Estimate</span><span class="op">=</span><span class="st">&quot;noise&quot;</span><span class="op">,</span> <span class="va">NoiseEstimation</span><span class="op">=</span><span class="va">struct</span>(<span class="ss">&#39;Grid&#39;</span><span class="op">,</span> <span class="fl">1080</span>)))<span class="op">;</span></span>
 <span id="cb76-6"><a href="#cb76-6" aria-hidden="true" tabindex="-1"></a><span class="va">dC</span> <span class="op">=</span> <span class="va">kit</span>.<span class="va">unitCommon</span> <span class="op">.*</span> <span class="va">R</span>.<span class="va">x</span><span class="op">;</span>                            <span class="co">% physical corrections</span></span>
 <span id="cb76-7"><a href="#cb76-7" aria-hidden="true" tabindex="-1"></a><span class="va">cfg</span>.<span class="va">fieldUpdate</span> <span class="op">=</span> <span class="va">dC</span><span class="op">;</span>  <span class="va">task</span> <span class="op">=</span> <span class="va">kbr_variational</span>(<span class="va">cfg</span>)<span class="op">;</span>    <span class="co">% second linearisation</span></span></code></pre></div>
 <p><strong>Configuration.</strong> Three fields of <code>cfg</code> are
@@ -5975,8 +5976,8 @@ column 2 nearly collinear with column 1, for
 reference and prints <code>cond(R.sol.Cxx)</code>, which equals
 <code>cond(N)</code>, the two errors, and a verdict. When <code>N</code>
 is singular in double precision, the normal path refuses with
-<code>lsqvce:normalEq:notSPD</code>. The benchmark catches that refusal
-and reports QR as mandatory.</li>
+<code>lsqvce:NormalEqSystem:notSPD</code>. The benchmark catches that
+refusal and reports QR as mandatory.</li>
 </ol>
 <p>The recipe the benchmark prints: solve once with
 <code>"normal"</code>, read <code>cond(R.sol.Cxx)</code>, and switch to
@@ -6018,7 +6019,7 @@ class="header-section-number">12.2</span> Time</h2>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>Noise.Whitener = "ar"</code></td>
+<td><code>NoiseEstimation.Whitener = "ar"</code></td>
 <td>whitens a long arc in O(m·p) instead of the O(m³) of the dense
 Toeplitz factor, which is formed over the whole arc (m² memory, refused
 above <code>maxDenseArc</code> = 20 000 epochs); check the AR fit once
@@ -6030,7 +6031,7 @@ arcs, or estimate the law on a subset and solve the whole with
 <code>Estimate = "none"</code></td>
 </tr>
 <tr class="even">
-<td><code>Probes</code></td>
+<td><code>NumProbes</code></td>
 <td>the cost of the redundancy sweep grows linearly with it; 100 is the
 standard, fewer gives noisier redundancies</td>
 </tr>
@@ -6073,7 +6074,7 @@ report.</li>
 <li>Run a few days with <code>Estimate = "noise"</code> and
 <code>MaxPasses = 3</code> and look at <code>R.plot("psd")</code> and
 <code>R.summary()</code>.</li>
-<li>Fix <code>Seed</code> so the long run is reproducible, and save
+<li>Fix <code>TraceSeed</code> so the long run is reproducible, and save
 <code>R</code> with its <code>meta</code>.</li>
 </ol>
 <h1 data-number="13" id="troubleshooting"><span
@@ -6127,11 +6128,9 @@ attached as the cause.</p>
 </tr>
 <tr class="even">
 <td><code>lsqvce:fit:structDeclaration</code>,
-<code>lsqvce:layout:structDeclaration</code>,
 <code>lsqvce:Results:structDeclaration</code></td>
-<td>a v6 <code>data</code> struct passed to <code>fit</code>,
-<code>layout</code> or <code>R.toTable</code> (since 7.0.0 they take a
-task)</td>
+<td>a v6 <code>data</code> struct passed to <code>fit</code> or
+<code>R.toTable</code> (since 7.0.0 they take a task)</td>
 <td>declare a <code>lsqvce.TaskDefinition</code>: the migration table in
 <code>RELEASE_NOTES.md</code> maps every field to its call</td>
 </tr>
@@ -6142,7 +6141,7 @@ named like a common, two systems, streams or priors</td>
 <td>every name is unique where it lives</td>
 </tr>
 <tr class="even">
-<td><code>lsqvce:TaskDefinition:badName</code></td>
+<td><code>lsqvce:SystemDefinition:badName</code></td>
 <td>a stream name that is not a MATLAB identifier
 (<code>"pos C"</code>)</td>
 <td>letters, digits and underscores, starting with a letter</td>
@@ -6167,33 +6166,42 @@ or takes fewer than two arguments</td>
 </tr>
 <tr class="even">
 <td><code>lsqvce:TaskDefinition:missingArgument</code></td>
-<td><code>addStream</code> without <code>Build</code> or
-<code>Noise</code>; a prior without <code>Sigma</code>;
-<code>fromBatches</code> without <code>NumBatches</code></td>
+<td>a prior without <code>Sigma</code>; <code>fromBatches</code> without
+<code>NumBatches</code></td>
 <td>add it</td>
 </tr>
 <tr class="odd">
+<td><code>lsqvce:SystemDefinition:missingArgument</code></td>
+<td><code>addStream</code> without <code>Build</code> or
+<code>Noise</code></td>
+<td>add it</td>
+</tr>
+<tr class="even">
 <td><code>lsqvce:TaskDefinition:priorTarget</code></td>
 <td>a prior with both <code>On</code> and <code>L</code>, or
 neither</td>
 <td>one of the two</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:wrongKind</code></td>
 <td><code>addCommon</code>, <code>addSystem</code> or a prior with
 <code>On</code> on a task made by <code>fromMatrices</code> /
 <code>fromBatches</code></td>
 <td>in-memory tasks take priors by <code>L</code> only</td>
 </tr>
-<tr class="odd">
-<td><code>lsqvce:TaskDefinition:badArcs</code></td>
+<tr class="even">
+<td><code>lsqvce:SystemDefinition:badArcs</code></td>
 <td>some streams of a system have an arc schedule and others none</td>
 <td>give the system one <code>Arcs</code>, or every stream its own</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:incomplete</code></td>
-<td>no <code>addCommon</code>, no <code>addSystem</code>, a system
-without a stream, or no calendar</td>
+<td>no <code>addCommon</code> or no <code>addSystem</code></td>
+<td>complete the task</td>
+</tr>
+<tr class="even">
+<td><code>lsqvce:SystemDefinition:incomplete</code></td>
+<td>a system without a stream, or no calendar</td>
 <td>complete the task</td>
 </tr>
 <tr class="odd">
@@ -6273,18 +6281,18 @@ parameter of the system, or not on this day (<code>Valid</code>)</td>
 <code>B</code></td>
 </tr>
 <tr class="even">
-<td><code>lsqvce:DayContext:localAndB</code></td>
+<td><code>lsqvce:DayData:localAndB</code></td>
 <td>one arc gives both <code>Local</code> and <code>B</code></td>
 <td>one of the two</td>
 </tr>
 <tr class="odd">
-<td><code>lsqvce:DayContext:badLocal</code></td>
+<td><code>lsqvce:DayData:badLocal</code></td>
 <td><code>Local</code> not <code>{names, partials}</code> rows, partials
 not m × numel(names), a name twice</td>
 <td>as the message says</td>
 </tr>
 <tr class="even">
-<td><code>lsqvce:DayContext:badArc</code></td>
+<td><code>lsqvce:DayData:badArc</code></td>
 <td><code>Arc=</code> without a schedule, an id not scheduled, an arc
 added twice</td>
 <td>follow <code>ctx.ArcIds</code></td>
@@ -6303,7 +6311,8 @@ in their numbers of rows</td>
 <td>one row count per arc</td>
 </tr>
 <tr class="odd">
-<td><code>lsqvce:accum:arcBadNc</code>, <code>arcBadNl</code></td>
+<td><code>lsqvce:BlockAccumulator:arcBadNc</code>,
+<code>arcBadNl</code></td>
 <td><code>A</code> does not have <code>ctx.NumCommon</code> columns, or
 <code>B</code> not <code>ctx.NumLocal</code></td>
 <td>build <code>A</code> with one column per <code>addCommon</code>
@@ -6340,8 +6349,8 @@ class="header-section-number">13.3</span> During the solve</h2>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>lsqvce:qr:singularR</code> /
-<code>lsqvce:qr:rankDeficient</code></td>
+<td><code>lsqvce:QRSystem:singularR</code> /
+<code>lsqvce:QRSystem:rankDeficient</code></td>
 <td>the common parameters are not all determined by the data: a free
 network without a datum, an offset that a per-arc bias absorbs</td>
 <td>add a datum or a regularisation as a prior (<em>Priors and

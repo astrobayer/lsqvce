@@ -1,5 +1,4 @@
 name,tier,role
-layout,USER,the column layout of A and B of a task announced before fit (for addPrior L operators)
 TaskDefinition,USER,"the declaration: flat add-calls (commons, systems, streams, priors) compiled for fit (v7, WP-160)"
 SystemDefinition,USER,"one system of a TaskDefinition: locals, streams with their Build, priors; Prepare per day"
 Noise,USER,"the temporal law and level of a stream: white, arma, psd, acf, var, custom"

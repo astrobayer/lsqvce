@@ -99,14 +99,14 @@ classdef CommonPrior
 %     (testPriorIsBasisAgnostic)). WP-139, WP-140.
 %
 %   ERRORS
-%     lsqvce:prior:badTarget        the prior target has the wrong length
-%     lsqvce:prior:badGroup         group is not nk positive integers
-%     lsqvce:prior:zeroRow          a row of K is all zero (it constrains nothing)
+%     lsqvce:CommonPrior:badTarget  the prior target has the wrong length
+%     lsqvce:CommonPrior:badGroup   group is not nk positive integers
+%     lsqvce:CommonPrior:zeroRow    a row of K is all zero (it constrains nothing)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.APPLYREGULARISATION
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %
 %   Generated with assistance from Claude (Anthropic), model Claude
 %   Opus 4.8.
@@ -135,7 +135,7 @@ classdef CommonPrior
                 % WP-133 (review 3): a zero row constrains nothing; it passed the
                 % blind test as a datum and on the QR backend its re-weighting
                 % c = |S| / |Kd| = Inf made Cxx all NaN
-                error('lsqvce:prior:zeroRow', ...
+                error('lsqvce:CommonPrior:zeroRow', ...
                     'Row(s) %s of K are all zero: a prior row must constrain a parameter.', ...
                     mat2str(find(all(K == 0, 2)).'));
             end
@@ -148,7 +148,7 @@ classdef CommonPrior
             else
                 x0 = x0(:);
                 if numel(x0) ~= o.nk
-                    error('lsqvce:prior:badTarget', ...
+                    error('lsqvce:CommonPrior:badTarget', ...
                         ['x0 has %d elements but K has %d rows. x0 lives in the ' ...
                          'CONSTRAINT space (K*x ~ x0), not the parameter space.'], ...
                          numel(x0), o.nk);
@@ -161,7 +161,7 @@ classdef CommonPrior
             else
                 group = double(group(:));
                 if numel(group) ~= o.nk || any(group < 1 | group ~= round(group))
-                    error('lsqvce:prior:badGroup', ...
+                    error('lsqvce:CommonPrior:badGroup', ...
                         'group must be %d positive integers (one per row of K), got %d.', ...
                         o.nk, numel(group));
                 end
@@ -194,8 +194,10 @@ classdef CommonPrior
         end
 
         %------------------------------------------------------------------
-        function s = vtv(o, x)
-        %VTV  Weighted square sum of the prior's own residual.
+        function s = vPv(o, x)
+        %VPV  Weighted square sum of the prior's own residual.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             v = (o.K * x(:) - o.x0) / o.sigma;
             s = v.' * v;
         end

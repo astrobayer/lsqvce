@@ -12,6 +12,8 @@ function tests = test_streamUtils
 %
 %   See also LSQVCE.ENGINE.MAKELOADER, LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.COLLECTRESIDUALS
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003, A-002; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-148: a day's excluded epoch is
 %   deleted from a correlated law (normals against A_o' C_oo^-1 A_o). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -354,7 +356,7 @@ function test_epoch_weights_are_an_additive_nugget(tc)
     cov.pos = struct('type', 'arma', 'ar', a, 'sigma', s);
     L = lsqvce.engine.makeLoader(@(day, ot) arcCells(D), 'ObservationTypes', {'pos'}, 'Covariance', cov, ...
                                  'Arcs', 1, 'SystemId', 1, 'NumLocal', 2, 'NumCommon', 4);
-    ew = containers.Map({lsqvce.util.rowWeightKey(1, 1, 'pos', 1)}, {w});
+    ew = containers.Map({lsqvce.util.rowWeightKey(1, 'pos', 1, 1)}, {w});
     arc = L.closure(1, 'pos', 1, struct('sysID', 1, 'epochWeights', ew));
     tc.verifyTrue(arc.wholeArc, 'a nugget arc is whitened in ONE batch');
     % tol: 1/max(w,1e-12) - 1 recomputed on the same doubles -- exact
@@ -391,7 +393,7 @@ function test_epoch_weights_are_an_additive_nugget(tc)
     end
     % tol: one QR of the same whitened rows, merged in two orders
     tc.verifyEqual(sols{1}.x, sols{2}.x, 'RelTol', 1e-10, 'BatchSize does not touch a nugget arc');
-    tc.verifyEqual(sols{1}.dof, m - 3 - 6, 'the 3 rejected rows leave the dof (m - 3 - nc - nl)');
+    tc.verifyEqual(sols{1}.r, m - 3 - 6, 'the 3 rejected rows leave the dof (m - 3 - nc - nl)');
 end
 
 function test_excluded_epoch_is_deleted_from_a_correlated_law(tc)
@@ -434,7 +436,7 @@ function test_excluded_epoch_is_deleted_from_a_correlated_law(tc)
     tc.verifyEqual(Bw.'*Bw, B(k,:).' / Co * B(k,:), 'RelTol', 1e-8);   % tol: same source
     acc = lsqvce.engine.BlockAccumulator(4, 'Backend', 'qr');
     acc.addSystem(1, 2, L.closure, 1);
-    tc.verifyEqual(acc.solve().dof, nnz(k) - 4 - 2, 'the excluded epochs leave the dof');
+    tc.verifyEqual(acc.solve().r, nnz(k) - 4 - 2, 'the excluded epochs leave the dof');
     % a 'diag' law needs no nugget: its epochs are independent, a zero row is a deletion
     covD.pos = struct('type', 'diag', 'sigma', s);
     LD = lsqvce.engine.makeLoader(@(day, ot) Dc, 'ObservationTypes', {'pos'}, 'Covariance', covD, ...
@@ -499,7 +501,7 @@ function test_excluded_rows_the_nugget_misses_are_deleted_exactly(tc)
         % tol: 1e-9 formal sd -- measured 6e-15 to 3e-14; the zero rows put
         % x 0.035-0.35 sd off
         tc.verifyLessThan(max(abs(R.x - xe) ./ sqrt(diag(inv(Ne)))), 1e-9, [c.name ': fit''s x is the deletion''s']);
-        tc.verifyEqual(R.sol.dof, nnz(k) - 3, [c.name ': the excluded rows leave the dof']);
+        tc.verifyEqual(R.sol.r, nnz(k) - 3, [c.name ': the excluded rows leave the dof']);
         % tol: the verdict's own sum(r) integrity line is 1e-6
         tc.verifyLessThan(R.diag.sumRRelErr, 1e-9, [c.name ': sum(r) counts the live rows']);
     end

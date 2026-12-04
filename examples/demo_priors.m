@@ -1,5 +1,5 @@
 function [R, s] = demo_priors(varargin)
-%DEMO_PRIORS  Regularisation written in the columns LSQVCE.LAYOUT announces.
+%DEMO_PRIORS  Regularisation written in the columns task.layout() announces.
 %
 %   [R, s] = DEMO_PRIORS()
 %   [R, s] = DEMO_PRIORS('verbose', true)
@@ -9,7 +9,7 @@ function [R, s] = demo_priors(varargin)
 %   toolbox expands them over the calendar, so you do not know -- and must
 %   never guess -- which column of A or of B a given unknown ended up in. But
 %   regularisation is written in exactly those columns: a prior group is an
-%   operator L on the parameter vector. task.layout() (LSQVCE.LAYOUT) is the
+%   operator L on the parameter vector. task.layout() (help lsqvce.TaskDefinition.layout) is the
 %   interface between the two. It announces the layout BEFORE fit runs, so you
 %   can write L in it:
 %
@@ -78,9 +78,9 @@ function [R, s] = demo_priors(varargin)
 %   probes and which read 0.747, 0.753, 0.756 and 0.757 over four runs.)
 %     nc = 7 and nl = 13, both DERIVED; the design has 3 null directions, one
 %       per day, and rank() confirms it on the densely assembled [A B].
-%     Without priors fit REFUSES: lsqvce:qr:singularR (a pivot below
+%     Without priors fit REFUSES: lsqvce:QRSystem:singularR (a pivot below
 %       QRSystem.RankTol; until 6.8 the normal-form fold dropped the null
-%       directions and the refusal read lsqvce:qr:rankDeficient).
+%       directions and the refusal read lsqvce:QRSystem:rankDeficient).
 %     Regularised: sigma0 = 1.017; the four signal coefficients sit at
 %       z = +0.16, +0.00, -0.21, +0.04 of their formal errors; the three
 %       groups add 9 pseudo-observations (1 datum + 2 smoothness + 6 drift).
@@ -104,14 +104,14 @@ function [R, s] = demo_priors(varargin)
 %     group may couple days: the smoothness group here does, and must, since
 %     that is what a smoothness statement is.
 %
-%   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.LAYOUT,
+%   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION,
 %   LSQVCE.FIT, LSQVCE.OPTIONS, DEMO_NOISEPOLICY, DEMO_WORKFLOW
 %
 %   Created 2026-09-07 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5 -- R6 WP-96: lsqvce.layout had no worked
 %   example (HANDOVER 12.19, carried; 12.20).
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: a lsqvce.TaskDefinition; each prior variant is its own task. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('verbose', false);
@@ -134,7 +134,7 @@ function [R, s] = demo_priors(varargin)
     lay = task0.layout();
     s.nc = lay.nc;
     s.nl = lay.systems(1).nl;
-    fprintf('lsqvce.layout says: nc = %d, nl = %d\n', s.nc, s.nl);
+    fprintf('task.layout() says: nc = %d, nl = %d\n', s.nc, s.nl);
     fprintf('  A: ');
     for j = 1:lay.nc
         ec = lay.common(j);
@@ -269,7 +269,7 @@ function [R, s] = demo_priors(varargin)
     fprintf(['\nTHE RULE (the API reference, chapter Priors): the parameters and their\n' ...
              'columns are yours; the regularisation MECHANISM is the toolbox''s; the\n' ...
              'interface between them is an operator in your columns, announced by\n' ...
-             'lsqvce.layout and checked by width.\n']);
+             'task.layout() and checked by width.\n']);
 end
 
 %==========================================================================

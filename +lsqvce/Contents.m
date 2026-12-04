@@ -1,5 +1,5 @@
 % LSQVCE  Batch least squares: accumulation, variance components, and judgment.
-% Version 7.5.1  03-Dec-2026
+% Version 8.0.0  04-Dec-2026
 %
 % lsqvce -- least-squares adjustment with variance component estimation.
 %
@@ -15,7 +15,6 @@
 %   DayContext     - what Prepare and Build know about their day
 %   DayData        - the arcs one Build returns (addArc)
 %   fit            - the one user verb: fit(task, opts) -> Results
-%   layout         - the column layout fit will use (declare priors in it) (R5-D8)
 %   Options        - the one settings object for fit (typed knobs with engine defaults)
 %   Results        - rich result object: solution, diagnostics, provenance, report()
 %   report         - verdict printer (levels 0-4); Results.report forwards here

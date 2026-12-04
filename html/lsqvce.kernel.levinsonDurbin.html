@@ -95,19 +95,19 @@ and sqrt(s2) to 1e-11 relative (test_precision
 closed-form ARMA(1,1)/AR ACV algebra row; the Python mirror v10review.py
 (T4a/b) recovers an AR(2) to 1e-8 and matches Yule-Walker. WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:levinson:notPD          r(0) &lt;= 0: not a variance (error); a
-                                 reflection coefficient |kappa| &gt;= 1 at
-                                 some order: r is not PD there, and the
-                                 model is truncated (warning, see above)
-  lsqvce:levinson:orderTooHigh   the requested order exceeds the ACV length
+<pre class="example">  lsqvce:levinsonDurbin:notPD         r(0) &lt;= 0: not a variance
+  lsqvce:levinsonDurbin:orderTooHigh  the requested order exceeds the ACV length
+
+WARNINGS
+  lsqvce:levinsonDurbin:notPDTruncated  a reflection coefficient |kappa| &gt;= 1 at
+                                        some order: r is not PD there, and the
+                                        model is truncated to the last valid
+                                        order (see NUMERICAL BEHAVIOUR)
 
 See also LSQVCE.KERNEL.ARMAACV, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.CHECKPSD, LSQVCE.KERNEL.PSD2ACV
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, E-027):
-p = 0 is allowed; a and refl have the truncated order q when r is not PD;
-notPD names both its error and its warning; the whitener is
-chol(C,&#x27;lower&#x27;)^-1. With assistance from Claude (Anthropic), model Claude
-Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

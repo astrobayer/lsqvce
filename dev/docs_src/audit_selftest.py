@@ -415,7 +415,7 @@ def options_with_injected_debt():
     # the real list); the marker file in the scratch tree switches it on
     saved = set(audit.DEAD_GROUP_DEBT)
     if os.path.exists('zzz_debt_marker'):
-        audit.DEAD_GROUP_DEBT.add(('Noise', 'Grid'))
+        audit.DEAD_GROUP_DEBT.add(('NoiseEstimation', 'Grid'))
     try:
         audit.check_options_are_consumed()
     finally:

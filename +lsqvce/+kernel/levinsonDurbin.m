@@ -58,19 +58,19 @@ function [a, s2, refl] = levinsonDurbin(r, p)
 %     (T4a/b) recovers an AR(2) to 1e-8 and matches Yule-Walker. WP-139.
 %
 %   ERRORS
-%     lsqvce:levinson:notPD          r(0) <= 0: not a variance (error); a
-%                                    reflection coefficient |kappa| >= 1 at
-%                                    some order: r is not PD there, and the
-%                                    model is truncated (warning, see above)
-%     lsqvce:levinson:orderTooHigh   the requested order exceeds the ACV length
+%     lsqvce:levinsonDurbin:notPD         r(0) <= 0: not a variance
+%     lsqvce:levinsonDurbin:orderTooHigh  the requested order exceeds the ACV length
+%
+%   WARNINGS
+%     lsqvce:levinsonDurbin:notPDTruncated  a reflection coefficient |kappa| >= 1 at
+%                                           some order: r is not PD there, and the
+%                                           model is truncated to the last valid
+%                                           order (see NUMERICAL BEHAVIOUR)
 %
 %   See also LSQVCE.KERNEL.ARMAACV, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.CHECKPSD, LSQVCE.KERNEL.PSD2ACV
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, E-027):
-%   p = 0 is allowed; a and refl have the truncated order q when r is not PD;
-%   notPD names both its error and its warning; the whitener is
-%   chol(C,'lower')^-1. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-005, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,2);
     r = r(:).';
@@ -80,12 +80,12 @@ function [a, s2, refl] = levinsonDurbin(r, p)
 
     p = double(p);
     if p > numel(r)-1
-        error('lsqvce:levinson:orderTooHigh', ...
+        error('lsqvce:levinsonDurbin:orderTooHigh', ...
             ['AR order p = %d needs %d autocovariance lags, but only %d were ' ...
              'supplied. Pass r(0..p).'], p, p+1, numel(r));
     end
     if r(1) <= 0
-        error('lsqvce:levinson:notPD', ...
+        error('lsqvce:levinsonDurbin:notPD', ...
               'r(0) = %g must be positive (it is the process variance).', r(1));
     end
 
@@ -97,7 +97,7 @@ function [a, s2, refl] = levinsonDurbin(r, p)
         kappa = -( r(k+1) + a(2:end)*r(k:-1:2).' ) / s2;
 
         if ~isfinite(kappa) || abs(kappa) >= 1
-            lsqvce.util.log.warn('lsqvce:levinson:notPD', ...
+            lsqvce.util.log.warn('lsqvce:levinsonDurbin:notPDTruncated', ...
                 ['The autocovariance lost positive definiteness at order %d ' ...
                  '(reflection coefficient %.4g, |kappa| >= 1). Truncating to ' ...
                  'AR(%d). The PSD it came from probably has zeros, negative ' ...

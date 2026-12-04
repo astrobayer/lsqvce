@@ -167,8 +167,8 @@ the per-pass hook (lsqvce.util.onPass) with &#x27;OnPassContext&#x27; struct();
    with &#x27;Groups&#x27; also R.noise.groups, a struct of G x 1 fields at the
    returned point: name, factor (f_g; 1 unless estimated), sigmaScale
    sqrt(f_g) (the declared sigma times it is the group&#x27;s), m, r (the
-   redundancy contribution), vtv (v_g&#x27;P_g v_g under the final weights),
-   ratio vtv ./ r (~1 once the factors settled), held (r_g &lt; 1); and
+   redundancy contribution), vPv (v_g&#x27;P_g v_g under the final weights),
+   ratio vPv ./ r (~1 once the factors settled), held (r_g &lt; 1); and
    estimated, converged, history (one row of factors per update, the
    first all ones), passes (Gauss-Newton passes done before each
    solve). Unsettled factors: converged false, stopReason &quot;maxPasses&quot;</pre>
@@ -208,7 +208,7 @@ See also LSQVCE.ENGINE.BATCHSYSTEM,
 
 Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c&#x27;.
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-006).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

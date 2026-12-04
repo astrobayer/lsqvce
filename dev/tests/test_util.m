@@ -8,6 +8,9 @@ function tests = test_util
 %     results = runtests('tests/test_util');  disp(table(results))
 %
 %   See also LSQVCE.UTIL.GETFIELDDEF, LSQVCE.UTIL.MERGESTRUCT
+%
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     tests = functiontests(localfunctions);
 end
 
@@ -97,7 +100,7 @@ end
 
 function testLogMsgWritesToFile(tc)
 % categories: contract
-    % msg must write to logfid; with a file fid and screen=false, the text lands
+    % msg must write to 'fid'; with a file fid and screen=false, the text lands
     % in the file and NOT on screen.
     f = [tempname, '.log'];
     fid = fopen(f, 'w');

@@ -494,7 +494,7 @@ classdef BlockCofactor
         %   accumulator's order, the REGULARISED local block the solve used,
         %   with the solve's pinv cut. Local columns follow the commons in
         %   system order -- the layout of lsqvce.engine.verdict.source.
-            ids = acc.systems();
+            ids = acc.systemIDs();
             nc = acc.nc;
             blocks = struct('cols', cell(1, numel(ids)), 'Nll', [], 'Nlc', [], 'truncTol', [], ...
                             'Rll', [], 'Rlc', [], 'Vll', []);

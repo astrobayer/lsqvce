@@ -6,7 +6,7 @@
   the API reference  dev/docs_src/api/*.md    -> html/lsqvce_api.html and lsqvce_api.pdf,
                      plus GENERATED chapters so they cannot drift from the code:
                        the help blocks of the user-tier units (fit, Options, Results,
-                       report, layout), the engine / kernel / util units from the
+                       report), the engine / kernel / util units from the
                        Contents.m files, and the error-identifier catalogue from
                        dev/docs_src/error_ids.csv.
 
@@ -70,10 +70,10 @@ def help_block(path):
 
 def chapter_api():
     out = ['# Help of the user-tier units\n',
-           'The help blocks of the eleven user-tier units, verbatim: `help lsqvce.<name>` shows the same '
+           'The help blocks of the ten user-tier units, verbatim: `help lsqvce.<name>` shows the same '
            'text and `doc lsqvce.<name>` the same page. Generated from the code at build time.\n']
     for name in ['TaskDefinition', 'SystemDefinition', 'Noise', 'DayContext', 'DayData',
-                 'fit', 'Options', 'Results', 'report', 'layout', 'solveContributions']:
+                 'fit', 'Options', 'Results', 'report', 'solveContributions']:
         h1, body = help_block(os.path.join(ROOT, '+lsqvce', name + '.m'))
         out.append('\n## lsqvce.%s\n\n%s\n\n```\n%s\n```\n' % (name, h1.strip(), body.rstrip()))
     return '\n'.join(out)

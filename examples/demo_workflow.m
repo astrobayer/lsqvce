@@ -26,15 +26,15 @@
 %             (mt19937ar, seed 2026) and are printed, not asserted; the gate
 %             runs it as a smoke test (test_examples).
 %   ERRORS    none of its own; a declaration error is raised by the add-call
-%             that makes it (lsqvce:TaskDefinition:*), a mistake inside a Build
-%             while the day is read (lsqvce:DayContext:*).
+%             that makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*),
+%             a mistake inside a Build while the day is read
+%             (lsqvce:DayContext:*, lsqvce:DayData:*).
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %   DEMO_TUTORIAL, DEMO_FIT, DEMO_LSQVCE
 %
-%   Updated 2026-11-30 (CET, UTC+01:00), WP-174: no clc / clear / close all --
-%   an example leaves the caller's session alone. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 %% ------------------------------------------------------------------------
 % SECTION 0.  What lsqvce needs from you: a lsqvce.TaskDefinition.
@@ -259,7 +259,7 @@ fprintf('               the loop rescaled the group covariances and re-solved: s
 % error of about 0.5*sqrt(2/r_g). A "correction" smaller than that is NOISE:
 % do not rescale your weights by 8% on the strength of a 2-sigma wobble.
 % (At gravity-field sizes -- u in the thousands -- the per-lag redundancies
-% are estimated with Hutchinson probes: Options.Probes, the default 100.)
+% are estimated with Hutchinson probes: Options.NumProbes, the default 100.)
 
 %% ------------------------------------------------------------------------
 % SECTION 5.  The decision tree, condensed.

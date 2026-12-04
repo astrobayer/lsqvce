@@ -1,6 +1,6 @@
-function [fac, s, u, scalePath, kReject] = robustWeights(vw, influence, tuning)
+function [fac, s, u, scalePath, kReject, tune] = robustWeights(vw, influence, tuning)
 %LSQVCE.KERNEL.ROBUSTWEIGHTS  IRLS weight factors from standardised whitened residuals.
-%   [fac, s, u, scalePath, kReject] = lsqvce.kernel.robustWeights(vw, influence, tuning)
+%   [fac, s, u, scalePath, kReject, tune] = lsqvce.kernel.robustWeights(vw, influence, tuning)
 %
 %   THE one influence-function evaluation of the toolbox (R5 M2 round 2b):
 %   the block-path driver lsqvce.engine.adjustRobust and the joint
@@ -43,6 +43,10 @@ function [fac, s, u, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %                beyond which fac = 0 (igg3 k1, bisquare c; Inf for huber,
 %                which rejects nothing) -- what the joint estimator's level
 %                correction needs (R7 WP-115 part 3b)
+%     tune       1xK double  the tuning constants used: the given tuning, or
+%                the defaults above when tuning is [] (huber [c], igg3
+%                [k0 k1], bisquare [c]). The ONE place the defaults are
+%                written: the joint estimator reads Huber's c from here.
 %
 %   ERRORS
 %     lsqvce:robustWeights:badInfluence  unknown influence name
@@ -66,7 +70,7 @@ function [fac, s, u, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b
 %   (extracted verbatim from lsqvce.engine.robust so there is ONE definition).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-003).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface C-008; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     vw = vw(:);

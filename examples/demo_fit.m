@@ -6,10 +6,11 @@ function out = demo_fit(opt)
 %
 %   Five names of the USER tier -- lsqvce.TaskDefinition, lsqvce.fit,
 %   lsqvce.Options, lsqvce.Results, lsqvce.report -- on each of the three
-%   kinds of task the API reference defines. lsqvce.layout, which announces
+%   kinds of task the API reference defines. task.layout(), which announces
 %   the column layout of A and B so that priors can be declared in it, is not
 %   needed here, where the prior below is written straight in the columns of A
-%   (help lsqvce.layout, and the Manual, chapter Priors and regularisation).
+%   (help lsqvce.TaskDefinition.layout, and the Manual, chapter Priors and
+%   regularisation).
 %   Nothing here touches the ENGINE tier; every engine call is made by fit.
 %
 %     (B) in-memory matrices   lsqvce.TaskDefinition.fromMatrices(A, l, Weights=p)
@@ -59,8 +60,8 @@ function out = demo_fit(opt)
 %
 %   ERRORS
 %     none of its own. A declaration error is raised by the add-call that
-%     makes it (lsqvce:TaskDefinition:*). The free network WITHOUT its datum
-%     is refused by the engines (lsqvce:qr:singularR); the demo catches that
+%     makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*). The free network WITHOUT its datum
+%     is refused by the engines (lsqvce:QRSystem:singularR); the demo catches that
 %     refusal and prints its identifier.
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
@@ -68,8 +69,8 @@ function out = demo_fit(opt)
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5 -- R4 Level L7, WP-67.
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: kinds B and C declared through lsqvce.TaskDefinition. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     opt.Verbose (1,1) logical = true
 end

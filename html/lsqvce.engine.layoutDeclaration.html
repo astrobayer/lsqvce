@@ -47,8 +47,8 @@ a { color: #0b5ea8; }
 <pre class="example">lay = lsqvce.engine.layoutDeclaration(data)
 
 ENGINE TIER (v7.0.0, WP-162): the layout of the compiled struct; a user
-asks the task, task.layout() / lsqvce.layout(task), which calls this
-function on task.declaration() and adds the names.
+asks the task, task.layout(), which calls this function on
+task.declaration() and adds the names.
 
 The toolbox derives from your parameter tables (scope tokens, calendar,
 arcs, validity) which column of A and of every system&#x27;s B belongs to
@@ -91,13 +91,13 @@ EXAMPLE  (a Tikhonov prior on local row 2 of system 1, on every day)
   (testLayoutOfASystemWithoutLocals,
   testSystemWithoutDaysClaimsOnlyTheGlobalCalendar). WP-139.
 
-See also LSQVCE.LAYOUT, LSQVCE.ENGINE.FITDECLARATION, LSQVCE.ENGINE.DECLARATION,
+See also LSQVCE.TASKDEFINITION, LSQVCE.ENGINE.FITDECLARATION, LSQVCE.ENGINE.DECLARATION,
          the API reference
 
 Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5-D8 round 5.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

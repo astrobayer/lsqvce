@@ -10,7 +10,7 @@ function out = solveContributions(C, c, opt)
 %   non-negative real for a Bayesian bootstrap. The combination's reduced
 %   normal equations are the weighted sum of the days',
 %       N* = sum_d c_d N_d,  n* = sum_d c_d n_d,  l'l* = sum_d c_d l'l_d,
-%       dof* = sum_d c_d dof_d,
+%       r* = sum_d c_d r_d (the redundancy),
 %   formed on the square root (each day's rows times sqrt(c_d)) on the QR
 %   backend, and solved exactly as fit solves its accumulation: the common
 %   prior added ONCE, the same rank rule and cancellation guards. A day drawn
@@ -41,7 +41,7 @@ function out = solveContributions(C, c, opt)
 %     out.x       nc x 1   the common parameters
 %     out.Cxx     nc x nc  their covariance (s0sq times the cofactor)
 %     out.sigma0  1x1      sqrt(s0sq), the a-posteriori std of unit weight;
-%                          out.s0sq, out.dof, out.vtv as fit's solve
+%                          out.s0sq, out.r, out.vPv as fit's solve
 %     out.weights 1x1      C.weights: .estimate, .robust, .fixed = true
 %     out.locals  struct array, with 'Locals' true, one per system and drawn
 %                 day: .sysID (the system Id), .day, .multiplicity, .localIdx (the system's
@@ -88,14 +88,14 @@ function out = solveContributions(C, c, opt)
 %     lsqvce:solveContributions:badContributions  C is not R.contributions()'s struct
 %     lsqvce:solveContributions:badMultiplicity   c is not 1 x numel(C.days), finite,
 %                                                 >= 0 with one day > 0
-%     (and the solve's own: lsqvce:accum:priorNotPD, lsqvce:qr:*)
+%     (and the solve's own: lsqvce:BlockAccumulator:priorNotPD, lsqvce:QRSystem:*)
 %
 %   See also LSQVCE.FIT, LSQVCE.RESULTS
 %
 %   Created 2026-10-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-158 (issue #183).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     C (1,1) struct
@@ -122,8 +122,8 @@ end
     sol = acc.solve();
     tau = lsqvce.util.getfielddef(C, 'truncation', 1);   % a robust run's hard sigma0, as fit's
     sol.s0sq = sol.s0sq / tau;  sol.Cxx = sol.Cxx / tau;  sol.sigma0 = sqrt(sol.s0sq);
-    out = struct('x', sol.x, 'Cxx', sol.Cxx, 'sigma0', sol.sigma0, 's0sq', sol.s0sq, 'dof', sol.dof, ...
-                 'vtv', lsqvce.util.getfielddef(sol, 'vtv', NaN), 'weights', C.weights, 'locals', []);
+    out = struct('x', sol.x, 'Cxx', sol.Cxx, 'sigma0', sol.sigma0, 's0sq', sol.s0sq, 'r', sol.r, ...
+                 'vPv', lsqvce.util.getfielddef(sol, 'vPv', NaN), 'weights', C.weights, 'locals', []);
     if opt.Locals
         out.locals = drawnLocals(C, c, sol);
     end

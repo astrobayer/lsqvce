@@ -95,7 +95,8 @@ METHODS
              parameters (required; not the relative Sigma of DayData.addArc)
     Estimate &quot;none&quot; (default) | &quot;scale&quot;   estimate the group&#x27;s sigma
     From     pass at which the group becomes active (default 1)
-  lay = layout(task)                    the columns of A and B, with names
+  lay = layout(task)                    the columns of A and B, with names, before fit
+                                        runs (help lsqvce.TaskDefinition.layout)
   data = declaration(task)              the engine-tier declaration struct
 STATIC CONSTRUCTORS (in-memory tasks, no Days; both take addPrior with L only)
   fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
@@ -130,7 +131,7 @@ ERRORS  (raised by the call that makes the mistake, before any data is read)
   lsqvce:TaskDefinition:duplicateName    a name is used twice: commons, the
                                          locals of a system, a local named like
                                          a common, systems, streams, priors
-  lsqvce:TaskDefinition:badName          a stream name that is not a valid
+  lsqvce:SystemDefinition:badName        a stream name that is not a valid
                                          MATLAB identifier (it becomes a field)
   lsqvce:TaskDefinition:badValid         Valid is not [] or [start end] with
                                          start &lt;= end
@@ -138,22 +139,25 @@ ERRORS  (raised by the call that makes the mistake, before any data is read)
   lsqvce:TaskDefinition:badHandle        Prepare or Build is not a function
                                          handle taking (day, ctx)
   lsqvce:TaskDefinition:missingArgument  a required Name-Value argument is
-                                         missing (Build, Noise, Sigma, NumBatches)
+                                         missing (Sigma, NumBatches)
+  lsqvce:SystemDefinition:missingArgument
+                                         addStream without Build or Noise
   lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
   lsqvce:TaskDefinition:wrongKind        addCommon / addSystem / a prior with On
                                          on an in-memory task
   lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
                                          empty or repeated (fromBatches)
-  lsqvce:TaskDefinition:badArcs          an Arcs that is no count, no vector of
+  lsqvce:SystemDefinition:badArcs        an Arcs that is no count, no vector of
                                          distinct positive integer ids and no
                                          function handle (raised by the addStream
                                          that reads it); a system mixes scheduled
                                          and unscheduled streams
-  lsqvce:TaskDefinition:badId            a system&#x27;s Id is neither a finite real
+  lsqvce:SystemDefinition:badId          a system&#x27;s Id is neither a finite real
                                          number nor a single character
   lsqvce:TaskDefinition:incomplete       declaration() of a task without a
-                                         common parameter, a system, a stream
-                                         per system, or a calendar
+                                         common parameter or a system
+  lsqvce:SystemDefinition:incomplete     declaration() of a task with a system
+                                         without a stream or a calendar
   MATLAB:validators:*                    a Name-Value value of the wrong kind
                                          (Scope, Estimate, Days, ...)</pre>
 <h3>Example</h3>
@@ -169,11 +173,11 @@ ERRORS  (raised by the call that makes the mistake, before any data is read)
   R = lsqvce.fit(task);
 
 See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
-         LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
+         LSQVCE.FIT, LSQVCE.OPTIONS
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, D-004; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

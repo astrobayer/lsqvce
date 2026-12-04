@@ -88,7 +88,7 @@ LAWS
 <pre class="example">MaxDenseArc  positive integer   the longest arc factorised densely
                                 (default 20 000 epochs; 3.2 GB of factor)</pre>
 <h3>COST per arc of m rows: white O(m), arma O(m p), var O(m p d^2), psd O(m^3)</h3>
-<pre class="example">(Toeplitz) or O(m p) with Options.Noise.Whitener = &quot;ar&quot;, acf / custom O(m^3).
+<pre class="example">(Toeplitz) or O(m p) with Options.NoiseEstimation.Whitener = &quot;ar&quot;, acf / custom O(m^3).
 
 INPUT   as the call forms above; every number finite
 OUTPUT  n  1x1 lsqvce.Noise   properties Law (string), Parameters (struct),
@@ -114,10 +114,8 @@ See also LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION, LSQVCE.ENGINE.COVMODEL,
 
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-007, E-009,
-E-027): sigma vs the Sigma of var(), the per-row sigma column, the elementwise
-rho and arma&#x27;s p = 0 stated. With assistance from Claude (Anthropic), model
-Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

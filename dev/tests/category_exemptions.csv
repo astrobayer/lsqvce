@@ -233,11 +233,6 @@ engine.declaration,reference,no closed form -- a declaration parser
 engine.declaration,robustness,its refusals are the named lsqvce:fit:* identifiers pinned under contract in test_fit / test_errorDoctrine
 engine.declaration,vectorisation,no data-sized loop -- one pass over the declaration's fields
 engine.declaration,metamorphic,the order-freedom of the declaration (test_fit testDeclarationIsOrderFree) is the invariance that applies; asserted through fit
-layout,speed,O(nc + nl) bookkeeping over the plans; no data-sized work
-layout,vectorisation,no data loop -- a table of (row, day, arc) per column
-layout,metamorphic,a wrapper of task.layout() over engine.layoutDeclaration -- the invariances of the columns are that unit's
-layout,precision,no arithmetic -- integers from the plans (engine.layoutDeclaration)
-layout,reference,the columns are pinned against hand-counted layouts on engine.layoutDeclaration (test_fit) and the names in test_taskDefinition
 engine.layoutDeclaration,speed,O(nc + nl) bookkeeping over the plans; no data-sized work
 engine.layoutDeclaration,vectorisation,no data loop -- a table of (row, day, arc) per column
 engine.localColumns,reference,no closed form -- bookkeeping

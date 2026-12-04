@@ -78,7 +78,7 @@ function [R, s] = demo_noisePolicy(varargin)
 %       ones against a planted 9 (a VARIANCE ratio: arc 2 is 3x in sigma). The
 %       level absorbs their mean, so only that RATIO is identifiable.
 %     sigma0 = 0.9956; the loop CONVERGES in 3 passes (R.stopReason
-%       "converged") with Noise.Smooth = 1. WP-145, measured: the plain 60-bin
+%       "converged") with NoiseEstimation.Smooth = 1. WP-145, measured: the plain 60-bin
 %       law needed 14 passes, more than the 12 this demo spent, and settled on
 %       the same figures to three digits (rr 1.199) -- the smoothing changes
 %       when the loop may stop, not what it finds.
@@ -110,6 +110,8 @@ function [R, s] = demo_noisePolicy(varargin)
 %   and the 'psd' law had no worked example (HANDOVER 12.19, carried; 12.20).
 %   Updated 2026-11-02 (CET, UTC+01:00), WP-161: declared as a lsqvce.TaskDefinition, policies on addStream. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('maxPasses', 10);
@@ -130,7 +132,7 @@ function [R, s] = demo_noisePolicy(varargin)
     % ---- THE RUN: all four policies at once ------------------------------
     % ArcFactors=false in Options is the POLICY DEFAULT for the whole run; the
     % ONE stream that needs per-arc factors overrides it on its own addStream.
-    % Noise.Smooth 1 (WP-145, measured): the plain 60-bin law of rr stopped
+    % NoiseEstimation.Smooth 1 (WP-145, measured): the plain 60-bin law of rr stopped
     % on the old budget of 12 passes with bins still creeping; it needed 14.
     % Averaging each bin with its neighbours leaves every figure below the
     % same to three digits and settles in 3.
@@ -138,7 +140,7 @@ function [R, s] = demo_noisePolicy(varargin)
     R = lsqvce.fit(policyTask(cfg, sel), ...
                    lsqvce.Options(Estimate="noise", Pool="stream", ...
                                   ArcFactors=false, MaxPasses=o.maxPasses, ...
-                                  Noise=struct('Smooth', 1), Verbose=o.verbose));
+                                  NoiseEstimation=struct('Smooth', 1), Verbose=o.verbose));
     [s.stream, s.declared, s.level, s.truth] = levels(cfg, R);
     s.passes = R.history.nIter;
     % Look every stream up BY NAME. R.noise.stream follows the order of the

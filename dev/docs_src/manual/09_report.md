@@ -22,7 +22,7 @@ All properties are read-only.
 |---|---|
 | `R.x` | the common-parameter estimate, `nc x 1` (the eliminated local parameters are not in it; `R.toTable` and `R.residuals` give them back) |
 | `R.sigma0` | the a-posteriori standard deviation of unit weight |
-| `R.sol` | the solver's raw output: `.x`, `.sigma0`, `.Cxx` (the covariance, **already scaled by `sigma0^2`**), `.vtv`, ... |
+| `R.sol` | the solver's raw output: `.x`, `.sigma0`, `.Cxx` (the covariance, **already scaled by `sigma0^2`**), `.vPv` (the weighted residual square sum), `.r` (the redundancy), ... |
 | `R.diag` | the per-observation diagnostics the report reads (next sections) |
 | `R.history` | the pass record of an iterative run; empty for a single solve |
 | `R.noise` | the estimated stochastic model (`Estimate = "noise"`), or the robust record |
@@ -190,7 +190,7 @@ Level 1 checks whether the functional and stochastic model are consistent overal
 | code | severity | meaning | action |
 |---|---|---|---|
 | `NOISE_SETTLED` | NOTE | the loop met its stop rule; the line names the loop (the stochastic model, the robust re-weighting or the Gauss–Newton iteration) and its number of passes | — |
-| `NOISE_UNSETTLED` | WARN | the loop stopped on `"maxPasses"` or `"userStop"` before it settled, or a Gauss-Newton fit stopped on `"diverged"` (no downhill step). Every number below rests on weights or a point that were still moving | Treat the result as provisional. The noise loop and Gauss–Newton: raise `MaxPasses` or loosen `Tolerance`; the robust re-weighting: raise `RobustOpts.MaxIter` or loosen `RobustOpts.Tol`. For the noise loop `R.convergence()` shows what was still changing (see "When the loop did not settle" below); a robust or Gauss–Newton run lists its passes in `R.history`. For `"diverged"` more passes cannot help: check the start point and the Jacobian. |
+| `NOISE_UNSETTLED` | WARN | the loop stopped on `"maxPasses"` or `"userStop"` before it settled, or a Gauss-Newton fit stopped on `"diverged"` (no downhill step). Every number below rests on weights or a point that were still moving | Treat the result as provisional. The noise loop and Gauss–Newton: raise `MaxPasses` or loosen `Tolerance`; the robust re-weighting: raise `RobustOpts.MaxPasses` or loosen `RobustOpts.Tolerance`. For the noise loop `R.convergence()` shows what was still changing (see "When the loop did not settle" below); a robust or Gauss–Newton run lists its passes in `R.history`. For `"diverged"` more passes cannot help: check the start point and the Jacobian. |
 | `ROBUST_FIT` | NOTE | the run used a robust influence (`Robust = "huber"`, `"igg3"` or `"bisquare"`) | `sigma0` and the covariance belong to the **reweighted** problem. They are not an M-estimator's scale or sandwich covariance, so the global test and the parameter bounds are approximate in both directions. |
 
 **The global test.** Two lines always appear:
@@ -427,7 +427,7 @@ Possible causes and remedies, roughly in order:
    `R.noise.model{k}.C` is then empty). Set `estimate = "law"` for that stream.
 2. **It shares a law with streams that behave differently.** Use a finer `Pool`
    (`"obsType"`, or `"stream"` for one law per stream).
-3. **The spectral grid is too coarse** for its correlation: raise `Noise.Grid`.
+3. **The spectral grid is too coarse** for its correlation: raise `NoiseEstimation.Grid`.
 4. **The functional model is incomplete.** An unmodelled signal (a drift, a
    once-per-revolution term) appears as coloured noise. Run
    `R.systematic(Covariates=struct('time', t, ...))`: the binned-mean test points to the
@@ -466,8 +466,8 @@ redundancy against the median of their group, and the solution's last step:
   errors, and the bins that still move are ones the data barely determine.
 * If `binRatio` is still falling, the loop needs more passes: raise `MaxPasses`.
 * If it oscillates, there is too little redundancy per component: coarsen `Pool`
-  (`"obsType"` or `"all"`), use a smaller `Noise.Grid`, or smooth the spectrum
-  (`Noise.Smooth`). A spectrum that keeps moving also points to too few arcs per frequency,
+  (`"obsType"` or `"all"`), use a smaller `NoiseEstimation.Grid`, or smooth the spectrum
+  (`NoiseEstimation.Smooth`). A spectrum that keeps moving also points to too few arcs per frequency,
   or a start far from the data.
 * If one stream stays non-white on every pass, see "Whiteness per stream" above.
 
@@ -476,7 +476,7 @@ redundancy against the median of their group, and the solution's last step:
 An arc that cannot be used in a pass is **skipped and keeps its previous factor**. The
 reason is `'gap'` or `'nonPD'` (its covariance could not be factored). `R.history.skips`
 lists every skip as `{pass, arcKey, reason}`. A pass that skips more than
-`Noise.SkipThreshold` (0.2) of one stream's arcs is refused with
+`NoiseEstimation.SkipThreshold` (0.2) of one stream's arcs is refused with
 `lsqvce:adjustVCEjoint:skipThreshold`. A few `nonPD` skips usually mean a `Cep` or a law
 that is not positive definite on those arcs, so inspect what that day's `Build` adds.
 
@@ -507,7 +507,7 @@ them with a Pope or MAD snooping run before you remove anything permanently.
 | you see | first suspect | do |
 |---|---|---|
 | `INVALID` (`SUM_R`, `VPV_*`, `NO_REDUNDANCY`) | setup or arithmetic | Make the data source deterministic, use `Backend = "qr"`, add redundancy. Read nothing else. |
-| `NOISE_UNSETTLED`, `stopReason = "maxPasses"` | budget or poorly separable components | `R.convergence()`, then raise `MaxPasses`, loosen `Tolerance` or coarsen `Pool` / `Noise.Grid` |
+| `NOISE_UNSETTLED`, `stopReason = "maxPasses"` | budget or poorly separable components | `R.convergence()`, then raise `MaxPasses`, loosen `Tolerance` or coarsen `Pool` / `NoiseEstimation.Grid` |
 | `NOISE_UNSETTLED`, `stopReason = "diverged"` | Gauss-Newton found no downhill step | check the start point `x0` and the Jacobian against a finite difference |
 | `GLOBAL_HIGH`, flags present | outliers | `R.snoop()`, one at a time |
 | `GLOBAL_HIGH`, no flags | systematics or optimistic weights | `R.systematic(Covariates=...)`; if clean and structureless, `Estimate = "noise"` or correct `sigma` |
@@ -522,7 +522,7 @@ them with a Pope or MAD snooping run before you remove anything permanently.
 | `PAR_ILLCOND` | scaling or rank defect | rescale columns, `Backend = "qr"`, declare a datum prior |
 | `PAR_CORR` ERROR | inseparable parameters | fix or reparameterise, or add separating observations |
 | `PAR_SCALE` | variance factor ≠ 1 | resolve Levels 1–2 before quoting either sigma column |
-| a stream not white in `R.summary()` | stream's law or the functional model | `estimate = "law"`, finer `Pool` / `Noise.Grid`, `R.systematic` |
+| a stream not white in `R.summary()` | stream's law or the functional model | `estimate = "law"`, finer `Pool` / `NoiseEstimation.Grid`, `R.systematic` |
 
 ## A worked reading
 

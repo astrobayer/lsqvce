@@ -156,7 +156,7 @@ classdef Results < handle
 %     lsqvce:Results:contributionsNonlinear   contributions() of a
 %                                   Gauss-Newton run
 %     lsqvce:Results:contributionsInconsistent contributions() whose days'
-%                                   dof do not add up to the run's
+%                                   redundancies do not add up to the run's
 %
 %   ACCURACY
 %     Results adds no numerics: x and sigma0 are the engine's (sigma0 is the
@@ -165,16 +165,16 @@ classdef Results < handle
 %     backend refused as cancelled is the verdict's residual pass,
 %     LSQVCE.ENGINE.VERDICT.SUPERSEDE),
 %     report() is lsqvce.report on .diag, coefficients() is arithmetic on x
-%     and diag(Cxx) with the two-sided Student-t critical value on sol.dof
+%     and diag(Cxx) with the two-sided Student-t critical value on sol.r
 %     (lsqvce.kernel.stat.tCrit; the normal z only without a positive
-%     sol.dof), t(0.975, 5) to 1e-12 relative (R.coefficients help).
+%     sol.r), t(0.975, 5) to 1e-12 relative (R.coefficients help).
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
 %            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
 %   Created 2026-07-16 12:20 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-006).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
@@ -397,23 +397,22 @@ classdef Results < handle
         %     Verbose   logical (true)   progress messages
         %   OUTPUT  res 1x1 struct
         %     .sys(k)       one per system: .sysID (the system Id), .y and .Cyy
-        %                   (local estimates and their covariance), .vtv (v'Pv
+        %                   (local estimates and their covariance), .vPv (v'Pv
         %                   of the system), .m (observations, rows of weight 0
-        %                   not counted), .rms (sqrt(vtv/m), in units of
+        %                   not counted), .rms (sqrt(vPv/m), in units of
         %                   sigma0), .obs(j)
         %     .sys(k).obs(j) one per arc: .obsType (the stream name) .day .arc
         %                   .t .v (l - A x - B y, raw, coloured) .w (whitened,
         %                   unit variance, same sign) .nAxis .Cep .excluded
-        %     .vtv .dof .s0sq .sigma0   recomputed globally (sigma0 the
+        %     .vPv .r .s0sq .sigma0   recomputed globally (sigma0 the
         %                   a-posteriori value), common prior included
-        %     .prior        [] | .nk .vtv, the common prior's share
+        %     .prior        [] | .nk .vPv, the common prior's share
         %     .supersedesSol  logical, these sums replace sol's (WP-49)
-        %     .obsType(k)   per stream name: .obsType .m .vtv .rms (quick look)
+        %     .obsType(k)   per stream name: .obsType .m .vPv .rms (quick look)
         %   ERRORS  lsqvce:Results:noAccumulator   a Results without an accumulator
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-010):
-        %   options and output fields listed. With assistance from Claude (Anthropic),
-        %   model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             obj.requireAccumulator('residuals');
             res = obj.acc.residuals(obj.sol, varargin{:});
         end
@@ -434,14 +433,16 @@ classdef Results < handle
         %           carry are this run's FINAL ones -- a noise run's estimated
         %           variance components and a robust run's hard weights --
         %           kept fixed in every combination
-        %   ERRORS  lsqvce:Results:noAccumulator          no accumulator on this Results
-        %           lsqvce:Results:contributionsNonlinear a Gauss-Newton run (its rows
-        %                                                 are linearised about x)
-        %           lsqvce:Results:contributionsInconsistent the days' dof do not add up
-        %                                                 to the run's
-        %           lsqvce:accum:localsCoupleDays         a local parameter spans two days
-        %           lsqvce:accum:regularisedLocals        a local block was regularised
-        %           lsqvce:accum:dayLocalsRankDeficient   a day leaves its locals undetermined
+        %   ERRORS  lsqvce:Results:noAccumulator                    no accumulator on this Results
+        %           lsqvce:Results:contributionsNonlinear           a Gauss-Newton run (its rows
+        %                                                           are linearised about x)
+        %           lsqvce:Results:contributionsInconsistent redundancies of the days do not
+        %                                                           add up to the run's
+        %           lsqvce:BlockAccumulator:localsCoupleDays        a local parameter spans two days
+        %           lsqvce:BlockAccumulator:regularisedLocals       a local block was regularised
+        %           lsqvce:BlockAccumulator:dayLocalsRankDeficient  a day leaves its locals undetermined
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             obj.requireAccumulator('contributions');
             if ~isempty(lsqvce.util.getfielddef(obj.sol, 'xLin', []))
                 error('lsqvce:Results:contributionsNonlinear', ...
@@ -453,12 +454,12 @@ classdef Results < handle
             % epochs; every combination of days is the same truncated sample
             C.truncation = lsqvce.util.getfielddef(obj.sol, 'truncation', 1);
             nk = 0;  if ~isempty(C.prior), nk = C.prior.nk; end
-            dofC = sum(arrayfun(@(it) it.red.dof, C.items)) + nk - C.nc;
-            if abs(dofC - obj.sol.dof) > 0.5
+            rC = sum(arrayfun(@(it) it.red.r, C.items)) + nk - C.nc;
+            if abs(rC - obj.sol.r) > 0.5
                 error('lsqvce:Results:contributionsInconsistent', ...
                       ['The days'' contributions carry %g degrees of freedom, the run %g: the ' ...
                        'run removed rows its loader did not mark (a robust rejection under a ' ...
-                       '''var'' law), and a combination of days could not count them.'], dofC, obj.sol.dof);
+                       '''var'' law), and a combination of days could not count them.'], rC, obj.sol.r);
             end
             o = lsqvce.util.getfielddef(obj.meta, 'options', struct());
             C.weights = struct('estimate', string(lsqvce.util.getfielddef(o, 'Estimate', "none")), ...
@@ -546,7 +547,7 @@ classdef Results < handle
             end
 
             function s = solOf(Rk)
-                if isempty(Rk.sol) || ~isfield(Rk.sol, 'vtv') || ~isfinite(Rk.sol.vtv)
+                if isempty(Rk.sol) || ~isfield(Rk.sol, 'vPv') || ~isfinite(Rk.sol.vPv)
                     error('lsqvce:Results:noVPv', ...
                           'compare() needs a finite v''Pv on both Results (this one is NaN or missing).');
                 end
@@ -559,7 +560,7 @@ classdef Results < handle
                 % df2 = n - u too small, s0^2 too large and F too small
                 u = Rk.diag.u;  n = Rk.diag.n;
                 rk = lsqvce.util.getfielddef(Rk.diag, 'rank', u);
-                s = struct('vPv', Rk.sol.vtv, 'n', n, 'u', u, 'rank', rk, ...
+                s = struct('vPv', Rk.sol.vPv, 'n', n, 'u', u, 'rank', rk, ...
                            'r', lsqvce.util.getfielddef(Rk.diag, 'r', n - rk));
             end
         end
@@ -669,8 +670,8 @@ classdef Results < handle
         %   R.acc and R.sol yourself.
         %
         %   INPUT   varargin  Name/Value pairs passed through to
-        %                     LSQVCE.ENGINE.CONTRIBUTION ('Probes',
-        %                     'Seed', ...). 'GroupBy' defaults there.
+        %                     LSQVCE.ENGINE.CONTRIBUTION ('NumProbes',
+        %                     'TraceSeed', ...). 'GroupBy' defaults there.
         %   OUTPUT  con  1x1 struct  .group(k).key/.r/.share/.diag/.relSE, .nc
         %
         %   EXAMPLE
@@ -691,25 +692,10 @@ classdef Results < handle
         %
         %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude
         %   (Anthropic), model Claude Opus 4.8.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-        %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             obj.requireAccumulator('contribution');
             con = lsqvce.engine.contribution(obj.acc, obj.sol, varargin{:});
-        end
-
-        function requireAccumulator(obj, caller)
-        %REQUIREACCUMULATOR  Refuse cleanly when this Results has no accumulator
-        %   (one built by hand; every task kind of LSQVCE.FIT carries one since
-        %   R4 WP-56b): the second data pass and the information shares need it;
-        %   the per-observation residuals are also in .diag.v.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-011):
-        %   which Results lack an accumulator. With assistance from Claude
-        %   (Anthropic), model Claude Opus 5.5.
-            if isempty(obj.acc)
-                error('lsqvce:Results:noAccumulator', ...
-                    ['%s() needs the accumulator R.acc, which this Results does not ' ...
-                     'carry (every lsqvce.fit result has one) -- read R.diag.v instead.'], caller);
-            end
         end
 
         % ---- iteration diagnostics: two complementary views of R.history ----
@@ -780,7 +766,7 @@ classdef Results < handle
         %     R = lsqvce.fit(task, Estimate="noise");
         %     T = R.convergence('Plot', true);   % table + diagnostic figure
         %     % a stream stuck at minWhitePval < 0.05 for every pass needs a
-        %     % finer spectral grid (Options.Noise.Grid) or more passes; an
+        %     % finer spectral grid (Options.NoiseEstimation.Grid) or more passes; an
         %     % oscillating maxSigmaOffset means too little redundancy per
         %     % pool group -- coarsen Options.Pool ("obsType" or "all").
         %
@@ -791,8 +777,8 @@ classdef Results < handle
         %   LSQVCE.ENGINE.ADJUSTVCEJOINT: it is a POST-RUN READER of R.history and needed
         %   the builder object only to draw one threshold line.
         %
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-        %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             % WP-39 c2: typed `arguments` signature (canonical Plot/Stream).
         arguments
             obj
@@ -902,26 +888,6 @@ classdef Results < handle
                 'VariableNames', {'stream','sigma','arOrder','white','pValue'});
         end
 
-        function setIterative(obj, history, noise, converged, reason)
-        %SETITERATIVE  Populate iteration fields (used by the iterative engines).
-        %   stopReason is DERIVED (R5 M1): converged -> "converged"; not
-        %   converged with a history -> "maxPasses"; no history -> "single" --
-        %   unless the driver NAMES it (R5 M5 5c': "userStop" when the OnPass
-        %   hook returned false).
-            obj.history   = history;
-            obj.noise     = noise;
-            obj.converged = converged;
-            if nargin > 4 && strlength(string(reason)) > 0
-                obj.stopReason = string(reason);
-            elseif converged
-                obj.stopReason = "converged";
-            elseif ~isempty(history)
-                obj.stopReason = "maxPasses";
-            else
-                obj.stopReason = "single";
-            end
-        end
-
         function T = coefficients(obj, opt)
         %COEFFICIENTS  Estimates with formal errors and confidence bounds, as a table.
         %   T = R.coefficients()            95 % bounds
@@ -931,11 +897,11 @@ classdef Results < handle
         %   method (rule: one way to do each thing). The bounds are
         %   x +- k * se with se = sqrt(diag(Cxx)) -- Cxx already carries the
         %   a-posteriori sigma0^2 -- and k the two-sided Student-t critical
-        %   value on the solve's redundancy sol.dof, lsqvce.kernel.stat.tCrit
+        %   value on the solve's redundancy sol.r, lsqvce.kernel.stat.tCrit
         %   (no Statistics Toolbox). WP-181 (numerics review of 7.5.0, N-010):
         %   it was the normal z on the premise "redundancy in the thousands",
         %   which nothing checked -- at r = 5 the "95 %" bounds covered 89 %.
-        %   A Results without sol.dof (or dof <= 0) keeps the normal z.
+        %   A Results without sol.r (or r <= 0) keeps the normal z.
         %
         %   INPUT
         %     Alpha   1x1 double  two-sided significance level, 0 < Alpha < 1
@@ -946,11 +912,13 @@ classdef Results < handle
         %   ACCURACY
         %     k = t(0.975, 5) = 2.570581835636316 to 1e-12 relative (scipy;
         %     test_fit testCoefficientsUseStudentT), tCrit's claim at every
-        %     dof; the table is arithmetic on x and diag(Cxx), no further
+        %     redundancy; the table is arithmetic on x and diag(Cxx), no further
         %     approximation.
         %
         %   ERRORS
         %     lsqvce:Results:noCovariance   sol carries no Cxx
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
         arguments
             obj
             opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha, 1)} = 0.05
@@ -961,10 +929,10 @@ classdef Results < handle
             end
             se = sqrt(max(diag(obj.sol.Cxx), 0));
             se = se(:);
-            dof = lsqvce.util.getfielddef(obj.sol, 'dof', Inf);
-            if isempty(dof) || ~(dof > 0), dof = Inf; end
-            if isfinite(dof)
-                k = lsqvce.kernel.stat.tCrit(opt.Alpha, dof);
+            r = lsqvce.util.getfielddef(obj.sol, 'r', Inf);
+            if isempty(r) || ~(r > 0), r = Inf; end
+            if isfinite(r)
+                k = lsqvce.kernel.stat.tCrit(opt.Alpha, r);
             else
                 k = lsqvce.kernel.stat.normCrit(opt.Alpha);
             end
@@ -989,6 +957,29 @@ classdef Results < handle
     end
 
     methods (Hidden)
+        function setIterative(obj, history, noise, converged, reason)
+        %SETITERATIVE  Populate iteration fields (used by the iterative engines).
+        %   Hidden, not private (WP-192, D-008): the engine FUNCTIONS adjustRobust,
+        %   adjustNonlinear and fitDeclaration call it, and a function cannot be
+        %   granted access.
+        %   stopReason is DERIVED (R5 M1): converged -> "converged"; not
+        %   converged with a history -> "maxPasses"; no history -> "single" --
+        %   unless the driver NAMES it (R5 M5 5c': "userStop" when the OnPass
+        %   hook returned false).
+            obj.history   = history;
+            obj.noise     = noise;
+            obj.converged = converged;
+            if nargin > 4 && strlength(string(reason)) > 0
+                obj.stopReason = string(reason);
+            elseif converged
+                obj.stopReason = "converged";
+            elseif ~isempty(history)
+                obj.stopReason = "maxPasses";
+            else
+                obj.stopReason = "single";
+            end
+        end
+
         function [C, L, map] = declarationTables(obj, data, opt)
         %DECLARATIONTABLES  Write the estimates back into a compiled declaration's tables.
         %   ENGINE TIER (WP-162; it was R.toTable(data) up to 6.35.1, R5-D8 round 4).
@@ -1061,6 +1052,21 @@ classdef Results < handle
     end
 
     methods (Access = private)
+        function requireAccumulator(obj, caller)
+        %REQUIREACCUMULATOR  Refuse cleanly when this Results has no accumulator
+        %   (one built by hand; every task kind of LSQVCE.FIT carries one since
+        %   R4 WP-56b): the second data pass and the information shares need it;
+        %   the per-observation residuals are also in .diag.v.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-011):
+        %   which Results lack an accumulator. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.5.
+            if isempty(obj.acc)
+                error('lsqvce:Results:noAccumulator', ...
+                    ['%s() needs the accumulator R.acc, which this Results does not ' ...
+                     'carry (every lsqvce.fit result has one) -- read R.diag.v instead.'], caller);
+            end
+        end
+
         function T = taskTable(obj, task)
         %TASKTABLE  R.toTable(task): one MATLAB table over commons and every system's
         %   locals, read off the cell tables the declaration expands to (WP-161).

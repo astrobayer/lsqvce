@@ -21,6 +21,8 @@ function tests = test_physOracle
 %
 %   See also DEMO_GRAVITY_DESIGN (examples/), LSQVCE.ENGINE.ADJUSTVCE, HANDOVER 10.10
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface B-004, A-002, A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-08-20 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
 %   Updated 2026-12-01 (CET, UTC+01:00), WP-176: the KBR template reads its day
@@ -69,7 +71,7 @@ function setupOnce(tc)
     [cfgR, dataR] = demo_gravity_dataLoader();  dataR = dataR.declaration();   % WP-162: the compiled struct
     w = warning('off', 'lsqvce:adjustVCEjoint:notConverged'); cleaner = onCleanup(@() warning(w)); %#ok<NASGU>
     tc.TestData.cfgR = cfgR;
-    tc.TestData.R = lsqvce.engine.fitDeclaration(dataR, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=6, Seed=1, Verbose=false));
+    tc.TestData.R = lsqvce.engine.fitDeclaration(dataR, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=6, TraceSeed=1, Verbose=false));
 end
 
 %% ------------------------------------------------- the analytic anchors
@@ -448,9 +450,9 @@ function testDemoGravityUsesTheNativeRaggedPath(tc)
 
     [cfg, L] = fixture_gravity();
     for s = 1:numel(L)
-        tc.verifyNotEmpty(L{s}.localPlan, ...
+        tc.verifyNotEmpty(L{s}.plan, ...
             'the loader must carry makeLoader''s local plan');
-        tc.verifyEqual(L{s}.localPlan.nArcTot, cfg.nArcTot, ...
+        tc.verifyEqual(L{s}.plan.nArcTot, cfg.nArcTot, ...
             'the plan must number the same arcs the fixture declares');
         tc.verifyEqual(L{s}.nl, cfg.sys(s).nlPerArc * cfg.nArcTot, ...
             'nl must be derived from the schedule');
@@ -763,7 +765,7 @@ function testGravfireTemplateRunsOnAGeneratedBundle(tc)
     % epochs per (day, group), one flagged epoch at weight 0 (WP-148); unknowns: 6 commons
     % + 6 locals per day; prior rows: 'stokes' 2 + row 3 1 on the commons,
     % 'accscale' 2 members x 2 days on the locals
-    tc.verifyEqual(R.sol.dof, 2*(59*3 + 59*3 + 59) - (6 + 2*6) + (2 + 1) + 2*2, ...
+    tc.verifyEqual(R.sol.r, 2*(59*3 + 59*3 + 59) - (6 + 2*6) + (2 + 1) + 2*2, ...
         'every row of every piece reached the accumulator');
     tc.verifyNumElements(R.x, 6);
 end
@@ -796,7 +798,7 @@ function testGravfireFlaggedEpochsStayOnTheGrid(tc)
     R2 = lsqvce.fit(gravfire_data(c, m, s2, 'DryRun', true), lsqvce.Options(Verbose=0));
     % tol: 0 -- the flagged rows are zeroed before any arithmetic; the same doubles
     tc.verifyEqual(R2.x, R1.x, 'the flagged values never reach the solution');
-    tc.verifyEqual(R1.sol.dof, 2*(59*3 + 59*3 + 59) - (6 + 2*6) + (2 + 1) + 2*2, ...
+    tc.verifyEqual(R1.sol.r, 2*(59*3 + 59*3 + 59) - (6 + 2*6) + (2 + 1) + 2*2, ...
         'the dof the removal gave: a weight-0 epoch is no observation');
     % the noise run: the grid is even, the gap warning does not fire
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');      % 3 passes on 2 days stop early

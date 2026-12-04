@@ -114,9 +114,10 @@ function [cfg, task] = demo_gravity_dataLoader()
 %
 %   ERRORS
 %     None of its own: the fixture is self-contained and deterministic. A
-%     declaration mistake raises lsqvce:TaskDefinition:* at the add-call that
-%     makes it; a mistake inside a Build raises lsqvce:DayContext:* while the
-%     day is read.
+%     declaration mistake raises lsqvce:TaskDefinition:* or
+%     lsqvce:SystemDefinition:* at the add-call that makes it; a mistake inside
+%     a Build raises lsqvce:DayContext:* or lsqvce:DayData:* while the day is
+%     read.
 %
 %   EXAMPLE
 %     [cfg, task] = demo_gravity_dataLoader();
@@ -130,9 +131,8 @@ function [cfg, task] = demo_gravity_dataLoader()
 %
 %   Created 2026-08-21 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the outputs are [cfg, task];
-%   the compiled struct is task.declaration() wherever the engine tier needs
-%   it. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     cfg  = gravityCfg();
     task = gravityTask(cfg);

@@ -18,7 +18,7 @@ function [sol, D, V] = flatAdjust(u, batchFcn, nBatch, varargin)
 %     'rWeak', 'test', 'store', 'nWorst') -> Options.Diagnostics.<Name>
 %     'Verbose'  -> Options.Verbose
 %   OUTPUT (the flat contract)
-%     sol.x, .n, .u, .r (= dof), .vPv, .s0sq, .sigma0 (a-priori 1), .rank,
+%     sol.x, .n, .u, .r (the redundancy), .vPv, .s0sq, .sigma0 (a-priori 1), .rank,
 %     .defect, .method, .datumB, .Cxx, .Q (the diagnostic-frame cofactor,
 %     lsqvce.engine.BlockCofactor -- WP-86 part 2)
 %     D   = R.diag (the same lsqvce.engine.verdict.diagnose on the whitened rows: D.v
@@ -27,9 +27,8 @@ function [sol, D, V] = flatAdjust(u, batchFcn, nBatch, varargin)
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 round 5b'.
-%   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2: sol carries the
-%   block cofactor Q instead of the dense R. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     p = inputParser;  p.KeepUnmatched = false;
     addParameter(p, 'Method', 'qr');
     addParameter(p, 'DatumB', []);
@@ -61,7 +60,7 @@ function [sol, D, V] = flatAdjust(u, batchFcn, nBatch, varargin)
     d = numel([]);
     if ~isempty(o.DatumB), d = size(o.DatumB, 2); end
     sol = struct('x', R.x(:), 'n', D.n, 'u', u, 'r', D.n - u + d, ...
-                 'vPv', R.sol.vtv, 's0sq', R.sigma0^2, 'sigma0', 1, ...
+                 'vPv', R.sol.vPv, 's0sq', R.sigma0^2, 'sigma0', 1, ...
                  'rank', u - d, 'defect', d, 'method', char(o.Method), ...
                  'datumB', o.DatumB, 'Cxx', R.sol.Cxx);
     sol.Q = R.source.Q;                 % the block cofactor (WP-86 part 2)

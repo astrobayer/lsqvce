@@ -71,24 +71,23 @@ function out = streamContribution(acc, sol, opt)
 %   casings still match -- MATLAB NV semantics -- and enum VALUES are
 %   case-sensitive lowercase.)
 %     'GroupBy'   char | function_handle  'arc' | 'obsType' | 'system' | 'day', or
-%                                         a handle @(sysID,obsType,arc,day)->key
-%                                         -- argument ORDER (sysID, obsType, arc,
-%                                         day), unlike OUTLIERS' out.mask (day
-%                                         before arc) -- (default 'system'). Same
+%                                         a handle @(sysID,obsType,day,arcId)->key
+%                                         -- the toolbox's one key ORDER (sysID,
+%                                         obsType, day, arcId), as OUTLIERS'
+%                                         out.mask -- (default 'system'). Same
 %                                         spec as LSQVCE.ENGINE.REDUNDANCY /
 %                                         LSQVCE.ENGINE.VCE.
 %     'Groups'    1xG cell | []           pin the group order (keys as returned by
 %                                         GroupBy). [] discovers them in sweep
 %                                         order (default []).
-%     'Probes'    1x1 int                 Z, number of Hutchinson probes, a COUNT
-%                                         (default 100, Ellmer's value). In
-%                                         TRACEESTIMATE and SHAREDPROBE 'Probes'
-%                                         is a P-by-Z probe BLOCK instead.
-%     'Seed'      1x1 int | []            RNG seed for reproducible probes
+%     'NumProbes' 1x1 int                 Z, number of Hutchinson probes, a COUNT
+%                                         (default 100, Ellmer's value). A
+%                                         P-by-Z probe BLOCK is TRACEESTIMATE's
+%                                         and SHAREDPROBE's 'ProbeBlock'.
+%     'TraceSeed' 1x1 int | []            RNG seed for reproducible probes
 %                                         (default []: private stream, no global
 %                                         side effect; REDUNDANCY and VCE pass
-%                                         their 'TraceSeed' here, one quantity
-%                                         under two names). Uses one FIXED probe block
+%                                         their 'TraceSeed' here). Uses one FIXED probe block
 %                                         across all groups so the group-sum
 %                                         invariants hold on the SAME probes.
 %     'WantDiag'  1x1 logical             also return the per-parameter diagonal
@@ -102,13 +101,13 @@ function out = streamContribution(acc, sol, opt)
 %                   .key    the group key (as GroupBy returns it)
 %                   .trace  1x1     estimate of tr(N^-1 N_g^cc) (the
 %                                   quantity REDUNDANCY computes exactly as
-%                                   red.group(k).tcc)
+%                                   red.group(k).trace)
 %                   .diag   nc x 1  estimate of diag(N^-1 N_g^cc), or [] if
 %                                   'WantDiag' is false
 %                   .se     1x1     Monte-Carlo standard error of .trace (NaN
 %                                   for one probe -- WP-134, it read 0)
 %                   .relSE  1x1     .se / |.trace|  (NaN if .trace == 0;
-%                                   TRACEESTIMATE calls it info.relse)
+%                                   as TRACEESTIMATE's info.relSE)
 %                   .n      1x1     observation rows in the group (exact count
 %                                   from the same sweep)
 %                   .localAbsorbed 1x1  EXACT local leverage of the group,
@@ -131,13 +130,13 @@ function out = streamContribution(acc, sol, opt)
 %                   .rSE    1x1     Monte-Carlo se of .r (== .se: the local
 %                                   term and the count are exact)
 %       .nc       1x1        common-parameter count (size of the probe space)
-%       .probes   1x1        Z actually used
+%       .numProbes 1x1       Z actually used
 %       .traceSum 1x1        sum_g .trace  (~ nc without a common prior; the
 %                            sanity check)
-%       .seedUsed 1x1        the probe seed (the given Seed, or the one the
+%       .seedUsed 1x1        the probe seed (the given TraceSeed, or the one the
 %                            private stream drew -- passing it back replays the
 %                            run; WP-134). VCE returns the same quantity as
-%                            vc.traceSeedUsed.
+%                            vc.seedUsed.
 %       .note     char       provenance string
 %
 %   COST
@@ -157,7 +156,7 @@ function out = streamContribution(acc, sol, opt)
 %         acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
 %     end
 %     sol = acc.solve();
-%     c   = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'Probes',200, 'Seed',1);
+%     c   = lsqvce.engine.streamContribution(acc, sol, 'GroupBy','system', 'NumProbes',200, 'TraceSeed',1);
 %     share = [c.group.trace] ./ c.traceSum;      % relative info share per system
 %     bar(c.group(1).diag);                       % per-coeff share of system 1
 %
@@ -186,15 +185,15 @@ function out = streamContribution(acc, sol, opt)
 %
 %   Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-003, A-018; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol
     opt.GroupBy = 'system'
     opt.Groups = []
-    opt.Probes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.Seed double {mustBeScalarOrEmpty} = []
+    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
+    opt.TraceSeed double {mustBeScalarOrEmpty} = []
     opt.WantDiag (1,1) logical = true
     opt.Verbose (1,1) logical = false
 end
@@ -234,7 +233,7 @@ end
     %   draws once from the package-private session stream -- the global RNG
     %   is untouched (the promise this comment made before the fix while the
     %   code advanced the global stream).
-    [Z, seedUsed] = probeMatrix(nc, o.Probes, 'rademacher', o.Seed);   % WP-134: the seed returned
+    [Z, seedUsed] = probeMatrix(nc, o.NumProbes, 'rademacher', o.TraceSeed);   % WP-134: the seed returned
 
     % ---- per-system broadcast state (serial, cheap) ----------------------
     %   G_s = inv(Nll_s) Nlc_s (nl x nc), the per-system Schur factor, identical
@@ -251,7 +250,7 @@ end
         keys    = cellfun(@(k) char(string(k)), keyVals, 'UniformOutput', false);
     end
     nG0   = numel(keys);
-    AccAZ = repmat({zeros(nc, o.Probes)}, 1, nG0);    % N_g Z (the leverage split), nc x Z
+    AccAZ = repmat({zeros(nc, o.NumProbes)}, 1, nG0);    % N_g Z (the leverage split), nc x Z
     nObs  = zeros(1, nG0);                            % n_g, rows per group
     locA  = zeros(1, nG0);                            % exact local absorbed
 
@@ -280,14 +279,14 @@ end
             addr = arcAddresses(st, d, uo);           % meta per day, between the loads
             for j = 1:numel(addr)
                 obsType = addr(j).obsType;  a = addr(j).arc;
-                key  = keyFcn(st.sysID, obsType, a, d);
+                key  = keyFcn(st.sysID, obsType, d, a);
                 ckey = char(string(key));
                 [tf, gi] = ismember(ckey, keys);
                 if ~tf
                     keys{end+1}    = ckey;        %#ok<AGROW>
                     keyVals{end+1} = key;         %#ok<AGROW>
                     gi = numel(keys);
-                    AccAZ{gi} = zeros(nc, o.Probes); %#ok<AGROW>
+                    AccAZ{gi} = zeros(nc, o.NumProbes); %#ok<AGROW>
                     nObs(gi)  = 0;                   %#ok<AGROW>
                     locA(gi)  = 0;                   %#ok<AGROW>
                 end
@@ -295,7 +294,7 @@ end
                 if isempty(lg)
                     gIdx(end+1) = gi;            %#ok<AGROW>
                     lg          = numel(gIdx);
-                    gAZ{lg}     = zeros(nc, o.Probes);   %#ok<AGROW>
+                    gAZ{lg}     = zeros(nc, o.NumProbes);   %#ok<AGROW>
                     gNlc{lg}    = zeros(size(st.G));      %#ok<AGROW> % nl x nc
                     gMll{lg}    = zeros(size(st.G,1));    %#ok<AGROW> % nl x nl
                     gN(lg)      = 0;                      %#ok<AGROW>
@@ -326,13 +325,13 @@ end
     % WP-32: alongside the cc-attribution trace, every group now carries the
     % STREAMED REDUNDANCY  r_g = n_g - local_g - tr(N^-1 N_g^cc). Only the
     % trace term is stochastic, so r inherits the trace's Monte-Carlo se.
-    [grp, traceSum] = groupTraces(nG, AccAZ, Lc, Z, o.Probes, wantDiag, keyVals, nObs, locA);
+    [grp, traceSum] = groupTraces(nG, AccAZ, Lc, Z, o.NumProbes, wantDiag, keyVals, nObs, locA);
 
-    out = struct('group', grp, 'nc', nc, 'probes', o.Probes, ...
+    out = struct('group', grp, 'nc', nc, 'numProbes', o.NumProbes, ...
                  'traceSum', traceSum, 'seedUsed', seedUsed, ...
                  'note', sprintf(['streaming Hutchinson N^-1 N_g^cc over %d ' ...
                           'probe(s); sum_g trace = %.6g (nc = %d less a common ' ...
-                          'prior''s share)'], o.Probes, traceSum, nc));
+                          'prior''s share)'], o.NumProbes, traceSum, nc));
 
     if o.Verbose
         lsqvce.util.log.msg(['%s%d group(s), sum trace = %.4f ' ...

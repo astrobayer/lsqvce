@@ -10,6 +10,8 @@ function tests = test_adjustBlock
 %
 %   Run: runtests('tests/test_adjustBlock')
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003, B-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-144 (A2): the template
 %   synthLoader's cache keys on the whole configuration. With assistance from
 %   Claude (Anthropic), model Claude Opus 5.5.
@@ -129,7 +131,7 @@ end
 function testPerArcOverrideScalesOnlyItsArc(tc)
 % categories: contract
     % R7-13 (WP-116 part 2): the joint estimator's per-arc factor rides as
-    % covOverride.byArc, keyed lsqvce.util.rowWeightKey(sysID, day, obsType,
+    % covOverride.byArc, keyed lsqvce.util.rowWeightKey(sysID, obsType, day,
     % arcID), a RELATIVE standard deviation on top of the stream's level. It
     % must reach the arc it names and no other -- the per-arc factors were
     % estimated but never weighted anything until this layer existed.
@@ -139,7 +141,7 @@ function testPerArcOverrideScalesOnlyItsArc(tc)
     satKey = matlab.lang.makeValidName(char(string(1)));
     uo0.covOverride.bySys.(satKey).kbr = struct('sigmaScale', 1);
     uoA = uo0;
-    uoA.covOverride.byArc = containers.Map({lsqvce.util.rowWeightKey(1, 1, 'kbr', 2)}, {3});
+    uoA.covOverride.byArc = containers.Map({lsqvce.util.rowWeightKey(1, 'kbr', 1, 2)}, {3});
     for a = 1:2
         b0 = loader(1, 'kbr', a, uo0);  idx = 1:numel(b0.l);
         [~, ~, w0] = b0.Wfcn(idx, b0.A, b0.B, b0.l, uo0);
@@ -374,7 +376,7 @@ function testScopePlanOffsetsAreGapSafe(tc)
         'observationTypes', {'pos'}, 'covariance', cfg.cov, ...
         'LocalParams', tbl, 'Scoped', true, ...
         'Arcs', @(day, obsType) scheduleOf(day), 'Days', 1:3);
-    p = L.localPlan;
+    p = L.plan;
     % hand enumeration: d1 arcs [1 2] -> blocks at 0,2 + day at 4;
     % d2 arc [1] -> block at 5 + day at 7; d3 nothing; system at 8; nl = 9
     tc.verifyEqual(p.nl, 9);
@@ -807,7 +809,7 @@ function testLocalsPerArcDerivesNlAndOffsets(tc)
     seen = containers.Map('KeyType','double','ValueType','any');
     L = raggedLoader(tc, plan, 2, seen);        % 2 locals per arc
     tc.verifyEqual(L.nl, 16, 'nl must be derived: 8 arcs x 2 locals');
-    tc.verifyEqual(L.localPlan.nArcTot, 8);
+    tc.verifyEqual(L.plan.nArcTot, 8);
 
     L.day(2, 'pot');                            % triggers buildDay for day 2
     info = seen(2);

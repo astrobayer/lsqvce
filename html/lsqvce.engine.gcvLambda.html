@@ -101,27 +101,24 @@ WHEN GCV FAILS
 [lam, gcv, grid] = lsqvce.engine.gcvLambda(B.&#x27;*B, B.&#x27;*l, [], 50, l.&#x27;*l);
 loglog(grid, gcv); xline(lam,&#x27;r--&#x27;); xlabel(&#x27;\lambda&#x27;); ylabel(&#x27;GCV&#x27;);</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:gcv:badData          m is not an integer &gt; nl, or ltl is not a
-                              finite scalar &gt;= 0
-  lsqvce:gcv:nullUnobserved   the data do not determine a direction
-                              of null(L): no lambda regularises it
-  (WP-138: one segment, gcv, beside the warnings; both were raised as
-  lsqvce:gcvLambda:* in 6.22.0 - 6.23.0)
-  lsqvce:gcv:atLowerBound     (warning) the minimum is the smallest grid
-                              point: no regularisation chosen (see WHEN
-                              GCV FAILS)
-  lsqvce:gcv:atUpperBound     (warning) the minimum is the largest grid
-                              point: the block carries almost no
-                              information
-  lsqvce:gcv:degenerate       (warning) L penalises no direction, or the
-                              data determine none of the penalised ones;
-                              lam = 0 and gcv, grid are empty
+<pre class="example">  lsqvce:gcvLambda:badData         m is not an integer &gt; nl, or ltl is not a
+                                   finite scalar &gt;= 0
+  lsqvce:gcvLambda:nullUnobserved  the data do not determine a direction
+                                   of null(L): no lambda regularises it
+  lsqvce:gcvLambda:atLowerBound    (warning) the minimum is the smallest grid
+                                   point: no regularisation chosen (see WHEN
+                                   GCV FAILS)
+  lsqvce:gcvLambda:atUpperBound    (warning) the minimum is the largest grid
+                                   point: the block carries almost no
+                                   information
+  lsqvce:gcvLambda:degenerate      (warning) L penalises no direction, or the
+                                   data determine none of the penalised ones;
+                                   lam = 0 and gcv, grid are empty
 
 See also LSQVCE.ENGINE.APPLYREGULARISATION
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
-the three warnings sit under ERRORS with plain causes. With assistance from
-Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

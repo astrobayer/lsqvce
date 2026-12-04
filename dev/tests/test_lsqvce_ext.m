@@ -11,9 +11,7 @@ function tests = test_lsqvce_ext
 %   implementation against dense formulae, brute-force simulation, or sampling
 %   theory. They are measurements, not guesses.
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-137 (code review of WP-135): snoop
-%   warns at 'indeterminate' and refuses at 'breakdown' (forced: a warning);
-%   snoop tests what diagnose tests (rMin); the normal limit against normInv.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (third review, finding 19 and
 %   lane 1): the contamination ladder's n-dependent band, 'indeterminate',
@@ -187,9 +185,9 @@ function test_nonlinear_converges_to_truth(tc)
 % categories: precision
     % R5 M5 5b': at the converged point of this fixture (p = 1e4, v ~ 1e-3)
     % the accumulator's fold loses > 8 digits in v'Pv and says so (NaN-honest,
-    % lsqvce:qr:cancellation); the Gauss-Newton step control does not depend
+    % lsqvce:QRSystem:cancellation); the Gauss-Newton step control does not depend
     % on it (it uses l'Pl), so the warning is provoked on purpose here
-    muteWarn(tc, 'lsqvce:qr:cancellation');
+    muteWarn(tc, 'lsqvce:QRSystem:cancellation');
     % 2-D resection: distances from known stations to an unknown point.
     % Genuinely nonlinear, so re-linearisation is mandatory.
     stations = [0 0; 10 0; 10 10; 0 10; 5 12];

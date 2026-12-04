@@ -79,6 +79,7 @@ classdef BlockAccumulator < handle
 %     Cyy = localCovariance(sysID, Cxx, s0sq)  their covariance (sol.Cxx, sol.s0sq)
 %     res = residuals(sol, ...)                second pass over the data
 %     tbl = report()                           per-system diagnostics table
+%     ids = systemIDs()                        the sysIDs added, in insertion order
 %
 %   THE LOADER CONTRACT
 %     dataFcn is called with exactly two signatures (day: one entry of the
@@ -99,7 +100,7 @@ classdef BlockAccumulator < handle
 %         .filterMemory  required BatchOverlap (set by LSQVCE.ENGINE.COVMODEL)
 %         .excluded      m x 1 logical, optional: rows of weight 0 (their
 %                        whitened rows ~0) -- added, but out of the count m and
-%                        the dof (WP-133; LSQVCE.ENGINE.MAKELOADER sets it)
+%                        the redundancy r (WP-133; LSQVCE.ENGINE.MAKELOADER sets it)
 %
 %     The accumulator visits day -> obsType -> arc and releases each arc
 %     immediately. Return an empty arc (l = []) for a data gap; it is skipped.
@@ -204,77 +205,77 @@ classdef BlockAccumulator < handle
 %
 %   ERRORS
 %     The system declaration is wrong (raised at construction)
-%       lsqvce:accum:cancellation     (warning) v'Pv on the prior-folded
-%                                     solve destroyed by cancellation
-%                                     (negative or > 8 digits lost) -> NaN,
-%                                     superseded by lsqvce.engine.residuals (WP-49)
-%       lsqvce:accum:noSystems        no system specs at all
-%       lsqvce:accum:badSpecs         a spec is not a struct with the required
-%                                     fields
-%       lsqvce:accum:duplicateSystem  two systems share a sysID; ids must be
-%                                     unique and numeric or a SINGLE char
-%       lsqvce:accum:mixedIdTypes     numeric and character sysIDs mixed: one
-%                                     kind per accumulator (WP-135)
-%       lsqvce:accum:duplicateDay     a day list names a day twice (WP-135)
-%       lsqvce:accum:badLoader        a spec's loader is not a function handle
-%       lsqvce:accum:noArcs           a system declares no arcs
-%       lsqvce:accum:noDays           no day list and none derivable
-%       lsqvce:accum:badMeta          the loader's meta() returned the wrong shape
-%       lsqvce:accum:metaMismatch     meta() disagrees with the spec (obsTypes
-%                                     or arc count)
-%       lsqvce:accum:badThresholds    a conditioning threshold is not a positive
-%                                     scalar
+%       lsqvce:BlockAccumulator:cancellation     (warning) v'Pv on the prior-folded
+%                                                solve destroyed by cancellation
+%                                                (negative or > 8 digits lost) -> NaN,
+%                                                superseded by lsqvce.engine.residuals (WP-49)
+%       lsqvce:BlockAccumulator:noSystems        no system specs at all
+%       lsqvce:BlockAccumulator:badSpecs         a spec is not a struct with the required
+%                                                fields
+%       lsqvce:BlockAccumulator:duplicateSystem  two systems share a sysID; ids must be
+%                                                unique and numeric or a SINGLE char
+%       lsqvce:BlockAccumulator:mixedIdTypes     numeric and character sysIDs mixed: one
+%                                                kind per accumulator (WP-135)
+%       lsqvce:BlockAccumulator:duplicateDay     a day list names a day twice (WP-135)
+%       lsqvce:BlockAccumulator:badLoader        a spec's loader is not a function handle
+%       lsqvce:BlockAccumulator:noArcs           a system declares no arcs
+%       lsqvce:BlockAccumulator:noDays           no day list and none derivable
+%       lsqvce:BlockAccumulator:badMeta          the loader's meta() returned the wrong shape
+%       lsqvce:BlockAccumulator:metaMismatch     meta() disagrees with the spec (obsTypes
+%                                                or arc count)
+%       lsqvce:BlockAccumulator:badThresholds    a conditioning threshold is not a positive
+%                                                scalar
 %
 %     A day returned by YOUR buildDay does not fit the declaration
-%       lsqvce:accum:badArc           the arc struct has no field A or no
-%                                     field B (A, B and l are required)
-%       lsqvce:accum:arcBadNc         the arc's A has the wrong column count
-%       lsqvce:accum:arcBadNl         the arc's B has the wrong column count
-%       lsqvce:accum:arcRowMismatch   A, B and l disagree on their row count
-%       lsqvce:accum:arcNotFinite     the arc carries NaN or Inf
-%       lsqvce:accum:notWholeEpochs   a multi-axis arc does not contain whole
-%                                     epochs: rows MUST be epoch-major and the
-%                                     arc must set nAxis = d
+%       lsqvce:BlockAccumulator:badArc          the arc struct has no field A or no
+%                                               field B (A, B and l are required)
+%       lsqvce:BlockAccumulator:arcBadNc        the arc's A has the wrong column count
+%       lsqvce:BlockAccumulator:arcBadNl        the arc's B has the wrong column count
+%       lsqvce:BlockAccumulator:arcRowMismatch  A, B and l disagree on their row count
+%       lsqvce:BlockAccumulator:arcNotFinite    the arc carries NaN or Inf
+%       lsqvce:BlockAccumulator:notWholeEpochs  a multi-axis arc does not contain whole
+%                                               epochs: rows MUST be epoch-major and the
+%                                               arc must set nAxis = d
 %
 %     The regularisation prior is malformed
-%       lsqvce:accum:badPrior         the prior is not a struct of the expected
-%                                     shape
-%       lsqvce:accum:priorSize        its dimension disagrees with nc
-%       lsqvce:accum:priorNotPD       the prior covariance is not positive
-%                                     definite
+%       lsqvce:BlockAccumulator:badPrior    the prior is not a struct of the expected
+%                                           shape
+%       lsqvce:BlockAccumulator:priorSize   its dimension disagrees with nc
+%       lsqvce:BlockAccumulator:priorNotPD  the prior covariance is not positive
+%                                           definite
 %
 %     Asked for something the accumulator does not have
-%       lsqvce:accum:noStore          backSubstitute, localCovariance or the
-%                                     residuals were requested, but the local
-%                                     blocks were not kept: construct the
-%                                     accumulator with 'KeepLocal', true
-%       lsqvce:accum:unknownSystem    no system carries the requested sysID
-%       lsqvce:accum:badX             the estimate handed back has the wrong length
-%       lsqvce:accum:badCxx           likewise for the covariance
-%       lsqvce:accum:localNotRedundant  an arc's local block has no redundancy,
-%                                     so its variance factor is undefined
-%       lsqvce:accum:noRedundancy     a solve with a prior has no redundancy
-%                                     (m + nk <= nc): sigma0 is undefined (WP-133)
-%       lsqvce:accum:notBlockDiagonal (warning) LocalBlockSize declared, but the
-%                                     local normal matrix couples its blocks:
-%                                     the dense Schur complement is used (WP-133)
+%       lsqvce:BlockAccumulator:noStore           backSubstitute, localCovariance or the
+%                                                 residuals were requested, but the local
+%                                                 blocks were not kept: construct the
+%                                                 accumulator with 'KeepLocal', true
+%       lsqvce:BlockAccumulator:unknownSystem     no system carries the requested sysID
+%       lsqvce:BlockAccumulator:badX              the estimate handed back has the wrong length
+%       lsqvce:BlockAccumulator:badCxx            likewise for the covariance
+%       lsqvce:BlockAccumulator:localNotRedundant  an arc's local block has no redundancy,
+%                                                 so its variance factor is undefined
+%       lsqvce:BlockAccumulator:noRedundancy      a solve with a prior has no redundancy
+%                                                 (m + nk <= nc): sigma0 is undefined (WP-133)
+%       lsqvce:BlockAccumulator:notBlockDiagonal  (warning) LocalBlockSize declared, but the
+%                                                 local normal matrix couples its blocks:
+%                                                 the dense Schur complement is used (WP-133)
 %
 %     Warnings raised while eliminating or summarising a local block
-%       lsqvce:accum:blockSchurFailed (warning) a block of a LocalBlockSize
-%                                     local block is singular: the dense
-%                                     Schur complement is used instead
-%       lsqvce:accum:pinvFallback     (warning) the local block is still
-%                                     singular after regularisation: the
-%                                     pseudo-inverse is used; the locals are
-%                                     not separately estimable
-%       lsqvce:accum:localSummarySkipped  (warning) Verbose detail only: a
-%                                     system's locals could not be
-%                                     back-substituted, so its summary line
-%                                     is omitted
+%       lsqvce:BlockAccumulator:blockSchurFailed  (warning) a block of a LocalBlockSize
+%                                                 local block is singular: the dense
+%                                                 Schur complement is used instead
+%       lsqvce:BlockAccumulator:pinvFallback      (warning) the local block is still
+%                                                 singular after regularisation: the
+%                                                 pseudo-inverse is used; the locals are
+%                                                 not separately estimable
+%       lsqvce:BlockAccumulator:localSummarySkipped  (warning) Verbose detail only: a
+%                                                 system's locals could not be
+%                                                 back-substituted, so its summary line
+%                                                 is omitted
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-004, C-011, C-016).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-008, D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
@@ -331,7 +332,7 @@ classdef BlockAccumulator < handle
                        'ParallelThreshold', opt.ParallelThreshold, ...
                        'DistributeDays', opt.DistributeDays, 'UserOpt', opt.UserOpt);
             if r.CondWarn > r.CondAbort
-                error('lsqvce:accum:badThresholds', ...
+                error('lsqvce:BlockAccumulator:badThresholds', ...
                       'CondWarn (%.1e) must not exceed CondAbort (%.1e).', ...
                       r.CondWarn, r.CondAbort);
             end
@@ -379,10 +380,10 @@ classdef BlockAccumulator < handle
             validateattributes(nl, {'numeric'}, {'scalar','integer','nonnegative'}, ...
                                mfilename, 'nl', 3);
             if ~isa(dataFcn, 'function_handle')
-                error('lsqvce:accum:badLoader', 'dataFcn must be a function handle.');
+                error('lsqvce:BlockAccumulator:badLoader', 'dataFcn must be a function handle.');
             end
             if isempty(dayList)
-                error('lsqvce:accum:noDays', 'dayList is empty for system %s.', ...
+                error('lsqvce:BlockAccumulator:noDays', 'dayList is empty for system %s.', ...
                       string(sysID));
             end
             % WP-138: the kinds first -- [obj.diag.sysID] == 67 matched a 'C'
@@ -391,7 +392,7 @@ classdef BlockAccumulator < handle
             if ~isempty(obj.diag), oldIDs = {obj.diag.sysID}; end
             lsqvce.engine.BlockAccumulator.checkSpec([oldIDs, {sysID}], sysID, dayList);
             if ~isempty(obj.diag) && any([obj.diag.sysID] == sysID)
-                error('lsqvce:accum:duplicateSystem', ...
+                error('lsqvce:BlockAccumulator:duplicateSystem', ...
                       'System %s has already been added.', string(sysID));
             end
 
@@ -414,10 +415,10 @@ classdef BlockAccumulator < handle
         %               .dayList   vector of day identifiers (MJD, GPS time;
         %                          see LSQVCE.TASKDEFINITION)
         %
-        %   NAMES: LSQVCE.ENGINE.ADJUSTBLOCK's system spec says
-        %   .loader where this says .dataFcn (a Loader's L.closure), and .days
-        %   where this says .dayList; adjustBlock maps them (private
-        %   normalizeSystems) before calling addSystems.
+        %   NAMES: LSQVCE.ENGINE.ADJUSTBLOCK's system spec says .dayList
+        %   too, and .loader where this says .dataFcn (.loader may also be a
+        %   Loader, whose L.closure becomes .dataFcn); adjustBlock maps it
+        %   (private normalizeSystems) before calling addSystems.
         %
         %   Semantically identical to calling addSystem once per element, in
         %   order. With 'Parallel', 'parfor' the per-system accumulation and
@@ -440,15 +441,13 @@ classdef BlockAccumulator < handle
         %
         %   'spmd' is not meaningful across a handful of systems and is run
         %   as 'parfor'.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, D-009):
-        %   dayList refers to TaskDefinition; the spec names of ADJUSTBLOCK (.loader,
-        %   .days) are mapped to .dataFcn, .dayList. With assistance from Claude
-        %   (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             narginchk(2,2);
             need = {'sysID','nl','dataFcn','dayList'};
             if ~isstruct(specs) || ~all(isfield(specs, need))
-                error('lsqvce:accum:badSpecs', ...
+                error('lsqvce:BlockAccumulator:badSpecs', ...
                     'specs must be a struct array with fields %s.', ...
                     strjoin(need, ', '));
             end
@@ -464,7 +463,7 @@ classdef BlockAccumulator < handle
             if ~isempty(obj.diag), oldIDs = [obj.diag.sysID]; end
             if numel(unique(newIDs)) < numel(newIDs) || ...
                     any(ismember(newIDs, oldIDs))
-                error('lsqvce:accum:duplicateSystem', ...
+                error('lsqvce:BlockAccumulator:duplicateSystem', ...
                       'Duplicate system IDs in specs or already added.');
             end
 
@@ -494,8 +493,8 @@ classdef BlockAccumulator < handle
                              specs(s).dataFcn, specs(s).dayList, ...
                              lsqvce.util.getfielddef(specs(s), 'name', ''));
 
-            [out, info] = lsqvce.engine.mapreduce(numel(specs), task, 'Mode', mode, ...
-                              'Threshold', obj.opt.ParallelThreshold, ...
+            [out, info] = lsqvce.engine.mapreduce(numel(specs), task, 'Parallel', mode, ...
+                              'ParallelThreshold', obj.opt.ParallelThreshold, ...
                               ... % mapreduce takes a LOGICAL; its one line
                               ... % reports the execution mode, which belongs
                               ... % with the other progress output.
@@ -529,14 +528,14 @@ classdef BlockAccumulator < handle
         %   sol.Cxx      nc x nc  covariance, scaled by the a-posteriori sigma0^2
         %   sol.sigma0   scalar   a-posteriori std deviation of unit weight
         %   sol.s0sq     scalar   sigma0^2
-        %   sol.dof      scalar   redundancy
-        %   sol.vtv      scalar   weighted residual square sum
+        %   sol.r        scalar   redundancy
+        %   sol.vPv      scalar   weighted residual square sum
         %   sol.diag     struct   per-system diagnostics
         %   sol.priorAbsorbed, sol.priorRedundancy  the common prior's share
-        %                         of the dof (0 and NaN without a prior)
-        %   sol.regDefect scalar  dof added back by a ridge on a local block
+        %                         of the redundancy (0 and NaN without a prior)
+        %   sol.regDefect scalar  redundancy added back by a ridge on a local block
         %
-        %   sol has no .n, .rank or .vPv, so it is NOT an input of
+        %   sol has no .n or .rank, so it is NOT an input of
         %   LSQVCE.ENGINE.VERDICT.FTEST; compare two fits with
         %   F = Rfull.compare(Rred) on their LSQVCE.RESULTS.
         %
@@ -545,16 +544,15 @@ classdef BlockAccumulator < handle
         %     that factor: sigma0 = 2 means the noise is twice what you told
         %     the accumulator. A sigma0 well below 1 usually means the same
         %     observation was accumulated twice, or the weights are too loose.
-        %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-012):
-        %   every sol field listed; sol is not an FTEST input, Results.compare is the
-        %   comparison. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
             if isempty(obj.diag)
-                error('lsqvce:accum:noSystems', 'No systems were added.');
+                error('lsqvce:BlockAccumulator:noSystems', 'No systems were added.');
             end
 
             if isempty(obj.prior)
-                [x, Cxx, s0sq, dof, vtv] = obj.sys.solve();
+                [x, Cxx, s0sq, r, vPv] = obj.sys.solve();
                 priorAbsorbed = 0;  rK = NaN;
                 % rcond of the reduced common normal (no common-side prior here).
                 if lsqvce.util.verbosity.detail(obj.opt.Verbose)
@@ -565,16 +563,16 @@ classdef BlockAccumulator < handle
             elseif strcmp(obj.backend, 'qr')
                 % R7 WP-112 (R7-03): the prior's pseudo-observations K x ~ x0
                 % (weight 1/sigma) are stacked onto the factor as ROWS and the
-                % augmented system re-triangularised -- x, vtv (the residual
+                % augmented system re-triangularised -- x, vPv (the residual
                 % row) and Cxx from the square root; nothing is squared.
-                [x, Cxx, s0sq, dof, vtv, rK, priorAbsorbed] = obj.solveQRWithPrior();
+                [x, Cxx, s0sq, r, vPv, rK, priorAbsorbed] = obj.solveQRWithPrior();
                 if lsqvce.util.verbosity.detail(obj.opt.Verbose)
                     [Nk, ~] = obj.prior.normals();
                     Ncc = obj.sys.commonBlocks();
                     rc0 = rcond(full((Ncc + Ncc.')/2));  rc1 = rcond(full((Ncc + Nk + (Ncc + Nk).')/2));
                 end
             else
-                [x, Cxx, s0sq, dof, vtv, rK, priorAbsorbed, rc0, rc1] = obj.solveNormalWithPrior();
+                [x, Cxx, s0sq, r, vPv, rK, priorAbsorbed, rc0, rc1] = obj.solveNormalWithPrior();
             end
 
             % R7 WP-114 (R7-05): a DATUM prior (the data do not see its
@@ -592,60 +590,24 @@ classdef BlockAccumulator < handle
             % trace -- the redundancy is m + nk - u + that defect, not m + nk - u
             % (the verdict's own sum(r) check read SUM_R ERROR and INVALID for
             % every regularised solve; dev/validation/wp133_regularised_dof_mirror.py)
-            % The normal-form vtv of a ridge solve is the PENALISED objective
+            % The normal-form vPv of a ridge solve is the PENALISED objective
             % |v|^2 + y'Lambda y; the data's residual mass (the residual pass's,
             % the verdict's) leaves the penalty out -- else residuals() warned
-            % sigma0Mismatch on y'Lambda y / vtv (same mirror)
+            % sigma0Mismatch on y'Lambda y / vPv (same mirror)
             regDef = obj.regularisationDefect();
             if regDef > 0
-                dof  = dof + regDef;
-                vtv  = vtv - obj.ridgePenalty(x);
-                s0sq = vtv / dof;
+                r  = r + regDef;
+                vPv  = vPv - obj.ridgePenalty(x);
+                s0sq = vPv / r;
                 Cxx  = s0sq * obj.commonCofactor();       % sol.Cxx = sol.s0sq * Q (WP-132)
             end
             sol = struct('x', x, 'Cxx', Cxx, 's0sq', s0sq, 'sigma0', sqrt(s0sq), ...
-                         'dof', dof, 'vtv', vtv, 'diag', obj.diag, ...
+                         'r', r, 'vPv', vPv, 'diag', obj.diag, ...
                          'priorAbsorbed', priorAbsorbed, 'priorRedundancy', rK, ...
                          'regDefect', regDef);
 
             if lsqvce.util.verbosity.detail(obj.opt.Verbose)
-                obj.logSolveSummary(x, Cxx, s0sq, dof, priorAbsorbed, rK, rc0, rc1);
-            end
-        end
-
-        %------------------------------------------------------------------
-        function logLocalSummary(obj, x, Cxx, s0sq)
-        %LOGLOCALSUMMARY  Write a compact per-system summary of the LOCAL
-        %   parameter estimates and their standard deviations to the log.
-        %   Summary only (count, value range, mean sd) -- systems can carry
-        %   thousands of locals; the full vectors come from backSubstitute.
-        %   INPUT  x   nc x 1  common estimate;  Cxx nc x nc common covariance;
-        %          s0sq 1x1 the solve's variance factor (R7-40)
-        %   OUTPUT none (writes via lsqvce.util.log.msg)
-            if ~obj.opt.KeepLocal, return, end
-            ids = obj.systemIDs();
-            for i = 1:numel(ids)
-                try
-                    y = obj.backSubstitute(ids(i), x);
-                catch ME
-                    % REPORTED, never skipped in silence (R5 M1, H-07): a
-                    % local block that cannot be recovered is a finding.
-                    lsqvce.util.log.warn('lsqvce:accum:localSummarySkipped', ...
-                        ['locals[%s]: back-substitution failed (%s: %s); ' ...
-                         'the summary line is omitted.'], string(ids(i)), ...
-                        ME.identifier, ME.message);
-                    continue
-                end
-                if isempty(y), continue, end
-                sdText = '';
-                if ~isempty(Cxx)                      % the cofactor is a CONDITION, not a catch
-                    Cyy = obj.localCovariance(ids(i), Cxx, s0sq);
-                    sd  = sqrt(max(real(diag(Cyy)), 0));
-                    sdText = sprintf('   mean sd = %.3e', mean(sd));
-                end
-                lsqvce.util.log.msg(['           locals[%s]: nl = %d   ' ...
-                        'est in [%.3e, %.3e]%s\n'], string(ids(i)), numel(y), ...
-                        min(y), max(y), sdText);
+                obj.logSolveSummary(x, Cxx, s0sq, r, priorAbsorbed, rK, rc0, rc1);
             end
         end
 
@@ -665,7 +627,7 @@ classdef BlockAccumulator < handle
             narginchk(3,3);
             s = obj.store(obj.findStore(sysID));
             if numel(x) ~= obj.nc
-                error('lsqvce:accum:badX', 'x has %d elements, expected %d.', ...
+                error('lsqvce:BlockAccumulator:badX', 'x has %d elements, expected %d.', ...
                       numel(x), obj.nc);
             end
             y = lsqvce.engine.BlockAccumulator.localSolveOf(s, x);   % WP-128: on the factor if kept
@@ -692,7 +654,7 @@ classdef BlockAccumulator < handle
             narginchk(4,4);
             s = obj.store(obj.findStore(sysID));
             if ~isequal(size(Cxx), [obj.nc obj.nc])
-                error('lsqvce:accum:badCxx', 'Cxx must be %d x %d.', obj.nc, obj.nc);
+                error('lsqvce:BlockAccumulator:badCxx', 'Cxx must be %d x %d.', obj.nc, obj.nc);
             end
 
             if lsqvce.engine.BlockAccumulator.onFactor(s)   % WP-128: on the QR factor,
@@ -794,11 +756,11 @@ classdef BlockAccumulator < handle
         %   Setting it AFTER accumulation is therefore fine, and lets a VCE
         %   iteration vary sigma without re-reading the data.
             if ~isempty(pri) && ~isa(pri, 'lsqvce.engine.CommonPrior')
-                error('lsqvce:accum:badPrior', ...
+                error('lsqvce:BlockAccumulator:badPrior', ...
                       'The prior must be an lsqvce.engine.CommonPrior (or [] to clear).');
             end
             if ~isempty(pri) && pri.nc ~= obj.nc
-                error('lsqvce:accum:priorSize', ...
+                error('lsqvce:BlockAccumulator:priorSize', ...
                       'The prior has %d columns but nc = %d.', pri.nc, obj.nc);
             end
             obj.prior = pri;
@@ -821,10 +783,9 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function ids = systems(obj)
-        %SYSTEMS  Public list of system IDs, in insertion order.
-            if isempty(obj.store), ids = [];
-            else,                  ids = [obj.store.sysID]; end
+        function ids = systemIDs(obj)
+        %SYSTEMIDS  Row vector of the sysIDs added so far, in insertion order ([] if none).
+            if isempty(obj.store), ids = []; else, ids = [obj.store.sysID]; end
         end
 
         %------------------------------------------------------------------
@@ -870,12 +831,15 @@ classdef BlockAccumulator < handle
         %           (the system's local indices of the day), .m (observations),
         %           and the day's local block for back-substitution -- .R11 /
         %           .R12 / .r1 on QR, .Nll / .Nlc / .nll on the normal backend)
-        %   ERRORS  lsqvce:accum:noContributionStore  KeepLocal was false
-        %           lsqvce:accum:localsCoupleDays     a local spans two days
-        %           lsqvce:accum:regularisedLocals    a local block was regularised
-        %           lsqvce:accum:dayLocalsRankDeficient  a day leaves its locals undetermined
+        %   ERRORS  lsqvce:BlockAccumulator:noContributionStore  KeepLocal was false
+        %           lsqvce:BlockAccumulator:localsCoupleDays     a local spans two days
+        %           lsqvce:BlockAccumulator:regularisedLocals    a local block was regularised
+        %           lsqvce:BlockAccumulator:dayLocalsRankDeficient  a day leaves its locals undetermined
+        %
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             if isempty(obj.store)
-                error('lsqvce:accum:noContributionStore', ...
+                error('lsqvce:BlockAccumulator:noContributionStore', ...
                       'Day contributions need the stored loaders: build the accumulator with KeepLocal = true.');
             end
             nc = obj.nc;
@@ -885,7 +849,7 @@ classdef BlockAccumulator < handle
             for k = 1:numel(obj.store)
                 st = obj.store(k);
                 if ~isempty(st.NllReg)
-                    error('lsqvce:accum:regularisedLocals', ...
+                    error('lsqvce:BlockAccumulator:regularisedLocals', ...
                           ['System %s''s local block was regularised in the accumulation; its days'' ' ...
                            'contributions would not sum to the solved system. Fix the local datum.'], string(st.sysID));
                 end
@@ -895,7 +859,7 @@ classdef BlockAccumulator < handle
                     lsqvce.engine.BlockAccumulator.accumDay(loc, nc, st.nl, st.dataFcn, d, st.sysID, st.uo);
                     it = lsqvce.engine.BlockAccumulator.reduceDay(loc, nc, st.nl, obj.backend, st.sysID, d);
                     if any(seen(it.localIdx))
-                        error('lsqvce:accum:localsCoupleDays', ...
+                        error('lsqvce:BlockAccumulator:localsCoupleDays', ...
                               ['System %s: a local parameter takes observations on day %s and on an earlier ' ...
                                'day; days coupled by a local have no separate contributions (declare the ' ...
                                'local per day or per arc).'], string(st.sysID), string(d));
@@ -926,11 +890,6 @@ classdef BlockAccumulator < handle
         %   of probing the loader (R5 M1, finding H-06).
         %   INPUT  w 1x1 double  rows of the window just whitened
             obj.windowMax = max(obj.windowMax, w);
-        end
-
-        function ids = systemIDs(obj)
-        %SYSTEMIDS  Row vector of the sysIDs added so far ([] if none).
-            if isempty(obj.store), ids = []; else, ids = [obj.store.sysID]; end
         end
 
         function dp = datumPart(obj)
@@ -1002,7 +961,7 @@ classdef BlockAccumulator < handle
         function pen = ridgePenalty(obj, x)
         %RIDGEPENALTY  sum_s y_s' Lambda_s y_s at the commons x: what a ridge on
         %   the local blocks (Reg "tikhonov" / "lm"; WP-133) adds to the
-        %   normal-form residual mass, so vtv - pen is the data's |v|^2.
+        %   normal-form residual mass, so vPv - pen is the data's |v|^2.
         %   INPUT  x  nc x 1 the commons;  OUTPUT  pen  1x1 double >= 0
             pen = 0;
             if isempty(obj.store) || ~isfield(obj.store, 'NllReg'), return, end
@@ -1015,9 +974,11 @@ classdef BlockAccumulator < handle
         function n = excludedRows(obj)
         %EXCLUDEDROWS  Rows the loaders marked as weight 0 (arc.excluded: a
         %   rejected robust row, a zero data weight; WP-133), over every kept
-        %   system. They are NOT observations -- the solve's dof leaves them out
+        %   system. They are NOT observations -- the solve's r leaves them out
         %   -- but they are still rows of the replay (residuals, verdict).
         %   OUTPUT  n  1x1 double
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             n = 0;
             if isempty(obj.store) || ~isfield(obj.store, 'mExcl'), return, end
             n = sum([obj.store.mExcl]);
@@ -1029,7 +990,7 @@ classdef BlockAccumulator < handle
         %   in), the minimum-constraint pinv when the prior holds a datum
         %   (datumPart) -- the two forms solve() scales. The residual pass
         %   rescales it by ITS s0^2 when the backend refused a
-        %   cancellation-destroyed vtv (sol.s0sq and every entry of sol.Cxx NaN).
+        %   cancellation-destroyed vPv (sol.s0sq and every entry of sol.Cxx NaN).
         %   OUTPUT  Q  nc x nc double, symmetric
             dp = obj.datumPart();
             if isempty(dp)
@@ -1147,17 +1108,19 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function needRedundancy(dof, m, nk, nc)
+        function needRedundancy(r, m, nk, nc)
         %NEEDREDUNDANCY  Refuse a prior solve without redundancy (WP-133, review
-        %   3): the backends refuse dof <= 0 (noRedundancy), the prior paths
-        %   returned s0sq = 0 / max(dof, 1) = 0 and Cxx = 0 -- formal errors of
+        %   3): the backends refuse r <= 0 (noRedundancy), the prior paths
+        %   returned s0sq = 0 / max(r, 1) = 0 and Cxx = 0 -- formal errors of
         %   exactly zero for, e.g., a free levelling net on a spanning tree
         %   plus its datum.
-            if dof <= 0
-                error('lsqvce:accum:noRedundancy', ...
+        %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+            if r <= 0
+                error('lsqvce:BlockAccumulator:noRedundancy', ...
                     ['Redundancy is %d (m = %d observations + %d prior rows, %d ' ...
                      'parameters after the local elimination). sigma0 is undefined.'], ...
-                     dof, m, nk, nc);
+                     r, m, nk, nc);
             end
         end
 
@@ -1273,7 +1236,7 @@ classdef BlockAccumulator < handle
 
         function dayRankRefusal(sysID, d)
         %DAYRANKREFUSAL  The refusal of a day that leaves its locals undetermined.
-            error('lsqvce:accum:dayLocalsRankDeficient', ...
+            error('lsqvce:BlockAccumulator:dayLocalsRankDeficient', ...
                   ['System %s, day %s: the day does not determine its own local parameters; ' ...
                    'its reduced contribution does not exist.'], string(sysID), string(d));
         end
@@ -1283,7 +1246,7 @@ classdef BlockAccumulator < handle
         %FROMCONTRIBUTIONS  A reduced-only accumulator from day contributions
         %   weighted by their days' multiplicities C (WP-158): every item of a
         %   day d with c(d) > 0 is merged with weight c(d) -- its square-root
-        %   rows times sqrt(c(d)), or N, n, l'l times c(d) -- and its dof times
+        %   rows times sqrt(c(d)), or N, n, l'l times c(d) -- and its redundancy r times
         %   c(d); the common prior ONCE. solve() then runs unchanged (the prior,
         %   the rank rule, the cancellation guards), so a combination is solved
         %   exactly as fit solves its accumulation.
@@ -1293,13 +1256,13 @@ classdef BlockAccumulator < handle
             for k = 1:numel(C.items)
                 w = c(C.days == C.items(k).day);
                 if w == 0, continue, end
-                r = C.items(k).red;
-                if ~isempty(r.Rows)
-                    rs = lsqvce.engine.ReducedContribution.fromRows(w * r.dof, sqrt(w) * r.Rows, ...
-                                                                    w * r.ltlMass, w * r.colMass);
+                red = C.items(k).red;
+                if ~isempty(red.Rows)
+                    rs = lsqvce.engine.ReducedContribution.fromRows(w * red.r, sqrt(w) * red.Rows, ...
+                                                                    w * red.ltlMass, w * red.colMass);
                 else
-                    rs = lsqvce.engine.ReducedContribution.fromNormals(w * r.N, w * r.n, w * r.ltl, w * r.dof, ...
-                                                                       w * r.ltlMass, w * r.colMass);
+                    rs = lsqvce.engine.ReducedContribution.fromNormals(w * red.N, w * red.n, w * red.ltl, ...
+                                                                       w * red.r, w * red.ltlMass, w * red.colMass);
                 end
                 acc.sys.merge(rs);
             end
@@ -1363,8 +1326,8 @@ classdef BlockAccumulator < handle
                               lsqvce.engine.BlockAccumulator.newSysFor(backend, nc + nl), ...
                               'nArc', 0, 'window', 0);
                     P = lsqvce.engine.mapreduce(numel(dayList), task, ...
-                            'Mode', 'spmd', ...
-                            'Threshold', opt.ParallelThreshold, ...
+                            'Parallel', 'spmd', ...
+                            'ParallelThreshold', opt.ParallelThreshold, ...
                             'Reduce',  @lsqvce.engine.BlockAccumulator.foldDayPart, ...
                             'Init',    ini, ...
                             'Combine', @lsqvce.engine.BlockAccumulator.foldDayPart, ...
@@ -1375,8 +1338,8 @@ classdef BlockAccumulator < handle
                     % parfor/serial: collect, then merge on the client in
                     % day order (deterministic rounding)
                     out  = lsqvce.engine.mapreduce(numel(dayList), task, ...
-                               'Mode', opt.Parallel, ...
-                               'Threshold', opt.ParallelThreshold, ...
+                               'Parallel', opt.Parallel, ...
+                               'ParallelThreshold', opt.ParallelThreshold, ...
                                'Verbose', false);
                     loc  = lsqvce.engine.BlockAccumulator.newSysFor(backend, nc + nl);
                     nArc = 0;
@@ -1443,7 +1406,7 @@ classdef BlockAccumulator < handle
             end
 
             if nArc == 0
-                error('lsqvce:accum:noArcs', ...
+                error('lsqvce:BlockAccumulator:noArcs', ...
                     ['System %s contributed no observations: every arc was ' ...
                      'empty, or the loader returned no obsTypes.'], string(sysID));
             end
@@ -1568,11 +1531,11 @@ classdef BlockAccumulator < handle
     %======================================================================
     methods (Access = private)
         %------------------------------------------------------------------
-        function [x, Cxx, s0sq, dof, vtv, rK, absorbed] = solveQRWithPrior(obj)
+        function [x, Cxx, s0sq, r, vPv, rK, absorbed] = solveQRWithPrior(obj)
         %SOLVEQRWITHPRIOR  The prior-folded solve on the QR backend, square-root
         %   throughout (R7 WP-112): [R; K/sigma, x0/sigma] re-triangularised,
-        %   refused by QRSystem.RankTol on its pivots (priorNotPD), vtv the
-        %   squared residual row (NaN when the backend's own vtv is poisoned).
+        %   refused by QRSystem.RankTol on its pivots (priorNotPD), vPv the
+        %   squared residual row (NaN when the backend's own vPv is poisoned).
         %   OUTPUT  as solve(), plus rK / absorbed (CommonPrior.redundancy).
             nc = obj.nc;
             w  = 1 / obj.prior.sigma;
@@ -1583,20 +1546,20 @@ classdef BlockAccumulator < handle
             % WP-183 (N-005): pivots relative to each column's mass as added (data + prior)
             dR = lsqvce.engine.QRSystem.relPivots(Gc, obj.sys.colMass + sum(Kw.^2, 1).');
             if numel(dR) < nc || min(dR) <= lsqvce.engine.QRSystem.RankTol * max(dR)
-                error('lsqvce:accum:priorNotPD', ...
+                error('lsqvce:BlockAccumulator:priorNotPD', ...
                     ['Even with the prior, the common normal matrix is not ' ...
                      'positive definite. The prior does not span the null ' ...
                      'space of the data.']);
             end
-            dof = obj.sys.m + obj.prior.nk - nc;          % WP-133: refused before any vtv
-            lsqvce.engine.BlockAccumulator.needRedundancy(dof, obj.sys.m, obj.prior.nk, nc);
+            r = obj.sys.m + obj.prior.nk - nc;          % WP-133: refused before any vPv
+            lsqvce.engine.BlockAccumulator.needRedundancy(r, obj.sys.m, obj.prior.nk, nc);
             R1  = G(1:nc, 1:nc);
             x   = R1 \ G(1:nc, end);
-            vtv = 0;
-            if size(G, 1) > nc, vtv = G(nc + 1, end)^2; end
-            if obj.sys.vtvPoisoned, vtv = NaN; end           % warned at merge()
+            vPv = 0;
+            if size(G, 1) > nc, vPv = G(nc + 1, end)^2; end
+            if obj.sys.vPvPoisoned, vPv = NaN; end           % warned at merge()
             [rK, absorbed] = obj.prior.redundancy(R1.');     % lower: R1' R1 = N
-            s0sq = vtv / dof;
+            s0sq = vPv / r;
             Ri   = R1 \ eye(nc);
             Cxx  = s0sq * (Ri * Ri.');
             Cxx  = (Cxx + Cxx.')/2;
@@ -1604,7 +1567,7 @@ classdef BlockAccumulator < handle
 
 
         %------------------------------------------------------------------
-        function [x, Cxx, s0sq, dof, vtv, rK, priorAbsorbed, rc0, rc1] = solveNormalWithPrior(obj)
+        function [x, Cxx, s0sq, r, vPv, rK, priorAbsorbed, rc0, rc1] = solveNormalWithPrior(obj)
         %SOLVENORMALWITHPRIOR  solve on the normal backend with a common prior: the
         %   prior folded into the reduced normals, Cholesky, the cancellation guard.
         %   OUTPUT  as solveQRWithPrior, plus rc0, rc1  rcond of the common normal
@@ -1625,7 +1588,7 @@ classdef BlockAccumulator < handle
 
             [Lc, fail] = chol(N, 'lower');
             if fail > 0
-                error('lsqvce:accum:priorNotPD', ...
+                error('lsqvce:BlockAccumulator:priorNotPD', ...
                     ['Even with the prior, the common normal matrix is not ' ...
                      'positive definite. The prior does not span the null ' ...
                      'space of the data.']);
@@ -1633,10 +1596,10 @@ classdef BlockAccumulator < handle
 
             % WP-133: no redundancy is refused first -- the exact fit's v'Pv ~ 0
             % would read as cancellation below
-            dof  = m + obj.prior.nk - obj.nc;
-            lsqvce.engine.BlockAccumulator.needRedundancy(dof, m, obj.prior.nk, obj.nc);
+            r  = m + obj.prior.nk - obj.nc;
+            lsqvce.engine.BlockAccumulator.needRedundancy(r, m, obj.prior.nk, obj.nc);
             x   = Lc.' \ (Lc \ n);
-            vtv = ltl + obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2 - n.'*x;
+            vPv = ltl + obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2 - n.'*x;
             % WP-49: same rule and same guard as the backends -- one
             % failure mode, one identifier per namespace. Negative OR
             % > 8 digits lost against the total quadratic mass -> NaN;
@@ -1645,20 +1608,20 @@ classdef BlockAccumulator < handle
             % WP-183 (N-003): + n'x's own error, eps || |Lc'| |x| ||^2 (NormalEqSystem)
             lPlTot = max([ltl, obj.sys.ltlMass, norm(abs(Lc.') * abs(x))^2]) + ...
                      obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2;
-            poisoned = vtv < 0 || (lPlTot > 0 && ...
-                log10(max(lPlTot / max(vtv, realmin), 1)) > 8);
+            poisoned = vPv < 0 || (lPlTot > 0 && ...
+                log10(max(lPlTot / max(vPv, realmin), 1)) > 8);
             if poisoned
-                lsqvce.util.log.warn('lsqvce:accum:cancellation', ...
+                lsqvce.util.log.warn('lsqvce:BlockAccumulator:cancellation', ...
                     ['v''Pv = %.3e on the prior-folded solve was ' ...
                      'destroyed by cancellation (total quadratic mass ' ...
                      '%.6e). RETURNING NaN; lsqvce.engine.residuals() ' ...
                      'recomputes it honestly and SUPERSEDES it.'], ...
-                     vtv, lPlTot);
-                vtv = NaN;
+                     vPv, lPlTot);
+                vPv = NaN;
             end
 
             [rK, priorAbsorbed] = obj.prior.redundancy(Lc);
-            s0sq = vtv / dof;
+            s0sq = vPv / r;
 
             Ri  = Lc \ eye(obj.nc);
             Cxx = s0sq * (Ri.' * Ri);
@@ -1666,8 +1629,44 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
-        function logSolveSummary(obj, x, Cxx, s0sq, dof, priorAbsorbed, rK, rc0, rc1)
-        %LOGSOLVESUMMARY  The verbose block of solve: conditioning, dof, sigma0,
+        function logLocalSummary(obj, x, Cxx, s0sq)
+        %LOGLOCALSUMMARY  Write a compact per-system summary of the LOCAL
+        %   parameter estimates and their standard deviations to the log.
+        %   Summary only (count, value range, mean sd) -- systems can carry
+        %   thousands of locals; the full vectors come from backSubstitute.
+        %   INPUT  x   nc x 1  common estimate;  Cxx nc x nc common covariance;
+        %          s0sq 1x1 the solve's variance factor (R7-40)
+        %   OUTPUT none (writes via lsqvce.util.log.msg)
+            if ~obj.opt.KeepLocal, return, end
+            ids = obj.systemIDs();
+            for i = 1:numel(ids)
+                try
+                    y = obj.backSubstitute(ids(i), x);
+                catch ME
+                    % REPORTED, never skipped in silence (R5 M1, H-07): a
+                    % local block that cannot be recovered is a finding.
+                    lsqvce.util.log.warn('lsqvce:BlockAccumulator:localSummarySkipped', ...
+                        ['locals[%s]: back-substitution failed (%s: %s); ' ...
+                         'the summary line is omitted.'], string(ids(i)), ...
+                        ME.identifier, ME.message);
+                    continue
+                end
+                if isempty(y), continue, end
+                sdText = '';
+                if ~isempty(Cxx)                      % the cofactor is a CONDITION, not a catch
+                    Cyy = obj.localCovariance(ids(i), Cxx, s0sq);
+                    sd  = sqrt(max(real(diag(Cyy)), 0));
+                    sdText = sprintf('   mean sd = %.3e', mean(sd));
+                end
+                lsqvce.util.log.msg(['           locals[%s]: nl = %d   ' ...
+                        'est in [%.3e, %.3e]%s\n'], string(ids(i)), numel(y), ...
+                        min(y), max(y), sdText);
+            end
+        end
+
+        %------------------------------------------------------------------
+        function logSolveSummary(obj, x, Cxx, s0sq, r, priorAbsorbed, rK, rc0, rc1)
+        %LOGSOLVESUMMARY  The verbose block of solve: conditioning, r, sigma0,
         %   the prior's share, and the per-system local summary.
         %   OUTPUT none (writes via lsqvce.util.log.msg)
             % Conditioning: rcond is MATLAB's cheap 1-norm reciprocal
@@ -1682,8 +1681,8 @@ classdef BlockAccumulator < handle
                 lsqvce.util.log.msg('%srcond(N) = %.3e   (no regularisation applied)\n', ...
                     lsqvce.util.verbosity.banner('Conditioning'), rc0);
             end
-            lsqvce.util.log.msg(['           nc = %d   dof = %.6g (redundancy = obs - params)   ' ...
-                    'sigma0 = %.6g\n'], obj.nc, dof, sqrt(s0sq));
+            lsqvce.util.log.msg(['           nc = %d   r = %.6g (redundancy = obs - params)   ' ...
+                    'sigma0 = %.6g\n'], obj.nc, r, sqrt(s0sq));
             lsqvce.util.log.msg(['           sigma0 is the a-posteriori variance factor; ' ...
                     'it should be ~1 (>1 => noise larger than the model says).\n']);
             if ~isempty(obj.prior)
@@ -1724,14 +1723,14 @@ classdef BlockAccumulator < handle
         function k = findStore(obj, sysID)
         %FINDSTORE  Index of system sysID in obj.store; errors if absent/not kept.
             if isempty(obj.store)
-                error('lsqvce:accum:noStore', ...
+                error('lsqvce:BlockAccumulator:noStore', ...
                     ['The local blocks were not kept. Construct the accumulator ' ...
                      'with ''KeepLocal'', true to enable backSubstitute, ' ...
                      'localCovariance and residuals.']);
             end
             k = find([obj.store.sysID] == sysID, 1);
             if isempty(k)
-                error('lsqvce:accum:unknownSystem', ...
+                error('lsqvce:BlockAccumulator:unknownSystem', ...
                       'System %s was never added.', string(sysID));
             end
         end
@@ -1753,12 +1752,12 @@ classdef BlockAccumulator < handle
         %   INPUT  allIDs 1xK cell; sysID 1x1; dayList 1xD
             [mixed, twice] = idDayRules(allIDs, dayList);
             if ~isempty(mixed)
-                error('lsqvce:accum:mixedIdTypes', ...
+                error('lsqvce:BlockAccumulator:mixedIdTypes', ...
                       ['System ids must be all numeric or all single characters ' ...
                        '(system %s joins ids of the other kind).'], string(sysID));
             end
             if ~isempty(twice)
-                error('lsqvce:accum:duplicateDay', ...
+                error('lsqvce:BlockAccumulator:duplicateDay', ...
                       'System %s lists day %s more than once in its day list.', string(sysID), string(twice));
             end
         end
@@ -1777,12 +1776,12 @@ classdef BlockAccumulator < handle
         function validateMeta(meta, d, sysID)
         %VALIDATEMETA  Assert a days meta struct has matching obsTypes/arcs; errors otherwise.
             if ~isstruct(meta) || ~isfield(meta,'obsTypes') || ~isfield(meta,'arcs')
-                error('lsqvce:accum:badMeta', ...
+                error('lsqvce:BlockAccumulator:badMeta', ...
                     ['System %s, day %s: the meta call must return a struct with ' ...
                      'fields ''obsTypes'' and ''arcs''.'], string(sysID), string(d));
             end
             if numel(meta.obsTypes) ~= numel(meta.arcs)
-                error('lsqvce:accum:metaMismatch', ...
+                error('lsqvce:BlockAccumulator:metaMismatch', ...
                     ['System %s, day %s: obsTypes has %d entries but arcs has %d.'], ...
                      string(sysID), string(d), numel(meta.obsTypes), numel(meta.arcs));
             end
@@ -1795,25 +1794,25 @@ classdef BlockAccumulator < handle
                           string(sysID), string(d), string(ot), string(a));
 
             if ~isfield(arc,'A') || ~isfield(arc,'B')
-                error('lsqvce:accum:badArc', '%s: the arc needs fields A, B and l.', ctx);
+                error('lsqvce:BlockAccumulator:badArc', '%s: the arc needs fields A, B and l.', ctx);
             end
 
             m = numel(arc.l);
             if size(arc.A,1) ~= m || size(arc.B,1) ~= m
-                error('lsqvce:accum:arcRowMismatch', ...
+                error('lsqvce:BlockAccumulator:arcRowMismatch', ...
                     ['%s: A has %d rows, B has %d rows, l has %d elements -- all ' ...
                      'three must agree.'], ctx, size(arc.A,1), size(arc.B,1), m);
             end
             if size(arc.A,2) ~= nc
-                error('lsqvce:accum:arcBadNc', ...
+                error('lsqvce:BlockAccumulator:arcBadNc', ...
                       '%s: A has %d columns but nc = %d.', ctx, size(arc.A,2), nc);
             end
             if size(arc.B,2) ~= nl
-                error('lsqvce:accum:arcBadNl', ...
+                error('lsqvce:BlockAccumulator:arcBadNl', ...
                       '%s: B has %d columns but nl = %d.', ctx, size(arc.B,2), nl);
             end
             if ~all(isfinite(arc.l))
-                error('lsqvce:accum:arcNotFinite', ...
+                error('lsqvce:BlockAccumulator:arcNotFinite', ...
                     ['%s: l contains NaN or Inf. Remove the bad epochs in the ' ...
                      'loader -- the accumulator cannot know which are valid.'], ctx);
             end
@@ -1821,7 +1820,7 @@ classdef BlockAccumulator < handle
             % through the QR into every pivot and came out as x = NaN, blamed
             % on cancellation (the only finiteness check sat in the local block)
             if ~all(isfinite(arc.A(:))) || ~all(isfinite(arc.B(:)))
-                error('lsqvce:accum:arcNotFinite', ...
+                error('lsqvce:BlockAccumulator:arcNotFinite', ...
                     ['%s: the design (A or B) contains NaN or Inf. Remove the bad ' ...
                      'epochs in the loader.'], ctx);
             end
@@ -1844,7 +1843,7 @@ classdef BlockAccumulator < handle
                 @(rows, keep, Ab, Bb, lb) acc.add([Ab(keep,:), Bb(keep,:)], lb(keep)));
             % WP-133 (review 3 findings 14/17): rows of weight 0 -- a robust
             % rejection, a zero data weight -- ride along (their whitened rows are
-            % ~0) but are NOT observations: out of the count, so dof = live rows
+            % ~0) but are NOT observations: out of the count, so r = live rows
             ex = lsqvce.util.getfielddef(arc, 'excluded', []);
             if any(ex), acc.discount(nnz(ex)); end
         end
@@ -1869,7 +1868,7 @@ classdef BlockAccumulator < handle
             end
 
             if mObs <= nl
-                error('lsqvce:accum:localNotRedundant', ...
+                error('lsqvce:BlockAccumulator:localNotRedundant', ...
                     ['System %s has %d observations but %d local parameters. The ' ...
                      'local block cannot be pre-eliminated.'], string(sysID), mObs, nl);
             end
@@ -1931,7 +1930,7 @@ classdef BlockAccumulator < handle
             % not a diagnostic); dg carries their full field set so every
             % consumer (report, commit, verbose block) reads it unchanged.
             if mObs == 0
-                error('lsqvce:accum:localNotRedundant', ...
+                error('lsqvce:BlockAccumulator:localNotRedundant', ...
                     'System %s has no observations.', string(sysID));
             end
             dg = struct('eig', zeros(0,1), 'V', zeros(0,0), 'condNll', 1, ...
@@ -1966,7 +1965,7 @@ classdef BlockAccumulator < handle
             % WP-151 (S1): the pivots relative to their COLUMN's norm -- the
             % sine of each local column's angle to the ones before it, which
             % no choice of units moves; raw pivots read a t^2 column (t in
-            % seconds) as rank-deficient (x 10.7 formal sd off, dof + 1)
+            % seconds) as rank-deficient (x 10.7 formal sd off, r one too many)
             dR = abs(diag(R11)) .* lsqvce.engine.BlockAccumulator.columnScale(R11);
             if numel(dR) == nl && min(dR) > lsqvce.engine.QRSystem.RankTol * max(dR)
                 red  = lsqvce.engine.ReducedContribution.fromRows(mObs - nl, rows, [], loc.colMass(1:nc));
@@ -2013,7 +2012,7 @@ classdef BlockAccumulator < handle
             % tol: the Schur complement's own rounding is ~eps |Nll|; 1e-12
             % relative leaves 4 orders for accumulated rounding of the blocks
             if norm(off, 'fro') > 1e-12 * norm(Nll_r .* (dq * dq.'), 'fro')
-                lsqvce.util.log.warn('lsqvce:accum:notBlockDiagonal', ...
+                lsqvce.util.log.warn('lsqvce:BlockAccumulator:notBlockDiagonal', ...
                     ['System %s: LocalBlockSize = %d but the local normal matrix couples ' ...
                      'its blocks (off-block norm %.2e of %.2e); the dense Schur ' ...
                      'complement is used instead.'], string(sysID), blkSize, ...
@@ -2055,7 +2054,7 @@ classdef BlockAccumulator < handle
                 done = true;
                 return
             end
-            lsqvce.util.log.warn('lsqvce:accum:blockSchurFailed', ...
+            lsqvce.util.log.warn('lsqvce:BlockAccumulator:blockSchurFailed', ...
                 ['A local block of system %s is singular; falling back to the ' ...
                  'dense Schur complement.'], string(sysID));
         end
@@ -2072,17 +2071,17 @@ classdef BlockAccumulator < handle
             % WP-151 (S1): every rank decision and solve on the JACOBI-EQUILIBRATED
             % block D Nll D, D = diag(Nll)^-1/2 -- the raw rcond read a t^2 local
             % (t in seconds) as singular and the pinv cut its determined direction:
-            % x 10.7 formal sd off the least-squares solution, dof one too many
+            % x 10.7 formal sd off the least-squares solution, r one too many
             dq = lsqvce.engine.BlockAccumulator.jacobiScale(Nll_r);
             Ns = Nll_r .* (dq * dq.');
             if isTsvd || ~all(isfinite(Nll_r(:))) || rcond(Ns) < eps
                 % WP-130: the pseudo-inverse the solve uses is KEPT -- Rll =
                 % D1^1/2 on the kept eigenvectors Vll -- so y, G, Cyy, the
                 % cofactor and snoop's downdate use this one (they solved the
-                % singular Nll_r with backslash), and dof counts the rank.
+                % singular Nll_r with backslash), and r counts the rank.
                 % WP-133 (review 3 finding 6): Reg "tsvd" is this truncation on
                 % the UNFLOORED Nll -- "equivalent to pinv", as its help says; the
-                % floor kept the null directions as 1/floor and counted nl in dof
+                % floor kept the null directions as 1/floor and counted nl in r
                 % WP-151: on D Nll D, so the kept basis is D V1 -- y is the
                 % minimum-norm solution in the equilibrated metric, and every
                 % consumer reads the basis as V (.) V' (localSolveOf,
@@ -2166,7 +2165,7 @@ classdef BlockAccumulator < handle
         function warnPinv(sysID, opt, dg)
         %WARNPINV  The one pinvFallback warning (the QR factor's and the
         %   normal form's fallback say the same thing).
-            lsqvce.util.log.warn('lsqvce:accum:pinvFallback', ...
+            lsqvce.util.log.warn('lsqvce:BlockAccumulator:pinvFallback', ...
                 ['System %s: the local block is still singular after ''%s'' ' ...
                  'regularisation (cond %.3e). Falling back to the pseudo-' ...
                  'inverse. The local parameters are not separately estimable; ' ...

@@ -31,16 +31,16 @@ function R = demo_gravfire(bundleFile, opt)
 %     mean nothing (the template's dry run).
 %
 %   ERRORS  none of its own; the template's gravfire:* and the declaration's
-%           lsqvce:TaskDefinition:* pass through (help gravfire_data).
+%           lsqvce:TaskDefinition:* / lsqvce:SystemDefinition:* pass through
+%           (help gravfire_data).
 %
 %   See also TEMPLATE/GRAVFIRE_DATA, LSQVCE.TASKDEFINITION, LSQVCE.FIT,
 %            dev/GRAVFIRE_INTERFACE.md
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M6, WP-88 (gracefoReading).
-%   Updated 2026-11-02 (CET, UTC+01:00), WP-161: the bundle becomes a
-%   lsqvce.TaskDefinition (gravfire_data's task) and fit reads the task. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     bundleFile (1,1) string = ""
     opt.Estimate (1,1) string {mustBeMember(opt.Estimate, ["none","noise"])} = "none"
@@ -70,7 +70,7 @@ end
     else
         w = warning('off', 'lsqvce:adjustVCEjoint:notConverged');  c = onCleanup(@() warning(w)); %#ok<NASGU>
         R = lsqvce.fit(task, Estimate="noise", Pool="obsType", ...
-                       Noise=struct('Grid', 2160), MaxPasses=opt.Passes, CacheDays=Inf, ...
+                       NoiseEstimation=struct('Grid', 2160), MaxPasses=opt.Passes, CacheDays=Inf, ...
                        Verbose=opt.Verbose, OnPass=watch);
     end
     if opt.Verbose > 0, R.report; end

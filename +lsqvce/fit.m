@@ -51,7 +51,7 @@ function R = fit(task, opts, nv)
 %     opts   1x1 lsqvce.Options   default lsqvce.Options()
 %     Name, Value          any property of lsqvce.Options
 %   OUTPUT
-%     R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, dof, vtv), diag, acc, history,
+%     R      1x1 lsqvce.Results   x, sigma0, sol (Cxx, r, vPv), diag, acc, history,
 %                                 noise (S, Sgroups, C, Cgroups, stream, model, priors,
 %                                 checks), stopReason, meta (options as resolved,
 %                                 warnings, seeds, version); methods report, summary,
@@ -73,14 +73,16 @@ function R = fit(task, opts, nv)
 %                                    from v6 to v7"); the struct is the engine
 %                                    tier's, LSQVCE.ENGINE.FITDECLARATION
 %     MATLAB:validators:mustBeA      neither a struct nor a lsqvce.TaskDefinition
-%     lsqvce:TaskDefinition:incomplete / badArcs / duplicateName   the task does
-%                                    not compile (task.declaration())
-%     lsqvce:fit:*, lsqvce:makeLoader:*, lsqvce:DayContext:*   raised by the
-%                                    compiled declaration's checks and while the
-%                                    days are read; LSQVCE.ENGINE.FITDECLARATION
-%                                    lists them
+%     lsqvce:TaskDefinition:incomplete / duplicateName,
+%     lsqvce:SystemDefinition:incomplete / badArcs
+%                                    the task does not compile
+%                                    (task.declaration())
+%     lsqvce:fit:*, lsqvce:makeLoader:*, lsqvce:DayContext:*, lsqvce:DayData:*
+%                                    raised by the compiled declaration's
+%                                    checks and while the days are read;
+%                                    LSQVCE.ENGINE.FITDECLARATION lists them
 %
-%   See also LSQVCE.TASKDEFINITION, LSQVCE.OPTIONS, LSQVCE.RESULTS, LSQVCE.LAYOUT,
+%   See also LSQVCE.TASKDEFINITION, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %            LSQVCE.ENGINE.FITDECLARATION
 %
 %   Created 2026-11-03 (CET, UTC+01:00) with assistance from Claude (Anthropic),
@@ -88,9 +90,8 @@ function R = fit(task, opts, nv)
 %   lsqvce.TaskDefinition only; the fit of a struct is
 %   LSQVCE.ENGINE.FITDECLARATION, where the body of fit (2026-08-31, R4 L2
 %   WP-56, to 2026-11-02, WP-160) now lives.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-011):
-%   the time reference and Robust's refusal on a nonlinear task stated. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     task (1,1) {mustBeA(task, ["struct", "lsqvce.TaskDefinition"])}
     opts (1,1) lsqvce.Options = lsqvce.Options()

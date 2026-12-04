@@ -40,7 +40,7 @@ function out = psdVCE(Q, T, Sprior, opt)
 %              a closed-loop caller may pass a DECAYING Gamma per pass.
 %     'Smooth' 1x1 integer >= 0, default 0.  Half-width of a moving average over
 %              neighbouring bins (reflected edges), trading resolution for
-%              variance. R7-22: Options.Noise.Smooth.
+%              variance. R7-22: Options.NoiseEstimation.Smooth.
 %     'FreezeRedundancy' 1x1 >= 0, default 0.  A bin whose redundancy
 %              Sprior_j * sum_m T(j, m) (its share tr(R V_j) of the total) is
 %              below it HOLDS its place in the shape instead of taking a ratio
@@ -117,8 +117,8 @@ function out = psdVCE(Q, T, Sprior, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     Q (:,:) double
     T (:,:) double

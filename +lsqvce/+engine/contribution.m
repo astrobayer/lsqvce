@@ -13,7 +13,7 @@ function con = contribution(acc, sol, opt)
 %     the common part of the leverage of the group's rows (z_i the row reduced
 %     by the elimination of the locals): the fraction of the common solution
 %     attributable to group g. Exact, from the same sweep as the redundancy
-%     (LSQVCE.ENGINE.REDUNDANCY, field tcc); no probing. Over the data the
+%     (LSQVCE.ENGINE.REDUNDANCY, field trace); no probing. Over the data the
 %     t_g sum to nc less what a common prior absorbs, tr(N^-1 K'K) (WP-131:
 %     the help said nc), and the shares, relative to the DATA's part, to 1.
 %
@@ -42,13 +42,14 @@ function con = contribution(acc, sol, opt)
 %   casings still match -- MATLAB NV semantics -- and enum VALUES are
 %   case-sensitive lowercase.)
 %     'GroupBy'      char | fh   'system' (default) | 'obsType' | 'day' | 'arc' |
-%                                @(sysID,obsType,arc,day)->key, sysID the
+%                                @(sysID,obsType,day,arcId)->key, sysID the
 %                                system identifier. Same spec as
 %                                LSQVCE.ENGINE.REDUNDANCY / LSQVCE.ENGINE.VCE.
 %     'Level'        1x1 int     1 (share only, default) or 2 (also the diagonal).
-%     'Probes'       1x1 int     number of Hutchinson probes Z for Level 2, a
+%     'NumProbes'    1x1 int     number of Hutchinson probes Z for Level 2, a
 %                                COUNT (default 100).
-%     'Seed'         1x1 int|[]  RNG seed for reproducible Level-2 probes ([]).
+%     'TraceSeed'    1x1 int|[]  RNG seed for reproducible Level-2 probes ([]);
+%                                STREAMCONTRIBUTION's 'TraceSeed'.
 %     'MinRedundancy' 1x1        passed to LSQVCE.ENGINE.REDUNDANCY: its
 %                                per-GROUP small-group threshold on r_g
 %                                (default 50).
@@ -81,7 +82,7 @@ function con = contribution(acc, sol, opt)
 %       .note     char       provenance / weight-dependence reminder
 %
 %   ACCURACY
-%     Level 1 is exact (the redundancy sweep's tcc): without a common prior
+%     Level 1 is exact (the redundancy sweep's trace): without a common prior
 %     the t_g sum to nc to 1e-9 relative, the shares to 1 to 1e-10, and every
 %     t_g lies within max(6 se, 5 %) of a 4000-probe streamed trace
 %     (test_contribution (test_contribution_level1_trace_is_exact,
@@ -100,7 +101,7 @@ function con = contribution(acc, sol, opt)
 %         acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
 %     end
 %     sol = acc.solve();
-%     con = lsqvce.engine.contribution(acc, sol, 'GroupBy','obsType', 'Level',2, 'Seed',1);
+%     con = lsqvce.engine.contribution(acc, sol, 'GroupBy','obsType', 'Level',2, 'TraceSeed',1);
 %     [con.group.share]                           % scalar share per stream
 %     bar(con.group(1).diag);                     % per-coefficient share, group 1
 %     % (R.contribution(...) is the same call on a lsqvce.Results: R.acc, R.sol)
@@ -110,15 +111,15 @@ function con = contribution(acc, sol, opt)
 %
 %   Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-003, A-018; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol
     opt.GroupBy = 'system'
     opt.Level (1,1) double {mustBeMember(opt.Level, [1 2])} = 1
-    opt.Probes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.Seed double {mustBeScalarOrEmpty} = []
+    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
+    opt.TraceSeed double {mustBeScalarOrEmpty} = []
     opt.MinRedundancy (1,1) double {mustBePositive} = 50
     opt.Verbose (1,1) logical = false
 end
@@ -138,7 +139,7 @@ end
     % not the redundancy r_g (what it leaves undetermined) -- the two are
     % nearly complementary, so the redundancy share ranked the groups upside
     % down on the information they carry
-    tVals = [red.group.tcc];
+    tVals = [red.group.trace];
     tTot  = sum(tVals);
     if tTot > 0
         shares = tVals / tTot;
@@ -157,8 +158,8 @@ end
         % ---- Level 2: streamed per-parameter diagonal --------------------
         % Pin the group order to the Level-1 keys so diag aligns with share.
         sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', o.GroupBy, ...
-                    'Groups', {red.group.key}, 'Probes', o.Probes, ...
-                    'Seed', o.Seed, 'WantDiag', true, 'Verbose', logical(o.Verbose));
+                    'Groups', {red.group.key}, 'NumProbes', o.NumProbes, ...
+                    'TraceSeed', o.TraceSeed, 'WantDiag', true, 'Verbose', logical(o.Verbose));
         ncOut = sc.nc;  seedUsed = sc.seedUsed;
         scKeys = cellfun(@(k) char(string(k)), {sc.group.key}, ...
                          'UniformOutput', false);
@@ -182,7 +183,7 @@ end
     if o.Verbose
         lsqvce.util.log.msg(['%s%d group(s), share sums to %.4f' ...
             '%s\n'], lsqvce.util.verbosity.banner('Contribution'), numel(G), sum(shares(isfinite(shares))), ...
-            ternaryStr(o.Level >= 2, sprintf(', diag over %d probe(s)', o.Probes), ''));
+            ternaryStr(o.Level >= 2, sprintf(', diag over %d probe(s)', o.NumProbes), ''));
     end
 end
 

@@ -45,7 +45,7 @@ classdef Noise
 %     MaxDenseArc  positive integer   the longest arc factorised densely
 %                                     (default 20 000 epochs; 3.2 GB of factor)
 %   COST per arc of m rows: white O(m), arma O(m p), var O(m p d^2), psd O(m^3)
-%   (Toeplitz) or O(m p) with Options.Noise.Whitener = "ar", acf / custom O(m^3).
+%   (Toeplitz) or O(m p) with Options.NoiseEstimation.Whitener = "ar", acf / custom O(m^3).
 %
 %   INPUT   as the call forms above; every number finite
 %   OUTPUT  n  1x1 lsqvce.Noise   properties Law (string), Parameters (struct),
@@ -74,10 +74,8 @@ classdef Noise
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-007, E-009,
-%   E-027): sigma vs the Sigma of var(), the per-row sigma column, the elementwise
-%   rho and arma's p = 0 stated. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Law (1,1) string = "white"     % "white" | "arma" | "psd" | "acf" | "var" | "custom"

@@ -24,10 +24,10 @@ classdef NormalEqSystem < handle
 %     discount(k)           take k weight-0 rows out of the count m (WP-133)
 %     blocks(ic, il)        split into common/local blocks for pre-elimination
 %     merge(red)            fold in a reduced contribution (LSQVCE.ENGINE.REDUCEDCONTRIBUTION)
-%     solve()               [x, Cxx, s0sq, dof, vtv]
+%     solve()               [x, Cxx, s0sq, r, vPv]
 %
 %   THE ltl BOOKKEEPING
-%     vtv = l'*l - n'*x is computed from accumulated scalars, never from the
+%     vPv = l'*l - n'*x is computed from accumulated scalars, never from the
 %     residuals themselves (which are not stored). Every path that adds
 %     information must also add its share of l'*l, or sigma0 collapses. This
 %     is the single easiest thing to get wrong in a batch accumulator.
@@ -39,49 +39,49 @@ classdef NormalEqSystem < handle
 %         Ab = randn(50, 3);  lb = Ab*x0 + 0.1*randn(50, 1);
 %         acc.add(Ab, lb);
 %     end
-%     [x, Cxx, s0sq, dof] = acc.solve();         % x ~ x0, s0sq ~ 0.01, dof = 197
+%     [x, Cxx, s0sq, r] = acc.solve();         % x ~ x0, s0sq ~ 0.01, r = 197
 %
 %   ACCURACY
 %     x from a Cholesky solve of N = A'A: relative error ~ eps*cond(A)^2
 %     (measured against the LAPACK QR reference in
 %     test_precision/testQRBeatsNormalOnIllConditioned: agrees at benign
 %     conditioning, loses ALL digits at cond(A) = 1e8 where QR keeps 8).
-%     vtv is formed as l'Pl - n'x and is cancellation-prone when the fit is
+%     vPv is formed as l'Pl - n'x and is cancellation-prone when the fit is
 %     tight; since WP-49 a value that is negative or has lost > 8 digits is
 %     returned as NaN, never as a plausible-looking number -- the honest
 %     value comes from LSQVCE.ENGINE.RESIDUALS' second pass, which supersedes it.
 %     The digits are counted against ltlMass, the l'Pl before the local
 %     blocks were eliminated (WP-151): the Schur step subtracts first, and a
-%     signal the locals absorbed (1e7 sigma) cost 7.8 % of vtv, 1e8 sigma
+%     signal the locals absorbed (1e7 sigma) cost 7.8 % of vPv, 1e8 sigma
 %     1000 %, while the reduced l'Pl showed nothing (test_precision
 %     (testSchurCancellationIsGuarded)). Since WP-183 the mass includes
 %     n'x's own error bound eps || |R| |x| ||^2, which a signal in N's weak
-%     directions amplifies by cond(N): at cond(A) 3e6 vtv was 18.6 % off
+%     directions amplifies by cond(N): at cond(A) 3e6 vPv was 18.6 % off
 %     with no warning (test_precision testNormalGuardSeesTheConditioning).
 %
 %   ERRORS
 %     Accumulation:
-%       lsqvce:normalEq:badWidth      a block's column count disagrees with
-%                                     the first
-%       lsqvce:normalEq:sizeMismatch  A and l disagree on their row count
-%       lsqvce:normalEq:badMerge      merging two systems of different widths
+%       lsqvce:NormalEqSystem:badWidth      a block's column count disagrees with
+%                                           the first
+%       lsqvce:NormalEqSystem:sizeMismatch  A and l disagree on their row count
+%       lsqvce:NormalEqSystem:badMerge      merging two systems of different widths
 %     Solve:
-%       lsqvce:normalEq:noData        solve() before anything was added
-%       lsqvce:normalEq:notSPD        the normal matrix is not positive
-%                                     definite (rank defect)
-%       lsqvce:normalEq:noRedundancy  m <= dim, sigma0 undefined
+%       lsqvce:NormalEqSystem:noData        solve() before anything was added
+%       lsqvce:NormalEqSystem:notSPD        the normal matrix is not positive
+%                                           definite (rank defect)
+%       lsqvce:NormalEqSystem:noRedundancy  m <= dim, sigma0 undefined
 %
 %   WARNINGS
-%     lsqvce:normalEq:cancellation    vtv negative OR > 8 digits lost to the
-%                                     l'Pl - n'x cancellation -> vtv = NaN.
-%                                     (The former 'negativeVtv' identifier in
-%                                     this namespace was RETIRED in WP-49 --
-%                                     breaking: one failure mode, one name.)
+%     lsqvce:NormalEqSystem:cancellation  vPv negative OR > 8 digits lost to the
+%                                         l'Pl - n'x cancellation -> vPv = NaN.
+%                                         (The former 'negativeVtv' identifier in
+%                                         this namespace was RETIRED in WP-49 --
+%                                         breaking: one failure mode, one name.)
 %
 %   See also LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         N                       % dim x dim normal matrix
@@ -106,12 +106,12 @@ classdef NormalEqSystem < handle
         function add(o, A, l)
         %ADD  Accumulate one already-whitened batch.
             if size(A,2) ~= o.dim
-                error('lsqvce:normalEq:badWidth', ...
+                error('lsqvce:NormalEqSystem:badWidth', ...
                       'The batch has %d columns but the system has %d parameters.', ...
                       size(A,2), o.dim);
             end
             if size(A,1) ~= numel(l)
-                error('lsqvce:normalEq:sizeMismatch', ...
+                error('lsqvce:NormalEqSystem:sizeMismatch', ...
                       'A has %d rows but l has %d elements.', size(A,1), numel(l));
             end
             if isempty(l), return, end
@@ -141,7 +141,7 @@ classdef NormalEqSystem < handle
             o.n   = o.n   + red.n;
             o.ltl = o.ltl + red.ltl;
             o.ltlMass = o.ltlMass + red.ltlMass;    % WP-151: the mass it was reduced from
-            o.m   = o.m   + red.dof;
+            o.m   = o.m   + red.r;
         end
 
         function mergeRaw(o, other)
@@ -154,7 +154,7 @@ classdef NormalEqSystem < handle
         %   the validation path is dev/validation. With assistance from Claude
         %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.NormalEqSystem') || other.dim ~= o.dim
-                error('lsqvce:normalEq:badMerge', ...
+                error('lsqvce:NormalEqSystem:badMerge', ...
                       'mergeRaw needs an lsqvce.engine.NormalEqSystem of dimension %d.', o.dim);
             end
             o.N   = o.N   + other.N;
@@ -173,16 +173,16 @@ classdef NormalEqSystem < handle
             o.m = o.m - k;  o.mExcl = o.mExcl + k;
         end
 
-        function [x, Cxx, s0sq, dof, vtv] = solve(o)
+        function [x, Cxx, s0sq, r, vPv] = solve(o)
         %SOLVE  Cholesky solve with a rank check.
             if o.m == 0
-                error('lsqvce:normalEq:noData', 'No observations were accumulated.');
+                error('lsqvce:NormalEqSystem:noData', 'No observations were accumulated.');
             end
 
             [R, fail] = chol(o.N);
             if fail > 0
                 dg = lsqvce.engine.localDiagnostics(o.N, struct('TruncTol',1e-12));
-                error('lsqvce:normalEq:notSPD', ...
+                error('lsqvce:NormalEqSystem:notSPD', ...
                     ['The normal matrix is not positive definite (rank ' ...
                      'deficiency %d, cond %.3e). The common block has a datum ' ...
                      'defect: %d parameter combination(s) are not determined ' ...
@@ -192,24 +192,24 @@ classdef NormalEqSystem < handle
             end
 
             x    = R \ (R.' \ o.n);
-            vtv  = o.ltl - o.n.'*x;
-            dof  = o.m - o.dim;
+            vPv  = o.ltl - o.n.'*x;
+            r  = o.m - o.dim;
 
-            if dof <= 0
-                error('lsqvce:normalEq:noRedundancy', ...
+            if r <= 0
+                error('lsqvce:NormalEqSystem:noRedundancy', ...
                     ['Redundancy is %d (m = %d observations, %d parameters). ' ...
-                     'sigma0 is undefined.'], dof, o.m, o.dim);
+                     'sigma0 is undefined.'], r, o.m, o.dim);
             end
-            % WP-49: the flat path's honesty applied here too. vtv was formed
+            % WP-49: the flat path's honesty applied here too. vPv was formed
             % as l'Pl - n'x -- a difference of two nearly equal numbers when
             % the fit is tight. A poisoned value must never leave as a
             % plausible-looking number: NaN gets investigated, a wrong number
             % gets quoted (measured on the flat path: 89% wrong at
             % sigma = 1e-6, factor 1e6 at 1e-9).
-            % ONE failure mode, ONE identifier: a negative vtv is just the
+            % ONE failure mode, ONE identifier: a negative vPv is just the
             % extreme of the same cancellation (sign at the eps-garbage
             % level is a BLAS coin flip -- WP-47 r1e), so both branches
-            % speak as lsqvce:normalEq:cancellation. The former
+            % speak as lsqvce:NormalEqSystem:cancellation. The former
             % 'negativeVtv' name in this namespace is RETIRED (breaking,
             % WP-49; error identifiers are names and get no aliases).
             % WP-151 (S2): the digits against the mass BEFORE the local
@@ -217,26 +217,26 @@ classdef NormalEqSystem < handle
             % WP-183 (N-003): + n'x's own error. Cholesky's backward error
             % (|E| <= c eps |R'||R|) puts eps || |R| |x| ||^2 on n'x, which a
             % signal in N's weak directions amplifies by up to cond(N): at
-            % cond(A) 3e6 vtv was 18.6 % off and l'Pl showed nothing. The
+            % cond(A) 3e6 vPv was 18.6 % off and l'Pl showed nothing. The
             % bound is invariant to column scaling, O(dim^2).
-            poisoned = vtv < 0;
+            poisoned = vPv < 0;
             mass = max([o.ltl, o.ltlMass, norm(abs(R) * abs(x))^2]);
             if ~poisoned && mass > 0
-                poisoned = log10(max(mass / max(vtv, realmin), 1)) > 8;
+                poisoned = log10(max(mass / max(vPv, realmin), 1)) > 8;
             end
             if poisoned
-                lsqvce.util.log.warn('lsqvce:normalEq:cancellation', ...
-                    ['vtv was formed as l''Pl - n''x and the cancellation ' ...
-                     'destroyed it (l''Pl = %.6e before the local elimination, vtv = %.6e%s). RETURNING ' ...
+                lsqvce.util.log.warn('lsqvce:NormalEqSystem:cancellation', ...
+                    ['vPv was formed as l''Pl - n''x and the cancellation ' ...
+                     'destroyed it (l''Pl = %.6e before the local elimination, vPv = %.6e%s). RETURNING ' ...
                      'NaN rather than a plausible-looking number. ' ...
                      'lsqvce.engine.residuals() recomputes it honestly from a ' ...
                      'second pass and SUPERSEDES this value; to avoid the ' ...
                      'problem entirely, switch to ''Backend'',''qr''.'], ...
-                     mass, vtv, ternaryChar(vtv < 0, ', negative', ''));
-                vtv = NaN;
+                     mass, vPv, ternaryChar(vPv < 0, ', negative', ''));
+                vPv = NaN;
             end
 
-            s0sq = vtv / dof;
+            s0sq = vPv / r;
             Ri   = R \ eye(o.dim);
             Cxx  = s0sq * (Ri*Ri.');
             Cxx  = (Cxx + Cxx.')/2;

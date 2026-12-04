@@ -12,10 +12,10 @@ the map.
 | `sigma0` | scalar | a-posteriori standard deviation of unit weight |
 | `stopReason` | string | `"single"`, `"converged"`, `"maxPasses"`, `"userStop"`, `"diverged"` (Gauss–Newton found no downhill step) or `"noiseFloor"` (Gauss–Newton with `GaussNewton.NoiseFloor`, or IRLS by `RobustOpts.Stall`: stopped at the floor its arithmetic resolves; `R.noise.floorSigma`) |
 | `converged` | logical | whether the iteration converged (true for a single solve) |
-| `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), … |
+| `sol` | struct | the solve: `.x`, `.sigma0`, `.Cxx` (covariance scaled by σ₀²), `.r` (the redundancy), `.vPv` (v'Pv), … |
 | `diag` | struct | per-observation diagnostics: residuals in the whitened frame, redundancy numbers, test statistics, minimal detectable biases, the robust check |
 | `history` | 1×I struct | one record per pass of an iterative run (empty for a single solve) |
-| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`); on a nonlinear batched task with `Groups`, `.groups` (G×1 `.name`, `.factor`, `.sigmaScale`, `.m`, `.r`, `.vtv`, `.ratio`, `.held`; `.estimated`, `.converged`, `.history`, `.passes`) |
+| `noise` | struct | the estimated stochastic model: per stream `.stream` keys and `.model{k}` (`.sigma` the level, `.C` the law's autocovariance); `.S` / `.Sgroups` the bin spectra per pool group; `.Cgroups` the autocovariance per pool group; `.priors`, `.priorHistory`; `.checks` (when the model's assumptions fail); `.robust` (influence, scale per stream, one factor per epoch, `.truncation`, `.frozen`); on a nonlinear batched task with `Groups`, `.groups` (G×1 `.name`, `.factor`, `.sigmaScale`, `.m`, `.r`, `.vPv`, `.ratio`, `.held`; `.estimated`, `.converged`, `.history`, `.passes`) |
 | `acc` | `BlockAccumulator` | the accumulator: re-solve, inspect blocks, residuals |
 | `systems` | 1×M struct | what ran per system: id, nl, day list, name |
 | `meta` | struct | provenance: `.toolboxVersion`, `.matlabRelease`, `.createdUTC`, `.seeds`, `.options` (the resolved options), `.warnings` |
@@ -51,7 +51,7 @@ kinds.
 parameters, so that the day's reduced normal equations remain. `out =
 lsqvce.solveContributions(C, c)` solves any weighted combination of the days:
 
-    N* = sum_d c_d N_d,   n* = sum_d c_d n_d,   l'l* = sum_d c_d l'l_d,   dof* = sum_d c_d dof_d
+    N* = sum_d c_d N_d,   n* = sum_d c_d n_d,   l'l* = sum_d c_d l'l_d,   r* = sum_d c_d r_d
 
 `c` holds one multiplicity per day of `C.days`: how often a replicate drew the day (0, 1,
 2, ...), or any non-negative real for a Bayesian bootstrap. On the QR backend the days'
@@ -60,7 +60,7 @@ fit's own. One replicate costs O(D·nc²), independent of how many observations 
 
 | output | meaning |
 |---|---|
-| `out.x`, `out.Cxx`, `out.sigma0`, `out.s0sq`, `out.dof`, `out.vtv` | the combination's solution |
+| `out.x`, `out.Cxx`, `out.sigma0`, `out.s0sq`, `out.r`, `out.vPv` | the combination's solution |
 | `out.weights` | `.estimate`, `.robust`, `.fixed = true`: the weights every day carries |
 | `out.locals` | with `'Locals', true`: per drawn day `.sysID`, `.day`, `.multiplicity`, `.localIdx`, `.y`, `.Cyy` |
 
@@ -71,11 +71,11 @@ fit's is. Contributions exist only where the days are separable:
 
 | identifier | cause |
 |---|---|
-| `lsqvce:accum:localsCoupleDays` | a local parameter takes observations on two days (declare it per day or per arc) |
-| `lsqvce:accum:regularisedLocals` | the accumulation regularised a local block |
-| `lsqvce:accum:dayLocalsRankDeficient` | a day leaves its own locals undetermined |
+| `lsqvce:BlockAccumulator:localsCoupleDays` | a local parameter takes observations on two days (declare it per day or per arc) |
+| `lsqvce:BlockAccumulator:regularisedLocals` | the accumulation regularised a local block |
+| `lsqvce:BlockAccumulator:dayLocalsRankDeficient` | a day leaves its own locals undetermined |
 | `lsqvce:Results:contributionsNonlinear` | a Gauss–Newton run (its rows are linearised about x) |
-| `lsqvce:Results:contributionsInconsistent` | the days' dof do not add up to the run's |
+| `lsqvce:Results:contributionsInconsistent` | the redundancies of the days do not add up to the run's |
 | `lsqvce:solveContributions:badContributions` | `C` is not the struct `R.contributions()` returns |
 | `lsqvce:solveContributions:badMultiplicity` | `c` does not fit `C.days`, or is negative, or draws nothing |
 

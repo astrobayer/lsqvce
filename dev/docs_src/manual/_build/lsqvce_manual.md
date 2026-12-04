@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 7.5.1 — User Manual"
+title: "lsqvce 8.0.0 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -58,7 +58,6 @@ has these user-facing names:
 | `lsqvce.Options` | every setting of a run, with safe defaults |
 | `lsqvce.Results` | what `fit` returns: estimates, errors, diagnostics, plots |
 | `lsqvce.report` | prints the verdict (`R.report` calls it for you) |
-| `lsqvce.layout` | shows the column layout `fit` will use, to write priors in |
 | `lsqvce.solveContributions` | re-solves a fit for any weighting of its days (bootstrap) |
 
 ## Is it for you?
@@ -150,7 +149,7 @@ lsqvce_setup('uninstall')  % removes the two path entries and the Help browser i
 
 | folder / file | content |
 |---|---|
-| `+lsqvce/` | the package: the user tier (`fit`, `Options`, `Results`, `report`, `layout`, `solveContributions`) and the `engine`, `kernel` and `util` tiers below it |
+| `+lsqvce/` | the package: the user tier (`fit`, `Options`, `Results`, `report`, `solveContributions`) and the `engine`, `kernel` and `util` tiers below it |
 | `examples/` | runnable examples (chapter *The examples*); start with the three `demo_tutorial*` |
 | `template/` | starting points for your own case: `kbr_variational.m` (GRACE-FO Level-1B range-rates and orbits), `gravfire_data.m` (a GRAVFIRE bundle to a task definition), `lsqvce_template.m` |
 | `html/` | this Manual, the API reference and one page per public unit |
@@ -460,7 +459,7 @@ a few hundred observations or more it can.
 ### Step 5 — A free network and its datum
 
 Drop the benchmark: BM becomes an unknown too, and the network can float up and down. The
-normal equations are singular and `fit` says so by name (`lsqvce:qr:singularR`). A datum is
+normal equations are singular and `fit` says so by name (`lsqvce:QRSystem:singularR`). A datum is
 a declared prior, not an option:
 
 ```matlab
@@ -703,14 +702,14 @@ the call that makes it, with its name) and that σ₀ is plausible. Here σ₀ =
 ### Step 6 — Estimate the noise
 
 ```matlab
-opts = lsqvce.Options(Estimate="noise", Seed=1);
+opts = lsqvce.Options(Estimate="noise", TraceSeed=1);
 R = lsqvce.fit(task, opts);
 R.report
 ```
 
 The loop solves, looks at the residuals of every stream, updates each stream's noise law
 and arc factors, and solves again. It stops when nothing changes by more than
-`Tolerance`; here after four passes (`R.stopReason` is `"converged"`). `Seed` makes the
+`Tolerance`; here after four passes (`R.stopReason` is `"converged"`). `TraceSeed` makes the
 random probes that estimate the redundancies reproducible.
 
 The report ends in `VERDICT: PASS`. Its Level 1 says *"The stochastic model settled in 4
@@ -916,14 +915,14 @@ scale — fix that before estimating anything on top of it.
 ## Step 7 — Estimate the stochastic model
 
 ```matlab
-opts = lsqvce.Options(Estimate="noise", Pool="stream", Seed=1);
+opts = lsqvce.Options(Estimate="noise", Pool="stream", TraceSeed=1);
 R = lsqvce.fit(task, opts);
 R.report
 R.plot("psd"); R.plot("convergence");
 ```
 
 The loop re-solves until the noise laws settle. `Pool` decides which streams share one
-spectral shape; `ArcFactors` (default on) gives every arc its own variance factor; `Seed`
+spectral shape; `ArcFactors` (default on) gives every arc its own variance factor; `TraceSeed`
 makes the probe-based redundancies reproducible. What a stream lets the estimator change
 is its `Estimate` setting on `addStream` (`"law"`, `"scale"` or `"none"`).
 
@@ -1166,7 +1165,7 @@ grace.addStream("posC", Build=@buildPosC, Noise=lsqvce.Noise.white(0.02), Axes=3
 grace.addStream("posD", Build=@buildPosD, Noise=lsqvce.Noise.white(0.02), Axes=3);
 grace.addStream("kbr",  Build=@buildKbr,  Noise=lsqvce.Noise.white(1e-7));  % colour: estimated
 
-R = lsqvce.fit(task, Estimate="noise", Seed=1);
+R = lsqvce.fit(task, Estimate="noise", TraceSeed=1);
 R.report
 ```
 
@@ -1232,7 +1231,7 @@ whitener, so there the same limit applies to every law, a filter law included.
 |---|---|---|---|
 | white | `lsqvce.Noise.white(sigma)` | the colour is unknown (the default start), or truly white | O(m) |
 | ARMA filter | `lsqvce.Noise.arma(ar, sigma, MA=ma)` | a whitening filter is known | O(m·p) |
-| spectrum | `lsqvce.Noise.psd(f, S)` | a measured one-sided spectrum, f from 0 Hz | O(m³) Toeplitz, O(m·p) with `Noise.Whitener="ar"` |
+| spectrum | `lsqvce.Noise.psd(f, S)` | a measured one-sided spectrum, f from 0 Hz | O(m³) Toeplitz, O(m·p) with `NoiseEstimation.Whitener="ar"` |
 | correlation | `lsqvce.Noise.acf(@rho, sigma)` | the correlation is known as a function of the lag | O(m³) |
 | vector AR | `lsqvce.Noise.var(ar, Sigma)` | axes correlated in time across axes | O(m·p·d²) |
 | any | `lsqvce.Noise.custom(@covFcn)` | anything else | O(m³) |
@@ -1261,7 +1260,7 @@ whitener, so there the same limit applies to every law, a filter law included.
 
 ```matlab
 opts = lsqvce.Options(Estimate="noise", Pool="obsType", ArcFactors=true, ...
-                      MaxPasses=7, Seed=1, Noise=struct('Grid', 120, 'Whitener', "ar"));
+                      MaxPasses=7, TraceSeed=1, NoiseEstimation=struct('Grid', 120, 'Whitener', "ar"));
 R = lsqvce.fit(task, opts);
 ```
 
@@ -1280,9 +1279,9 @@ The choices that matter:
 |---|---|
 | `Pool` | the default `"stream"` gives every stream its own shape. Streams of the same physics may share one (`"obsType"`: both satellites' range-rate), but measured on identical spectra that gains nothing for x. Never pool streams of different physics or units: positions with range-rate drives the normal matrix towards singularity, and a shared law biases both levels (`poolNotWhite` says so) |
 | `ArcFactors` | on when arcs are numerous and long enough to carry their own variance; off for few or short arcs |
-| `Noise.Grid` | the spectral resolution of the estimated law; finer grids resolve narrow spectral features but give each bin less redundancy per pass. Keep 60 with the default `Smooth = 1`. Fewer bins cut the estimator's variance too, but bias the level low when the spectrum has a sharp low-frequency peak (16 bins: −12 % at AR(0.98)) |
-| `Noise.Whitener` | how every `psd` law — the estimated one and any you declare — whitens an arc: `"ar"` for long arcs (cost O(m·p) instead of O(m³) in the solve); `"toeplitz"` (the default, exact) when the spectrum has narrow features a low-order filter cannot follow. Under `Estimate = "noise"` `"ar"` saves the solve only — the sweep forms each arc's covariance densely (above) — and the estimated spectrum is then whitened by an AR(30) that approximates it: exact enough for short-memory noise (an AR(1) law to about 1 %), biased where AR(30) cannot follow the shape (a 1/f floor: tens of percent per bin, and the loop need not settle) |
-| `Probes`, `Seed` | the redundancies are estimated with random probes: 100 probes are the standard; a fixed `Seed` makes the run reproducible |
+| `NoiseEstimation.Grid` | the spectral resolution of the estimated law; finer grids resolve narrow spectral features but give each bin less redundancy per pass. Keep 60 with the default `Smooth = 1`. Fewer bins cut the estimator's variance too, but bias the level low when the spectrum has a sharp low-frequency peak (16 bins: −12 % at AR(0.98)) |
+| `NoiseEstimation.Whitener` | how every `psd` law — the estimated one and any you declare — whitens an arc: `"ar"` for long arcs (cost O(m·p) instead of O(m³) in the solve); `"toeplitz"` (the default, exact) when the spectrum has narrow features a low-order filter cannot follow. Under `Estimate = "noise"` `"ar"` saves the solve only — the sweep forms each arc's covariance densely (above) — and the estimated spectrum is then whitened by an AR(30) that approximates it: exact enough for short-memory noise (an AR(1) law to about 1 %), biased where AR(30) cannot follow the shape (a 1/f floor: tens of percent per bin, and the loop need not settle) |
+| `NumProbes`, `TraceSeed` | the redundancies are estimated with random probes: 100 probes are the standard; a fixed `TraceSeed` makes the run reproducible |
 
 **Run one pass with `Estimate = "none"` first.** If σ₀ is near 1 the declared weights are
 consistent. A σ₀ far from 1 says the `Sigma` scale is wrong — most often an information
@@ -1325,7 +1324,7 @@ records the optimism is negligible.
 
 Arcs can be skipped in a pass: `gap` (no data) or `nonPD` (the arc's covariance is not
 positive definite — a mis-scaled `Sigma` produces exactly this). A skipped arc keeps its
-previous factor; when more than `Noise.SkipThreshold` of a stream's arcs are skipped, the
+previous factor; when more than `NoiseEstimation.SkipThreshold` of a stream's arcs are skipped, the
 pass is refused rather than estimated on a fraction of the data.
 
 ## Outliers
@@ -1479,7 +1478,7 @@ All properties are read-only.
 |---|---|
 | `R.x` | the common-parameter estimate, `nc x 1` (the eliminated local parameters are not in it; `R.toTable` and `R.residuals` give them back) |
 | `R.sigma0` | the a-posteriori standard deviation of unit weight |
-| `R.sol` | the solver's raw output: `.x`, `.sigma0`, `.Cxx` (the covariance, **already scaled by `sigma0^2`**), `.vtv`, ... |
+| `R.sol` | the solver's raw output: `.x`, `.sigma0`, `.Cxx` (the covariance, **already scaled by `sigma0^2`**), `.vPv` (the weighted residual square sum), `.r` (the redundancy), ... |
 | `R.diag` | the per-observation diagnostics the report reads (next sections) |
 | `R.history` | the pass record of an iterative run; empty for a single solve |
 | `R.noise` | the estimated stochastic model (`Estimate = "noise"`), or the robust record |
@@ -1647,7 +1646,7 @@ Level 1 checks whether the functional and stochastic model are consistent overal
 | code | severity | meaning | action |
 |---|---|---|---|
 | `NOISE_SETTLED` | NOTE | the loop met its stop rule; the line names the loop (the stochastic model, the robust re-weighting or the Gauss–Newton iteration) and its number of passes | — |
-| `NOISE_UNSETTLED` | WARN | the loop stopped on `"maxPasses"` or `"userStop"` before it settled, or a Gauss-Newton fit stopped on `"diverged"` (no downhill step). Every number below rests on weights or a point that were still moving | Treat the result as provisional. The noise loop and Gauss–Newton: raise `MaxPasses` or loosen `Tolerance`; the robust re-weighting: raise `RobustOpts.MaxIter` or loosen `RobustOpts.Tol`. For the noise loop `R.convergence()` shows what was still changing (see "When the loop did not settle" below); a robust or Gauss–Newton run lists its passes in `R.history`. For `"diverged"` more passes cannot help: check the start point and the Jacobian. |
+| `NOISE_UNSETTLED` | WARN | the loop stopped on `"maxPasses"` or `"userStop"` before it settled, or a Gauss-Newton fit stopped on `"diverged"` (no downhill step). Every number below rests on weights or a point that were still moving | Treat the result as provisional. The noise loop and Gauss–Newton: raise `MaxPasses` or loosen `Tolerance`; the robust re-weighting: raise `RobustOpts.MaxPasses` or loosen `RobustOpts.Tolerance`. For the noise loop `R.convergence()` shows what was still changing (see "When the loop did not settle" below); a robust or Gauss–Newton run lists its passes in `R.history`. For `"diverged"` more passes cannot help: check the start point and the Jacobian. |
 | `ROBUST_FIT` | NOTE | the run used a robust influence (`Robust = "huber"`, `"igg3"` or `"bisquare"`) | `sigma0` and the covariance belong to the **reweighted** problem. They are not an M-estimator's scale or sandwich covariance, so the global test and the parameter bounds are approximate in both directions. |
 
 **The global test.** Two lines always appear:
@@ -1884,7 +1883,7 @@ Possible causes and remedies, roughly in order:
    `R.noise.model{k}.C` is then empty). Set `estimate = "law"` for that stream.
 2. **It shares a law with streams that behave differently.** Use a finer `Pool`
    (`"obsType"`, or `"stream"` for one law per stream).
-3. **The spectral grid is too coarse** for its correlation: raise `Noise.Grid`.
+3. **The spectral grid is too coarse** for its correlation: raise `NoiseEstimation.Grid`.
 4. **The functional model is incomplete.** An unmodelled signal (a drift, a
    once-per-revolution term) appears as coloured noise. Run
    `R.systematic(Covariates=struct('time', t, ...))`: the binned-mean test points to the
@@ -1923,8 +1922,8 @@ redundancy against the median of their group, and the solution's last step:
   errors, and the bins that still move are ones the data barely determine.
 * If `binRatio` is still falling, the loop needs more passes: raise `MaxPasses`.
 * If it oscillates, there is too little redundancy per component: coarsen `Pool`
-  (`"obsType"` or `"all"`), use a smaller `Noise.Grid`, or smooth the spectrum
-  (`Noise.Smooth`). A spectrum that keeps moving also points to too few arcs per frequency,
+  (`"obsType"` or `"all"`), use a smaller `NoiseEstimation.Grid`, or smooth the spectrum
+  (`NoiseEstimation.Smooth`). A spectrum that keeps moving also points to too few arcs per frequency,
   or a start far from the data.
 * If one stream stays non-white on every pass, see "Whiteness per stream" above.
 
@@ -1933,7 +1932,7 @@ redundancy against the median of their group, and the solution's last step:
 An arc that cannot be used in a pass is **skipped and keeps its previous factor**. The
 reason is `'gap'` or `'nonPD'` (its covariance could not be factored). `R.history.skips`
 lists every skip as `{pass, arcKey, reason}`. A pass that skips more than
-`Noise.SkipThreshold` (0.2) of one stream's arcs is refused with
+`NoiseEstimation.SkipThreshold` (0.2) of one stream's arcs is refused with
 `lsqvce:adjustVCEjoint:skipThreshold`. A few `nonPD` skips usually mean a `Cep` or a law
 that is not positive definite on those arcs, so inspect what that day's `Build` adds.
 
@@ -1964,7 +1963,7 @@ them with a Pope or MAD snooping run before you remove anything permanently.
 | you see | first suspect | do |
 |---|---|---|
 | `INVALID` (`SUM_R`, `VPV_*`, `NO_REDUNDANCY`) | setup or arithmetic | Make the data source deterministic, use `Backend = "qr"`, add redundancy. Read nothing else. |
-| `NOISE_UNSETTLED`, `stopReason = "maxPasses"` | budget or poorly separable components | `R.convergence()`, then raise `MaxPasses`, loosen `Tolerance` or coarsen `Pool` / `Noise.Grid` |
+| `NOISE_UNSETTLED`, `stopReason = "maxPasses"` | budget or poorly separable components | `R.convergence()`, then raise `MaxPasses`, loosen `Tolerance` or coarsen `Pool` / `NoiseEstimation.Grid` |
 | `NOISE_UNSETTLED`, `stopReason = "diverged"` | Gauss-Newton found no downhill step | check the start point `x0` and the Jacobian against a finite difference |
 | `GLOBAL_HIGH`, flags present | outliers | `R.snoop()`, one at a time |
 | `GLOBAL_HIGH`, no flags | systematics or optimistic weights | `R.systematic(Covariates=...)`; if clean and structureless, `Estimate = "noise"` or correct `sigma` |
@@ -1979,7 +1978,7 @@ them with a Pope or MAD snooping run before you remove anything permanently.
 | `PAR_ILLCOND` | scaling or rank defect | rescale columns, `Backend = "qr"`, declare a datum prior |
 | `PAR_CORR` ERROR | inseparable parameters | fix or reparameterise, or add separating observations |
 | `PAR_SCALE` | variance factor ≠ 1 | resolve Levels 1–2 before quoting either sigma column |
-| a stream not white in `R.summary()` | stream's law or the functional model | `estimate = "law"`, finer `Pool` / `Noise.Grid`, `R.systematic` |
+| a stream not white in `R.summary()` | stream's law or the functional model | `estimate = "law"`, finer `Pool` / `NoiseEstimation.Grid`, `R.systematic` |
 
 ## A worked reading
 
@@ -2106,7 +2105,7 @@ says why the loop ended (`"single"`, `"converged"`, `"maxPasses"`, `"userStop"`,
 
 `R.meta` records the toolbox version, the MATLAB release, the creation time, every random
 seed the run resolved and the options as resolved. Saving `R` keeps all of them; a run with
-the same data, options and `Seed` reproduces the same numbers.
+the same data, options and `TraceSeed` reproduces the same numbers.
 
 
 # The examples
@@ -2233,7 +2232,7 @@ six unknowns. The design matrix, the observed-minus-computed vector and the weig
 `PASS`); the reliability table (`R.reliability()`: redundancy numbers, w, MDB in units
 of each line's σ); a planted 20 mm blunder, flagged by the report and by Baarda's w-test
 (with its smearing onto neighbouring lines), removed one line at a time or down-weighted
-by `Robust="huber"`; a free network refused without a datum (`lsqvce:qr:singularR`) and
+by `Robust="huber"`; a free network refused without a datum (`lsqvce:QRSystem:singularR`) and
 solved with a datum prior, with the same height differences to 1.7e-13 m.
 
 `s` returns the truth, the estimates and errors, σ₀, the verdict, the redundancy sums,
@@ -2471,7 +2470,7 @@ bias. There are four streams:
 - `noiseSource` draws the planted noise from a stream seeded on day and
   stream, so that every `Build` is deterministic.
 - All four policies run in one call with
-  `Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Noise=struct('Smooth', 1))`.
+  `Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, NoiseEstimation=struct('Smooth', 1))`.
   `ArcFactors=false` is the run default. `mag` overrides it on its own
   `addStream`. The loop converges in 3 passes. Without the smoothing, the 60-bin
   law of `rr` needed 14 passes and settled on the same values to three
@@ -2620,7 +2619,7 @@ sigma 1. GRACE-D's LRI is missing on days 4–5, and GRACE-C's KBR carries a
 3. Solve once with `Options(Verbose=false)` and print `R.sigma0` (the
    symptom).
 4. Find the bad day. Run
-   `Options(Estimate="noise", Pool="obsType", ArcFactors=true, MaxPasses=20, Noise=struct('Grid', 8))`.
+   `Options(Estimate="noise", Pool="obsType", ArcFactors=true, MaxPasses=20, NoiseEstimation=struct('Grid', 8))`.
    Every arc, here one system, sensor and day, gets its own variance
    factor. The demo looks each factor up by `lsqvce.util.arcKey` in
    `R.noise.arcKeys` and prints it divided by the median of its stream,
@@ -2628,12 +2627,12 @@ sigma 1. GRACE-D's LRI is missing on days 4–5, and GRACE-C's KBR carries a
    above 5 times its stream's median is marked `<<< EVENT`.
 5. Remove each event's arc from the store, so the arc resolver returns no
    arc for it, as for an outage. Then run
-   `Options(Estimate="noise", Pool="obsType", ArcFactors=false, Noise=struct('Grid', 8))`.
+   `Options(Estimate="noise", Pool="obsType", ArcFactors=false, NoiseEstimation=struct('Grid', 8))`.
    The KBR streams of both systems share one spectral shape, and every
    stream keeps its own level. The demo prints `R.summary().sigma` per
    stream against its truth.
 
-`Noise.Grid 8` is used because an arc holds only 60 samples. With the
+`NoiseEstimation.Grid 8` is used because an arc holds only 60 samples. With the
 default 60-bin law, the bins that the data barely determine decay toward
 zero, and the loop needed 168 passes. The help block records the measured
 values: the event is 15.9 times its stream's median, every other sensor-day
@@ -2691,9 +2690,9 @@ For the position streams, each arc carries the per-epoch 3×3 covariance as `Sig
 and the toolbox combines it with the temporal law. Rows are in epoch-major order.
 
 **Run options and output.** The run uses
-`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Tolerance=1e-3, Noise=struct('Smooth', 1))`.
+`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=o.maxPasses, Tolerance=1e-3, NoiseEstimation=struct('Smooth', 1))`.
 `Tolerance=1e-3` shows the settled values in more digits. With
-`Noise.Smooth 1` the loop converges in 4 passes. The plain 60-bin law
+`NoiseEstimation.Smooth 1` the loop converges in 4 passes. The plain 60-bin law
 needed 27 passes and settled on the same levels. The demo prints:
 
 - the true sigmas;
@@ -2782,7 +2781,7 @@ potential streams, `lsqvce.Noise.white` for `kbr`). The planted sigmas are 1.0, 
 from `ctx.cols(names, Arc=a)`.
 
 **Run options and output.** The run uses
-`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, Noise=struct('Smooth', 1))`.
+`Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=opt.MaxPasses, NoiseEstimation=struct('Smooth', 1))`.
 It converges in 4 passes. The per-arc locals absorb the zero-frequency bin
 of the 60-bin law, so without the smoothing that bin settled slowly and the
 loop needed 72 passes. The demo prints three sections:
@@ -2832,7 +2831,7 @@ prints what it would do and returns `[]`.
 1. adds `template/` to the path and loads the file;
 2. calls `task = gravfire_data(..., 'DryRun', true)`;
 3. runs `lsqvce.fit(task, Verbose=...)`, or for `"noise"`
-   `lsqvce.fit(task, Estimate="noise", Pool="obsType", Noise=struct('Grid', 2160), MaxPasses=Passes, CacheDays=Inf, OnPass=watch)`,
+   `lsqvce.fit(task, Estimate="noise", Pool="obsType", NoiseEstimation=struct('Grid', 2160), MaxPasses=Passes, CacheDays=Inf, OnPass=watch)`,
    with the not-converged warning suppressed;
 4. prints `R.report` when `Verbose > 0`.
 
@@ -2924,7 +2923,7 @@ cfg = struct('days', 60000:60029, 'dataPool', 'E:\DATAPOOL', ...
              'gravityField', '/data/models/GOCO06s.gfc', ...
              'trf2crf', @myIers2010, 'degree', [2 60], 'arcsPerDay', 4);
 [task, kit] = kbr_variational(cfg);
-R  = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Noise=struct('Grid', 1080)));
+R  = lsqvce.fit(task, lsqvce.Options(Estimate="noise", NoiseEstimation=struct('Grid', 1080)));
 dC = kit.unitCommon .* R.x;                            % physical corrections
 cfg.fieldUpdate = dC;  task = kbr_variational(cfg);    % second linearisation
 ```
@@ -3108,7 +3107,7 @@ There are no outputs; the benchmark prints two tables.
    `eps = 1e-1 … 1e-8`. It compares both backends with an SVD reference
    and prints `cond(R.sol.Cxx)`, which equals `cond(N)`, the two errors,
    and a verdict. When `N` is singular in double precision, the normal
-   path refuses with `lsqvce:normalEq:notSPD`. The benchmark catches that
+   path refuses with `lsqvce:NormalEqSystem:notSPD`. The benchmark catches that
    refusal and reports QR as mandatory.
 
 The recipe the benchmark prints: solve once with `"normal"`, read
@@ -3140,8 +3139,8 @@ a day is rebuilt. If reading the raw files is the expensive part, cache those in
 
 | setting | effect |
 |---|---|
-| `Noise.Whitener = "ar"` | whitens a long arc in O(m·p) instead of the O(m³) of the dense Toeplitz factor, which is formed over the whole arc (m² memory, refused above `maxDenseArc` = 20 000 epochs); check the AR fit once with `lsqvce.engine.checkPSD`. It speeds up the SOLVE: under `Estimate = "noise"` the estimator's sweep still forms every arc's covariance densely (m² memory, O(m³) per arc and pass), and the same `maxDenseArc` refuses a longer arc there — cut long arcs, or estimate the law on a subset and solve the whole with `Estimate = "none"` |
-| `Probes` | the cost of the redundancy sweep grows linearly with it; 100 is the standard, fewer gives noisier redundancies |
+| `NoiseEstimation.Whitener = "ar"` | whitens a long arc in O(m·p) instead of the O(m³) of the dense Toeplitz factor, which is formed over the whole arc (m² memory, refused above `maxDenseArc` = 20 000 epochs); check the AR fit once with `lsqvce.engine.checkPSD`. It speeds up the SOLVE: under `Estimate = "noise"` the estimator's sweep still forms every arc's covariance densely (m² memory, O(m³) per arc and pass), and the same `maxDenseArc` refuses a longer arc there — cut long arcs, or estimate the law on a subset and solve the whole with `Estimate = "none"` |
+| `NumProbes` | the cost of the redundancy sweep grows linearly with it; 100 is the standard, fewer gives noisier redundancies |
 | `Parallel = struct('Mode', "parfor", 'DistributeDays', true)` | distributes the day loop of the accumulation over workers; the result is bitwise identical to the serial run |
 | `MaxPasses`, `Tolerance` | the number of passes of an iterative run |
 
@@ -3167,7 +3166,7 @@ well-conditioned ones. Both give the same numbers to rounding where both work.
 1. Run one day with `Estimate = "none"` and read the report.
 2. Run a few days with `Estimate = "noise"` and `MaxPasses = 3` and look at
    `R.plot("psd")` and `R.summary()`.
-3. Fix `Seed` so the long run is reproducible, and save `R` with its `meta`.
+3. Fix `TraceSeed` so the long run is reproducible, and save `R` with its `meta`.
 
 
 # Troubleshooting
@@ -3199,17 +3198,19 @@ last part (`localPlan`, say), with the original attached as the cause.
 | identifier | usual cause | fix |
 |---|---|---|
 | `MATLAB:validators:*` | a setting of the wrong kind: `Scope="arcs"`, `Estimate="all"`, a negative `Sigma` | the message names the setting and its allowed values |
-| `lsqvce:fit:structDeclaration`, `lsqvce:layout:structDeclaration`, `lsqvce:Results:structDeclaration` | a v6 `data` struct passed to `fit`, `layout` or `R.toTable` (since 7.0.0 they take a task) | declare a `lsqvce.TaskDefinition`: the migration table in `RELEASE_NOTES.md` maps every field to its call |
+| `lsqvce:fit:structDeclaration`, `lsqvce:Results:structDeclaration` | a v6 `data` struct passed to `fit` or `R.toTable` (since 7.0.0 they take a task) | declare a `lsqvce.TaskDefinition`: the migration table in `RELEASE_NOTES.md` maps every field to its call |
 | `lsqvce:TaskDefinition:duplicateName` | a name used twice: two commons, two locals of a system, a local named like a common, two systems, streams or priors | every name is unique where it lives |
-| `lsqvce:TaskDefinition:badName` | a stream name that is not a MATLAB identifier (`"pos C"`) | letters, digits and underscores, starting with a letter |
+| `lsqvce:SystemDefinition:badName` | a stream name that is not a MATLAB identifier (`"pos C"`) | letters, digits and underscores, starting with a letter |
 | `lsqvce:TaskDefinition:badValid` | `Valid` not `[start end]` with start ≤ end | fractional MJD, or `[]` for always |
 | `lsqvce:TaskDefinition:infoRows` | an `Info` table without one row per name | one row per name |
 | `lsqvce:TaskDefinition:badHandle` | `Prepare` or `Build` is not a function handle, or takes fewer than two arguments | `@myBuild`, with `function out = myBuild(day, ctx)` |
-| `lsqvce:TaskDefinition:missingArgument` | `addStream` without `Build` or `Noise`; a prior without `Sigma`; `fromBatches` without `NumBatches` | add it |
+| `lsqvce:TaskDefinition:missingArgument` | a prior without `Sigma`; `fromBatches` without `NumBatches` | add it |
+| `lsqvce:SystemDefinition:missingArgument` | `addStream` without `Build` or `Noise` | add it |
 | `lsqvce:TaskDefinition:priorTarget` | a prior with both `On` and `L`, or neither | one of the two |
 | `lsqvce:TaskDefinition:wrongKind` | `addCommon`, `addSystem` or a prior with `On` on a task made by `fromMatrices` / `fromBatches` | in-memory tasks take priors by `L` only |
-| `lsqvce:TaskDefinition:badArcs` | some streams of a system have an arc schedule and others none | give the system one `Arcs`, or every stream its own |
-| `lsqvce:TaskDefinition:incomplete` | no `addCommon`, no `addSystem`, a system without a stream, or no calendar | complete the task |
+| `lsqvce:SystemDefinition:badArcs` | some streams of a system have an arc schedule and others none | give the system one `Arcs`, or every stream its own |
+| `lsqvce:TaskDefinition:incomplete` | no `addCommon` or no `addSystem` | complete the task |
+| `lsqvce:SystemDefinition:incomplete` | a system without a stream, or no calendar | complete the task |
 | `lsqvce:makeLoader:localPlan` | `"arc"` locals without an arc schedule | `addSystem(..., Arcs=...)`: a count, an id vector or `@(day, stream)` |
 | `lsqvce:makeLoader:preparedField` | the system's `Settings` has a field `prepared` | rename your field; the name carries `Prepare`'s result |
 | `lsqvce:fit:badPrior` | a pattern `On` that matches no name, or `L` of the wrong width | check the names; write `L` in the columns `task.layout()` announces |
@@ -3227,12 +3228,12 @@ names the day and the stream.
 | `lsqvce:DayContext:unknownName` | a name in `Local` or `ctx.cols` that is not a parameter of the system, or not on this day (`Valid`) | check `ctx.Local` (its `OnDay` column) |
 | `lsqvce:DayContext:arcRequired` | an `"arc"` local in `ctx.cols` without `Arc=id`, or with an id the day does not schedule | `ctx.cols(names, Arc=ctx.ArcIds(a))` |
 | `lsqvce:DayContext:mixedTables` | one `ctx.cols` call names commons and locals | one call for each: commons are columns of `A`, locals of `B` |
-| `lsqvce:DayContext:localAndB` | one arc gives both `Local` and `B` | one of the two |
-| `lsqvce:DayContext:badLocal` | `Local` not `{names, partials}` rows, partials not m × numel(names), a name twice | as the message says |
-| `lsqvce:DayContext:badArc` | `Arc=` without a schedule, an id not scheduled, an arc added twice | follow `ctx.ArcIds` |
+| `lsqvce:DayData:localAndB` | one arc gives both `Local` and `B` | one of the two |
+| `lsqvce:DayData:badLocal` | `Local` not `{names, partials}` rows, partials not m × numel(names), a name twice | as the message says |
+| `lsqvce:DayData:badArc` | `Arc=` without a schedule, an id not scheduled, an arc added twice | follow `ctx.ArcIds` |
 | `lsqvce:DayContext:badReturn` | `Build` returned something other than `ctx.newDay()` | `out = ctx.newDay(); out.addArc(...);` and return `out` |
 | `lsqvce:makeLoader:dayShape` | an arc whose `A`, `l`, `t` disagree in their numbers of rows | one row count per arc |
-| `lsqvce:accum:arcBadNc`, `arcBadNl` | `A` does not have `ctx.NumCommon` columns, or `B` not `ctx.NumLocal` | build `A` with one column per `addCommon` name; give locals by name |
+| `lsqvce:BlockAccumulator:arcBadNc`, `arcBadNl` | `A` does not have `ctx.NumCommon` columns, or `B` not `ctx.NumLocal` | build `A` with one column per `addCommon` name; give locals by name |
 | `lsqvce:covModel:denseArcTooLong` | an arc longer than 20 000 epochs under a dense noise law or under `Estimate = "noise"` | cut the arcs shorter, or see *Large problems* |
 
 A frequent mistake that raises nothing: a `Build` that is **not deterministic**, for
@@ -3245,7 +3246,7 @@ stream, as the tutorial does.
 
 | message | meaning | what to do |
 |---|---|---|
-| `lsqvce:qr:singularR` / `lsqvce:qr:rankDeficient` | the common parameters are not all determined by the data: a free network without a datum, an offset that a per-arc bias absorbs | add a datum or a regularisation as a prior (*Priors and regularisation*), or remove the parameter the data cannot see. The toolbox never guesses a datum |
+| `lsqvce:QRSystem:singularR` / `lsqvce:QRSystem:rankDeficient` | the common parameters are not all determined by the data: a free network without a datum, an offset that a per-arc bias absorbs | add a datum or a regularisation as a prior (*Priors and regularisation*), or remove the parameter the data cannot see. The toolbox never guesses a datum |
 | `lsqvce:adjustVCEjoint:notConverged` (warning) | the noise loop used up `MaxPasses` before it settled; `R.stopReason` is `"maxPasses"` | the last pass is returned in full. Look at `R.plot("convergence")`; raise `MaxPasses`, or see *When the loop did not settle* in *Reading the results and the report* |
 
 ## The run finishes, but the numbers look wrong

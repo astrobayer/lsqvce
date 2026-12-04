@@ -15,11 +15,9 @@ function tests = test_fit
 %
 %   Run: runtests('tests/test_fit')
 %
-%   Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): three tests of the
-%   observation-group factors of the nonlinear batched kind -- the dense
-%   Helmert fixed point, the recovery of true sigmas with its metamorphic
-%   twins, and the contract. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, D-001, A-002,
+%   A-018, A-009, A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-29 (CET, UTC+01:00), WP-159: the guard of demo_tutorial,
 %   the Manual's tutorial and the worked example of prepareDay. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -127,7 +125,7 @@ function testFitVceReproducesTheEngine(tc)
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     [data, ~] = declaration();
     % the same budget on both spellings: vce reads MaxOuter, ellmer JointMaxIter
-    base = {'MaxPasses', 2, 'Noise', struct('Grid', 8), 'Seed', 7, 'Verbose', false};
+    base = {'MaxPasses', 2, 'NoiseEstimation', struct('Grid', 8), 'TraceSeed', 7, 'Verbose', false};
     Rv = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, Estimate="noise", Pool="stream", ArcFactors=false));
     dataE = data;
     ots = fieldnames(dataE.systems(1).covariance);
@@ -743,13 +741,13 @@ function testUnsettledRobustRunAdvisesItsOwnOptions(tc)
     l(7) = l(7) + 30;
     muteWarn(tc, 'lsqvce:adjustRobust:notConverged');
     Rr = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), lsqvce.Options(Robust="huber", ...
-                    RobustOpts=struct('MaxIter', 1), Verbose=false));
+                    RobustOpts=struct('MaxPasses', 1), Verbose=false));
     tc.assumeFalse(Rr.converged, 'one IRLS pass does not settle');
     V = Rr.report('Verbose', false);
     codes = cellfun(@(f) f.code, V.findings, 'UniformOutput', false);
     k = find(strcmp(codes, 'NOISE_UNSETTLED'), 1);
     tc.assertNotEmpty(k);
-    tc.verifyTrue(contains(V.findings{k}.msg, 'RobustOpts.MaxIter'));
+    tc.verifyTrue(contains(V.findings{k}.msg, 'RobustOpts.MaxPasses'));
     tc.verifyFalse(contains(V.findings{k}.msg, 'R.convergence()'));
     try
         Rr.convergence();
@@ -963,7 +961,7 @@ function testRobustFixedPointOnTheBatchKind(tc)
     bf   = @(k) deal(A(idx{k}, :), l(idx{k}), p(idx{k}));
     data = struct('batchFcn', bf, 'numUnknowns', size(A, 2), 'numBatches', 2);
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Robust="huber", ...
-                   RobustOpts=struct('MaxIter', 40, 'Tol', 1e-12), Verbose=false));
+                   RobustOpts=struct('MaxPasses', 40, 'Tolerance', 1e-12), Verbose=false));
     fac = R.history(end).factor;
     tc.verifyEqual(R.meta.options.kind, 'batch');
     tc.verifyEqual(numel(fac), numel(l), 'one factor per observation, batches in order');
@@ -980,7 +978,7 @@ function testArmaAndPsdLawsAgreeNoWorseUnderIrls(tc)
     % Issue #110 test 5. The same process declared two ways -- the ARMA
     % itself, and the PSD evaluated from it -- is NOT the same model: 'psd'
     % is the SAMPLED spectrum, piecewise linear between 4096 ordinates (and
-    % whitened by Noise.Whitener: exact Toeplitz by default since WP-125, an
+    % whitened by NoiseEstimation.Whitener: exact Toeplitz by default since WP-125, an
     % AR(30) fit before), so the two disagree at that level whatever the
     % estimator. The issue asks for agreement
     % "within the AR-order tolerance", which is a number this session cannot
@@ -1007,7 +1005,7 @@ end
 
 function testWhitenerReachesADeclaredPsdLaw(tc)
 % categories: metamorphic, contract
-    % WP-126 (finding F3 of the WP-125 review): Noise.Whitener governs a
+    % WP-126 (finding F3 of the WP-125 review): NoiseEstimation.Whitener governs a
     % DECLARED psd law end to end -- Options -> adjustBlock / adjustRobust
     % 'PsdMode' -> the loaders' UserOpt -> covModel. test_options only checks
     % the name-value pair; here the route itself: the same declaration fitted
@@ -1016,32 +1014,32 @@ function testWhitenerReachesADeclaredPsdLaw(tc)
     % the AR(30) fit, small against the estimate), with plain GLS and IRLS.
     [dArma, cfg] = declaration();
     dPsd = withPsdLaw(dArma, cfg);
-    xT = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Noise=struct('Whitener', "toeplitz"), Verbose=false)).x;
-    xR = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Noise=struct('Whitener', "ar"), Verbose=false)).x;
+    xT = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(NoiseEstimation=struct('Whitener', "toeplitz"), Verbose=false)).x;
+    xR = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(NoiseEstimation=struct('Whitener', "ar"), Verbose=false)).x;
     tc.verifyNotEqual(xT, xR, 'the Whitener must reach the declared law');
     % tol: the same premise as testArmaAndPsdLawsAgreeNoWorseUnderIrls -- two
     % whiteners of one process differ by the AR(30) fit, well under 1 %
     tc.verifyLessThan(norm(xT - xR), 1e-2 * norm(xT), 'both whiten the same process');
-    rT = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Robust="huber", Noise=struct('Whitener', "toeplitz"), Verbose=false)).x;
-    rR = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Robust="huber", Noise=struct('Whitener', "ar"), Verbose=false)).x;
+    rT = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Robust="huber", NoiseEstimation=struct('Whitener', "toeplitz"), Verbose=false)).x;
+    rR = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Robust="huber", NoiseEstimation=struct('Whitener', "ar"), Verbose=false)).x;
     tc.verifyNotEqual(rT, rR, 'the Whitener must reach the declared law under IRLS too');
 end
 
 function testWhitenerIsCaseFreeOnTheNoisePath(tc)
 % categories: metamorphic, contract
-    % WP-137 (code review of WP-135, its lane-4 low "Noise.Whitener unvalidated
+    % WP-137 (code review of WP-135, its lane-4 low "NoiseEstimation.Whitener unvalidated
     % on the noise path"): Options checks the Whitener in any case and its
-    % engineArgs lower it, but fit's joint path passed char(Noise.Whitener)
+    % engineArgs lower it, but fit's joint path passed char(NoiseEstimation.Whitener)
     % raw to jointModelOpt, whose 'PsdMode' takes lowercase only -- "AR" ran
     % under Estimate "none" and died on pass 1 under "noise". The two spellings
     % are now one run, bitwise.
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % two passes on purpose (gate rule 7)
     [dArma, cfg] = declaration();
     dPsd = withPsdLaw(dArma, cfg);
-    xLo = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Estimate="noise", MaxPasses=2, Seed=3, ...
-                     Noise=struct('Grid', 16, 'Whitener', "ar"), Verbose=false)).x;
-    xUp = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Estimate="noise", MaxPasses=2, Seed=3, ...
-                     Noise=struct('Grid', 16, 'Whitener', "AR"), Verbose=false)).x;
+    xLo = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Estimate="noise", MaxPasses=2, TraceSeed=3, ...
+                     NoiseEstimation=struct('Grid', 16, 'Whitener', "ar"), Verbose=false)).x;
+    xUp = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(Estimate="noise", MaxPasses=2, TraceSeed=3, ...
+                     NoiseEstimation=struct('Grid', 16, 'Whitener', "AR"), Verbose=false)).x;
     tc.verifyEqual(xUp, xLo, 'the Whitener''s case does not matter on the noise path');
 end
 
@@ -1057,7 +1055,7 @@ function testNoiseEstimatesADeclaredPhysicalPsdLaw(tc)
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % three passes on purpose (gate rule 7)
     [dArma, cfg] = declaration();
     dPsd = withPsdLaw(dArma, cfg);
-    o = lsqvce.Options(Estimate="noise", MaxPasses=3, Noise=struct('Grid', 16), Verbose=false);
+    o = lsqvce.Options(Estimate="noise", MaxPasses=3, NoiseEstimation=struct('Grid', 16), Verbose=false);
     R = lsqvce.engine.fitDeclaration(dPsd, o);                          % errored on pass 1 before
     tc.verifyEqual(R.stopReason == "converged" || R.stopReason == "maxPasses", true);
     xA = lsqvce.engine.fitDeclaration(dArma, Verbose=false).x;
@@ -1300,15 +1298,15 @@ function testCoefficientsTable(tc)
     % tol: exact -- the same arithmetic on the same numbers
     tc.verifyEqual(T.estimate, R.x);
     tc.verifyEqual(T.se, sqrt(max(diag(R.sol.Cxx), 0)));
-    % WP-181: the multiplier is Student t on sol.dof (it was the normal z)
-    k95 = lsqvce.kernel.stat.tCrit(0.05, R.sol.dof);
+    % WP-181: the multiplier is Student t on sol.r (it was the normal z)
+    k95 = lsqvce.kernel.stat.tCrit(0.05, R.sol.r);
     % tol: 1e-12 -- the same tCrit on the same dof; tCrit itself is pinned in test_lsqvce
     tc.verifyEqual((T.upper - T.estimate) ./ T.se, k95 * ones(cfg.nc, 1), 'RelTol', 1e-12);
     tc.verifyGreaterThan(k95, 1.959963984540054, 'Student t lies above the normal z');
     a1 = 1 - erf(1/sqrt(2));                              % P(|Z| > 1)
     T1 = R.coefficients(Alpha = a1);
     % tol: as above
-    tc.verifyEqual(T1.upper - T1.estimate, lsqvce.kernel.stat.tCrit(a1, R.sol.dof) * T1.se, 'RelTol', 1e-12);
+    tc.verifyEqual(T1.upper - T1.estimate, lsqvce.kernel.stat.tCrit(a1, R.sol.r) * T1.se, 'RelTol', 1e-12);
     tc.verifyTrue(all(T.lower < T.estimate & T.estimate < T.upper));
     ok = false;
     try
@@ -1332,7 +1330,7 @@ function testCoefficientsUseStudentT(tc)
     n = 8;  A = [ones(n, 1), (1:n).', ((1:n).').^2];
     l = A*[1; 2; 3] + randn(rs, n, 1);
     R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
-    tc.verifyEqual(R.sol.dof, 5);
+    tc.verifyEqual(R.sol.r, 5);
     T = R.coefficients();
     % tol: 1e-12 relative -- tCrit's beta form at dof 5 inverts to ~1e-15
     tc.verifyEqual((T.upper - T.estimate) ./ T.se, 2.570581835636316 * ones(3, 1), 'RelTol', 1e-12);
@@ -1354,8 +1352,8 @@ function testEllmerThroughFitReproducesDirect(tc)
     % nonPD and the driver reports noArcs (the L3 r1/r2 catches, together
     % with G-08's lag-unit defect). NumLags = arc length avoids truncation.
     nLag = cfg.mArc;
-    opts = lsqvce.Options(Estimate="noise", Noise=struct('Grid', nLag), MaxPasses=2, Probes=20, ...
-                          Seed=7, Verbose=false);
+    opts = lsqvce.Options(Estimate="noise", NoiseEstimation=struct('Grid', nLag), MaxPasses=2, NumProbes=20, ...
+                          TraceSeed=7, Verbose=false);
     R = lsqvce.engine.fitDeclaration(data, opts);
 
     L = loaderOf(cfg, data.systems(1), data);
@@ -1364,8 +1362,8 @@ function testEllmerThroughFitReproducesDirect(tc)
                  lsqvce.engine.jointModelOpt(model, streams, 'PsdMode', 'toeplitz'));
     % WP-154: the direct call takes the smoothing fit resolves -- the Options
     % default is 1, the engine's own default 0
-    out = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', nLag, 'MaxIter', 2, 'Probes', 20, ...
-                                'Seed', 7, 'Verbose', false, 'Smooth', opts.Noise.Smooth);
+    out = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', nLag, 'MaxIter', 2, 'NumProbes', 20, ...
+                                'TraceSeed', 7, 'Verbose', false, 'Smooth', opts.NoiseEstimation.Smooth);
     % tol: 1e-12 -- identical code path; the seed fixes the Hutchinson probes
     tc.verifyEqual(R.x, out.sol.x(:), 'RelTol', 1e-12);
     tc.verifyEqual(R.noise.C, out.C, 'RelTol', 1e-12);
@@ -1479,7 +1477,7 @@ function testCompareCountsTheEliminatedLocals(tc)
     tc.verifyEqual(F.df2, n - cfg.nc - cfg.nl, 'df2 counts the eliminated locals');
     tc.verifyEqual(F.df2, Rfull.diag.r, 'and is the fit''s own redundancy');
     tc.verifyEqual(F.df1, 1);
-    Fref = (Rred.sol.vtv - Rfull.sol.vtv) / (Rfull.sol.vtv / (n - cfg.nc - cfg.nl));
+    Fref = (Rred.sol.vPv - Rfull.sol.vPv) / (Rfull.sol.vPv / (n - cfg.nc - cfg.nl));
     % tol: 1e-10 relative -- the same two residual sums in a closed form
     tc.verifyEqual(F.F, Fref, 'RelTol', 1e-10);
 end
@@ -1498,12 +1496,12 @@ function testUnseededJointRunRecordsAReplayableSeed(tc)
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % MaxPasses 2 stops early by design
     [data, cfg] = declaration();
     nLag = cfg.mArc;
-    base = {'Estimate', "noise", 'Noise', struct('Grid', nLag), 'MaxPasses', 2, ...
-            'Probes', 20, 'Verbose', false};
+    base = {'Estimate', "noise", 'NoiseEstimation', struct('Grid', nLag), 'MaxPasses', 2, ...
+            'NumProbes', 20, 'Verbose', false};
     R1 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}));
     s  = R1.meta.seeds.jointSeed;
     tc.assertTrue(isscalar(s) && isfinite(s), 'an unseeded run records the seed it used');
-    R2 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'Seed', s));
+    R2 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'TraceSeed', s));
     % tol: exact -- the same seed fixes the same probes on the same code path
     tc.verifyEqual(R2.x, R1.x, 'replaying the recorded seed reproduces the run');
     tc.verifyEqual(R2.noise.C, R1.noise.C);
@@ -1646,7 +1644,7 @@ function testMatrixKindRobustReproducesRobust(tc)
     [A, l, p] = matrixFixture();
     l(7) = l(7) + 25;                                   % gross error
     data = struct('A', A, 'l', l, 'p', p);
-    opts = lsqvce.Options(Robust="huber", RobustOpts=struct('MaxIter', 40, 'Tol', 1e-12), Verbose=false);
+    opts = lsqvce.Options(Robust="huber", RobustOpts=struct('MaxPasses', 40, 'Tolerance', 1e-12), Verbose=false);
     R = lsqvce.engine.fitDeclaration(data, opts);
     fac = R.history(end).factor;
     tc.verifyEqual(numel(fac), numel(l));
@@ -1662,7 +1660,7 @@ function testMatrixKindRobustReproducesRobust(tc)
     vw = sqrt(p(:)) .* (A*R.x - l);
     facDef = lsqvce.kernel.robustWeights(vw, 'huber', []);
     % tol: 1e-6 absolute -- the factors were derived from the PREVIOUS
-    % estimate; at Tol 1e-12 on x the two differ by the influence's Lipschitz
+    % estimate; at Tolerance 1e-12 on x the two differ by the influence's Lipschitz
     % constant times the last step, well below 1e-6
     tc.verifyEqual(fac, facDef, 'AbsTol', 1e-6);
     tc.verifyEqual(R.meta.options.kind, 'matrix');
@@ -1682,13 +1680,13 @@ function testRobustFactorsAreTheReturnedSolvesWeights(tc)
     muteWarn(tc, 'lsqvce:adjustRobust:notConverged');   % both runs stop early by design
     for maxIter = [1 3]
         R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Robust="huber", ...
-                       RobustOpts=struct('MaxIter', maxIter), Verbose=false));
+                       RobustOpts=struct('MaxPasses', maxIter), Verbose=false));
         fac = R.history(end).factor;
         Pw = diag(p(:) .* fac(:));  xd = (A.'*Pw*A) \ (A.'*Pw*l);
         % tol: 1e-10 relative -- the same weights on both sides; QR against the
         % normal-equation closed form on a cond ~ 3 design, i.e. rounding
         tc.verifyEqual(R.x, xd, 'RelTol', 1e-10, ...
-            sprintf('MaxIter %d: x must be the weighted solution on the returned factors', maxIter));
+            sprintf('MaxPasses %d: x must be the weighted solution on the returned factors', maxIter));
         if maxIter == 1
             tc.verifyEqual(R.stopReason, "maxPasses");
             tc.verifyEqual(fac, ones(numel(l), 1), 'pass 1 solves unweighted');
@@ -1714,7 +1712,7 @@ function testZeroWeightRowsAreRejectedNotObservations(tc)
     % tol: 1e-12 relative -- as testMatrixKindReproducesAdjust (block QR vs
     % dense normal equations, cond ~ 1e1)
     tc.verifyEqual(R.x, xd, 'RelTol', 1e-12, 'the zero-weight rows carry no information');
-    tc.verifyEqual(R.sol.dof, dof, 'the zero-weight rows leave the dof');
+    tc.verifyEqual(R.sol.r, dof, 'the zero-weight rows leave the dof');
     tc.verifyEqual(R.sigma0, sqrt((vd.'*P*vd) / dof), 'RelTol', 1e-12);   % tol: as above
     D = R.diag;
     tc.verifyEqual(D.r, dof, 'the verdict counts the same redundancy');
@@ -1728,7 +1726,7 @@ function testZeroWeightRowsAreRejectedNotObservations(tc)
     tc.verifyEqual(T.quadrant(z), repmat("rejected", numel(z), 1));
     tc.verifyFalse(any(T.quadrant(k) == "rejected"));
     res = tc.verifyWarningFree(@() R.residuals('Verbose', false));
-    tc.verifyEqual(res.dof, dof, 'the residual pass counts the same dof');
+    tc.verifyEqual(res.r, dof, 'the residual pass counts the same dof');
 end
 
 function testRobustRejectionsLeaveTheDofAndAreLabelled(tc)
@@ -1736,24 +1734,24 @@ function testRobustRejectionsLeaveTheDofAndAreLabelled(tc)
     % WP-133 (review 3 findings 2 and 14). (2) adjustRobust handed the
     % verdict the SAME containers.Map it then overwrote with the next pass's
     % factors: at a maxPasses exit the diagnostics replayed weights the
-    % returned solve never used (vPv against sol.vtv off). (14) A rejected row
+    % returned solve never used (D.vPv against sol.vPv off). (14) A rejected row
     % (factor 0) stayed in the dof and the verdict called it "verified". Now
     % the replay is the returned solve's (vPv equal), the rejected rows are
     % "rejected", out of the dof and sum(r), and the residual pass agrees.
     [A, l, p] = matrixFixture();
     l(7) = l(7) + 25;                                   % one gross error: bisquare zeroes it
     data = struct('A', A, 'l', l, 'p', p);
-    muteWarn(tc, 'lsqvce:adjustRobust:notConverged');   % MaxIter 2 stops early by design
+    muteWarn(tc, 'lsqvce:adjustRobust:notConverged');   % MaxPasses 2 stops early by design
     for maxIter = [2 30]
         R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Robust="bisquare", ...
-                       RobustOpts=struct('MaxIter', maxIter), Verbose=false));
+                       RobustOpts=struct('MaxPasses', maxIter), Verbose=false));
         fac = R.history(end).factor;  z = find(fac == 0);
-        tc.verifyTrue(ismember(7, z), sprintf('MaxIter %d: the blunder is rejected', maxIter));
+        tc.verifyTrue(ismember(7, z), sprintf('MaxPasses %d: the blunder is rejected', maxIter));
         D = R.diag;
         % tol: 1e-9 relative -- the replay drops the rejected rows (p = 0) the
         % solve kept at weight 1e-12: (1e-6 * 25)^2 against v'v ~ 30
         tc.verifyLessThan(D.vPvRelDiff, 1e-9, sprintf('MaxIter %d: the replay is the returned solve''s', maxIter));
-        tc.verifyEqual(R.sol.dof, numel(l) - numel(z) - size(A, 2), 'the rejected rows leave the dof');
+        tc.verifyEqual(R.sol.r, numel(l) - numel(z) - size(A, 2), 'the rejected rows leave the dof');
         tc.verifyEqual(D.excludedIdx(:), z(:), 'and are named');
         tc.verifyEqual(D.quad.rejected, numel(z));
         % tol: the report's own integrity line; the 1e-12-weight rows move sum(r) by ~1e-12
@@ -1868,7 +1866,7 @@ function testGaussNewtonNeverReturnsAnUnevaluatedPoint(tc)
     % F = 24.7 against an accepted 21.9, from [1 -5 0.1] 49.6 against 28.8,
     % from [0.5 15 0.3] 69.0 against 68.4. Starts whose final linearisation is
     % singular (pivots ~1e-28 deep on the plateau) are refused by name
-    % (lsqvce:qr:singularR) and are not used here. Whatever the start, the
+    % (lsqvce:QRSystem:singularR) and are not used here. Whatever the start, the
     % returned point's F is no worse than the best accepted one (default
     % Tolerance, the setting that exposed it).
     t = linspace(0, 10, 40).';  y = 2 ./ (1 + exp(-(t - 5)/0.7)) + 0.02*sin(3*t);
@@ -1915,14 +1913,14 @@ function testGaussNewtonResidualsAreThoseOfTheEstimate(tc)
     tc.verifyEqual(res.sigma0, R.sigma0, 'RelTol', 1e-9);
     w = lobs - (exp(R.x(1)*t) + R.x(2));
     % tol: as above -- the residual pass's mass is F(R.x) itself
-    tc.verifyEqual(res.vtv, w.'*w, 'RelTol', 1e-9);
+    tc.verifyEqual(res.vPv, w.'*w, 'RelTol', 1e-9);
 end
 
 function testGaussNewtonRejectsANonFiniteTrialPoint(tc)
 % categories: robustness, contract
     % WP-133 (review 3): a trial point where the model is not defined (an
     % exp that overflows on a far step, here x^3 past |x| = 10) stopped the
-    % fit with lsqvce:accum:arcNotFinite -- 2 of 40 starts of an exponential
+    % fit with lsqvce:BlockAccumulator:arcNotFinite -- 2 of 40 starts of an exponential
     % decay. It is a REJECTED step now (F = Inf, the damping grows), which is
     % what the damping is for; only a starting point the model cannot
     % evaluate is refused (lsqvce:adjustNonlinear:nonFinite).
@@ -2396,7 +2394,8 @@ function testDatumIsADeclaredPrior(tc)
     tc.verifyEqual(R2.x, R.x, 'RelTol', 1e-8, 'AbsTol', 1e-12);
     % no datum: refused on the block path, cleanly
     lastwarn('');
-    tc.verifyEqual(idOf(@() lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), Verbose=false)), 'lsqvce:qr:singularR');
+    tc.verifyEqual(idOf(@() lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), Verbose=false)), ...
+                   'lsqvce:QRSystem:singularR');
     [~, wid] = lastwarn;  tc.verifyEmpty(wid);
     % a malformed prior is refused by name
     tc.verifyEqual(idOf(@() lsqvce.engine.fitDeclaration(struct('A', A, 'l', l, 'priors', struct('L', ones(1, 3))), Verbose=false)), 'lsqvce:fit:badPrior');
@@ -2412,7 +2411,7 @@ function testBatchKindLinearReproducesAdjust(tc)
     % tol: 1e-12 relative -- block path (batch k = day k) vs dense normal equations
     tc.verifyEqual(R.x, xd, 'RelTol', 1e-12);
     tc.verifyEqual(R.meta.options.kind, 'batch');
-    tc.verifyEqual(R.meta.options.Noise.Grid, 60, 'resolved options carried');
+    tc.verifyEqual(R.meta.options.NoiseEstimation.Grid, 60, 'resolved options carried');
 end
 
 function testKindsBAndCRulesFireBeforeAnyRead(tc)
@@ -2732,7 +2731,7 @@ end
 function testLocalPriorsAreTheCounterpartOfDataPriors(tc)
 % categories: contract, precision
     % R5-D8 round 5: data.systems(k).priors(l) mirrors data.priors(j) -- one
-    % struct per GROUP with L in the columns of B (lsqvce.layout announces
+    % struct per GROUP with L in the columns of B (task.layout() announces
     % them), x0, sigma, from, name, estimate. Each group rides as its own
     % stream prior_<name>. A tight group pins the local to x0; several
     % structs are several groups with their own sigma; a wrong width, a row
@@ -2779,7 +2778,7 @@ function testLocalPriorsAreTheCounterpartOfDataPriors(tc)
                                     'name', 'late', 'estimate', "none");
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     Rj = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                    MaxPasses=3, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                    MaxPasses=3, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     h = Rj.history;
     tc.verifyTrue(any(contains(h.streams, 'prior_late')), 'the late group is a stream of the record');
     tc.verifyEqual(size(h.sigma, 2), numel(h.streams), 'one column per pinned stream');
@@ -2842,7 +2841,7 @@ function testLocalPriorGroupIsEstimatedLikeACommonOne(tc)
     data.systems(1).priors = struct('L', L, 'x0', zeros(size(L, 1), 1), 'sigma', 1e-4, 'name', 'damp', 'estimate', "scale");
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=5, ...
-                     Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     k = find(strcmp(R.noise.stream, 'x1|prior_damp'), 1);
     tc.verifyNotEmpty(k, 'the group is a stream of its own');
     tc.verifyGreaterThan(R.noise.model{k}.sigma, 1, 'the tight damping (1e-4 on O(1) locals) is loosened by the data');
@@ -2852,7 +2851,7 @@ end
 function testDemoPriorsIsTheWorkedLayoutExample(tc)
 % categories: contract, precision
     % R6 WP-96: examples/demo_priors.m is the ONE worked example of
-    % lsqvce.layout -- a rank-deficient calibration case whose datum can only
+    % task.layout() -- a rank-deficient calibration case whose datum can only
     % be written in the columns the layout announces. A demo nobody executes
     % rots, and this one carries measured claims, so both are checked: it must
     % RUN, and the claims of its ACCURACY block must hold.
@@ -2865,13 +2864,13 @@ function testDemoPriorsIsTheWorkedLayoutExample(tc)
     echoWarnings(out);   % WP-145: its warnings reach the gate
 
     tc.verifyClass(R, 'lsqvce.Results');
-    tc.verifyTrue(contains(out, 'lsqvce.layout says'), 'it prints the layout census');
+    tc.verifyTrue(contains(out, 'task.layout() says'), 'it prints the layout census');
     tc.verifyEqual([s.nc, s.nl], [7, 13], 'nc and nl are derived from the two tables');
     tc.verifyEqual(s.nullDim, 3, 'one null direction per day');
     % R7 WP-112 (R7-16): the refusal is the rank decision on the pivots,
     % singularR -- the normal-form fold that dropped the null directions (and
     % made it rankDeficient) is gone from the QR accumulator path
-    tc.verifyEqual(s.unregularised, 'lsqvce:qr:singularR', ...
+    tc.verifyEqual(s.unregularised, 'lsqvce:QRSystem:singularR', ...
                    'without priors the singular case is REFUSED, not solved');
     tc.verifyEqual(s.nPseudo, 9, '1 datum + 2 smoothness + 6 drift rows');
     % the two ways of writing ONE group must give ONE solution: same operator,
@@ -2947,7 +2946,7 @@ function testDemoTutorialMatrixIsTheManualsTutorial(tc)
     % under any datum (rounding at 1e-13 measured)
     tc.verifyLessThan(s.free.dhGap, 1e-10, 'the free network has the same height differences');
     tc.verifyLessThan(abs(s.free.datumSum), 1e-10, 'the datum prior holds');
-    tc.verifyEqual(s.free.refusal, "lsqvce:qr:singularR", 'without a datum fit refuses by name');
+    tc.verifyEqual(s.free.refusal, "lsqvce:QRSystem:singularR", 'without a datum fit refuses by name');
 end
 
 function testDemoTutorialBatchIsTheManualsTutorial(tc)
@@ -3016,7 +3015,7 @@ function testRobustStopRuleIsPerParameterSigma(tc)
     % the reference asks for 1e-12 sigma, which this problem cannot resolve;
     % it ends at its noise floor (or, by chance, on an exact fixed point)
     R2 = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), Robust="huber", ...
-                    RobustOpts=struct('Tol', 1e-12, 'MaxIter', 200), Verbose=false);
+                    RobustOpts=struct('Tolerance', 1e-12, 'MaxPasses', 200), Verbose=false);
     tc.verifyTrue(R1.converged);
     tc.verifyTrue(ismember(R1.stopReason, ["converged", "noiseFloor"]), ...
                   sprintf('stopReason %s', R1.stopReason));
@@ -3041,7 +3040,7 @@ function testRobustStopsAtItsNoiseFloor(tc)
     % Tol 1e-12 cannot be met here (measured before the rule: 200 passes, the
     % step stuck at 5e-5 sigma); the floor ends the run, without a warning
     R = lsqvce.engine.fitDeclaration(d, Robust="huber", ...
-                RobustOpts=struct('Tol', 1e-12, 'MaxIter', 200), Verbose=false);
+                RobustOpts=struct('Tolerance', 1e-12, 'MaxPasses', 200), Verbose=false);
     tc.verifyTrue(R.converged);
     tc.verifyLessThan(numel(R.history), 200, 'the floor, not the budget, ends the run');
     tc.verifyTrue(ismember(R.stopReason, ["noiseFloor", "converged"]), ...
@@ -3059,7 +3058,7 @@ function testRobustStopsAtItsNoiseFloor(tc)
     % least-squares start with 10 % outliers cannot meet 1e-12)
     muteWarn(tc, 'lsqvce:adjustRobust:notConverged');   % MaxIter 5 at Tol 1e-12, by design
     R0 = lsqvce.engine.fitDeclaration(d, Robust="huber", ...
-                RobustOpts=struct('Tol', 1e-12, 'MaxIter', 5, 'Stall', 0), Verbose=false);
+                RobustOpts=struct('Tolerance', 1e-12, 'MaxPasses', 5, 'Stall', 0), Verbose=false);
     tc.verifyEqual(R0.stopReason, "maxPasses");
     tc.verifyFalse(R0.converged);
 
@@ -3139,7 +3138,7 @@ function testRefusedVtPvIsDiagnosedWithItsOwnSigma0(tc)
     m = 300;  tt = (0:m-1).' * 5;  A = [sin(2*pi*tt/3000), cos(2*pi*tt/3000), ones(m, 1)];
     rs = RandStream('mt19937ar', 'Seed', 6);
     l = A * [1e5; -2e5; 3e5] + 3 * randn(rs, m, 1);  l(50) = l(50) + 25;
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');            % refused on purpose
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');            % refused on purpose
     Rn = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), lsqvce.Options(Backend="normal", Verbose=0));
     Rq = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), lsqvce.Options(Backend="qr", Verbose=0));
     tc.verifyFalse(Rn.diag.s0Fallback, 'no fallback to the a-priori sigma0');
@@ -3164,7 +3163,7 @@ function testContributionsReproduceTheFit(tc)
     tc.verifyEqual(out.x, R.x, 'RelTol', 1e-8);
     tc.verifyEqual(norm(out.Cxx - R.sol.Cxx, 'fro') / norm(R.sol.Cxx, 'fro'), 0, 'AbsTol', 1e-8);
     tc.verifyEqual(out.sigma0, R.sigma0, 'RelTol', 1e-8);
-    tc.verifyEqual(out.dof, R.sol.dof, 'the degrees of freedom add up');
+    tc.verifyEqual(out.r, R.sol.r, 'the degrees of freedom add up');
 end
 
 function testContributionsEqualAFitOverTheExpandedDays(tc)
@@ -3181,7 +3180,7 @@ function testContributionsEqualAFitOverTheExpandedDays(tc)
     tc.verifyEqual(out.x, Rx.x, 'RelTol', 1e-8);
     tc.verifyEqual(norm(out.Cxx - Rx.sol.Cxx, 'fro') / norm(Rx.sol.Cxx, 'fro'), 0, 'AbsTol', 1e-8);
     tc.verifyEqual(out.sigma0, Rx.sigma0, 'RelTol', 1e-8);
-    tc.verifyEqual(out.dof, Rx.sol.dof);
+    tc.verifyEqual(out.r, Rx.sol.r);
     o1 = lsqvce.solveContributions(C, [0.4 1.3 0.9]);
     o2 = lsqvce.solveContributions(C, 2.5 * [0.4 1.3 0.9]);
     % tol: 1e-10 -- the same normal equations times 2.5
@@ -3260,7 +3259,7 @@ function testContributionsRefuseWhatTheyCannotRepresent(tc)
     s.arcs = 2;
     data.systems = s;
     Rs = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Verbose=false));
-    tc.verifyError(@() Rs.contributions(), 'lsqvce:accum:localsCoupleDays');
+    tc.verifyError(@() Rs.contributions(), 'lsqvce:BlockAccumulator:localsCoupleDays');
     rs = RandStream('mt19937ar', 'Seed', 5);
     t  = linspace(0, 1, 40).';
     lobs = exp(0.7*t) - 0.2 + 1e-3*randn(rs, 40, 1);
@@ -3269,7 +3268,7 @@ function testContributionsRefuseWhatTheyCannotRepresent(tc)
                     lsqvce.Options(MaxPasses=15, Tolerance=1e-9, Verbose=false));
     tc.verifyError(@() Rg.contributions(), 'lsqvce:Results:contributionsNonlinear');
     R = lsqvce.engine.fitDeclaration(bootFixture(1:3, 1:3, "known"), lsqvce.Options(Estimate="none", Verbose=false));
-    s2 = R.sol;  s2.dof = s2.dof + 5;
+    s2 = R.sol;  s2.r = s2.r + 5;
     R2 = lsqvce.Results(s2, R.diag, R.acc, [], R.batchFcn, R.nBatch, R.systems, R.meta);
     tc.verifyError(@() R2.contributions(), 'lsqvce:Results:contributionsInconsistent');
     C = R.contributions();
@@ -3314,13 +3313,13 @@ function testGroupFactorsAreTheHelmertFixedPoint(tc)
     for it = 1:500
         w = 1 ./ f(g);  N = A.' * (w .* A);  Q = inv(N);
         xh = N \ (A.' * (w .* y));  v = y - A * xh;
-        r = zeros(3, 1);  vtv = zeros(3, 1);
+        r = zeros(3, 1);  vPv = zeros(3, 1);
         for k = 1:3
             s = g == k;
             r(k) = nnz(s) - trace(Q * (A(s, :).' * (w(s) .* A(s, :))));
-            vtv(k) = sum(w(s) .* v(s).^2);
+            vPv(k) = sum(w(s) .* v(s).^2);
         end
-        fN = f .* vtv ./ r;
+        fN = f .* vPv ./ r;
         done = max(abs(fN ./ f - 1)) < 1e-14;  f = fN;
         if done, break, end
     end
@@ -3338,7 +3337,7 @@ function testGroupFactorsAreTheHelmertFixedPoint(tc)
     tc.verifyEqual(G.m, accumarray(g, 1), 'the group sizes');
     % tol: the exact identity sum r_g = m - u, to the rounding of three traces
     tc.verifyEqual(sum(G.r), numel(y) - 3, 'AbsTol', 1e-8, 'sum r_g = m - u');
-    % tol: vtv / r = 1 at the fixed point, to the factors' 1e-8
+    % tol: vPv / r = 1 at the fixed point, to the factors' 1e-8
     tc.verifyEqual(G.ratio, ones(3, 1), 'RelTol', 1e-7, 'the final weights fit every group');
     w = 1 ./ f(g);  xh = (A.' * (w .* A)) \ (A.' * (w .* y));
     % tol: the GLS solve at the oracle factors; 1e-8 of the factors moves x by
@@ -3444,7 +3443,7 @@ function testGroupFactorsContract(tc)
     tc.verifyFalse(Rm.noise.groups.converged);
     % the run's diagnostics work on the grouped rows
     Rg = lsqvce.fit(taskOf(bf), Estimate="noise", Tolerance=1e-6);
-    tc.verifyEqual(Rg.residuals().dof, numel(y) - 2, 'every row once, in the dof');
+    tc.verifyEqual(Rg.residuals().r, numel(y) - 2, 'every row once, in the dof');
 end
 
 function [A, y, g, idx, sig] = groupFixture(nonlinear)

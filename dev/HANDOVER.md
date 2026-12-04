@@ -14241,3 +14241,35 @@ oneArc keeps its inline load (the `uo` stamping is interleaved with start values
 **Audit.** `option_groups` (check 27) read the RobustOpts and Parallel fields from the
 property line, which now calls the defaults function: it reads all five groups from their
 defaults functions (GaussNewton is checked for the first time).
+
+### 12.125 WP-192 — the readability review's interface renames; version 8.0.0 (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 192 | Readability review, class I (A-002, A-006, A-009, A-010, A-018, A-022, A-023, B-004, C-008, D-001..D-005, D-008, D-009, D-013, D-014, E-010; owner decision 2026-12-04: hard renames in 8.0.0, no aliases, RELEASE_NOTES lists each): one name per quantity across the interface (`vPv`, `r`, `NumProbes`/`ProbeBlock`, `TraceSeed`, `NoiseEstimation`, `RobustOpts.Tolerance`/`MaxPasses`, `epochWeights`, `RMin`, `InitialSigma`, ...); one key order (sysID, obsType, day, arcId); one unit spelling per error id; `lsqvce.layout`, `L.localPlan`, `BlockAccumulator.systems`, `D.qv` removed; internal helpers out of the public interface; robustWeights' sixth output `tune` (Huber's c written once). Version 8.0.0 with RELEASE_NOTES (also the numerics WPs 181..186, unreleased since 7.5.1) | 191 | **DONE** (2026-12-04, PR #248; v8.0.0) |
+
+**The full list of renames and removals is RELEASE_NOTES 8.0.0**; it is not repeated here.
+
+**Kept on purpose.** `lsqvce:fit:*` raised in fitDeclaration and declaration: fit's documented
+declaration contract (26 ids), and fit is the unit the user calls. verdict's method ids
+(`lsqvce:diagnose:*`, `snoop:*`, `systematic:*`, `ftest:*`, `ellipse:*`): the user reaches
+them as methods of Results. Private helpers keep the id of the public unit they serve
+(`lsqvce:adjustBlock:*` in normalizeSystems, `lsqvce:makeLoader:badValidity` in validityOf,
+`lsqvce:BlockAccumulator:notWholeEpochs` in arcBatchWhiten); `lsqvce:robust:atBreakdown`
+stays, since two drivers (adjustRobust, adjustVCEjoint) raise it through one helper.
+`redundancy`'s `MinRedundancy` is the per-GROUP threshold and keeps its name (outliers'
+per-observation one is now `RMin`). adjustBlock's spec field `.loader` keeps its name: it
+holds a Loader struct or a closure, not only a dataFcn. `Results.setIterative` is hidden,
+not private: engine functions call it. Loader callbacks keep `(day, obsType, arcID, opt)`:
+D-003 is about the key builders. D-014: the six kernels already named their argument
+groups (WP-187).
+
+**Since column.** error_ids.csv rows first raised after 7.5.1 (v7.5.2 in the catalogue,
+never released) and every renamed id now read since v8.0.0.
+
+**Audit.** option_groups follows the renamed group (`NoiseEstimation`,
+`noiseEstimationDefaults`); `html/lsqvce.layout.html` and its index row are gone with the
+unit.
+
+**Closes the readability review of 7.5.1** (scratchpad report, 2026-12-04): T in WP-187,
+E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.

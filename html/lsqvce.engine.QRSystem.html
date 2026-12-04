@@ -113,30 +113,30 @@ for k = 1:4                                % four whitened batches of 50 rows
     Ab = randn(50, 3);  lb = Ab*x0 + 0.1*randn(50, 1);
     acc.add(Ab, lb);
 end
-[x, Cxx, s0sq, dof] = acc.solve();         % x ~ x0, s0sq ~ 0.01, dof = 197</pre>
+[x, Cxx, s0sq, r] = acc.solve();         % x ~ x0, s0sq ~ 0.01, r = 197</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:qr:badWidth       a block&#x27;s column count disagrees with the first
-  lsqvce:qr:sizeMismatch   A and l disagree on their row count
-  lsqvce:qr:badMerge       merging two systems of different widths
-  lsqvce:qr:noData         solve() before anything was added
-  lsqvce:qr:rankDeficient  R is rank deficient and no datum was supplied
-  lsqvce:qr:singularR      a pivot of the factor is below RankTol (relative):
-                           a parameter or combination is not determined
-  lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
-                           reproduces the data exactly by construction)
+<pre class="example">  lsqvce:QRSystem:badWidth       a block&#x27;s column count disagrees with the first
+  lsqvce:QRSystem:sizeMismatch   A and l disagree on their row count
+  lsqvce:QRSystem:badMerge       merging two systems of different widths
+  lsqvce:QRSystem:noData         solve() before anything was added
+  lsqvce:QRSystem:rankDeficient  R is rank deficient and no datum was supplied
+  lsqvce:QRSystem:singularR      a pivot of the factor is below RankTol (relative):
+                                 a parameter or combination is not determined
+  lsqvce:QRSystem:noRedundancy   n = rank, so sigma0 is undefined (the model
+                                 reproduces the data exactly by construction)
 
 WARNINGS
-  lsqvce:qr:cancellation   the residual mass was destroyed by
-                           cancellation -- either in a merge() fold of a
-                           pre-eliminated (normal-form) contribution, or
-                           by rotation round-off at extreme dynamic
-                           range -- and vtv/s0sq are returned as NaN,
-                           never as a plausible number (WP-50).
-                           lsqvce.engine.residuals() supersedes them.</pre>
+  lsqvce:QRSystem:cancellation  the residual mass was destroyed by
+                                cancellation -- either in a merge() fold of a
+                                pre-eliminated (normal-form) contribution, or
+                                by rotation round-off at extreme dynamic
+                                range -- and vPv/s0sq are returned as NaN,
+                                never as a plausible number (WP-50).
+                                lsqvce.engine.residuals() supersedes them.</pre>
 <h3>Accuracy</h3>
 <pre class="example">  x from Householder/Givens updates: relative error ~ eps*cond(A) (the
   reason this backend exists; see the measured comparison in
-  test_precision). vtv is carried as the squared residual row of the
+  test_precision). vPv is carried as the squared residual row of the
   augmented factor: exact to ~eps*mass through ROTATIONS. Since 6.7
   (R7 WP-112) a pre-eliminated contribution arrives as rows with its
   residual row, so this holds through merge() too; only a contribution
@@ -151,8 +151,8 @@ WARNINGS
 
 See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.</pre>

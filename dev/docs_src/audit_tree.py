@@ -1240,7 +1240,7 @@ def option_groups(src):
     """{group: [field, ...]} from Options.m's group defaults."""
     groups = {}
     # WP-191 (C-009): every group's defaults live in one static function.
-    for g, fn in (('Noise', 'noiseDefaults'), ('Diagnostics', 'diagnosticsDefaults'),
+    for g, fn in (('NoiseEstimation', 'noiseEstimationDefaults'), ('Diagnostics', 'diagnosticsDefaults'),
                   ('RobustOpts', 'robustOptsDefaults'), ('Parallel', 'parallelDefaults'),
                   ('GaussNewton', 'gaussNewtonDefaults')):
         m = re.search(r'function \w+ = %s\(\)\s*\n(.*?)\n        end' % fn, src, re.S)
@@ -1261,7 +1261,7 @@ def check_group_fields_are_consumed(src):
         note('options', '+lsqvce/Options.m: no option groups found')
         return
     red = src
-    for fn in ('noiseDefaults', 'diagnosticsDefaults', 'groupDefaults', 'groupTable',
+    for fn in ('noiseEstimationDefaults', 'diagnosticsDefaults', 'groupDefaults', 'groupTable',
                'disp', 'mergeGroup'):
         red = re.sub(r'function [^\n]*\b%s\(.*?\n        end\n' % fn, '', red, flags=re.S)
     red = re.sub(r'^    properties\s*$.*?^    end\s*$', '', red, flags=re.S | re.M)

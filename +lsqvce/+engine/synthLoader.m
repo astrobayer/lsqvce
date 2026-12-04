@@ -162,7 +162,7 @@ function out = synthLoader(cfg, sysID, day, obsType, arcID, opt)
     % makeLoader does (epochWeights as a nugget before the law, rowWeights
     % after it). A factor meant for this arc was ignored while the driver
     % reported it applied; it is refused instead.
-    rk = lsqvce.util.rowWeightKey(lsqvce.util.getfielddef(opt, 'sysID', sysID), day, obsType, arcID);
+    rk = lsqvce.util.rowWeightKey(lsqvce.util.getfielddef(opt, 'sysID', sysID), obsType, day, arcID);
     for f = {'rowWeights', 'epochWeights'}
         if isfield(opt, f{1}) && ~isempty(opt.(f{1})) && isKey(opt.(f{1}), rk)
             error('lsqvce:synthLoader:robustFactors', ...

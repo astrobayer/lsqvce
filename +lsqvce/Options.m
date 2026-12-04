@@ -7,8 +7,9 @@ classdef Options
 %                                                 argument is refused by MATLAB)
 %   opts.Name = Value                             change one later (a typed knob and a
 %                                                 group field name are checked at once;
-%                                                 Verbose, OnPass, Noise.Grid and
-%                                                 Noise.Whitener when fit runs)
+%                                                 Verbose, OnPass, NoiseEstimation.Grid
+%                                                 and NoiseEstimation.Whitener when
+%                                                 fit runs)
 %   R = lsqvce.fit(task, Name, Value, ...)        the same names, straight on fit
 %
 %   WHAT TO ESTIMATE, HOW TO RUN. Everything ABOUT A STREAM (its law, whether
@@ -50,11 +51,11 @@ classdef Options
 %                                   per pass, the factors in every arc's
 %                                   whitener on the next pass; MaxPasses is the
 %                                   budget, RobustOpts.Tuning the constants
-%                                   (RobustOpts.MaxIter / Tol belong to the
-%                                   stand-alone IRLS only)
+%                                   (RobustOpts.MaxPasses / .Tolerance belong to
+%                                   the stand-alone IRLS only)
 %     MaxPasses  double  10         the pass budget of the variance-component
 %                                   loop and of Gauss-Newton. IRLS has its OWN
-%                                   budget, RobustOpts.MaxIter
+%                                   budget, RobustOpts.MaxPasses
 %     Tolerance  double  1e-2       the variance-component loop stops when
 %                                   every arc factor changed by less than it,
 %                                   and every spectral bin by less than it
@@ -68,11 +69,11 @@ classdef Options
 %                                   both are also the group-factor loop's:
 %                                   updates, and max factor change (WP-170)
 %     Backend    "qr" | "normal"    square-root vs normal equations
-%     Probes     double  100        Hutchinson probes for the per-lag
+%     NumProbes  double  100        Hutchinson probes for the per-lag
 %                                   redundancies; an integer >= 1 (Ellmer's
 %                                   value is 100). The joint estimator has no
 %                                   exact route, so 0 is refused
-%     Seed       [] | double        RNG seed for the probes (recorded)
+%     TraceSeed  [] | double        RNG seed for the probes (recorded)
 %     CacheDays  double  1          built days kept resident per system; Inf =
 %                                   the whole calendar (one build per run). A
 %                                   system's Prepare result is the current
@@ -106,7 +107,10 @@ classdef Options
 %                                   your error as cause)
 %
 %   GROUPS (structs; set fields one at a time or give a whole struct)
-%     Noise        Grid 60             spectral bins of the estimated law, 0 ..
+%     NoiseEstimation  how the noise is estimated (Estimate "noise") and how a
+%                  PSD law whitens -- not a law itself: a stream's law is its
+%                  Noise= (LSQVCE.NOISE)
+%                  Grid 60             spectral bins of the estimated law, 0 ..
 %                                      Nyquist (an integer >= 2); exact at every
 %                                      lag for any Grid
 %                  Whitener "toeplitz"|"ar"|"arma"  how a PSD law whitens:
@@ -137,7 +141,8 @@ classdef Options
 %                  FreezeRedundancy 1               components below it hold
 %                  SkipThreshold 0.2                skip RATE of ONE stream's arcs
 %                                                   that refuses the pass
-%     RobustOpts   Tuning [], MaxIter 30, Tol 1e-8,   (Stall: IRLS circling below
+%     RobustOpts   Tuning [], MaxPasses 30 (IRLS passes), Tolerance 1e-8 (step, in
+%                  formal sigma),                  (Stall: IRLS circling below
 %                  Stall 1e-3                      Stall sigma for 3 passes stops
 %                                                  "converged", stopReason
 %                                                  "noiseFloor"; 0 = off, WP-174)
@@ -188,17 +193,17 @@ classdef Options
 %     MATLAB:validators:*          a typed property receives a value outside
 %                                  its type / set / range (at assignment)
 %     (the next four at construction, or when fit runs after opts.Name = Value)
-%     lsqvce:Options:badGrid       Noise.Grid is not an integer >= 2
+%     lsqvce:Options:badGrid       NoiseEstimation.Grid is not an integer >= 2
 %     lsqvce:Options:badVerbose    Verbose is neither logical nor an integer 0..2
 %     lsqvce:Options:badOnPass     OnPass is neither [] nor a function handle
-%     lsqvce:Options:badWhitener   Noise.Whitener is not "toeplitz" | "ar" | "arma"
+%     lsqvce:Options:badWhitener   NoiseEstimation.Whitener is not "toeplitz" | "ar" | "arma"
 %                                  (any case)
 %     lsqvce:Options:badGroupField a group struct carries an unknown field
 %     lsqvce:Options:badTarget     engineArgs target is unknown
 %
 %   EXAMPLE
 %     opts = lsqvce.Options(Estimate="noise", Pool="obsType");
-%     opts.Noise.Grid = 2160;  opts.Parallel.Mode = "parfor";
+%     opts.NoiseEstimation.Grid = 2160;  opts.Parallel.Mode = "parfor";
 %     % Robust ~= "none" together with Estimate = "noise" runs the robust pass
 %     % inside the joint loop:
 %     opts.Robust = "huber";
@@ -209,7 +214,7 @@ classdef Options
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009, D-011).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-009, A-010; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties
@@ -220,13 +225,13 @@ classdef Options
         MaxPasses  (1,1) double {mustBeInteger, mustBePositive} = 10
         Tolerance  (1,1) double {mustBePositive} = 1e-2
         Backend    (1,1) string {mustBeMember(Backend, ["qr","normal"])} = "qr"
-        Probes     (1,1) double {mustBeInteger, mustBePositive} = 100
-        Seed       double = []
+        NumProbes  (1,1) double {mustBeInteger, mustBePositive} = 100
+        TraceSeed  double = []
         CacheDays  (1,1) double {mustBePositive} = 1
         Verbose    = false
         OnPass     = []
 
-        Noise       (1,1) struct = lsqvce.Options.noiseDefaults()
+        NoiseEstimation (1,1) struct = lsqvce.Options.noiseEstimationDefaults()   % WP-192 (A-010)
         RobustOpts  (1,1) struct = lsqvce.Options.robustOptsDefaults()
         Diagnostics (1,1) struct = lsqvce.Options.diagnosticsDefaults()
         Parallel    (1,1) struct = lsqvce.Options.parallelDefaults()
@@ -249,8 +254,8 @@ classdef Options
         end
 
         % group setters MERGE a partial struct onto the defaults, so
-        % Options(Noise=struct('Grid', 2160)) and opts.Noise.Grid = 2160 both work
-        function obj = set.Noise(obj, s),       obj.Noise       = lsqvce.Options.mergeGroup(lsqvce.Options.noiseDefaults(), s, 'Noise'); end
+        % Options(NoiseEstimation=struct('Grid', 2160)) and opts.NoiseEstimation.Grid = 2160 both work
+        function obj = set.NoiseEstimation(obj, s), obj.NoiseEstimation = lsqvce.Options.mergeGroup(lsqvce.Options.noiseEstimationDefaults(), s, 'NoiseEstimation'); end
         function obj = set.RobustOpts(obj, s),  obj.RobustOpts  = lsqvce.Options.mergeGroup(lsqvce.Options.robustOptsDefaults(), s, 'RobustOpts'); end
         function obj = set.Diagnostics(obj, s), obj.Diagnostics = lsqvce.Options.mergeGroup(lsqvce.Options.diagnosticsDefaults(), s, 'Diagnostics'); end
         function obj = set.Parallel(obj, s),    obj.Parallel    = lsqvce.Options.mergeGroup(lsqvce.Options.parallelDefaults(), s, 'Parallel'); end
@@ -262,10 +267,10 @@ classdef Options
             % declares a double and the run died mid-way with a
             % MATLAB:validators error the identifier catalogue cannot explain.
             % Nothing in the toolbox ever computed a longest arc for it.
-            g = obj.Noise.Grid;
+            g = obj.NoiseEstimation.Grid;
             if ~(isnumeric(g) && isscalar(g) && isfinite(g) && g >= 2 && g == round(g))
                 error('lsqvce:Options:badGrid', ...
-                    ['Noise.Grid must be an integer >= 2 (got %s). "auto" was ' ...
+                    ['NoiseEstimation.Grid must be an integer >= 2 (got %s). "auto" was ' ...
                      'documented until v5.3 and never implemented; give the ' ...
                      'number of spectral bins you want (60 is the default).'], mat2str(g));
             end
@@ -284,14 +289,14 @@ classdef Options
             % It was forwarded raw: "AR" worked under Estimate "none" and died
             % mid-run (MATLAB:validators) under "noise"; "foo" ran until an
             % engine refused it.
-            w = obj.Noise.Whitener;
+            w = obj.NoiseEstimation.Whitener;
             if ~((ischar(w) || (isstring(w) && isscalar(w))) && ...
                     any(strcmpi(char(w), {'toeplitz', 'ar', 'arma'})))
                 error('lsqvce:Options:badWhitener', ...
-                    'Noise.Whitener must be "toeplitz", "ar" or "arma" (got %s).', ...
+                    'NoiseEstimation.Whitener must be "toeplitz", "ar" or "arma" (got %s).', ...
                     lsqvce.Options.fmt(w));
             end
-            groups = {'Noise', 'RobustOpts', 'Diagnostics', 'Parallel', 'GaussNewton'};
+            groups = {'NoiseEstimation', 'RobustOpts', 'Diagnostics', 'Parallel', 'GaussNewton'};
             d = lsqvce.Options.groupDefaults();
             for k = 1:numel(groups)
                 extra = setdiff(fieldnames(obj.(groups{k})), fieldnames(d.(groups{k})));
@@ -306,7 +311,7 @@ classdef Options
         function args = engineArgs(obj, target)
             obj.validate();
             target = char(string(target));
-            P = obj.Parallel;  N = obj.Noise;
+            P = obj.Parallel;  N = obj.NoiseEstimation;
             par = {'Parallel', string(P.Mode), 'DistributeDays', logical(P.DistributeDays), ...
                    'ParallelThreshold', P.Threshold};
             switch target
@@ -322,12 +327,12 @@ classdef Options
                 case 'adjustRobust'
                     args.nv = [{'Backend', obj.Backend, 'PsdMode', lower(string(N.Whitener)), ...
                                'Influence', obj.Robust, ...
-                               'Tuning', obj.RobustOpts.Tuning, 'MaxIter', obj.RobustOpts.MaxIter, ...
-                               'Tol', obj.RobustOpts.Tol, 'Stall', obj.RobustOpts.Stall}, par, {'Verbose', logical(obj.Verbose), 'Diagnostics', obj.diagnoseNV(), ...
+                               'Tuning', obj.RobustOpts.Tuning, 'MaxIter', obj.RobustOpts.MaxPasses, ...
+                               'Tol', obj.RobustOpts.Tolerance, 'Stall', obj.RobustOpts.Stall}, par, {'Verbose', logical(obj.Verbose), 'Diagnostics', obj.diagnoseNV(), ...
                                'OnPass', obj.OnPass}];
                 case 'adjustVCEjoint'
                     args.nv = {'NumLags', N.Grid, 'MaxIter', obj.MaxPasses, ...
-                               'Tol', obj.Tolerance, 'Probes', obj.Probes, 'Seed', obj.Seed, ...
+                               'Tol', obj.Tolerance, 'NumProbes', obj.NumProbes, 'TraceSeed', obj.TraceSeed, ...
                                'SkipThreshold', N.SkipThreshold, 'Pool', obj.Pool, ...
                                'Verbose', logical(obj.Verbose), ...
                                'Smooth', N.Smooth, 'FreezeRedundancy', N.FreezeRedundancy, ...   % R7-22
@@ -364,7 +369,7 @@ classdef Options
                     n = names{k};
                     v = obj.(n);
                     if isequal(v, d.(n)), mark = '*'; else, mark = ' '; end
-                    fprintf('   %s %-12s %s\n', mark, n, lsqvce.Options.fmt(v));
+                    fprintf('   %s %-15s %s\n', mark, n, lsqvce.Options.fmt(v));
                 end
             end
             fprintf('\n');
@@ -382,7 +387,8 @@ classdef Options
     end
 
     methods (Static)
-        function s = noiseDefaults()
+        function s = noiseEstimationDefaults()
+        %NOISEESTIMATIONDEFAULTS  The NoiseEstimation group's defaults, one authority (WP-192).
             s = struct('Grid', 60, 'Whitener', "toeplitz", ...
                        'Smooth', 1, 'FreezeRedundancy', 1, 'SkipThreshold', 0.2);   % WP-154: Smooth 1
         end
@@ -408,7 +414,7 @@ classdef Options
         end
         function s = robustOptsDefaults()
         %ROBUSTOPTSDEFAULTS  The RobustOpts group's defaults, one authority (WP-191).
-            s = struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3);
+            s = struct('Tuning', [], 'MaxPasses', 30, 'Tolerance', 1e-8, 'Stall', 1e-3);   % WP-192 (A-009)
         end
         function s = parallelDefaults()
         %PARALLELDEFAULTS  The Parallel group's defaults, one authority (WP-191).
@@ -419,7 +425,7 @@ classdef Options
             d = struct('TolF', 1e-10, 'Lambda0', 1e-6, 'NoiseFloor', false);
         end
         function d = groupDefaults()
-            d = struct('Noise', lsqvce.Options.noiseDefaults(), ...
+            d = struct('NoiseEstimation', lsqvce.Options.noiseEstimationDefaults(), ...
                        'RobustOpts', lsqvce.Options.robustOptsDefaults(), ...
                        'Diagnostics', lsqvce.Options.diagnosticsDefaults(), ...
                        'Parallel', lsqvce.Options.parallelDefaults(), ...
@@ -430,9 +436,9 @@ classdef Options
     methods (Static, Access = private)
         function t = groupTable()
             t = {'What to estimate',   {'Estimate', 'Pool', 'ArcFactors', 'Robust'}; ...
-                 'The loop',           {'MaxPasses', 'Tolerance', 'Probes', 'Seed'}; ...
+                 'The loop',           {'MaxPasses', 'Tolerance', 'NumProbes', 'TraceSeed'}; ...
                  'Run control',        {'Backend', 'CacheDays', 'Verbose', 'OnPass'}; ...
-                 'Groups',             {'Noise', 'RobustOpts', 'Diagnostics', 'Parallel', 'GaussNewton'}};
+                 'Groups',             {'NoiseEstimation', 'RobustOpts', 'Diagnostics', 'Parallel', 'GaussNewton'}};
         end
         function s = fmt(v)
             if isa(v, 'function_handle')

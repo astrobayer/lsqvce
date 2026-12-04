@@ -56,7 +56,7 @@ LEVEL 1 -- the scalar SHARE (default, exact, cheap).
   the common part of the leverage of the group&#x27;s rows (z_i the row reduced
   by the elimination of the locals): the fraction of the common solution
   attributable to group g. Exact, from the same sweep as the redundancy
-  (LSQVCE.ENGINE.REDUNDANCY, field tcc); no probing. Over the data the
+  (LSQVCE.ENGINE.REDUNDANCY, field trace); no probing. Over the data the
   t_g sum to nc less what a common prior absorbs, tr(N^-1 K&#x27;K) (WP-131:
   the help said nc), and the shares, relative to the DATA&#x27;s part, to 1.
 
@@ -84,13 +84,14 @@ OPTIONS (Name/Value)
 casings still match -- MATLAB NV semantics -- and enum VALUES are
 case-sensitive lowercase.)
   &#x27;GroupBy&#x27;      char | fh   &#x27;system&#x27; (default) | &#x27;obsType&#x27; | &#x27;day&#x27; | &#x27;arc&#x27; |
-                             @(sysID,obsType,arc,day)-&gt;key, sysID the
+                             @(sysID,obsType,day,arcId)-&gt;key, sysID the
                              system identifier. Same spec as
                              LSQVCE.ENGINE.REDUNDANCY / LSQVCE.ENGINE.VCE.
   &#x27;Level&#x27;        1x1 int     1 (share only, default) or 2 (also the diagonal).
-  &#x27;Probes&#x27;       1x1 int     number of Hutchinson probes Z for Level 2, a
+  &#x27;NumProbes&#x27;    1x1 int     number of Hutchinson probes Z for Level 2, a
                              COUNT (default 100).
-  &#x27;Seed&#x27;         1x1 int|[]  RNG seed for reproducible Level-2 probes ([]).
+  &#x27;TraceSeed&#x27;    1x1 int|[]  RNG seed for reproducible Level-2 probes ([]);
+                             STREAMCONTRIBUTION&#x27;s &#x27;TraceSeed&#x27;.
   &#x27;MinRedundancy&#x27; 1x1        passed to LSQVCE.ENGINE.REDUNDANCY: its
                              per-GROUP small-group threshold on r_g
                              (default 50).
@@ -121,7 +122,7 @@ case-sensitive lowercase.)
                        Level 1) -- WP-134
   .note     char       provenance / weight-dependence reminder</pre>
 <h3>Accuracy</h3>
-<pre class="example">Level 1 is exact (the redundancy sweep&#x27;s tcc): without a common prior
+<pre class="example">Level 1 is exact (the redundancy sweep&#x27;s trace): without a common prior
 the t_g sum to nc to 1e-9 relative, the shares to 1 to 1e-10, and every
 t_g lies within max(6 se, 5 %) of a 4000-probe streamed trace
 (test_contribution (test_contribution_level1_trace_is_exact,
@@ -139,7 +140,7 @@ block (test_contribution (test_contribution_level2_diagonal)). WP-139.</pre>
       acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
   end
   sol = acc.solve();
-  con = lsqvce.engine.contribution(acc, sol, &#x27;GroupBy&#x27;,&#x27;obsType&#x27;, &#x27;Level&#x27;,2, &#x27;Seed&#x27;,1);
+  con = lsqvce.engine.contribution(acc, sol, &#x27;GroupBy&#x27;,&#x27;obsType&#x27;, &#x27;Level&#x27;,2, &#x27;TraceSeed&#x27;,1);
   [con.group.share]                           % scalar share per stream
   bar(con.group(1).diag);                     % per-coefficient share, group 1
   % (R.contribution(...) is the same call on a lsqvce.Results: R.acc, R.sol)
@@ -149,8 +150,8 @@ See also LSQVCE.ENGINE.STREAMCONTRIBUTION, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGI
 
 Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
-Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-003, A-018; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

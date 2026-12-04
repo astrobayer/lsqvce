@@ -30,7 +30,7 @@ function [mixed, repeated] = idDayRules(ids, days)
 %
 %   ERRORS
 %     none: the door raises (lsqvce:fit:mixedIdTypes / duplicateDay,
-%     lsqvce:accum:mixedIdTypes / duplicateDay)
+%     lsqvce:BlockAccumulator:mixedIdTypes  / duplicateDay)
 %
 %   EXAMPLE
 %     [m, r] = idDayRules({'C', 3}, [1 2 2 3])   % m = [1 2], r = 2

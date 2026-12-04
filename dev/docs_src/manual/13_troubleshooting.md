@@ -27,17 +27,19 @@ last part (`localPlan`, say), with the original attached as the cause.
 | identifier | usual cause | fix |
 |---|---|---|
 | `MATLAB:validators:*` | a setting of the wrong kind: `Scope="arcs"`, `Estimate="all"`, a negative `Sigma` | the message names the setting and its allowed values |
-| `lsqvce:fit:structDeclaration`, `lsqvce:layout:structDeclaration`, `lsqvce:Results:structDeclaration` | a v6 `data` struct passed to `fit`, `layout` or `R.toTable` (since 7.0.0 they take a task) | declare a `lsqvce.TaskDefinition`: the migration table in `RELEASE_NOTES.md` maps every field to its call |
+| `lsqvce:fit:structDeclaration`, `lsqvce:Results:structDeclaration` | a v6 `data` struct passed to `fit` or `R.toTable` (since 7.0.0 they take a task) | declare a `lsqvce.TaskDefinition`: the migration table in `RELEASE_NOTES.md` maps every field to its call |
 | `lsqvce:TaskDefinition:duplicateName` | a name used twice: two commons, two locals of a system, a local named like a common, two systems, streams or priors | every name is unique where it lives |
-| `lsqvce:TaskDefinition:badName` | a stream name that is not a MATLAB identifier (`"pos C"`) | letters, digits and underscores, starting with a letter |
+| `lsqvce:SystemDefinition:badName` | a stream name that is not a MATLAB identifier (`"pos C"`) | letters, digits and underscores, starting with a letter |
 | `lsqvce:TaskDefinition:badValid` | `Valid` not `[start end]` with start ≤ end | fractional MJD, or `[]` for always |
 | `lsqvce:TaskDefinition:infoRows` | an `Info` table without one row per name | one row per name |
 | `lsqvce:TaskDefinition:badHandle` | `Prepare` or `Build` is not a function handle, or takes fewer than two arguments | `@myBuild`, with `function out = myBuild(day, ctx)` |
-| `lsqvce:TaskDefinition:missingArgument` | `addStream` without `Build` or `Noise`; a prior without `Sigma`; `fromBatches` without `NumBatches` | add it |
+| `lsqvce:TaskDefinition:missingArgument` | a prior without `Sigma`; `fromBatches` without `NumBatches` | add it |
+| `lsqvce:SystemDefinition:missingArgument` | `addStream` without `Build` or `Noise` | add it |
 | `lsqvce:TaskDefinition:priorTarget` | a prior with both `On` and `L`, or neither | one of the two |
 | `lsqvce:TaskDefinition:wrongKind` | `addCommon`, `addSystem` or a prior with `On` on a task made by `fromMatrices` / `fromBatches` | in-memory tasks take priors by `L` only |
-| `lsqvce:TaskDefinition:badArcs` | some streams of a system have an arc schedule and others none | give the system one `Arcs`, or every stream its own |
-| `lsqvce:TaskDefinition:incomplete` | no `addCommon`, no `addSystem`, a system without a stream, or no calendar | complete the task |
+| `lsqvce:SystemDefinition:badArcs` | some streams of a system have an arc schedule and others none | give the system one `Arcs`, or every stream its own |
+| `lsqvce:TaskDefinition:incomplete` | no `addCommon` or no `addSystem` | complete the task |
+| `lsqvce:SystemDefinition:incomplete` | a system without a stream, or no calendar | complete the task |
 | `lsqvce:makeLoader:localPlan` | `"arc"` locals without an arc schedule | `addSystem(..., Arcs=...)`: a count, an id vector or `@(day, stream)` |
 | `lsqvce:makeLoader:preparedField` | the system's `Settings` has a field `prepared` | rename your field; the name carries `Prepare`'s result |
 | `lsqvce:fit:badPrior` | a pattern `On` that matches no name, or `L` of the wrong width | check the names; write `L` in the columns `task.layout()` announces |
@@ -55,12 +57,12 @@ names the day and the stream.
 | `lsqvce:DayContext:unknownName` | a name in `Local` or `ctx.cols` that is not a parameter of the system, or not on this day (`Valid`) | check `ctx.Local` (its `OnDay` column) |
 | `lsqvce:DayContext:arcRequired` | an `"arc"` local in `ctx.cols` without `Arc=id`, or with an id the day does not schedule | `ctx.cols(names, Arc=ctx.ArcIds(a))` |
 | `lsqvce:DayContext:mixedTables` | one `ctx.cols` call names commons and locals | one call for each: commons are columns of `A`, locals of `B` |
-| `lsqvce:DayContext:localAndB` | one arc gives both `Local` and `B` | one of the two |
-| `lsqvce:DayContext:badLocal` | `Local` not `{names, partials}` rows, partials not m × numel(names), a name twice | as the message says |
-| `lsqvce:DayContext:badArc` | `Arc=` without a schedule, an id not scheduled, an arc added twice | follow `ctx.ArcIds` |
+| `lsqvce:DayData:localAndB` | one arc gives both `Local` and `B` | one of the two |
+| `lsqvce:DayData:badLocal` | `Local` not `{names, partials}` rows, partials not m × numel(names), a name twice | as the message says |
+| `lsqvce:DayData:badArc` | `Arc=` without a schedule, an id not scheduled, an arc added twice | follow `ctx.ArcIds` |
 | `lsqvce:DayContext:badReturn` | `Build` returned something other than `ctx.newDay()` | `out = ctx.newDay(); out.addArc(...);` and return `out` |
 | `lsqvce:makeLoader:dayShape` | an arc whose `A`, `l`, `t` disagree in their numbers of rows | one row count per arc |
-| `lsqvce:accum:arcBadNc`, `arcBadNl` | `A` does not have `ctx.NumCommon` columns, or `B` not `ctx.NumLocal` | build `A` with one column per `addCommon` name; give locals by name |
+| `lsqvce:BlockAccumulator:arcBadNc`, `arcBadNl` | `A` does not have `ctx.NumCommon` columns, or `B` not `ctx.NumLocal` | build `A` with one column per `addCommon` name; give locals by name |
 | `lsqvce:covModel:denseArcTooLong` | an arc longer than 20 000 epochs under a dense noise law or under `Estimate = "noise"` | cut the arcs shorter, or see *Large problems* |
 
 A frequent mistake that raises nothing: a `Build` that is **not deterministic**, for
@@ -73,7 +75,7 @@ stream, as the tutorial does.
 
 | message | meaning | what to do |
 |---|---|---|
-| `lsqvce:qr:singularR` / `lsqvce:qr:rankDeficient` | the common parameters are not all determined by the data: a free network without a datum, an offset that a per-arc bias absorbs | add a datum or a regularisation as a prior (*Priors and regularisation*), or remove the parameter the data cannot see. The toolbox never guesses a datum |
+| `lsqvce:QRSystem:singularR` / `lsqvce:QRSystem:rankDeficient` | the common parameters are not all determined by the data: a free network without a datum, an offset that a per-arc bias absorbs | add a datum or a regularisation as a prior (*Priors and regularisation*), or remove the parameter the data cannot see. The toolbox never guesses a datum |
 | `lsqvce:adjustVCEjoint:notConverged` (warning) | the noise loop used up `MaxPasses` before it settled; `R.stopReason` is `"maxPasses"` | the last pass is returned in full. Look at `R.plot("convergence")`; raise `MaxPasses`, or see *When the loop did not settle* in *Reading the results and the report* |
 
 ## The run finishes, but the numbers look wrong

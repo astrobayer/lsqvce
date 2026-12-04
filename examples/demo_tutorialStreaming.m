@@ -56,7 +56,7 @@ function [R, s] = demo_tutorialStreaming(varargin)
 %     (0.8, -0.3) honestly.
 %
 %   ERRORS  none of its own; a declaration error is raised by the add-call
-%           that makes it (lsqvce:TaskDefinition:*).
+%           that makes it (lsqvce:TaskDefinition:*, lsqvce:SystemDefinition:*).
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.RESULTS,
 %   DEMO_TUTORIALMATRIX, DEMO_TUTORIALBATCH, DEMO_WORKFLOW, DEMO_FIT
@@ -65,9 +65,8 @@ function [R, s] = demo_tutorialStreaming(varargin)
 %   (Anthropic), model Claude Opus 5.5 -- WP-159: the Manual had no runnable
 %   first streaming case, and prepareDay no worked example outside
 %   template/kbr_variational.
-%   Updated 2026-11-03 (CET, UTC+01:00), WP-163: renamed from demo_tutorial, the
-%   third of three tutorials (matrix, batched, streaming). With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-018, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     p = inputParser;
     p.addParameter('verbose', false);
@@ -93,7 +92,7 @@ function [R, s] = demo_tutorialStreaming(varargin)
     T1 = R1.coefficients();
 
     % ---- Step 4: estimate the noise of both streams and solve again ------
-    opts = lsqvce.Options(Estimate="noise", Seed=1, Verbose=o.verbose);
+    opts = lsqvce.Options(Estimate="noise", TraceSeed=1, Verbose=o.verbose);
     R = lsqvce.fit(task, opts);
     verdict = R.report();
     T = R.coefficients();

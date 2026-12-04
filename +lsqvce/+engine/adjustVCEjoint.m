@@ -78,12 +78,12 @@ function out = adjustVCEjoint(accFcn, opt)
 %                                  LSQVCE.ENGINE.JOINTMODELOPT turns the whole
 %                                  model into the loader's covOverride
 %               .Pool .Estimate    the 'Pool' and 'Estimate' options, echoed
-%               .rowWeights containers.Map  the robust factors, ONE PER EPOCH
-%                                  (empty under Influence "none"); despite the
-%                                  name they are NOT per-row: JOINTMODELOPT hands
-%                                  them to the loader as UserOpt.epochWeights (a
-%                                  nugget before the law). UserOpt.rowWeights is
-%                                  another quantity, adjustRobust's per-ROW factors
+%               .epochWeights containers.Map  the robust factors, ONE PER
+%                                  EPOCH (empty under Influence "none"):
+%                                  JOINTMODELOPT hands them to the loader as
+%                                  UserOpt.epochWeights (a nugget before the
+%                                  law). UserOpt.rowWeights is another
+%                                  quantity, adjustRobust's per-ROW factors
 %             On the FIRST call the caller may ignore the model and use its own
 %             a-priori weighting; the driver then estimates from there. On later
 %             calls an accFcn that drops .arcFactor weights an arc-factor stream
@@ -107,16 +107,16 @@ function out = adjustVCEjoint(accFcn, opt)
 %                            error sqrt(2 / r_j) below that (at 1e-2 a tenth
 %                            of it; WP-147) -- and every arc factor and
 %                            PriorDev by at most Tol
-%     'Probes'    1x1 int    Z Hutchinson probes (default 100, Ellmer's value)
-%     'Seed'      1x1 | []   RNG seed for reproducible probes (default []: one
-%                            seed is pinned for the run and returned, out.seed)
+%     'NumProbes' 1x1 int    Z Hutchinson probes (default 100, Ellmer's value)
+%     'TraceSeed' 1x1 | []   RNG seed for reproducible probes (default []: one
+%                            seed is pinned for the run and returned, out.seedUsed)
 %     'Influence' string     "none" (default) | "huber" | "igg3" | "bisquare"
 %              The robust pass inside the loop, in Koch's convention (the
 %              weight is a statement about the OBSERVATION; not Ellmer, who
 %              screens in preprocessing). Each pass forms one statistic per
 %              epoch, Baarda's w on the arc's law (LSQVCE.KERNEL.WSNOOP), in
 %              units of one MAD scale per stream; the factors enter the next
-%              pass as a nugget on the temporal covariance (model.rowWeights
+%              pass as a nugget on the temporal covariance (model.epochWeights
 %              -> UserOpt.epochWeights), q = 1/w - 1, BEFORE the law.
 %              A rejecting influence ("igg3", "bisquare") snoops every arc and
 %              deletes epochs beyond the rejection point; the sweep sees only
@@ -153,10 +153,10 @@ function out = adjustVCEjoint(accFcn, opt)
 %              runs on the raw S.
 %     'Smooth'   1x1 integer >= 0  half-width of psdVCE's moving average over
 %                neighbouring bins (LSQVCE.ENGINE.PSDVCE; lsqvce.fit passes
-%                Options.Noise.Smooth)                               default 0
+%                Options.NoiseEstimation.Smooth)                               default 0
 %     'FreezeRedundancy' 1x1 >= 0  a bin whose redundancy is below it holds its
 %                place in the shape (LSQVCE.ENGINE.PSDVCE; lsqvce.fit passes
-%                Options.Noise.FreezeRedundancy)                     default 0
+%                Options.NoiseEstimation.FreezeRedundancy)                     default 0
 %     'Pool'     "stream" (default; "all" until WP-157) | "obsType" | "all": which streams SHARE
 %                one estimated law (one psdVCE per pool group, out.Sgroups)
 %     'Estimate' [] | containers.Map 'satKey|obsType' -> "none" | "scale" |
@@ -198,9 +198,9 @@ function out = adjustVCEjoint(accFcn, opt)
 %                             .lawGroup / .corrTime / .arcMedian per law (the
 %                             correlation time -1/log(rho_1) and the median arc,
 %                             in epochs); the warnings below read them
-%       .seed      1x1        the probe seed used (the given Seed, or the one
+%       .seedUsed  1x1        the probe seed used (the given TraceSeed, or the one
 %                             pinned for an unseeded run -- R7-37; passing it
-%                             back as 'Seed' replays the run)
+%                             back as 'TraceSeed' replays the run)
 %       .robust    struct     .influence, .scale (1 x nStream, the scale of the w
 %                             statistic per stream, w units: the MAD of the
 %                             last robust sweep's final system; WP-156),
@@ -370,7 +370,8 @@ function out = adjustVCEjoint(accFcn, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-002, C-007).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, D-003, A-006,
+%   C-008, A-010, A-018; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (a): typed `arguments` signature (rule 5) replaces
@@ -385,8 +386,8 @@ arguments
     opt.Sigma2_0 double = []
     opt.MaxIter  (1,1) double {mustBeInteger, mustBePositive} = 10
     opt.Tol      (1,1) double {mustBePositive} = 1e-2
-    opt.Probes   (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.Seed     double {mustBeScalarOrEmpty} = []
+    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
+    opt.TraceSeed double {mustBeScalarOrEmpty} = []
     opt.StepSchedule (1,1) string {mustBeMember(opt.StepSchedule, ["none","decay"])} = "none"
     opt.AvgTail  (1,1) double {mustBeInteger, mustBeNonnegative} = 0
     opt.SkipThreshold (1,1) double {mustBeInRange(opt.SkipThreshold, 0, 1)} = 0.2
@@ -402,7 +403,7 @@ arguments
     % w per EPOCH (WP-156) and the influence turns it into the next pass's
     % per-epoch factors (lsqvce.kernel.robustWeights); they enter the next
     % accumulation as an additive NUGGET before the temporal law
-    % (model.rowWeights -> jointModelOpt -> UserOpt.epochWeights -> covModel's
+    % (model.epochWeights -> jointModelOpt -> UserOpt.epochWeights -> covModel's
     % cm.nugget; R7 WP-115 part 3b), while the sweep's component update sees
     % only the rejected epochs (help, 'Influence'). Prior streams are never
     % re-weighted (a down-weighted datum is a rank defect, not an outlier).
@@ -418,11 +419,11 @@ end
     o = opt;
     % R7-37: an unseeded run PINS one probe seed up front (the package-private
     % probe stream; the global RNG is untouched), as LSQVCE.ENGINE.VCE does. Every
-    % pass then probes with the same Z, and out.seed is the number that
+    % pass then probes with the same Z, and out.seedUsed is the number that
     % replays the run -- before, each pass drew a fresh private seed and none
     % was recoverable, against the "seeds in provenance" contract.
-    if isempty(o.Seed)
-        [~, o.Seed] = probeMatrix(1, 1, 'rademacher', []);
+    if isempty(o.TraceSeed)
+        [~, o.TraceSeed] = probeMatrix(1, 1, 'rademacher', []);
     end
     v = logical(o.Verbose);
 
@@ -478,7 +479,7 @@ end
         % under the old pass-1 model).
         accE = accFcn(struct('S', S, 'C', C, 'sigma2', sigma2, 'iter', 1, 'streamSigma2', [], ...
                              'Sgroups', Smap, 'Cgroups', Cmap, 'Pool', char(o.Pool), 'Estimate', o.Estimate, ...
-                             'lastSol', [], 'rowWeights', W));
+                             'lastSol', [], 'epochWeights', W));
         [pinnedKeys, pinnedRow, pinnedStream] = enumerateArcs(accE);
         s2Map = pinFactors(pinnedKeys, o.Sigma2_0);
         accE = [];                                   %#ok<NASGU> release its stores
@@ -495,7 +496,7 @@ end
                         'streamSigma2', streamMeans(pinnedStream, sigma2), ...
                         'arcFactor', arcFactorMap(pinnedStream, pinnedRow, sigma2, o), ...   % WP-132: Sigma2_0
                         'Sgroups', Smap, 'Cgroups', Cmap, 'Pool', char(o.Pool), 'Estimate', o.Estimate, ...
-                        'lastSol', [], 'rowWeights', W);
+                        'lastSol', [], 'epochWeights', W);
         [W, tauMap, hardFix, rob] = robustPassZero(accFcn(model0), o, nLag, v, rob, W, model0.streamSigma2);
     end
     for it = 1:o.MaxIter
@@ -509,7 +510,7 @@ end
                        'streamSigma2', streamMeans(pinnedStream, sigma2), ...
                        'arcFactor', arcFactorMap(pinnedStream, pinnedRow, sigma2, o), ...   % R7-13
                        'Sgroups', Smap, 'Cgroups', Cmap, 'Pool', char(o.Pool), 'Estimate', o.Estimate, ...
-                       'lastSol', lastSol, 'rowWeights', W);   % R6 WP-105: the robust factors
+                       'lastSol', lastSol, 'epochWeights', W);   % R6 WP-105: the robust factors
         acc   = accFcn(model);
         sol   = acc.solve();
         % WP-134 (third review, finding 1): components the accFcn updates itself
@@ -527,7 +528,7 @@ end
         U = probeFactor(acc, it);            % WP-134: the backend's own N = U'U (finding 7)
 
         % ---- step 6: the shared probe, ONCE for every arc -----------------
-        sp = lsqvce.engine.sharedProbe(U, 'numProbes', o.Probes, 'seed', o.Seed);
+        sp = lsqvce.engine.sharedProbe(U, 'NumProbes', o.NumProbes, 'TraceSeed', o.TraceSeed);
 
         % ---- steps 7-8: re-stream arcs, per-bin and per-arc statistics -----
         % WP-34 (fixes F-02): arcs are KEYED, the factor map is pinned on the
@@ -689,7 +690,7 @@ end
                         'streamSigma2', streamMeans(pinnedStream, sigma2), ...
                         'arcFactor', arcFactorMap(pinnedStream, pinnedRow, sigma2, o), ...   % R7-13
                         'Sgroups', Smap, 'Cgroups', Cmap, 'Pool', char(o.Pool), 'Estimate', o.Estimate, ...
-                        'lastSol', lastSol, 'rowWeights', finalWeights(W, rob), 'final', true);
+                        'lastSol', lastSol, 'epochWeights', finalWeights(W, rob), 'final', true);
         accF = accFcn(modelF);
         solF = hardSolution(accF.solve(), hardFix, accF.excludedRows());
     end
@@ -699,7 +700,7 @@ end
                  'history', hist, ...
                  'arcKeys', {pinnedKeys(:)}, 'arcStreams', {pinnedStream(:)}, ...
                  'skips', {hist.skips}, ...
-                 'seed', o.Seed, 'checks', checks, ...                 % R7-37; WP-154
+                 'seedUsed', o.TraceSeed, 'checks', checks, ...         % R7-37; WP-154
                  'robust', struct('influence', char(o.Influence), 'scale', rscale, ...
                                   'streams', {rstreams}, 'factor', fac, 'keys', {rkeys}, ...      % R6 WP-105
                                   'truncation', tauRow(tauMap, rstreams), ...                    % R7 WP-115
@@ -943,7 +944,7 @@ function [W, tauMap, hardFix, rob] = robustPassZero(acc0, o, nLag, v, rob, W, lv
 %   simultaneously under the MAD of the undeleted system (a warm start);
 %   from pass 1 the sweep snoops with the previous pass's scale.
     sol0 = acc0.solve();
-    sp0 = lsqvce.engine.sharedProbe(probeFactor(acc0, 0), 'numProbes', o.Probes, 'seed', o.Seed);
+    sp0 = lsqvce.engine.sharedProbe(probeFactor(acc0, 0), 'NumProbes', o.NumProbes, 'TraceSeed', o.TraceSeed);
     [~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, ~, robS] = sweepArcs(acc0, sol0, sp0.UiZ, nLag, v, robustContext(rob, W, lvl));
     [W, ~, ~, rscale0, ~, nDown0, nZero0, tauMap, hardFix, rob] = robustSweep(robS, o, size(sol0.x, 1), rob);
     if v
@@ -966,7 +967,7 @@ function W = factorMap(fac, rkeys, sizes)
     off = 0;
     for kk = 1:size(rkeys, 1)
         n = sizes(kk);                                              % EPOCHS of the arc
-        W(lsqvce.util.rowWeightKey(rkeys{kk,1}, rkeys{kk,3}, rkeys{kk,2}, rkeys{kk,4})) = fac(off + (1:n));
+        W(lsqvce.util.rowWeightKey(rkeys{kk,1}, rkeys{kk,2}, rkeys{kk,3}, rkeys{kk,4})) = fac(off + (1:n));
         off = off + n;
     end
 end
@@ -982,10 +983,9 @@ function rob = robustState(robust, o)
 %   winsorises, LSQVCE.KERNEL.WINSORDEFICIT), [] for every other influence.
     kRej = Inf;  winsor = [];
     if robust
-        [~, ~, ~, ~, kRej] = lsqvce.kernel.robustWeights(linspace(-2, 2, 41).', o.Influence, o.Tuning);
+        [~, ~, ~, ~, kRej, tune] = lsqvce.kernel.robustWeights(linspace(-2, 2, 41).', o.Influence, o.Tuning);
         if strcmp(o.Influence, "huber")
-            winsor = 1.345;
-            if ~isempty(o.Tuning), winsor = o.Tuning(1); end
+            winsor = tune(1);                % Huber's c: the given one, or robustWeights' default (C-008)
         end
         if kRej < 3
             % WP-184 (N-008): the deficit is first-order in the truncation
@@ -1082,7 +1082,7 @@ function k = arcRowKeys(rkeys)
 %ARCROWKEYS  The loader's key of every arc of rkeys {sysID, obsType, day, arc}.
     k = cell(1, size(rkeys, 1));
     for kk = 1:size(rkeys, 1)
-        k{kk} = lsqvce.util.rowWeightKey(rkeys{kk,1}, rkeys{kk,3}, rkeys{kk,2}, rkeys{kk,4});
+        k{kk} = lsqvce.util.rowWeightKey(rkeys{kk,1}, rkeys{kk,2}, rkeys{kk,3}, rkeys{kk,4});
     end
 end
 
@@ -1175,21 +1175,21 @@ end
 function sol = hardSolution(sol, hardFix, nExcl)
 %HARDSOLUTION  sigma0, s0sq and Cxx of the hard solution, corrected for the
 %   truncation: the kept rows are a Gaussian sample truncated at the
-%   rejection point, E = tau. The rejected rows leave sol.dof already when
+%   rejection point, E = tau. The rejected rows leave sol.r already when
 %   the loader marked them (WP-133: makeLoader's arc.excluded, nExcl of them
 %   in the accumulator); any the loader did not mark are taken out here, as
-%   before. So s0sq * dof / ((dof - (nRej - nExcl)) tau), and sol.dof is the
+%   before. So s0sq * r / ((r - (nRej - nExcl)) tau), and sol.r is the
 %   live count. sol.truncation = tau, which lsqvce.engine.residuals applies
 %   to ITS s0^2 (review 3 finding 18: it cross-checked against the corrected
 %   number and warned sigma0Mismatch on every igg3 / bisquare noise run).
 %   hardFix = [] (no robust pass): unchanged. A refused v'Pv (s0sq NaN) stays
-%   NaN but still carries dof and tau: the verdict's residual pass, which
+%   NaN but still carries r and tau: the verdict's residual pass, which
 %   replaces it (lsqvce.engine.verdict.supersede), divides by sol.truncation --
 %   skipped, a normal-backend igg3 run returned sigma0 1.3 % off QR's (WP-149).
     if isempty(hardFix), return, end
     nLeft = max(hardFix.nRej - nExcl, 0);
-    f = sol.dof / max(sol.dof - nLeft, 1) / hardFix.tau;
-    sol.dof = sol.dof - nLeft;
+    f = sol.r / max(sol.r - nLeft, 1) / hardFix.tau;
+    sol.r = sol.r - nLeft;
     sol.s0sq = sol.s0sq * f;
     sol.sigma0 = sqrt(sol.s0sq);
     sol.Cxx = sol.Cxx * f;
@@ -1292,7 +1292,7 @@ function [Qb, Tb, qa, ta, keys, keysAll, skips, wstats, rowAll, streamAll, keySt
 %                            caller pins on pass 1)
 %     skips    S x 2   cell  {key, reason} for every arc skipped THIS pass
 %     rowAll   Ma x 1  cell  the LOADER's key of every enumerated arc,
-%                            LSQVCE.UTIL.ROWWEIGHTKEY(sysID, day, obsType, arc),
+%                            LSQVCE.UTIL.ROWWEIGHTKEY(sysID, obsType, day, arc),
 %                            aligned to keysAll (R7-13: how a per-arc factor
 %                            reaches the arc it belongs to)
 %     streamAll Ma x 1 cell  the STREAM key of every enumerated arc
@@ -1354,7 +1354,7 @@ function [Qb, Tb, qa, ta, keys, keysAll, skips, wstats, rowAll, streamAll, keySt
                 sk  = lsqvce.util.streamKey(st.sysID, obsType);
                 keysAll{end+1} = key;                    %#ok<AGROW>
                 streamAll{end+1, 1} = sk;                %#ok<AGROW>
-                rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, d, obsType, a); %#ok<AGROW>
+                rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, obsType, d, a); %#ok<AGROW>
                 [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, a, d, uo, UiZ, ...
                                                             x, ySys, Gsys, LlS, rc, sk);
                 if isempty(om)
@@ -1729,7 +1729,7 @@ function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l
     if ~(rc.on || ~isempty(rc.tauBar) || ~isempty(rc.winsor)) || ...
             lsqvce.util.priorStream.is(char(string(obsType))), return, end
     [mE, nAx] = size(exAx);
-    key = lsqvce.util.rowWeightKey(st.sysID, day, obsType, arc);
+    key = lsqvce.util.rowWeightKey(st.sysID, obsType, day, arc);
     rr = false(mE, 1);
     if isKey(rc.W, key), f = rc.W(key);  rr = f(:) <= 0; end
     dataEx = logical(exAx);  dataEx(rr, :) = false;
@@ -1876,7 +1876,7 @@ function skipGuard(skips, keysAll, streamAll, it, thr)
                  ['Pass %d skipped %d of the %d arcs of stream %s (%.0f %% > SkipThreshold ' ...
                   '%.0f %%): %s. A noise law or level estimated from its remaining arcs would ' ...
                   'not describe the stream; fix its covariance model or raise ' ...
-                  'SkipThreshold deliberately (lsqvce.fit: Options.Noise.SkipThreshold).'], ...
+                  'SkipThreshold deliberately (lsqvce.fit: Options.NoiseEstimation.SkipThreshold).'], ...
                   it, nnz(mine), nS, sk{1}, ...
                   100 * nnz(mine) / nS, 100 * thr, skipSummary(skips(mine, :)));
         end
@@ -1920,7 +1920,7 @@ function [keysAll, rowAll, streamAll] = enumerateArcs(acc)
             obsType = addr(j).obsType;  d = addr(j).day;  a = addr(j).arc;
             keysAll{end+1} = lsqvce.util.arcKey(st.sysID, obsType, d, a);        %#ok<AGROW>
             streamAll{end+1, 1} = lsqvce.util.streamKey(st.sysID, obsType);       %#ok<AGROW>
-            rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, d, obsType, a); %#ok<AGROW>
+            rowAll{end+1, 1} = lsqvce.util.rowWeightKey(st.sysID, obsType, d, a); %#ok<AGROW>
         end
     end
 end

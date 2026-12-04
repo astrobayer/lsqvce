@@ -15,9 +15,8 @@ function tests = test_signalCore
 %
 %   See also TEST_V7, LSQVCE.ENGINE.OUTLIERS, LSQVCE.KERNEL.VARWHITEN, LSQVCE.KERNEL.AR2ARMA
 %
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135 (third review, lane 6):
-%   outliers.mask is a logical mask. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-013; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-134 (third review): covModel takes a VAR(1), varACV a VAR(0); ar2arma normalises aHi(1).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     tests = functiontests(localfunctions);
@@ -141,8 +140,7 @@ function testAr2armaRoundTrip(tc)
     rTarget = lsqvce.kernel.armaACV(aTrue, bTrue, nACV);              % s2 = 1
 
     [aHi, s2Hi] = lsqvce.kernel.levinsonDurbin(rTarget, 60);
-    opt = struct('armaP', 2, 'armaN', 4096);
-    [a, b, s2] = verifyWarningFree(tc, @() lsqvce.kernel.ar2arma(aHi, s2Hi, 1, opt));
+    [a, b, s2] = verifyWarningFree(tc, @() lsqvce.kernel.ar2arma(aHi, s2Hi, 1, ArmaP=2, ArmaN=4096));
 
     % tol: 1e-9 -- the AR(60) truncates the ARMA's 1/B(z) tail at 0.5^60
     % (1e-18), so what remains is the Levinson / least-squares rounding the
@@ -163,10 +161,10 @@ function testAr2armaNonInvertibleMaFallsBackToTheAr(tc)
 % fall back to the input AR with lsqvce:ar2arma:nonInvertibleMA, not fail.
     rTarget = lsqvce.kernel.armaACV([1 -0.9], [1 1.2 0.81], 256);
     [aHi, s2Hi] = lsqvce.kernel.levinsonDurbin(rTarget, 60);
-    opt = struct('armaP', 1, 'armaN', 1024);
-    tc.verifyWarning(@() lsqvce.kernel.ar2arma(aHi, s2Hi, 1, opt), 'lsqvce:ar2arma:nonInvertibleMA');
+    nv = {'ArmaP', 1, 'ArmaN', 1024};
+    tc.verifyWarning(@() lsqvce.kernel.ar2arma(aHi, s2Hi, 1, nv{:}), 'lsqvce:ar2arma:nonInvertibleMA');
     muteWarn(tc, 'lsqvce:ar2arma:nonInvertibleMA');   % provoked on purpose here (gate rule 7)
-    [a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2Hi, 1, opt);
+    [a, b, s2] = lsqvce.kernel.ar2arma(aHi, s2Hi, 1, nv{:});
     tc.verifyEqual(a, aHi(:).', 'the fallback is the input AR');
     tc.verifyEqual(b, 1);
     tc.verifyEqual(s2, s2Hi);
@@ -185,8 +183,7 @@ function testAr2armaSmoothFloorStaysStable(tc)
     aAR = [1 -0.6 0.1];                        % smooth AR(2)
     rTarget = lsqvce.kernel.armaACV(aAR, 1, 128);
     [aHi, s2Hi] = lsqvce.kernel.levinsonDurbin(rTarget, 40);
-    opt = struct('armaP', 6, 'armaN', 2048);
-    [a, b, ~] = lsqvce.kernel.ar2arma(aHi, s2Hi, 1, opt);
+    [a, b, ~] = lsqvce.kernel.ar2arma(aHi, s2Hi, 1, ArmaP=6, ArmaN=2048);
     % tol: normalisation exact by construction; house round-trip bound 1e-12
     tc.verifyEqual(a(1), 1, 'AbsTol', 1e-12);
     tc.verifyEqual(b(1), 1, 'AbsTol', 1e-12);               % tol: same source
@@ -207,9 +204,8 @@ function testSignalKernelContractRejections(tc)
     Sigma = eye(d);
     G     = lsqvce.kernel.varACV(A1, Sigma, 8);
 
-    % ar2arma: armaN too short for the requested ARMA(p,q) (< 4*(p+q+1))
-    tc.verifyError(@() lsqvce.kernel.ar2arma([1 -0.5], 1.0, 1, ...
-                       struct('armaP', 6, 'armaN', 8)), ...
+    % ar2arma: ArmaN too short for the requested ARMA(p,q) (< 4*(p+q+1))
+    tc.verifyError(@() lsqvce.kernel.ar2arma([1 -0.5], 1.0, 1, ArmaP=6, ArmaN=8), ...
                    'lsqvce:ar2arma:tooShort');
 
     % varWhiten: wrong coefficient shape / wrong Sigma size / partial epoch
@@ -331,9 +327,9 @@ function testAr2armaNormalisesTheLeadingCoefficient(tc)
     aTrue = real(poly([rad*exp(1i*ang), rad*exp(-1i*ang)]));
     r = lsqvce.kernel.armaACV(aTrue, [1 0.5], 256);
     [aHi, s2Hi] = lsqvce.kernel.levinsonDurbin(r, 60);
-    opt = struct('armaP', 2, 'armaN', 4096);
-    [a1, b1, s1] = lsqvce.kernel.ar2arma(aHi, s2Hi, 1, opt);
-    [a2, b2, s2] = lsqvce.kernel.ar2arma(2 * aHi, 4 * s2Hi, 1, opt);
+    nv = {'ArmaP', 2, 'ArmaN', 4096};
+    [a1, b1, s1] = lsqvce.kernel.ar2arma(aHi, s2Hi, 1, nv{:});
+    [a2, b2, s2] = lsqvce.kernel.ar2arma(2 * aHi, 4 * s2Hi, 1, nv{:});
     tc.verifyEqual([a2, b2, s2], [a1, b1, s1]);
-    tc.verifyError(@() lsqvce.kernel.ar2arma([0, aHi(2:end)], s2Hi, 1, opt), 'lsqvce:ar2arma:degenerate');
+    tc.verifyError(@() lsqvce.kernel.ar2arma([0, aHi(2:end)], s2Hi, 1, nv{:}), 'lsqvce:ar2arma:degenerate');
 end

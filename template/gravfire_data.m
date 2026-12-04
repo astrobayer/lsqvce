@@ -84,16 +84,18 @@ function task = gravfire_data(commonData, myOptions, systemsData, opt)
 %     lsqvce:TaskDefinition:duplicateName   two common rows with one type, degree and
 %                                   order, or two local templates of one name (raised by
 %                                   the add-call); the other declaration checks are
-%                                   lsqvce:TaskDefinition:* too (LSQVCE.TASKDEFINITION)
+%                                   lsqvce:TaskDefinition:* / lsqvce:SystemDefinition:*
+%                                   too (LSQVCE.TASKDEFINITION)
 %     lsqvce:DayContext:*           a mistake of Build while a day is read (a
-%                                   DesignFcn asking ctx.cols for an unknown name)
+%                                   DesignFcn asking ctx.cols for an unknown name;
+%                                   a malformed Local or Arc: lsqvce:DayData:*)
 %
 %   EXAMPLE
 %     S    = load('testdata.mat');
 %     task = gravfire_data(S.commonData, S.myOptions, S.systemsData, 'DryRun', true);
 %     R    = lsqvce.fit(task, lsqvce.Options(Verbose=1));   % pipeline check
 %     task = gravfire_data(S.commonData, S.myOptions, S.systemsData, 'DesignFcn', @gravfireDesign);
-%     R    = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Noise=struct('Grid', 2160), MaxPasses=7));
+%     R    = lsqvce.fit(task, lsqvce.Options(Estimate="noise", NoiseEstimation=struct('Grid', 2160), MaxPasses=7));
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.DAYCONTEXT,
 %            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.FIT, LSQVCE.OPTIONS,
@@ -106,6 +108,8 @@ function task = gravfire_data(commonData, myOptions, systemsData, opt)
 %   because iSpp is absolute and travels as Sigma (user decision 2026-11-03: the
 %   bundle's sqrt(variance) on top counted the level twice in an Estimate "none"
 %   solve). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %
 %   VERIFIED 2026-09-02 on the user's testdata.mat (R2026a): the declaration
 %   passes every declaration check of fit; DryRun + Estimate="none" accumulates 2 days x 16

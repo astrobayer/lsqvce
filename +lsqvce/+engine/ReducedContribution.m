@@ -11,7 +11,8 @@ classdef ReducedContribution
 %     ltl   scalar   l'l - rhsL'*inv(Nll)*rhsL    reduced residual mass
 %                    (rhsC = A'Pl and rhsL = B'Pl are right-hand-side VECTORS;
 %                    nc and nl are the common and local counts)
-%     dof   scalar   m - nl                       observations minus locals
+%     r     scalar   m - nl                       redundancy contributed: observations
+%                                                  minus locals
 %     ltlMass scalar l'l BEFORE the reduction (WP-151, S2): the mass the
 %                    reduced ltl was subtracted from -- what a cancellation
 %                    guard downstream must compare the final v'Pv with. The
@@ -33,12 +34,12 @@ classdef ReducedContribution
 %                    producer does not know it (QRSystem then uses the rows'
 %                    own mass)
 %
-%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof)
-%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof, [], ltlMass)
-%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], dof, Rows)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, r)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, r, [], ltlMass)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], r, Rows)
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(..., Rows, ltlMass, colMass)
-%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, dof, ltlMass, colMass)
-%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows, ltlMass, colMass)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, r, ltlMass, colMass)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(r, Rows, ltlMass, colMass)
 %       the two forms by name, without [] placeholders (ltlMass, colMass optional)
 %
 %   ltl IS NOT OPTIONAL
@@ -63,19 +64,19 @@ classdef ReducedContribution
 %     WP-139, WP-140.
 %
 %   ERRORS
-%     lsqvce:reduced:notSquare     the contribution block is not square
-%     lsqvce:reduced:sizeMismatch  it disagrees with the common block
+%     lsqvce:ReducedContribution:notSquare     the contribution block is not square
+%     lsqvce:ReducedContribution:sizeMismatch  it disagrees with the common block
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-011).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         N       % reduced normal matrix
         n       % reduced right-hand side
         ltl     % reduced residual mass
-        dof     % degrees of freedom contributed
+        r       % redundancy contributed (observations minus locals)
         Rows = []  % the square-root form, or [] (R7 WP-112)
         ltlMass    % l'l before the reduction (WP-151): the cancellation guard's scale
         colMass = []  % each common column's sum of squares before the reduction (WP-183),
@@ -83,7 +84,7 @@ classdef ReducedContribution
     end
 
     methods
-        function o = ReducedContribution(N, n, ltl, dof, Rows, ltlMass, colMass)
+        function o = ReducedContribution(N, n, ltl, r, Rows, ltlMass, colMass)
             narginchk(4,7);
             if nargin >= 5 && ~isempty(Rows)
                 o.Rows = Rows;
@@ -93,16 +94,16 @@ classdef ReducedContribution
                 ltl = rv.' * rv;
             end
             if size(N,1) ~= size(N,2)
-                error('lsqvce:reduced:notSquare', 'N must be square.');
+                error('lsqvce:ReducedContribution:notSquare', 'N must be square.');
             end
             if numel(n) ~= size(N,1)
-                error('lsqvce:reduced:sizeMismatch', ...
+                error('lsqvce:ReducedContribution:sizeMismatch', ...
                       'N is %dx%d but n has %d elements.', size(N,1), size(N,2), numel(n));
             end
             o.N   = N;
             o.n   = n(:);
             o.ltl = ltl;
-            o.dof = dof;
+            o.r = r;
             o.ltlMass = ltl;
             if nargin >= 6 && ~isempty(ltlMass), o.ltlMass = max(ltlMass, ltl); end
             if nargin >= 7, o.colMass = colMass(:); end
@@ -110,30 +111,30 @@ classdef ReducedContribution
     end
 
     methods (Static)
-        function c = fromNormals(N, n, ltl, dof, ltlMass, colMass)
+        function c = fromNormals(N, n, ltl, r, ltlMass, colMass)
         %FROMNORMALS  A contribution in normal form (N, n, ltl), no Rows.
-        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, dof)
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, r)
         %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(..., ltlMass, colMass)
         %   ltlMass [] = ltl; colMass omitted = []. The constructor with Rows = [].
             if nargin < 5, ltlMass = []; end
             if nargin < 6
-                c = lsqvce.engine.ReducedContribution(N, n, ltl, dof, [], ltlMass);
+                c = lsqvce.engine.ReducedContribution(N, n, ltl, r, [], ltlMass);
             else
-                c = lsqvce.engine.ReducedContribution(N, n, ltl, dof, [], ltlMass, colMass);
+                c = lsqvce.engine.ReducedContribution(N, n, ltl, r, [], ltlMass, colMass);
             end
         end
 
-        function c = fromRows(dof, Rows, ltlMass, colMass)
+        function c = fromRows(r, Rows, ltlMass, colMass)
         %FROMROWS  A contribution as square-root rows [Rc rv]; N, n, ltl derived.
-        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows)
-        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows, ltlMass, colMass)
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(r, Rows)
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(r, Rows, ltlMass, colMass)
         %   ltlMass [] = the derived ltl; colMass omitted = []. The constructor
         %   with N, n, ltl = [].
             if nargin < 3, ltlMass = []; end
             if nargin < 4
-                c = lsqvce.engine.ReducedContribution([], [], [], dof, Rows, ltlMass);
+                c = lsqvce.engine.ReducedContribution([], [], [], r, Rows, ltlMass);
             else
-                c = lsqvce.engine.ReducedContribution([], [], [], dof, Rows, ltlMass, colMass);
+                c = lsqvce.engine.ReducedContribution([], [], [], r, Rows, ltlMass, colMass);
             end
         end
     end

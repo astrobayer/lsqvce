@@ -491,7 +491,7 @@ function level3Reliability(D, push)
                 'AMBIGUOUS',     Q.ambiguous,    '|w| high, r LOW  -> coin flip; re-measure'; ...
                 'verified',      Q.verified,     '|w| low,  r high -> tested, and passed'; ...
                 'UNTESTED',      Q.untested,     '|w| low,  r LOW  -> NOT "fine". No power.'; ...
-                'rejected', lsqvce.util.getfielddef(Q, 'rejected', 0), 'weight 0 -> no observation, out of the dof'};
+                'rejected', lsqvce.util.getfielddef(Q, 'rejected', 0), 'weight 0 -> no observation, out of r'};
         for k = 1:size(rows, 1) - (rows{end, 2} == 0)
             tbl = [tbl sprintf('    %-16s %8d   %s\n', rows{k, :})]; %#ok<AGROW>
         end
@@ -839,15 +839,15 @@ end
 function s = unsettledAdvice(stopReason, loop)
 %UNSETTLEDADVICE  What to do about an unsettled loop: more passes, or (WP-130)
 %   for a Gauss-Newton fit that DIVERGED -- no downhill step -- not that.
-%   WP-135 (review 3, lane 4): per loop -- IRLS is governed by RobustOpts.MaxIter
-%   and .Tol, not MaxPasses / Tolerance, and R.convergence() reads the noise
+%   WP-135 (review 3, lane 4): per loop -- IRLS is governed by RobustOpts.MaxPasses
+%   and .Tolerance, not MaxPasses / Tolerance, and R.convergence() reads the noise
 %   loop's history only (it refused on IRLS and Gauss-Newton results).
 %   WP-138: on the loop's code, not its label.
     if strcmp(char(stopReason), 'diverged')
         s = ['More passes cannot help: check the start point, the Jacobian against a ' ...
              'finite difference, and whether the model is identifiable there.'];
     elseif strcmp(loop, 'irls')
-        s = ['Raise RobustOpts.MaxIter or loosen RobustOpts.Tol and run this report ' ...
+        s = ['Raise RobustOpts.MaxPasses or loosen RobustOpts.Tolerance and run this report ' ...
              'again; R.history lists the factors of every pass.'];
     elseif strcmp(loop, 'gaussNewton')
         s = ['Raise MaxPasses or loosen Tolerance and run this report again; ' ...

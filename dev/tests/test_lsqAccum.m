@@ -2,9 +2,8 @@ function tests = test_lsqAccum
 %TEST_LSQACCUM  Unit tests for the lsq accumulation toolbox.
 %   Run:  results = runtests('tests/test_lsqAccum');  disp(table(results))
 %
-%   Updated 2026-12-03 (CET, UTC+01:00), WP-178: QRSystem's buffered
-%   batches against one QR. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-13 (CEST, UTC+02:00), WP-133: tsvd / ridge dof, a coupled
 %   LocalBlockSize, a prior without redundancy, a rank-0 local block, a
 %   sparse B through snoop (review 3 findings 3, 6 and the lows). With assistance from Claude
@@ -325,8 +324,8 @@ function testQRBeatsNormalWhenIllConditioned(tc)
 % in the full pipeline the effect is masked once regularisation engages, because
 % then the regularisation sets the accuracy for both backends alike.
 % See test_precision for the detailed treatment.
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % tight-fit / ill-conditioned regime provoker (WP-49 unified id)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');   % tight-fit / ill-conditioned provoker (WP-49 unified id)
     rs = RandStream('mt19937ar','Seed',5);
     m = 800;  n = 8;
 
@@ -348,7 +347,7 @@ end
 
 function testDiagnosticsFlagIllConditioning(tc)
 % categories: robustness
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % provoked on purpose here (WP-47, gate rule 7)
     cfg = tc.TestData.cfg;
     cfg.collinear = true;  cfg.collinearEps = 1e-9;
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Backend','qr','Verbose',false);
@@ -402,8 +401,8 @@ function testTSVDHandlesExactRankDeficiency(tc)
     tc.verifyGreaterThanOrEqual(acc.diag(1).rankDef, 1);
     D = lsqvce.engine.verdict.fromAccumulator(acc, sol);
     kept = numel(cfg.sats) * cfg.nl - sum([acc.diag.rankDef]);
-    tc.verifyEqual(sol.dof, D.n - cfg.nc - kept, 'the dof counts the kept rank');
-    tc.verifyEqual(D.r, sol.dof, 'the verdict counts the same');
+    tc.verifyEqual(sol.r, D.n - cfg.nc - kept, 'the dof counts the kept rank');
+    tc.verifyEqual(D.r, sol.r, 'the verdict counts the same');
     % tol: the report's own integrity line (report.m: SUM_R > 1e-6 is INVALID)
     tc.verifyLessThan(D.sumRRelErr, 1e-6, 'sum(r) = n - (nc + kept rank)');
 end
@@ -414,7 +413,7 @@ function testRidgeCountsItsEffectiveRedundancy(tc)
 % takes tr(Q Lambda) out of the hat matrix's trace, so the redundancy is
 % m - u + sum tr(Q_ll Lambda), not m - u: the verdict's sum(r) identity read
 % SUM_R ERROR / INVALID for every regularised solve. The solve, the residual
-% pass and the verdict count the same effective dof, and s0^2 = vtv / dof
+% pass and the verdict count the same effective dof, and s0^2 = vPv / dof
 % (mirror: dev/validation/wp133_regularised_dof_mirror.py, 1e-12).
     cfg = tc.TestData.cfg;
     cfg.collinear = true;  cfg.collinearEps = 1e-10;
@@ -425,16 +424,16 @@ function testRidgeCountsItsEffectiveRedundancy(tc)
         sol = acc.solve();
         tc.verifyGreaterThan(sol.regDefect, 0, [reg{1} ': the ridge has a defect']);
         D = lsqvce.engine.verdict.fromAccumulator(acc, sol);
-        tc.verifyGreaterThan(sol.dof, D.n - D.u, [reg{1} ': more than m - u']);
+        tc.verifyGreaterThan(sol.r, D.n - D.u, [reg{1} ': more than m - u']);
         % tol: 1e-12 relative -- the same defect summed by the solve and the bridge
-        tc.verifyEqual(D.r, sol.dof, 'RelTol', 1e-12);
-        % tol: 1e-12 relative -- s0^2 is vtv / dof by construction, two products
-        tc.verifyEqual(sol.s0sq * sol.dof, sol.vtv, 'RelTol', 1e-12);
+        tc.verifyEqual(D.r, sol.r, 'RelTol', 1e-12);
+        % tol: 1e-12 relative -- s0^2 is vPv / dof by construction, two products
+        tc.verifyEqual(sol.s0sq * sol.r, sol.vPv, 'RelTol', 1e-12);
         % tol: the report's own integrity line (SUM_R > 1e-6 is INVALID)
         tc.verifyLessThan(D.sumRRelErr, 1e-6, [reg{1} ': sum(r) = m - u + tr(Q Lambda)']);
         res = tc.verifyWarningFree(@() lsqvce.engine.residuals(acc, sol, 'Verbose', false));
         % tol: 1e-12 relative -- the residual pass counts the same dof
-        tc.verifyEqual(res.dof, sol.dof, 'RelTol', 1e-12);
+        tc.verifyEqual(res.r, sol.r, 'RelTol', 1e-12);
     end
 end
 
@@ -450,7 +449,7 @@ function testResidualsReproduceSigma0(tc)
     res = acc.residuals(sol, 'Verbose', false);
     % tol: two backends on one well-conditioned problem; difference ~ cond*eps, bound with release-drift headroom
     tc.verifyEqual(sqrt(res.s0sq), sol.sigma0, 'RelTol', 1e-8);
-    % WP-131: 'Whitened', false only leaves e.w out -- it made vtv / sigma0 the
+    % WP-131: 'Whitened', false only leaves e.w out -- it made vPv / sigma0 the
     % RAW sums, warned sigma0Mismatch and set supersedesSol (coloured arcs here)
     res2 = tc.verifyWarningFree(@() acc.residuals(sol, 'Verbose', false, 'Whitened', false));
     % tol: 1e-12 relative -- the same whitened sum, formed twice
@@ -689,7 +688,7 @@ function testLocalBlockSizeRefusesACoupledBlock(tc)
                                                  'LocalBlockSize', lbs(blk));
             if blk == 2 && coupled
                 tc.verifyWarning(@() acc.addSystem(L.sysID, 4, L.closure, 1:2), ...
-                                 'lsqvce:accum:notBlockDiagonal');
+                                 'lsqvce:BlockAccumulator:notBlockDiagonal');
             else
                 acc.addSystem(L.sysID, 4, L.closure, 1:2);
             end
@@ -733,7 +732,7 @@ function testRankDecisionIsUnitFree(tc)
             z = (sol.x - ref(1:4)) ./ sqrt(diag(sol.Cxx));
             % tol: 1e-8 formal sd -- measured 1.6e-13 to 3.5e-13; was 10.7
             tc.verifyLessThan(max(abs(z)), 1e-8, sprintf('%s, t to %g s: x is the least-squares x', be{1}, tmax));
-            tc.verifyEqual(sol.dof, m - 6, sprintf('%s, t to %g s: both locals estimated', be{1}, tmax));
+            tc.verifyEqual(sol.r, m - 6, sprintf('%s, t to %g s: both locals estimated', be{1}, tmax));
         end
     end
     dg = lsqvce.engine.localDiagnostics(B.' * B, struct());
@@ -761,7 +760,7 @@ function testPriorWithoutRedundancyIsRefused(tc)
         acc = lsqvce.engine.BlockAccumulator(3, 'Backend', be{1}, 'Verbose', false);
         acc.addSystem(L.sysID, 0, L.closure, 1);
         acc.setPrior(lsqvce.engine.CommonPrior([0 0 1], 0.5, 1));   % 2 + 1 - 3 = 0
-        tc.verifyError(@() acc.solve(), 'lsqvce:accum:noRedundancy', be{1});
+        tc.verifyError(@() acc.solve(), 'lsqvce:BlockAccumulator:noRedundancy', be{1});
     end
 end
 
@@ -772,7 +771,7 @@ function testUnobservedLocalBlockIsRankZero(tc)
 % isempty test sent it to the singular Nll_r: NaN locals, NaN residuals of
 % the system. Rank 0 is a zero block: y = 0 (minimum norm), no dof spent,
 % the commons those of the data alone.
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % the rank-0 block IS the pinv case (WP-47, gate rule 7)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % the rank-0 block IS the pinv case (WP-47, gate rule 7)
     rs = RandStream('mt19937ar', 'Seed', 1334);
     A = randn(rs, 30, 3);  l = A * [1; 2; 3] + 0.1 * randn(rs, 30, 1);
     L = rowsLoader(A, zeros(30, 2), l);
@@ -781,7 +780,7 @@ function testUnobservedLocalBlockIsRankZero(tc)
     sol = acc.solve();
     % tol: 1e-12 relative -- one QR of the same 30 x 3 rows, cond ~ 2
     tc.verifyEqual(sol.x, A \ l, 'RelTol', 1e-12, 'the commons of the data alone');
-    tc.verifyEqual(sol.dof, 30 - 3, 'an unseen block spends no dof');
+    tc.verifyEqual(sol.r, 30 - 3, 'an unseen block spends no dof');
     tc.verifyEqual(acc.backSubstitute(1, sol.x), zeros(2, 1), 'the minimum-norm locals');
     res = lsqvce.engine.residuals(acc, sol, 'Verbose', false);
     tc.verifyTrue(all(isfinite(res.sys(1).obs(1).v)), 'the residuals are finite');
@@ -819,7 +818,7 @@ function testSparseLocalDesignSolvesAndSnoops(tc)
     tc.verifyEqual(out{2}.x, out{1}.x, 'RelTol', 1e-10);
     tc.verifyEqual(out{2}.xs, out{1}.xs, 'RelTol', 1e-10);   % tol: as above
     % a duplicated local column: the rank is decided on the (sparse) factor
-    muteWarn(tc, 'lsqvce:accum:pinvFallback');   % the rank-deficient block IS the pinv case
+    muteWarn(tc, 'lsqvce:BlockAccumulator:pinvFallback');   % the rank-deficient block IS the pinv case
     Bd = [B(:, 1), B(:, 1)];
     xd = cell(1, 2);
     for k = 1:2
@@ -828,7 +827,7 @@ function testSparseLocalDesignSolvesAndSnoops(tc)
         acc = lsqvce.engine.BlockAccumulator(3, 'Backend', 'qr', 'Verbose', false);
         acc.addSystem(1, 2, L.closure, 1);
         sol = acc.solve();  xd{k} = sol.x;
-        tc.verifyEqual(sol.dof, m - 3 - 1, 'the duplicated column costs one dof, not two');
+        tc.verifyEqual(sol.r, m - 3 - 1, 'the duplicated column costs one dof, not two');
     end
     tc.verifyEqual(xd{2}, xd{1}, 'RelTol', 1e-10);   % tol: as above
 end
@@ -841,7 +840,7 @@ function testDayContributionsNeedTheStoredLoaders(tc)
     cfg = tc.TestData.cfg;
     acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'Backend', 'qr', 'KeepLocal', false, 'Verbose', false);
     for s = cfg.sats, acc.addSystem(s, cfg.nl, binder(cfg, s), 1:2); end
-    tc.verifyError(@() acc.dayContributions(), 'lsqvce:accum:noContributionStore');
+    tc.verifyError(@() acc.dayContributions(), 'lsqvce:BlockAccumulator:noContributionStore');
 end
 
 function testDayContributionsRefuseARegularisedLocalBlock(tc)
@@ -854,7 +853,7 @@ function testDayContributionsRefuseARegularisedLocalBlock(tc)
                                          'RegLambda', 1e-3, 'Verbose', false);
     for s = cfg.sats, acc.addSystem(s, cfg.nl, binder(cfg, s), 1:2); end
     tc.assertEqual(acc.diag(1).regUsed, 'tikhonov', 'the fixture reaches the regularisation');
-    tc.verifyError(@() acc.dayContributions(), 'lsqvce:accum:regularisedLocals');
+    tc.verifyError(@() acc.dayContributions(), 'lsqvce:BlockAccumulator:regularisedLocals');
 end
 
 function testReduceDayRefusesUndeterminedLocals(tc)
@@ -869,11 +868,11 @@ function testReduceDayRefusesUndeterminedLocals(tc)
         else,                   loc = lsqvce.engine.NormalEqSystem(nc + 3); end
         loc.add([A, b, b, zeros(m, 1)], l);              % locals 1 and 2 identical, 3 unused
         tc.verifyError(@() lsqvce.engine.BlockAccumulator.reduceDay(loc, nc, 3, be{1}, 1, 7), ...
-                       'lsqvce:accum:dayLocalsRankDeficient', be{1});
+                       'lsqvce:BlockAccumulator:dayLocalsRankDeficient', be{1});
     end
     q = lsqvce.engine.QRSystem(nc + 2);
     q.add([A, b, zeros(m, 1)], l);
-    tc.verifyError(@() q.reducedRowsOf([], 1:nc), 'lsqvce:qr:droppedNonzero');
+    tc.verifyError(@() q.reducedRowsOf([], 1:nc), 'lsqvce:QRSystem:droppedNonzero');
     % the unused column drops exactly: reducedRowsOf over the used one equals
     % reducedRows of a system that never had the unused column
     q2 = lsqvce.engine.QRSystem(nc + 1);  q2.add([A, b], l);

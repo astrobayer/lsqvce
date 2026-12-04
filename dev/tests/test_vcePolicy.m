@@ -14,11 +14,8 @@ function tests = test_vcePolicy
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTVCEJOINT, TEST_ELLMER, TEST_PHYSORACLE
 %
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F): a red stream's
-%   robust level and variance are the plain run's (fixed law and estimated),
-%   small blunders on a red stream are caught, a cycling rejected set is
-%   frozen; redFixture. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002, A-018, A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-17 (CEST, UTC+02:00), WP-144: plot("psd") on a log axis
 %   for every pool group (A3); the prior's "scale" update survives a refused
 %   v'Pv (A6). With assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -54,13 +51,13 @@ function setupOnce(tc)
     [~, data] = demo_grace_dataLoader();  data = data.declaration();   % WP-162: the compiled struct
     tc.TestData.data = data;
     % ONE shared run per model (the rebuild-per-test lesson of the old suite)
-    tc.TestData.Rv = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=3, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+    tc.TestData.Rv = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=3, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     % the POOLED run (Pool "all", the default until WP-157) puts the demo's four
     % streams of different physics in one group, which WP-154's check reports
     % -- off for this run only (a class-wide mute silenced
     % testPoolGroupOfDifferentSpectraWarns too)
     wp = warning('off', 'lsqvce:adjustVCEjoint:poolNotWhite');
-    tc.TestData.Rp = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="all", ArcFactors=false, MaxPasses=3, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+    tc.TestData.Rp = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="all", ArcFactors=false, MaxPasses=3, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     warning(wp);
 end
 
@@ -87,7 +84,7 @@ function testConvergenceTableReadsTheConvergedFlag(tc)
         end
     end
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=4, ...
-                     Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     tc.assumeTrue(R.converged, 'a model with nothing to estimate settles');
     T = R.convergence();
     tc.verifyTrue(T.converged(end), 'the last row of a converged run');
@@ -107,7 +104,7 @@ function testPriorFromTheLastPassIsScaledInTheClosingSolve(tc)
     data.priors = struct('L', eye(nc), 'x0', zeros(nc, 1), 'sigma', 0.01, 'from', 2, ...
                          'name', 'late', 'estimate', "scale");
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=2, ...
-                     Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     tc.verifyEqual(R.history.nIter, 2);
     tc.verifyNotEqual(R.noise.priors(1).sigma, 0.01, 'the late group is scaled in the closing solve');
 end
@@ -183,7 +180,7 @@ function testPoolByObsTypeCoarsens(tc)
     % the three position streams (posC, posD, posE) are three types on the
     % demo, so 4 groups collapse to... the number of distinct types
     data = tc.TestData.data;
-    R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="obsType", MaxPasses=2, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+    R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="obsType", MaxPasses=2, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     types = unique(cellfun(@(s) extractAfter(s, '|'), R.history.streams, 'UniformOutput', false));
     tc.verifyEqual(sort(keys(R.noise.Cgroups)), sort(types));
 end
@@ -204,7 +201,7 @@ function testStreamModelCarriesOnlyItsOwnEstimatedLaw(tc)
     demoted = ots{1};
     data.systems(1).covariance.(demoted).estimate = "scale";
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", MaxPasses=2, ...
-                     Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     kDem = find(strcmp(extractAfter(string(R.noise.stream), '|'), demoted), 1);
     tc.verifyNotEmpty(kDem, 'the demoted stream is still reported');
     tc.verifyEmpty(R.noise.model{kDem}.C, ...
@@ -238,7 +235,7 @@ function testReportSaysWhetherTheStochasticModelSettled(tc)
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');
     data = tc.TestData.data;
     Ru = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", MaxPasses=1, ...
-                     Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     tc.assumeFalse(Ru.converged, 'the one-pass run is the unsettled case');
     Vu = Ru.report('Verbose', false);
     tc.verifyEqual(codesOf(Vu, 'NOISE_'), {'NOISE_UNSETTLED'}, 'it names the unsettled model');
@@ -262,7 +259,7 @@ end
 function testVerboseZeroIsSilent(tc)
 % categories: contract, robustness | tags: diagnostics
     data = tc.TestData.data;
-    o = lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=1, Noise=struct('Grid', 16), Seed=3, Verbose=0);
+    o = lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=1, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=0);
     out = evalc('lsqvce.engine.fitDeclaration(data, o);');
     echoWarnings(out);   % WP-145: its warnings reach the gate
     tc.verifyEmpty(strtrim(out), 'Verbose 0 prints nothing');
@@ -271,7 +268,7 @@ end
 function testVerboseOnePrintsThePassRecord(tc)
 % categories: contract | tags: diagnostics
     data = tc.TestData.data;
-    o = lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=1, Noise=struct('Grid', 16), Seed=3, Verbose=1);
+    o = lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=1, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=1);
     out = evalc('lsqvce.engine.fitDeclaration(data, o);');
     echoWarnings(out);   % WP-145: its warnings reach the gate
     tc.verifyNotEmpty(strtrim(out), 'Verbose 1 prints the run''s progress');
@@ -286,7 +283,7 @@ function testRecoversPlantedRelativeWeights(tc)
     % that found the missing level estimate and the ignored psd level in
     % round 4b -- promoted to a counted reference point (R5 M7 item, early).
     [cfg, data] = demo_gravity_dataLoader();  data = data.declaration();   % WP-162: the compiled struct
-    R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=6, Seed=1, Verbose=false));
+    R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=6, TraceSeed=1, Verbose=false));
     got = cellfun(@(m) m.sigma, R.noise.model);
     want = cellfun(@(s) cfg.trueSigma.(extractAfter(s, '|')), R.noise.stream);
     gotR = got / got(1);  wantR = want / want(1);
@@ -321,13 +318,13 @@ function testCacheDaysCountsTheBuilds(tc)
     end
     n = 2;
     cnts = cellfun(@(s) s.counter, {data.systems.processingOptions}, 'UniformOutput', false);
-    lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=n, Noise=struct('Grid', 16), Seed=3, Verbose=false, CacheDays=1));
+    lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=n, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false, CacheDays=1));
     v1 = cell2mat(cellfun(@(c) cell2mat(values(c)), cnts, 'UniformOutput', false));
     tc.verifyEqual(unique(v1), 2*n + 2, ['CacheDays 1: accumulate + sweep per pass, + the ' ...
                    'solve under the returned model (R7-11), + diagnose''s one re-reading ' ...
                    'sweep (WP-86 part 1, WP-121); the source reads no data itself (part 2)']);
     for c = cnts, remove(c{1}, keys(c{1})); end
-    lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=n, Noise=struct('Grid', 16), Seed=3, Verbose=false, CacheDays=Inf));
+    lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=n, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false, CacheDays=Inf));
     vInf = cell2mat(cellfun(@(c) cell2mat(values(c)), cnts, 'UniformOutput', false));
     tc.verifyEqual(unique(vInf), 1, 'CacheDays Inf: every day is built once per run');
 end
@@ -398,7 +395,7 @@ function testOnPassFiresEveryPassWithTheContext(tc)
     seen = containers.Map('KeyType', 'double', 'ValueType', 'any');
     hook = @(ctx) recordPass(seen, ctx);
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                     MaxPasses=3, Noise=struct('Grid', 16), Seed=3, Verbose=false, OnPass=hook));
+                     MaxPasses=3, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false, OnPass=hook));
     tc.verifyEqual(double(seen.Count), 3, 'one call per pass');
     c = seen(2);
     tc.verifyEqual(c.pass, 2);
@@ -421,7 +418,7 @@ function testOnPassCanStopTheLoop(tc)
     data = tc.TestData.data;
     stopAt2 = @(ctx) ctx.pass < 2;                % false after the second pass
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                     MaxPasses=6, Noise=struct('Grid', 16), Seed=3, Verbose=false, OnPass=stopAt2));
+                     MaxPasses=6, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false, OnPass=stopAt2));
     tc.verifyEqual(R.history.nIter, 2);
     tc.verifyEqual(R.stopReason, "userStop");
     tc.verifyFalse(R.converged);
@@ -444,8 +441,8 @@ function testOnPassCanStopTheLoop(tc)
     tc.verifyEqual(seen2(1).driver, 'adjustNonlinear');
     % a throwing hook is not swallowed: it arrives with the cause
     try
-        lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", MaxPasses=2, Noise=struct('Grid', 16), ...
-                   Seed=3, Verbose=false, OnPass=@(ctx) error('mine:hook', 'plot failed')));
+        lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", MaxPasses=2, NoiseEstimation=struct('Grid', 16), ...
+                   TraceSeed=3, Verbose=false, OnPass=@(ctx) error('mine:hook', 'plot failed')));
         tc.verifyFail('must throw');
     catch ME
         tc.verifyEqual(ME.identifier, 'lsqvce:callUser:threw');
@@ -472,7 +469,7 @@ function testPriorScaleReachesTheHelmertFixedPoint(tc)
     nc = numel(R0.x);
     data.priors = struct('L', eye(nc), 'x0', zeros(nc, 1), 'sigma', 0.01, 'name', 'damping', 'estimate', "scale");
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                     MaxPasses=8, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     MaxPasses=8, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     tc.verifyTrue(isfield(R.noise, 'priors') && numel(R.noise.priors) == 1);
     g = R.noise.priors(1);
     tc.verifyGreaterThan(g.sigma, 0.01, 'the deliberately tight prior was loosened by the data');
@@ -486,7 +483,7 @@ function testPriorScaleReachesTheHelmertFixedPoint(tc)
     % estimate "none": the sigma stays where it was declared
     data.priors.estimate = "none";
     Rn = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                      MaxPasses=2, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                      MaxPasses=2, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     tc.verifyEqual(Rn.noise.priors(1).sigma, 0.01);
     % the policy is validated by name
     data.priors.estimate = "law";
@@ -534,7 +531,7 @@ function testCompareIsTheNestedModelFTest(tc)
     Rfull = lsqvce.engine.fitDeclaration(struct('A', A3, 'l', l), Verbose=false);
     Rred  = lsqvce.engine.fitDeclaration(struct('A', A3(:, 1:2), 'l', l), Verbose=false);   % drops the needed t^2
     F = Rfull.compare(Rred);
-    Fref = ((Rred.sol.vtv - Rfull.sol.vtv) / 1) / (Rfull.sol.vtv / (n - 3));
+    Fref = ((Rred.sol.vPv - Rfull.sol.vPv) / 1) / (Rfull.sol.vPv / (n - 3));
     % tol: 1e-10 relative -- the same two residual sums in a closed form
     tc.verifyEqual(F.F, Fref, 'RelTol', 1e-10);
     tc.verifyTrue(F.significant, 'the quadratic term is needed');
@@ -574,7 +571,7 @@ function testPriorActivationAndGroupPattern(tc)
     data.priors = [struct('group', pat, 'L', [], 'x0', 0, 'sigma', 0.5, 'name', '', 'estimate', "none", 'from', 1), ...
                    struct('group', '', 'L', e(3), 'x0', 0, 'sigma', 1.0, 'name', 'late', 'estimate', "none", 'from', 3)];
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                     MaxPasses=4, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     MaxPasses=4, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     g = R.noise.priors;
     tc.verifyEqual(numel(g), 2);
     tc.verifyEqual(g(1).name, pat, 'the pattern is the default name');
@@ -585,7 +582,7 @@ function testPriorActivationAndGroupPattern(tc)
     % the same declaration with an explicit L gives the same group
     data.priors(1) = struct('group', '', 'L', Lwant, 'x0', 0, 'sigma', 0.5, 'name', pat, 'estimate', "none", 'from', 1);
     R2 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                     MaxPasses=4, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     MaxPasses=4, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     % tol: exact -- identical declarations
     tc.verifyEqual(R2.x, R.x);
     % refusals by name: both forms, neither form, a pattern that matches nothing
@@ -620,7 +617,7 @@ function testLatePriorBeyondTheLastPassIsReported(tc)
     e3 = double((1:nc) == 3);
     data.priors = struct('L', e3, 'x0', 0, 'sigma', 1e-6, 'name', 'pin', 'from', 3);
     o = @(np) lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
-                             MaxPasses=np, Noise=struct('Grid', 16), Seed=3, Verbose=false);
+                             MaxPasses=np, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false);
     R2 = lsqvce.engine.fitDeclaration(data, o(2));
     tc.verifyTrue(any(strcmp(R2.meta.warnings, 'lsqvce:fit:priorNotActive')), ...
         'a group beyond the last pass is reported');
@@ -691,7 +688,7 @@ function testPerEpochSigmaIsUndoneByTheEstimator(tc)
     s.localParams = {'system', 'b1'; 'system', 'b2'};
     data.systems = s;
     opts = lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=3, ...
-                          Noise=struct('Grid', 16), Seed=5, Verbose=false);
+                          NoiseEstimation=struct('Grid', 16), TraceSeed=5, Verbose=false);
     R = lsqvce.engine.fitDeclaration(data, opts);
     tc.verifyEqual(R.noise.stream{1}, 'x1|rr');
     % (6 arcs x 300 epochs, r ~ 1790: the Helmert sigma scatter is ~ 1.7 %;
@@ -1051,10 +1048,10 @@ function testPriorScaleSurvivesARefusedVtPv(tc)
     % group was never updated, PriorDev stayed 0 and the loop reported
     % "converged" with the declared sigma 1e6 (reproduced; the QR backend
     % found 4.9e4). N^-1 now comes from the cofactor, which is finite.
-    muteWarn(tc, 'lsqvce:accum:cancellation');      % it fires on every solve here, by design
+    muteWarn(tc, 'lsqvce:BlockAccumulator:cancellation');      % it fires on every solve here, by design
     data = tightPriorFixture();
     fitWith = @(backend) lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ...
-        ArcFactors=false, Backend=backend, MaxPasses=6, Noise=struct('Grid', 16), Seed=3, Verbose=false));
+        ArcFactors=false, Backend=backend, MaxPasses=6, NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     Rn = fitWith("normal");  Rq = fitWith("qr");
     upd = cellfun(@(r) r(1).updated, Rn.noise.priorHistory);
     tc.verifyTrue(all(upd), sprintf('updated on every pass (%s)', mat2str(upd)));
@@ -1073,15 +1070,15 @@ function testRefusedVtPvIsSupersededInResults(tc)
     % The same tight fit: the normal backend refuses v'Pv on every solve, and
     % the Results fit returned carried R.sigma0 = NaN and NaN formal errors
     % although the warning says the residual pass supersedes it. The verdict
-    % ran that pass; Results now takes vtv, sigma0 and Cxx from it. The QR
+    % ran that pass; Results now takes vPv, sigma0 and Cxx from it. The QR
     % backend on the same data is the independent route, the residual pass
     % on R.sol the cross-check (it must no longer have anything to supersede).
-    muteWarn(tc, 'lsqvce:accum:cancellation');      % fires on every solve here, by design
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');   % (the commons' and the backend's guard)
+    muteWarn(tc, 'lsqvce:BlockAccumulator:cancellation');      % fires on every solve here, by design
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');   % (the commons' and the backend's guard)
     muteWarn(tc, 'lsqvce:fit:priorScaleHeld');      % the fixture's "scale" prior, held by the Estimate "none" half
     data = tightPriorFixture();
     noiseNV = {'Pool', "stream", 'ArcFactors', false, 'MaxPasses', 6, ...
-               'Noise', struct('Grid', 16), 'Seed', 3};
+               'NoiseEstimation', struct('Grid', 16), 'TraceSeed', 3};
     for est = ["noise", "none"]
         nv = {'Estimate', est, 'Verbose', false};
         if est == "noise", nv = [nv, noiseNV]; end %#ok<AGROW>
@@ -1114,13 +1111,13 @@ function testRefusedVtPvKeepsTheRobustTruncation(tc)
     % sol.truncation was never set and the superseding residual pass divided
     % by 1: igg3 on the normal backend gave sigma0 1.3 % off QR's (measured,
     % tau 0.973). tau and dof are now carried with the NaN.
-    muteWarn(tc, 'lsqvce:accum:cancellation');
-    muteWarn(tc, 'lsqvce:normalEq:cancellation');
+    muteWarn(tc, 'lsqvce:BlockAccumulator:cancellation');
+    muteWarn(tc, 'lsqvce:NormalEqSystem:cancellation');
     muteWarn(tc, 'lsqvce:residuals:supersedesSol');  % the robust sweeps inside the loop
     data = tightPriorFixture();
     fitWith = @(backend) lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ...
-        ArcFactors=false, Backend=backend, Robust="igg3", MaxPasses=6, Noise=struct('Grid', 16), ...
-        Seed=3, Verbose=false));
+        ArcFactors=false, Backend=backend, Robust="igg3", MaxPasses=6, NoiseEstimation=struct('Grid', 16), ...
+        TraceSeed=3, Verbose=false));
     Rn = fitWith("normal");  Rq = fitWith("qr");
     tc.assumeLessThan(Rq.sol.truncation, 1, 'the fixture rejects epochs (tau < 1)');
     % tol: 1e-12 -- tau is a mean of closed-form truncation factors over the same
@@ -1175,7 +1172,7 @@ function testLowInformationBinsDoNotBlockTheStop(tc)
     % bins) the loop settles in 8 passes, measured, and the history shows the
     % plain rule could not have stopped there.
     R = lsqvce.engine.fitDeclaration(lawShortArcFixture(), lsqvce.Options(Estimate="noise", Pool="stream", ...
-                   ArcFactors=false, MaxPasses=20, Verbose=false, Seed=5));
+                   ArcFactors=false, MaxPasses=20, Verbose=false, TraceSeed=5));
     h = R.history;
     tc.verifyTrue(R.converged, sprintf('settles within the budget (binRatio %s)', mat2str(h.binRatio.', 3)));
     tc.verifyGreaterThan(h.maxDev(end), 1e-2, ...
@@ -1199,7 +1196,7 @@ function testATighterToleranceTightensEveryBin(tc)
     % 1e-3 (49 passes) -- every bin about ten times tighter.
     data = lawShortArcFixture();
     run = @(tol) lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ...
-                   ArcFactors=false, MaxPasses=80, Tolerance=tol, Verbose=false, Seed=5));
+                   ArcFactors=false, MaxPasses=80, Tolerance=tol, Verbose=false, TraceSeed=5));
     R2 = run(1e-2);  R3 = run(1e-3);
     tc.verifyTrue(R2.converged && R3.converged);
     tc.verifyGreaterThan(R3.history.nIter, R2.history.nIter, 'a tighter tolerance takes longer');
@@ -1220,7 +1217,7 @@ function testNotConvergedWarningSaysWhatStillMoves(tc)
     tc.addTeardown(@() warning(w));
     lastwarn('');
     tc.verifyWarning(@() lsqvce.engine.fitDeclaration(lawShortArcFixture(), lsqvce.Options(Estimate="noise", ...
-        Pool="stream", ArcFactors=false, MaxPasses=2, Verbose=false, Seed=5)), ...
+        Pool="stream", ArcFactors=false, MaxPasses=2, Verbose=false, TraceSeed=5)), ...
         'lsqvce:adjustVCEjoint:notConverged');
     msg = lastwarn;
     tc.verifySubstring(msg, 'Still moving by more than');
@@ -1700,7 +1697,7 @@ function testExcludedRowsAreDeletedFromTheSweep(tc)
     R = cell(1, 2);
     for mode = 1:2
         R{mode} = lsqvce.engine.fitDeclaration(excludedFixture(mode == 1), lsqvce.Options(Estimate="noise", ...
-                    Pool="stream", ArcFactors=false, MaxPasses=20, Seed=1, Verbose=false));
+                    Pool="stream", ArcFactors=false, MaxPasses=20, TraceSeed=1, Verbose=false));
     end
     Tx = R{1}.summary();  Tr = R{2}.summary();
     % tol: 1e-10 -- the same estimator, the deleted rows' nugget leaves 1e-12
@@ -1708,7 +1705,7 @@ function testExcludedRowsAreDeletedFromTheSweep(tc)
     tc.verifyEqual(Tx.sigma, Tr.sigma, 'RelTol', 1e-10, 'excluded = removed: the levels');
     % tol: 1e-10 of x's unit -- as above (measured 3.8e-15)
     tc.verifyEqual(R{1}.x, R{2}.x, 'AbsTol', 1e-10, 'excluded = removed: x');
-    tc.verifyEqual(R{1}.sol.dof, R{2}.sol.dof, 'excluded = removed: the dof');
+    tc.verifyEqual(R{1}.sol.r, R{2}.sol.r, 'excluded = removed: the dof');
 end
 
 function keep = keepSigma2(trail, ctx)
@@ -1777,7 +1774,7 @@ end
 
 function testNoiseSmoothDefaultsToOne(tc)
 % categories: contract, precision
-    % WP-154 (review 12.84, M1). Noise.Smooth defaults to 1. MEASURED in the
+    % WP-154 (review 12.84, M1). NoiseEstimation.Smooth defaults to 1. MEASURED in the
     % review's closed loop (3 days x 4 arcs x 256 epochs, AR(1) 0.5 .. 0.99,
     % 10 seeds): x's variance 1.02-1.11 x the oracle's (Smooth 0: 1.10-1.23),
     % the formal sigma 1.00-1.06 x (0: 1.16-1.27), the levels as unbiased, half
@@ -1787,15 +1784,15 @@ function testNoiseSmoothDefaultsToOne(tc)
     % engine, and on the colour fixture the default run settles in fewer passes
     % than Smooth 0 on the same law.
     o = lsqvce.Options();
-    tc.verifyEqual(o.Noise.Smooth, 1);
-    tc.verifyEqual(o.Noise.Grid, 60, 'the grid stays 60');
+    tc.verifyEqual(o.NoiseEstimation.Smooth, 1);
+    tc.verifyEqual(o.NoiseEstimation.Grid, 60, 'the grid stays 60');
     a = o.engineArgs('adjustVCEjoint');
     k = find(strcmp(a.nv(1:2:end), 'Smooth'));
     tc.verifyEqual(a.nv{2*k}, 1, 'the default reaches the joint estimator');
     data = colourFixture(0.2, 0.5);
     base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 30, 'Verbose', false};
     R1 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}));
-    R0 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'Noise', struct('Smooth', 0)));
+    R0 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'NoiseEstimation', struct('Smooth', 0)));
     tc.verifyTrue(R1.converged && R0.converged);
     tc.verifyLessThan(R1.history.nIter, R0.history.nIter, sprintf( ...
         'Smooth 1 settles sooner (%d passes, Smooth 0: %d)', R1.history.nIter, R0.history.nIter));
@@ -2098,7 +2095,7 @@ function testCommonPriorIsInTheStopRule(tc)
     nc = numel(tc.TestData.Rv.x);
     data.priors = struct('L', eye(nc), 'x0', zeros(nc, 1), 'sigma', 0.01, 'name', 'damping', 'estimate', "scale");
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, MaxPasses=6, ...
-                     Noise=struct('Grid', 16), Seed=3, Verbose=false));
+                     NoiseEstimation=struct('Grid', 16), TraceSeed=3, Verbose=false));
     tc.verifyGreaterThanOrEqual(R.history.nIter, 2, 'no convergence before the prior was updated');
     tc.verifyNotEmpty(R.noise.priorHistory, 'the prior was updated');
     tc.verifyNotEqual(R.noise.priors(1).sigma, 0.01, 'the declared sigma moved');

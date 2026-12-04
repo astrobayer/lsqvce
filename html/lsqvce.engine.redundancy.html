@@ -65,7 +65,7 @@ Name, Value                                    the OPTIONS below</pre>
 casings still match -- MATLAB NV semantics -- and enum VALUES are
 case-sensitive lowercase.)
   &#x27;GroupBy&#x27;    &#x27;arc&#x27; (default) | &#x27;obsType&#x27; | &#x27;system&#x27; | &#x27;day&#x27; | function handle
-               @(sysID, obsType, arc, day) -&gt; group key (numeric or string)
+               @(sysID, obsType, day, arcId) -&gt; group key (numeric or string)
   &#x27;MinRedundancy&#x27;  per-GROUP threshold on r_g (not the per-observation r_i
                of LSQVCE.ENGINE.OUTLIERS): r_g below this marks a group small: red.smallGroups lists
                it always, and with Verbose on lsqvce:redundancy:smallGroup
@@ -94,19 +94,18 @@ case-sensitive lowercase.)
                snooping and the sum(r)=m-u identity need). Intended as an
                accelerator/cross-check at very large nc; read the accuracy
                caveat in LSQVCE.ENGINE.BLOCKCOFACTOR.
-  &#x27;Probes&#x27;     1x1  number of Hutchinson probes Z, a COUNT (default 100;
-               LSQVCE.ENGINE.TRACEESTIMATE&#x27;s &#x27;Probes&#x27; is a probe BLOCK instead).
+  &#x27;NumProbes&#x27;  1x1  number of Hutchinson probes Z, a COUNT (default 100).
   &#x27;TraceSeed&#x27;  1x1  RNG seed for reproducible probes (default []).</pre>
 <h3>Output</h3>
 <pre class="example">red.group(k).key       group identifier
 red.group(k).m         observations in the group
 red.group(k).r         redundancy r_g = sum(r_i)
-red.group(k).vtv       v&#x27;Pv of the group (&#x27;vtv&#x27; is the code&#x27;s name for v&#x27;Pv)
-red.group(k).tcc       common trace tr(inv(N) N_g^cc), the same quantity
+red.group(k).vPv       v&#x27;Pv of the group
+red.group(k).trace     common trace tr(inv(N) N_g^cc), the same quantity
                        as STREAMCONTRIBUTION&#x27;s .trace: the group&#x27;s share
                        of the common solution (sums to nc over the data,
                        less what a common prior absorbs, tr(N^-1 K&#x27;K))
-red.group(k).s0sq      vtv / r = v&#x27;Pv / r_g -- the variance component of this group
+red.group(k).s0sq      vPv / r = v&#x27;Pv / r_g -- the variance component of this group
 red.group(k).sigma0    sqrt(s0sq), the group&#x27;s a-posteriori sigma0
 red.obs(j)             one record per ARC, if Collect: .sysID .obsType
                        .day .arc .key, and column vectors over its rows
@@ -120,12 +119,12 @@ red.smallGroups        1 x K cell  the keys of the groups with r_g &lt;
                        MinRedundancy (WP-134)
 red.traceEstimate      present only with &#x27;TraceMethod&#x27;,&#x27;hutchinson&#x27;: a
                        struct (.value / .expected / .se / .relSE, 1 x G;
-                       .relErr, .probes, .seedUsed, .note; .relSE is
-                       STREAMCONTRIBUTION&#x27;s .relse, .seedUsed its
-                       .seedUsed) -- the streamed
+                       .relErr, .numProbes, .seedUsed, .note;
+                       .relSE and .seedUsed as STREAMCONTRIBUTION&#x27;s)
+                       -- the streamed
                        Hutchinson estimate of every group&#x27;s tr(N^-1 N_g)
                        (LSQVCE.ENGINE.STREAMCONTRIBUTION) against the exact
-                       .tcc: what the probes cost on THIS adjustment&#x27;s
+                       .trace: what the probes cost on THIS adjustment&#x27;s
                        conditioning (WP-134; it estimated tr(I) = nc, which
                        Rademacher probes return exactly, so it checked
                        nothing but chol&#x27;s rounding)</pre>
@@ -172,7 +171,7 @@ for g = red.group                           % one line per arc
     lsqvce.util.log.msg(&#x27;%-16s r=%8.1f  sigma=%.4f\n&#x27;, string(g.key), g.r, g.sigma0);
 end</pre>
 <h3>Accuracy</h3>
-<pre class="example">The exact path (default): per-group r and vtv equal an independent
+<pre class="example">The exact path (default): per-group r and vPv equal an independent
 brute-force pass over the rebuilt normals to 1e-9 relative and
 sum(r_i) = m - u to 1e-8 (test_parallel
 (testRedundancyMatchesIndependentBruteForce)); red.check &lt; 1e-8 at
@@ -195,7 +194,7 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 
 See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-003, A-002, A-018, D-001; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

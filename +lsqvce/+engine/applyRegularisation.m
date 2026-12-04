@@ -91,27 +91,27 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
 %     LSQVCE.ENGINE.GCVLAMBDA's (see its ACCURACY). WP-139.
 %
 %   ERRORS
-%     lsqvce:applyReg:badLambda     'tikhonov' with a VECTOR RegLambda whose
-%                                   length is not the row count of RegMatrix
-%                                   (a negative or non-finite scalar is
-%                                   refused by validateattributes)
-%     lsqvce:applyReg:badRegMatrix  RegMatrix's column count is not k
-%     lsqvce:applyReg:notPD         'tsvd': the local block has no positive
-%                                   eigenvalue, so there is nothing to keep
-%     lsqvce:applyReg:sizeMismatch  rhsLocal does not have k entries
-%     lsqvce:applyReg:unknown       opt.Reg is none of 'none', 'tikhonov',
-%                                   'tsvd', 'lm', 'auto'
+%     lsqvce:applyRegularisation:badLambda     'tikhonov' with a VECTOR RegLambda whose
+%                                              length is not the row count of RegMatrix
+%                                              (a negative or non-finite scalar is
+%                                              refused by validateattributes)
+%     lsqvce:applyRegularisation:badRegMatrix  RegMatrix's column count is not k
+%     lsqvce:applyRegularisation:notPD         'tsvd': the local block has no positive
+%                                              eigenvalue, so there is nothing to keep
+%     lsqvce:applyRegularisation:sizeMismatch  rhsLocal does not have k entries
+%     lsqvce:applyRegularisation:unknown       opt.Reg is none of 'none', 'tikhonov',
+%                                              'tsvd', 'lm', 'auto'
 %
 %   See also LSQVCE.ENGINE.LOCALDIAGNOSTICS, LSQVCE.ENGINE.GCVLAMBDA, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(6,6);
 
     nlp = size(Nll,1);
     if numel(rhsLocal) ~= nlp
-        error('lsqvce:applyReg:sizeMismatch', ...
+        error('lsqvce:applyRegularisation:sizeMismatch', ...
               'Nll is %dx%d but rhsLocal has %d elements.', nlp, nlp, numel(rhsLocal));
     end
 
@@ -119,7 +119,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
     if isempty(L)
         L = eye(nlp);
     elseif size(L,2) ~= nlp
-        error('lsqvce:applyReg:badRegMatrix', ...
+        error('lsqvce:applyRegularisation:badRegMatrix', ...
               'RegMatrix has %d columns but the local block has %d parameters.', ...
               size(L,2), nlp);
     end
@@ -153,7 +153,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
             Nr = Nll + lam*(L.'*L);
         else
             if numel(lam) ~= size(L,1)
-                error('lsqvce:applyReg:badLambda', ...
+                error('lsqvce:applyRegularisation:badLambda', ...
                     ['A vector RegLambda must have one entry per row of ' ...
                      'RegMatrix (%d), got %d.'], size(L,1), numel(lam));
             end
@@ -174,7 +174,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
         d      = real(d);
         dm     = max(d);
         if dm <= 0
-            error('lsqvce:applyReg:notPD', ...
+            error('lsqvce:applyRegularisation:notPD', ...
                   'The local block has no positive eigenvalue (max = %g).', dm);
         end
         fl        = tolT * dm;
@@ -184,7 +184,7 @@ function [Nr, nr, dg] = applyRegularisation(Nll, rhsLocal, dg, opt, mObs, ltl)
         dg.lambdaUsed = fl;
 
     otherwise
-        error('lsqvce:applyReg:unknown', ...
+        error('lsqvce:applyRegularisation:unknown', ...
             ['Unknown regularisation ''%s''. Valid: none, tikhonov, tsvd, ' ...
              'lm, auto.'], reg);
     end

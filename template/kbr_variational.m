@@ -157,15 +157,16 @@ function [task, kit] = kbr_variational(cfg)
 %     kbrvar:emptyArc        a scheduled arc carries no data (declare cfg.arcs)
 %     The kbrvar errors of a day's read are raised in Prepare and reach fit's
 %     caller as lsqvce:makeLoader:prepareDay, with the kbrvar error as the cause.
-%     (+ the declaration checks of the add-calls, lsqvce:TaskDefinition:*, and the
-%     checks of a day while it is read, lsqvce:DayContext:*)
+%     (+ the declaration checks of the add-calls, lsqvce:TaskDefinition:* and
+%     lsqvce:SystemDefinition:*, and the checks of a day while it is read,
+%     lsqvce:DayContext:* and lsqvce:DayData:*)
 %
 %   EXAMPLE
 %     cfg = struct('days', 60000:60029, 'dataPool', 'E:\DATAPOOL', ...
 %                  'gravityField', '/data/models/GOCO06s.gfc', ...
 %                  'trf2crf', @myIers2010, 'degree', [2 60], 'arcsPerDay', 4);
 %     [task, kit] = kbr_variational(cfg);
-%     R  = lsqvce.fit(task, lsqvce.Options(Estimate="noise", Noise=struct('Grid', 1080)));
+%     R  = lsqvce.fit(task, lsqvce.Options(Estimate="noise", NoiseEstimation=struct('Grid', 1080)));
 %     dC = kit.unitCommon .* R.x;                  % physical corrections
 %     cfg.fieldUpdate = dC;  task = kbr_variational(cfg);   % iteration 2
 %
@@ -188,16 +189,13 @@ function [task, kit] = kbr_variational(cfg)
 %       a-priori; the initial states always start from GNV1B.
 %
 %   See also LSQVCE.TASKDEFINITION, LSQVCE.SYSTEMDEFINITION, LSQVCE.DAYCONTEXT,
-%            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.FIT, LSQVCE.OPTIONS, LSQVCE.LAYOUT,
+%            LSQVCE.DAYDATA, LSQVCE.NOISE, LSQVCE.FIT, LSQVCE.OPTIONS,
 %            GRAVFIRE_DATA
 %
 %   Created 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-122.
-%   Updated 2026-12-01 (CET, UTC+01:00), WP-176: reads the GRACE-FO L1B archives
-%   of the data pool as downloaded (cfg.dataPool, extraction to the pool's cache,
-%   kit.dayFiles, the cache marker with an Adler-32 checksum; a partial
-%   cfg.files or cfg.formats keeps the other defaults); cfg.dataDir is retired. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-023, A-010, D-004; 8.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     cfg (1,1) struct

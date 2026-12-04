@@ -44,8 +44,7 @@ classdef stat
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-019):
-%   tauInv, which no method defines, is no longer listed; tauCrit is Pope's tau.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-008; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 methods (Static)
@@ -365,27 +364,6 @@ function d = delta0(alpha, beta, nu)
     end
 end
 
-function p = tPower(dd, k, nu)
-%TPOWER  P(|Z + dd| > k S), Z standard normal, S^2 = chi2_nu / nu (WP-181).
-%   The power of the two-sided t test at non-centrality dd, integrated over
-%   y = log(S^2): the density of y is exp((nu/2) (y - expm1(y))) up to a
-%   constant, which cancels in the ratio -- smooth, peak 1 at y = 0, no
-%   endpoint singularity for small nu. Limits: beyond them the density is
-%   below exp(-69) = 1e-30 of its peak (y - expm1(y) <= -y^2/(2e) on
-%   [-1, 0] and <= y + 1 below; expm1(y) - y >= y^2/2 above 0).
-%   INPUT   dd, k, nu  1x1 double   non-centrality, critical value, dof
-%   OUTPUT  p          1x1 double   the power, in [0, 1]
-    g = @(y) exp((nu/2) .* (y - expm1(y)));
-    h = @(y) g(y) .* (lsqvce.kernel.stat.normCdf(dd - k .* exp(y/2)) ...
-                    + lsqvce.kernel.stat.normCdf(-k .* exp(y/2) - dd));
-    a = sqrt(276 / nu);
-    if 1.7 * a <= 1, lo = -1.7 * a; else, lo = -(1 + 138 / nu); end
-    hi = a;
-    I = @(fun) integral(fun, lo, 0, 'AbsTol', 0, 'RelTol', 1e-10) ...
-             + integral(fun, 0, hi, 'AbsTol', 0, 'RelTol', 1e-10);
-    p = I(h) / I(g);
-end
-
 %% --------------------------------------------------------------------- F
 function x = fInv(p, d1, d2)
     %FINV  F quantile, P(F <= x) = p, via the inverse incomplete beta.
@@ -423,6 +401,33 @@ function x = fCrit(alpha, d1, d2)
         yc(hi) = lsqvce.kernel.stat.betaInv(alpha(hi), d1(hi) ./ 2, d2(hi) ./ 2, true);
     end
     x = (d2 ./ d1) .* yc ./ y;
+end
+
+end
+
+methods (Static, Access = private)
+% D-008: the helpers below serve the public methods only.
+
+%% ------------------------------------------------- the t test's power
+function p = tPower(dd, k, nu)
+%TPOWER  P(|Z + dd| > k S), Z standard normal, S^2 = chi2_nu / nu (WP-181).
+%   The power of the two-sided t test at non-centrality dd, integrated over
+%   y = log(S^2): the density of y is exp((nu/2) (y - expm1(y))) up to a
+%   constant, which cancels in the ratio -- smooth, peak 1 at y = 0, no
+%   endpoint singularity for small nu. Limits: beyond them the density is
+%   below exp(-69) = 1e-30 of its peak (y - expm1(y) <= -y^2/(2e) on
+%   [-1, 0] and <= y + 1 below; expm1(y) - y >= y^2/2 above 0).
+%   INPUT   dd, k, nu  1x1 double   non-centrality, critical value, dof
+%   OUTPUT  p          1x1 double   the power, in [0, 1]
+    g = @(y) exp((nu/2) .* (y - expm1(y)));
+    h = @(y) g(y) .* (lsqvce.kernel.stat.normCdf(dd - k .* exp(y/2)) ...
+                    + lsqvce.kernel.stat.normCdf(-k .* exp(y/2) - dd));
+    a = sqrt(276 / nu);
+    if 1.7 * a <= 1, lo = -1.7 * a; else, lo = -(1 + 138 / nu); end
+    hi = a;
+    I = @(fun) integral(fun, lo, 0, 'AbsTol', 0, 'RelTol', 1e-10) ...
+             + integral(fun, 0, hi, 'AbsTol', 0, 'RelTol', 1e-10);
+    p = I(h) / I(g);
 end
 
 %% ----------------------------------------------------------------- checks
@@ -468,9 +473,7 @@ function varargout = expand(varargin)
     end
 end
 
-end
-
-methods (Static, Access = private)
+%% ------------------------------------------------------- beta inverse
 function x = betaInv(p, a, b, upper)
     %BETAINV  The inverse regularised incomplete beta, I_x(a,b) = p (UPPER:
     %   1 - I_x(a,b) = p), from betaincinv and two Newton steps on betainc

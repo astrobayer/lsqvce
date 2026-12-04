@@ -96,24 +96,24 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %     (testKernelWhitenersAcceptSparseBlocks). WP-139.
 %
 %   ERRORS
-%     lsqvce:separable:notWholeEpochs  m is not a multiple of d, i.e. the
+%     lsqvce:separableWhiten:notWholeEpochs  m is not a multiple of d, i.e. the
 %                  batch does not contain whole epochs. Rows MUST be epoch-major
 %                  and the arc must set nAxis = d.
-%     lsqvce:separable:badSigma        s is not finite and positive, or a
+%     lsqvce:separableWhiten:badSigma        s is not finite and positive, or a
 %                  diagonal sigEpoch holds a value that is not
-%     lsqvce:separable:badSigmaShape   sigEpoch is neither nEp x d nor
+%     lsqvce:separableWhiten:badSigmaShape   sigEpoch is neither nEp x d nor
 %                  nEp x d x d
-%     lsqvce:separable:sigmaLength     sigEpoch's epoch count is not m/d
-%     lsqvce:separable:epochNotPD      a full per-epoch covariance is not
+%     lsqvce:separableWhiten:sigmaLength     sigEpoch's epoch count is not m/d
+%     lsqvce:separableWhiten:epochNotPD      a full per-epoch covariance is not
 %                  positive definite
-%     lsqvce:separable:acvTooShort     r has fewer than min(p, nEpoch) lags
+%     lsqvce:separableWhiten:acvTooShort     r has fewer than min(p, nEpoch) lags
 %                  for the stationary startup
-%     lsqvce:separable:startupNotPD    (warning) toeplitz of the startup lags
+%     lsqvce:separableWhiten:startupNotPD    (warning) toeplitz of the startup lags
 %                  is not positive definite: the zero-state filter is kept
 %
 %   See also LSQVCE.KERNEL.CROSSCORR, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(9,9);
@@ -133,14 +133,14 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
     d = double(d);
 
     if mod(m, d) ~= 0
-        error('lsqvce:separable:notWholeEpochs', ...
+        error('lsqvce:separableWhiten:notWholeEpochs', ...
             ['The block has %d rows, which is not a multiple of d = %d. Rows must ' ...
              'be epoch-major and a batch must not split an epoch.'], m, d);
     end
     nE = m / d;
 
     if s <= 0 || ~isfinite(s)
-        error('lsqvce:separable:badSigma', 'Innovation std s = %g must be positive.', s);
+        error('lsqvce:separableWhiten:badSigma', 'Innovation std s = %g must be positive.', s);
     end
 
     % ---- 1. de-scale each epoch -------------------------------------------
@@ -163,20 +163,20 @@ function X = descale(X, sigEpoch, nE, d)
     if ismatrix(sigEpoch) && size(sigEpoch,2) == d
         % --- diagonal case: sigEpoch is nEpoch x d -------------------------
         if size(sigEpoch,1) ~= nE
-            error('lsqvce:separable:sigmaLength', ...
+            error('lsqvce:separableWhiten:sigmaLength', ...
                   'sigEpoch has %d epochs but the block has %d.', ...
                   size(sigEpoch,1), nE);
         end
         sc = reshape(sigEpoch.', nE*d, 1);         % epoch-major
         if any(sc <= 0) || any(~isfinite(sc))
-            error('lsqvce:separable:badSigma', 'sigEpoch must be finite and positive.');
+            error('lsqvce:separableWhiten:badSigma', 'sigEpoch must be finite and positive.');
         end
         X = X ./ sc;
 
     elseif ndims(sigEpoch) == 3 && size(sigEpoch,2) == d && size(sigEpoch,3) == d
         % --- full d x d per epoch ------------------------------------------
         if size(sigEpoch,1) ~= nE
-            error('lsqvce:separable:sigmaLength', ...
+            error('lsqvce:separableWhiten:sigmaLength', ...
                   'sigEpoch has %d epochs but the block has %d.', ...
                   size(sigEpoch,1), nE);
         end
@@ -186,7 +186,7 @@ function X = descale(X, sigEpoch, nE, d)
             Ck = (Ck + Ck.')/2;
             [Lk, fail] = chol(Ck, 'lower');
             if fail > 0
-                error('lsqvce:separable:epochNotPD', ...
+                error('lsqvce:separableWhiten:epochNotPD', ...
                     ['The %d x %d covariance of epoch %d is not positive ' ...
                      'definite.'], d, d, k);
             end
@@ -195,7 +195,7 @@ function X = descale(X, sigEpoch, nE, d)
         X = reshape(Xr, nE*d, nCol);
 
     else
-        error('lsqvce:separable:badSigmaShape', ...
+        error('lsqvce:separableWhiten:badSigmaShape', ...
             ['sigEpoch must be nEpoch x %d (diagonal) or nEpoch x %d x %d ' ...
              '(full per-epoch covariance).'], d, d, d);
     end
@@ -223,7 +223,7 @@ function Y = tfilt(X, a, s, r, nE, d, p, isFirstBatch)
     if p > 0 && isFirstBatch
         nS = min(p, nE);
         if numel(r) < nS
-            error('lsqvce:separable:acvTooShort', ...
+            error('lsqvce:separableWhiten:acvTooShort', ...
                   'The autocovariance has %d lags but the startup needs %d.', ...
                   numel(r), nS);
         end
@@ -231,7 +231,7 @@ function Y = tfilt(X, a, s, r, nE, d, p, isFirstBatch)
         if ok
             Yr(1:nS,:) = Wp * Xr(1:nS,:);
         else
-            lsqvce.util.log.warn('lsqvce:separable:startupNotPD', ...
+            lsqvce.util.log.warn('lsqvce:separableWhiten:startupNotPD', ...
                 'The stationary startup block is not PD; keeping the transient.');
         end
     end

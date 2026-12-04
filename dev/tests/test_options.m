@@ -12,7 +12,7 @@ function tests = test_options
 %
 %   See also LSQVCE.OPTIONS, LSQVCE.FIT, TEST_FIT
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-011).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-009, A-010; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87.
@@ -23,19 +23,19 @@ function testFitPairsOverrideOptsFieldByField(tc)
 % categories: contract
     % WP-131: fit's help says the Name=Value pairs override OPTS. A partial
     % group struct went through the group setter, which merges onto the
-    % DEFAULTS: fit(data, Options(Noise=struct('Whitener',"ar")),
-    % Noise=struct('Grid',16)) ran with the default whitener. fit now merges
+    % DEFAULTS: fit(data, Options(NoiseEstimation=struct('Whitener',"ar")),
+    % NoiseEstimation=struct('Grid',16)) ran with the default whitener. fit now merges
     % the pair onto opts' group first; the Options object itself keeps its
     % documented semantics (a partial struct onto the defaults).
     rs = RandStream('mt19937ar', 'Seed', 131);
     A = randn(rs, 30, 3);  l = A*[1; 2; 3] + 0.1*randn(rs, 30, 1);
-    o = lsqvce.Options(Noise=struct('Whitener', "ar"), Verbose=false);
-    R = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), o, Noise=struct('Grid', 16));
-    tc.verifyEqual(string(R.meta.options.Noise.Whitener), "ar", 'the field opts set survives');
-    tc.verifyEqual(R.meta.options.Noise.Grid, 16, 'the field the pair set wins');
-    o2 = lsqvce.Options(Noise=struct('Whitener', "ar"));
-    o2.Noise = struct('Grid', 16);
-    tc.verifyEqual(string(o2.Noise.Whitener), "toeplitz", 'the object keeps merging onto the defaults');
+    o = lsqvce.Options(NoiseEstimation=struct('Whitener', "ar"), Verbose=false);
+    R = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l), o, NoiseEstimation=struct('Grid', 16));
+    tc.verifyEqual(string(R.meta.options.NoiseEstimation.Whitener), "ar", 'the field opts set survives');
+    tc.verifyEqual(R.meta.options.NoiseEstimation.Grid, 16, 'the field the pair set wins');
+    o2 = lsqvce.Options(NoiseEstimation=struct('Whitener', "ar"));
+    o2.NoiseEstimation = struct('Grid', 16);
+    tc.verifyEqual(string(o2.NoiseEstimation.Whitener), "toeplitz", 'the object keeps merging onto the defaults');
 end
 
 function testKnobCountIsDeliberate(tc)
@@ -47,8 +47,8 @@ function testKnobCountIsDeliberate(tc)
          'went in R6 WP-101, where they were found to have no consumer anywhere ' ...
          'in the package -- help line, property, disp table, and nothing else']);
     tc.verifyEqual(sort(fieldnames(s)).', sort({'Estimate','Pool','ArcFactors','Robust', ...
-        'MaxPasses','Tolerance','Backend','Probes','Seed','CacheDays','Verbose','OnPass', ...
-        'Noise','RobustOpts','Diagnostics','Parallel','GaussNewton'}));
+        'MaxPasses','Tolerance','Backend','NumProbes','TraceSeed','CacheDays','Verbose','OnPass', ...
+        'NoiseEstimation','RobustOpts','Diagnostics','Parallel','GaussNewton'}));
 end
 
 function testGaussNewtonNoiseFloorIsOffAndForwarded(tc)
@@ -76,7 +76,7 @@ function testTypedRefusalsAtAssignment(tc)
     tc.verifyError(@() lsqvce.Options(Tolerance=0),      'MATLAB:validators:mustBePositive');
     tc.verifyError(@() lsqvce.Options(Backend="lu"),     'MATLAB:validators:mustBeMember');
     tc.verifyError(@() lsqvce.Options(Verbose=7),        'lsqvce:Options:badVerbose');
-    tc.verifyError(@() lsqvce.Options(Noise=struct('Grid', "lots")), 'lsqvce:Options:badGrid');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', "lots")), 'lsqvce:Options:badGrid');
 end
 
 function testConstructorMatchesNamesLikeFit(tc)
@@ -88,8 +88,8 @@ function testConstructorMatchesNamesLikeFit(tc)
     o = lsqvce.Options(estimate="noise", maxpasses=3, noise=struct('Grid', 16));
     tc.verifyEqual(o.Estimate, "noise", 'a name in another case matches, as on fit');
     tc.verifyEqual(o.MaxPasses, 3);
-    tc.verifyEqual(o.Noise.Grid, 16, 'the group setter still merges onto the defaults');
-    tc.verifyEqual(o.Noise.Whitener, "toeplitz");
+    tc.verifyEqual(o.NoiseEstimation.Grid, 16, 'the group setter still merges onto the defaults');
+    tc.verifyEqual(o.NoiseEstimation.Whitener, "toeplitz");
     threw = false;  id = '';
     try
         lsqvce.Options('Estimate', "noise", 'MaxPasses');
@@ -103,31 +103,31 @@ end
 
 function testWhitenerIsValidatedInAnyCase(tc)
 % categories: contract, robustness
-    % WP-135 (review 3, lane 4): Noise.Whitener was forwarded raw -- "AR"
+    % WP-135 (review 3, lane 4): NoiseEstimation.Whitener was forwarded raw -- "AR"
     % worked under Estimate "none" and died mid-run under "noise"
     % (jointModelOpt's mustBeMember), "foo" ran until an engine refused it.
-    tc.verifyError(@() lsqvce.Options(Noise=struct('Whitener', "foo")), 'lsqvce:Options:badWhitener');
-    tc.verifyError(@() lsqvce.Options(Noise=struct('Whitener', 3)), 'lsqvce:Options:badWhitener');
-    o = lsqvce.Options(Noise=struct('Whitener', "AR"));
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', "foo")), 'lsqvce:Options:badWhitener');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', 3)), 'lsqvce:Options:badWhitener');
+    o = lsqvce.Options(NoiseEstimation=struct('Whitener', "AR"));
     a = o.engineArgs('adjustBlock');
     tc.verifyEqual(a.nv{find(strcmp(a.nv(1:2:end), 'PsdMode')) * 2}, "ar");
 end
 
 function testGroupMergeOntoDefaults(tc)
 % categories: contract
-    o = lsqvce.Options(Noise=struct('Grid', 2160));
-    tc.verifyEqual(o.Noise.Grid, 2160);
-    tc.verifyEqual(o.Noise.Whitener, "toeplitz", 'untouched fields keep their defaults');
-    tc.verifyEqual(o.Noise.SkipThreshold, 0.2);
+    o = lsqvce.Options(NoiseEstimation=struct('Grid', 2160));
+    tc.verifyEqual(o.NoiseEstimation.Grid, 2160);
+    tc.verifyEqual(o.NoiseEstimation.Whitener, "toeplitz", 'untouched fields keep their defaults');
+    tc.verifyEqual(o.NoiseEstimation.SkipThreshold, 0.2);
     o.Parallel.Mode = "parfor";                       % field assignment
     tc.verifyEqual(o.Parallel.Mode, "parfor");
     tc.verifyEqual(o.Parallel.Threshold, 8);
-    tc.verifyError(@() lsqvce.Options(Noise=struct('Lags', 5)), 'lsqvce:Options:badGroupField');
-    % WP-118 part 2 (user decision 2026-10-10): Noise.MeanType is retired -- the
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Lags', 5)), 'lsqvce:Options:badGroupField');
+    % WP-118 part 2 (user decision 2026-10-10): NoiseEstimation.MeanType is retired -- the
     % arc factors are absolute since 6.1.6, gamma-bar no longer scales them
-    tc.verifyError(@() lsqvce.Options(Noise=struct('MeanType', "plain")), 'lsqvce:Options:badGroupField', ...
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('MeanType', "plain")), 'lsqvce:Options:badGroupField', ...
         'the retired MeanType is refused by name, not silently ignored');
-    tc.verifyFalse(isfield(lsqvce.Options().Noise, 'MeanType'));
+    tc.verifyFalse(isfield(lsqvce.Options().NoiseEstimation, 'MeanType'));
     tc.verifyError(@() lsqvce.Options(Diagnostics=42), 'MATLAB:validation:UnableToConvert', 'a non-struct is refused by the type');
 end
 
@@ -146,27 +146,27 @@ end
 
 function testEngineArgumentLists(tc)
 % categories: contract, reference
-    o = lsqvce.Options(Estimate="noise", Pool="obsType", MaxPasses=4, Tolerance=1e-3, Probes=50, Seed=7);
+    o = lsqvce.Options(Estimate="noise", Pool="obsType", MaxPasses=4, Tolerance=1e-3, NumProbes=50, TraceSeed=7);
     a = o.engineArgs("adjustVCEjoint");
     nv = a.nv;
     get = @(name) nv{find(strcmp(nv, name)) + 1};
     tc.verifyEqual(get('NumLags'), 60);
     tc.verifyEqual(get('MaxIter'), 4);
     tc.verifyEqual(get('Tol'), 1e-3);
-    tc.verifyEqual(get('Probes'), 50);
-    tc.verifyEqual(get('Seed'), 7);
+    tc.verifyEqual(get('NumProbes'), 50);
+    tc.verifyEqual(get('TraceSeed'), 7);
     tc.verifyEqual(get('Pool'), "obsType");
     tc.verifyEqual(get('SkipThreshold'), 0.2);
-    r = lsqvce.Options(Robust="igg3", RobustOpts=struct('MaxIter', 12)).engineArgs("adjustRobust");
+    r = lsqvce.Options(Robust="igg3", RobustOpts=struct('MaxPasses', 12)).engineArgs("adjustRobust");
     tc.verifyEqual(r.nv{find(strcmp(r.nv, 'Influence')) + 1}, "igg3");
     tc.verifyEqual(r.nv{find(strcmp(r.nv, 'MaxIter')) + 1}, 12);
     p = lsqvce.Options(Parallel=struct('Mode', "parfor", 'Threshold', 2)).engineArgs("adjustBlock");
     tc.verifyEqual(p.nv{find(strcmp(p.nv, 'Parallel')) + 1}, "parfor");
     tc.verifyEqual(p.nv{find(strcmp(p.nv, 'ParallelThreshold')) + 1}, 2);
-    % WP-125: Noise.Whitener reaches the declared psd laws of a single solve
+    % WP-125: NoiseEstimation.Whitener reaches the declared psd laws of a single solve
     % and of the stand-alone IRLS, not only the joint estimator's law
     tc.verifyEqual(p.nv{find(strcmp(p.nv, 'PsdMode')) + 1}, "toeplitz");
-    w = lsqvce.Options(Robust="huber", Noise=struct('Whitener', "ar")).engineArgs("adjustRobust");
+    w = lsqvce.Options(Robust="huber", NoiseEstimation=struct('Whitener', "ar")).engineArgs("adjustRobust");
     tc.verifyEqual(w.nv{find(strcmp(w.nv, 'PsdMode')) + 1}, "ar");
     id = '';
     try, o.engineArgs("nope"); catch e, id = e.identifier; end
