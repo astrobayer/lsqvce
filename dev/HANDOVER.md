@@ -14278,7 +14278,7 @@ E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 195 | Dead code and wrong help (8.0.0 fixes): fitDeclaration>fitNoiseModel's dead `pri` argument removed; jointModelOpt's convention 3 names whose default `'ar'` is; adjustBlock documents `'Diagnostics'`; dctI's `inv` -> `doInverse`; BlockAccumulator.reduceDay's right-hand-side locals `rhsL`/`rhsC`; truncationDeficit's broken sentence repaired; adjustVCEjoint's EXAMPLE loader is `loader`; covModel -> ar2arma checked, no change. No behaviour change, no test point | 192 | **DONE** (2026-12-04, PR #PRNUM; no version) |
+| 195 | Dead code and wrong help (8.0.0 fixes): fitDeclaration>fitNoiseModel's dead `pri` argument removed; jointModelOpt's convention 3 names whose default `'ar'` is; adjustBlock documents `'Diagnostics'`; dctI's `inv` -> `doInverse`; BlockAccumulator.reduceDay's right-hand-side locals `rhsL`/`rhsC`; truncationDeficit's broken sentence repaired; adjustVCEjoint's EXAMPLE loader is `loader`; covModel -> ar2arma checked, no change. No behaviour change, no test point | 192 | **DONE** (2026-12-04, PR #249; no version) |
 
 Eight candidates, traced by reading (no MATLAB in the session; the gate runs on CI).
 
