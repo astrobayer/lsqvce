@@ -14278,7 +14278,7 @@ E-023 in WP-188, E-022 in WP-189, R in WP-190, S in WP-191, I here.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 193 | Four candidates found in WP-187/189 (§12.120, §12.122): outliers' sigma0 (not a bug, unchanged); `R.convergence(Stream=)` / `R.plot("convergence", Stream=)` refuse a text contained in no stream key (new id `lsqvce:Results:unknownStream`) instead of widening to every stream; traceEstimate refuses a 'Size' (or 'ProbeBlock') that contradicts an explicit M (`sizeMismatch`, before: Size ignored); vce refuses a zero, negative or non-finite InitialSigma (`badInitialSigma`, before: count only). Three test points; no version | 192 | **DONE** (2026-12-04, PR #PRNUM; no version) |
+| 193 | Four candidates found in WP-187/189 (§12.120, §12.122): outliers' sigma0 (not a bug, unchanged); `R.convergence(Stream=)` / `R.plot("convergence", Stream=)` refuse a text contained in no stream key (new id `lsqvce:Results:unknownStream`) instead of widening to every stream; traceEstimate refuses a 'Size' (or 'ProbeBlock') that contradicts an explicit M (`sizeMismatch`, before: Size ignored); vce refuses a zero, negative or non-finite InitialSigma (`badInitialSigma`, before: count only). Three test points; no version | 192 | **DONE** (2026-12-04, PR #250; no version) |
 
 **1. outliers' `w = |v|/sqrt(r)` with sigma0 = 1 — NOT a bug, unchanged.** v is
 redundancy's WHITENED residual (row i of W(l - Ax - By), W from the declared covariance),
