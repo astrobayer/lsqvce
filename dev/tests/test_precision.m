@@ -1209,7 +1209,7 @@ function testRobustKernelRefusesMismatchedSizes(tc)
         'lsqvce:truncationDeficit:badSize');
 end
 
-%% ================================================== WP-181: Huber's winsorisation under noise
+%% ================================================== WP-182: Huber's winsorisation under noise
 function testWinsorDeficitMakesEveryLagConsistent(tc)
 % categories: precision, robustness, reference
 % lsqvce.kernel.winsorDeficit's consistency claim (numerics review of 7.5.0,
@@ -1217,7 +1217,7 @@ function testWinsorDeficitMakesEveryLagConsistent(tc)
 % the per-lag Omega of the winsorised residual R (e + D) has the expectation
 % s_n - du_n at lags 0..2, and the whole law's pair t - dt. ~18 % of a clean
 % sample is clipped at c = 1.345, so this is the statistic of every arc.
-% The mirror (dev/validation/wp181_winsor_mirror.py) measured the exact form
+% The mirror (dev/validation/wp182_winsor_mirror.py) measured the exact form
 % within 1 se on five laws; the first-order form (H diagonal) misses lag 0
 % by 4 % at phi 0.9.
     m = 64;  nArc = 3000;  c = 1.345;

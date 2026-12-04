@@ -1570,7 +1570,7 @@ end
 
 function testHuberUnderNoiseIsRobust(tc)
 % categories: robustness, reference
-    % WP-181 (numerics review of 7.5.0, N-001): Huber rejects nothing, so the
+    % WP-182 (numerics review of 7.5.0, N-001): Huber rejects nothing, so the
     % sweep deleted nothing and the final solution was hard -- every factor 1
     % -- and Robust "huber" under Estimate "noise" returned the plain answer:
     % the level x 13.2 and x 6 sd off (review probe H1). Now the sweep
@@ -1603,7 +1603,7 @@ end
 
 function testHuberKeepsTheCleanLevel(tc)
 % categories: robustness, reference
-    % WP-181: on CLEAN data Huber clips ~18 % of the epochs at c = 1.345; the
+    % WP-182: on CLEAN data Huber clips ~18 % of the epochs at c = 1.345; the
     % deficit of the winsorisation (lsqvce.kernel.winsorDeficit, exact in
     % expectation for any law) keeps each stream's variance and sigma0^2 the
     % plain run's, paired per seed. The bar is the IGG3 one widened for the

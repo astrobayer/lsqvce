@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WP-181 mirror: lsqvce.kernel.winsorDeficit (Huber's winsorisation of an arc).
+"""WP-182 mirror: lsqvce.kernel.winsorDeficit (Huber's winsorisation of an arc).
 
 A line-for-line port of the MATLAB kernel, checked by Monte Carlo.
 
@@ -17,9 +17,9 @@ Monte Carlo standard error, for the exact form and the first-order form
 (H diagonal). The exact form must sit within ~2 se everywhere; the first-order
 form misses lag 0 by up to 12 % (AR(2)).
 
-Run:  python3 dev/validation/wp181_winsor_mirror.py
+Run:  python3 dev/validation/wp182_winsor_mirror.py
 Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude (Anthropic),
-model Claude Opus 5.5 -- WP-181 (numerics review of 7.5.0, N-001).
+model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0, N-001).
 """
 import numpy as np
 from scipy import integrate

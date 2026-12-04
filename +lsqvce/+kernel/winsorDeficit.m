@@ -3,7 +3,7 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %
 %   [D, du, dt] = LSQVCE.KERNEL.WINSORDEFICIT(P, E, X, excl, c, scale, nL)
 %
-%   The robust noise estimator under Huber's influence (WP-181). Huber
+%   The robust noise estimator under Huber's influence (WP-182). Huber
 %   rejects nothing, so the deletion machinery of the redescending
 %   influences (LSQVCE.KERNEL.WSNOOP, LSQVCE.KERNEL.TRUNCATIONDEFICIT) leaves
 %   every blunder in the component update, and the level came out 13 x the
@@ -64,7 +64,7 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     (phi 0.9) and white arcs equals s - du within four Monte Carlo
 %     standard errors at lags 0..2 (test_precision
 %     testWinsorDeficitMakesEveryLagConsistent; the mirror,
-%     dev/validation/wp181_winsor_mirror.py: within 1 se for white, AR(1)
+%     dev/validation/wp182_winsor_mirror.py: within 1 se for white, AR(1)
 %     phi 0.5 .. 0.98 and an AR(2), where the first-order form misses lag 0
 %     by up to 12 %). h is interpolated to ~1e-6 absolute (pchip on 801
 %     points, mirrored against direct quadrature). The eigenvalue cut of
@@ -80,7 +80,7 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.KERNEL.REDUNDANCYLAGS
 %
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
-%   (Anthropic), model Claude Opus 5.5 -- WP-181 (numerics review of 7.5.0,
+%   (Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 %   N-001).
 
     [m, d] = size(E);

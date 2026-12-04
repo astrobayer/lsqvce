@@ -155,7 +155,7 @@ function V = report(D, opt)
 %   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-181: the GLOBAL_STAT note on a
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-182: the GLOBAL_STAT note on a
 %   robust s0^2 names Huber's winsorisation next to the truncation. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 

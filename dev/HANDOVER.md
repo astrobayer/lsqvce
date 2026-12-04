@@ -13716,13 +13716,13 @@ rasterised and read.
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
 
-### 12.114 WP-181 — Huber under Estimate "noise" winsorises (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+### 12.115 WP-182 — Huber under Estimate "noise" winsorises (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 181 | `lsqvce.kernel.winsorDeficit` (new): Huber's winsorisation of an arc (every epoch's Baarda w moved to psi(w) by a pseudo-observation shift) and the deficit it costs the redundancy, per lag and in the whole law's pair, exact in expectation for any law; `adjustVCEjoint` under Huber: the sweep winsorises, the final solve keeps the partial factors, sigma0^2 the winsorised Helmert pair. Mirror `dev/validation/wp181_winsor_mirror.py`; seven test points; no version | 179 | **DONE** (2026-12-04, PR #238; no version) |
+| 182 | `lsqvce.kernel.winsorDeficit` (new): Huber's winsorisation of an arc (every epoch's Baarda w moved to psi(w) by a pseudo-observation shift) and the deficit it costs the redundancy, per lag and in the whole law's pair, exact in expectation for any law; `adjustVCEjoint` under Huber: the sweep winsorises, the final solve keeps the partial factors, sigma0^2 the winsorised Helmert pair. Mirror `dev/validation/wp182_winsor_mirror.py`; seven test points; no version | 179 | **DONE** (2026-12-04, PR #238; no version) |
 
-**The request.** The owner: "Fix all" (§12.113). This WP takes N-001 (Critical): Robust
+**The request.** The owner: "Fix all" (§12.114). This WP takes N-001 (Critical): Robust
 "huber" under Estimate "noise" returned the non-robust answer -- the level x 13.2 against
 1.01, x 6.1 sd off, silently (review probe H1: 3 days x 4 arcs x 256 epochs, 5 blunders of
 25 sigma per arc; "none" gave 13.19 / 6.04, IGG3 1.020 / 0.20). The owner's decision of
@@ -13766,12 +13766,12 @@ AR(1) 0.9, 3000 arcs, lags 0..2 and the law pair within 4 se),
 others along R e_i, exclusions), `testWinsorDeficitIsScaleEquivariant`,
 `testWinsorDeficitRefusesWhatItCannotUse`, `testWinsorDeficitIsUnitFree` (locals in seconds
 of day against the equilibrated design: the cut runs on the Jacobi-scaled normal matrix as
-WP-183 makes wSnoop's; mirror 4.6e-10, unscaled 1.4e-4); test_vcePolicy `testHuberUnderNoiseIsRobust`
+WP-184 makes wSnoop's; mirror 4.6e-10, unscaled 1.4e-4); test_vcePolicy `testHuberUnderNoiseIsRobust`
 (redFixture, 2 % blunders of 10 sigma: levels within 5 % of the clean run, x within 1 sd,
 sigma0 within 5 %, the residual pass agrees) and `testHuberKeepsTheCleanLevel` (clean, 4
 seeds paired with the plain run: levels and sigma0^2 within 1 %); test_fit
 `testContributionsOfANoiseAndARobustRun` also under Huber. DEVELOPMENT.md 847 -> 854 (the
-count of this branch alone; WP-180's +5 meet it at the merge). The new kernel's
+count of this branch alone; WP-181's +5 meet it at the merge). The new kernel's
 vectorisation and speed categories are exempt as truncationDeficit's are (its cost is the
 sweep's O(m^3) per arc). `adjustVCEjoint` keeps its length ceiling (the s0 update is a local
 function).

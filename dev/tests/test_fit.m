@@ -3167,7 +3167,7 @@ function testContributionsOfANoiseAndARobustRun(tc)
     % hard solution -- and C.weights says which weights those are.
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % 4 passes on 3 short days: the weights are read, not judged
     data = bootFixture(1:3, 1:3, "law");
-    for rb = ["none", "igg3", "huber"]               % WP-181: Huber's partial factors and winsorised sigma0
+    for rb = ["none", "igg3", "huber"]               % WP-182: Huber's partial factors and winsorised sigma0
         R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Robust=rb, MaxPasses=4, Verbose=false));
         C = R.contributions();
         tc.verifyEqual(C.weights.estimate, "noise");

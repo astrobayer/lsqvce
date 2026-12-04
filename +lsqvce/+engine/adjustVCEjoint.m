@@ -159,7 +159,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %              out.robust.frozen). tau = F_{d+2}(q_k) / F_d(q_k), P(chi2_d >
 %              q_k) = P(|N(0,1)| > kReject), is 0.9733 for IGG3's k1 = 3 at d
 %              = 1 and 1 for Huber, which rejects nothing.
-%              HUBER (WP-181, numerics review of 7.5.0, N-001): with nothing
+%              HUBER (WP-182, numerics review of 7.5.0, N-001): with nothing
 %              rejected the sweep saw every blunder and the hard solution set
 %              every factor to 1 -- "huber" returned the plain answer (level
 %              x 13.2, x 6 sd off). Now the sweep WINSORISES: every epoch's w
@@ -309,7 +309,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %     relative, the nugget route the general one to 1e-9 of s_0
 %     (test_ellmer). The levels and laws are statistical estimates: their
 %     measured sampling error and bias are stated with the options above
-%     (R7-12, HANDOVER 12.43). WP-138. Under Robust "huber" (WP-181) the
+%     (R7-12, HANDOVER 12.43). WP-138. Under Robust "huber" (WP-182) the
 %     levels and sigma0^2 are the clean run's within 5 % under 2 % blunders
 %     of 10 sigma, x within one formal sd, and the plain run's within 1 % on
 %     clean data (test_vcePolicy testHuberUnderNoiseIsRobust,
@@ -379,7 +379,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %            LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE,
 %            LSQVCE.KERNEL.WINSORDEFICIT
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-182 (numerics review of 7.5.0,
 %   N-001): under Huber the sweep winsorises every epoch's w at c with its
 %   deficit in the redundancy (lsqvce.kernel.winsorDeficit), the final solve
 %   keeps Huber's partial factors and sigma0^2 is the winsorised Helmert
@@ -1127,7 +1127,7 @@ function rob = robustState(robust, o)
 %   w statistic (empty before pass 0's MAD), .active (a robust pass has
 %   rejected: the sweep subtracts the truncation deficit), .frozen (the pass
 %   a period-2 cycle was frozen at, 0 none) and .zeroSets (the last two
-%   rejected sets, freezeCycle). .winsor is Huber's c (WP-181: the sweep
+%   rejected sets, freezeCycle). .winsor is Huber's c (WP-182: the sweep
 %   winsorises, LSQVCE.KERNEL.WINSORDEFICIT), [] for every other influence.
     kRej = Inf;  winsor = [];
     if robust
@@ -1157,7 +1157,7 @@ function rc = robustContext(rob, W, lvl)
 %   from the declared to the estimated one: 4 x for a stream declared 1 and
 %   truly 0.5) and one pass snooped 13 % of the epochs -- measured, the level
 %   then read 6-11 % low and nearly every run froze a cycle.
-%   .winsor (WP-181): Huber's c once a scale exists, else [] -- the sweep then
+%   .winsor (WP-182): Huber's c once a scale exists, else [] -- the sweep then
 %   winsorises every arc's w at c (LSQVCE.KERNEL.WINSORDEFICIT).
     if isempty(lvl), lvl = containers.Map('KeyType', 'char', 'ValueType', 'double'); end
     rc = struct('on', rob.on && rob.frozen == 0, 'thr', Inf, 'scale', rob.scale, 'level', lvl, ...
@@ -1328,7 +1328,7 @@ function sol = hardSolution(sol, hardFix, nExcl)
     sol.sigma0 = sqrt(sol.s0sq);
     sol.Cxx = sol.Cxx * f;
     sol.truncation = hardFix.tau;
-    % WP-181: Huber keeps its partial factors in the final solve, so its
+    % WP-182: Huber keeps its partial factors in the final solve, so its
     % v'Pv is not robust (a blunder adds c |w| instead of w^2); s0^2 is the
     % winsorised Helmert pair of the last pass (winsorSigma0), and truncation
     % carries the ratio for lsqvce.engine.residuals' and the verdict's v'Pv
@@ -1344,7 +1344,7 @@ end
 
 function H = finalWeights(W, rob)
 %FINALWEIGHTS  The factor map of the returned solution: Huber's partial
-%   factors as they are (WP-181: it rejects nothing, so the hard map would
+%   factors as they are (WP-182: it rejects nothing, so the hard map would
 %   be the plain solution, x 6 sd off under blunders -- numerics review of
 %   7.5.0, N-001), every other influence's hard map (hardWeights).
     H = W;
@@ -1352,7 +1352,7 @@ function H = finalWeights(W, rob)
 end
 
 function hardFix = winsorSigma0(hardFix, rob, qa, ta, s2Applied, s2Map, keys)
-%WINSORSIGMA0  WP-181: hardFix.s0rob, sigma0^2 of a Huber run (rob.winsor;
+%WINSORSIGMA0  WP-182: hardFix.s0rob, sigma0^2 of a Huber run (rob.winsor;
 %   hardFix unchanged for every other influence), the pooled Helmert pair
 %   sum_m q_m / sum_m t_m of the last pass's winsorised sweep (qa / ta,
 %   their deficit subtracted: LSQVCE.KERNEL.WINSORDEFICIT), each arc's q
@@ -1734,7 +1734,7 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
         rej0 = false(mE, 1);
         if ~isempty(q), rej0 = q(:) > 1e11; end
         exAx = excludedAxes(a, mE, nAx);
-        % WP-156 / WP-181: the robust statistic on the raw residual, and under
+        % WP-156 / WP-182: the robust statistic on the raw residual, and under
         % Huber the winsorising shift D, which the component update sees
         [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, Ad, Bd, ld, x, ySys, exAx, mE);
         if ~isempty(D), ld = ld + reshape(D.', [], 1); end      % rows epoch-major
@@ -1789,7 +1789,7 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
     end
 
     [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l, x, ySys, excludedAxes(a, m, 1), m);
-    if ~isempty(D), l = l + D; end                       % WP-181: Huber's winsorisation
+    if ~isempty(D), l = l + D; end                       % WP-182: Huber's winsorisation
 
     % Step 7 with the FULL Table-6.2 vector: subtract B*y, reduce the common
     % design (Atil = A - B G) so the shared probe matches the factored N, and
@@ -1820,7 +1820,7 @@ function [zE, du, dt, D] = arcRobust(rc, sk, st, obsType, day, arc, Sig, A, B, l
 %                  whole law's pair (lsqvce.kernel.truncationDeficit), once a
 %                  robust pass has rejected (rc.tauBar), on the epochs the
 %                  arcs were weighted with: rc.W's zeros deleted
-%     D   m_E x d  WP-181, under Huber (rc.winsor): the shift that winsorises
+%     D   m_E x d  WP-182, under Huber (rc.winsor): the shift that winsorises
 %                  every epoch's w at c (lsqvce.kernel.winsorDeficit), in
 %                  the descaled residual's units -- the caller adds it to l
 %                  before the component update; du / dt are then ITS deficit

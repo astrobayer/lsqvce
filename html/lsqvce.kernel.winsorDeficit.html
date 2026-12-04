@@ -46,7 +46,7 @@ a { color: #0b5ea8; }
 <h2>Description</h2>
 <pre class="example">[D, du, dt] = LSQVCE.KERNEL.WINSORDEFICIT(P, E, X, excl, c, scale, nL)
 
-The robust noise estimator under Huber&#x27;s influence (WP-181). Huber
+The robust noise estimator under Huber&#x27;s influence (WP-182). Huber
 rejects nothing, so the deletion machinery of the redescending
 influences (LSQVCE.KERNEL.WSNOOP, LSQVCE.KERNEL.TRUNCATIONDEFICIT) leaves
 every blunder in the component update, and the level came out 13 x the
@@ -101,7 +101,7 @@ psi^2 - w^2 to 1e-10 relative; the expected Omega of 4000 AR(1) arcs
 (phi 0.9) and white arcs equals s - du within four Monte Carlo
 standard errors at lags 0..2 (test_precision
 testWinsorDeficitMakesEveryLagConsistent; the mirror,
-dev/validation/wp181_winsor_mirror.py: within 1 se for white, AR(1)
+dev/validation/wp182_winsor_mirror.py: within 1 se for white, AR(1)
 phi 0.5 .. 0.98 and an AR(2), where the first-order form misses lag 0
 by up to 12 %). h is interpolated to ~1e-6 absolute (pchip on 801
 points, mirrored against direct quadrature). The eigenvalue cut of
@@ -116,7 +116,7 @@ See also LSQVCE.KERNEL.TRUNCATIONDEFICIT, LSQVCE.KERNEL.WSNOOP,
          LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.KERNEL.REDUNDANCYLAGS
 
 Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
-(Anthropic), model Claude Opus 5.5 -- WP-181 (numerics review of 7.5.0,
+(Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 N-001).</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
