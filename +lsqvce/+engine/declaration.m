@@ -62,6 +62,10 @@ function [spec, systems] = declaration(data, cacheDays)
 %   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
 %   contract point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   E-017, B-004): OUTPUT names spec.commonPlan.nc (there is no spec.nc); days
+%   refer to lsqvce.TaskDefinition. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
     if nargin < 2, cacheDays = 1; end
     spec = validateData(data);
     systems = buildSystems(spec, cacheDays);

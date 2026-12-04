@@ -2,6 +2,7 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %LSQVCE.KERNEL.REDUNDANCYLAGS  Per-lag redundancies s_n and residual sums Omega_n.
 %
 %   out = LSQVCE.KERNEL.REDUNDANCYLAGS(Abar, W, UiZ, ebar, nMaxLag)
+%     (nMaxLag is a COUNT of lags, 0..nMaxLag-1, not the highest lag)
 %   out = LSQVCE.KERNEL.REDUNDANCYLAGS(..., 'Name', value, ...)
 %
 %   The per-arc kernel of Ellmer's (2018) spectral variance-component estimation.
@@ -25,14 +26,18 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %   no sparse product is ever formed. (2) Rbar is symmetric and V_n = V_n^- +
 %   (V_n^-)', so only the lower half is summed and the result doubled.
 %
-%   MEMORY: the dense N x N Rbar is NEVER formed on the main path. Only the n-th
-%   sub-diagonals are needed, and each is a row dot-product,
-%       Rbar(i+n,i) = row_{i+n}(X).row_i(X) - row_{i+n}(Rt).row_i(Rt),  X = W^-1,
-%   so the work is O(N*Z) against the N x Z Rtilde plus the triangular X the
-%   whitener already implies. (FUTURE OPT: for a Toeplitz Sigma the X term has an
-%   O(N) structured form; exploited since WP-37: Toeplitz arcs go through
-%   Levinson + Gohberg-Semencul, O(N^2) time / O(N) memory, and no dense
-%   W^-1 exists outside 'WantRbar'.) Pass 'WantRbar' only for testing.
+%   MEMORY: the dense N x N Rbar is NEVER formed on the main path. Only the SUM
+%   over each sub-diagonal of Rbar = Sigma^-1 - Rt*Rt' enters s_n, and both
+%   parts are summed without a dense inverse:
+%     * Rt*Rt' (and K*K' with 'LocalBbar'): a sub-diagonal sum is the lag-n
+%       autocorrelation of the columns, all lags by one FFT per column,
+%       O(Z N log N).
+%     * Sigma^-1: for a Toeplitz Sigma (checked by a structure probe) by
+%       Levinson + Gohberg-Semencul, all lags by FFT, O(N^2) time and O(N)
+%       memory (WP-37, WP-155); otherwise from columns of Sigma^-1 in blocks
+%       of 256, O(N^3) BLAS-3 time and O(N*256) memory (R7 WP-111); with
+%       'Nugget' by a Woodbury over the nugget rows.
+%   No dense W^-1 exists outside 'WantRbar'. Pass 'WantRbar' only for testing.
 %
 %   WHY UiZ IS AN INPUT (the key optimisation, Ellmer p. 69)
 %     U comes from the ACCUMULATED normal equations and is therefore IDENTICAL
@@ -44,18 +49,23 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %   INPUT
 %     Abar     N x P double   the arc's DECORRELATED design matrix, Abar = W^-T A
 %                             (whitened exactly as the accumulator whitened it)
-%     W        N x N double   the arc's whitening factor with Sigma = W'*W (upper
-%                             triangular, as from chol(Sigma)). (WP-41: the old
-%                             "struct with fields .W / 'Solver'" sentence
-%                             described an option that never existed -- removed.)
+%     W        N x N double   the UPPER Cholesky factor of the arc's Sigma:
+%                             W = chol(Sigma), Sigma = W'*W. It is NOT the
+%                             whitener: the whitener (LSQVCE.KERNEL.DECORRFACTOR's
+%                             W) is chol(Sigma,'lower')^-1 = inv(W'), and a
+%                             whitener passed here gives wrong redundancies
+%                             without an error. (WP-41: the old "struct with
+%                             fields .W / 'Solver'" sentence described an
+%                             option that never existed -- removed.)
 %     UiZ      P x Z double   the SHARED U^-1*Zbar block, computed once by the
 %                             caller from the factored normal matrix N = U'*U and
 %                             a Rademacher probe block scaled by 1/sqrt(Z)
 %     ebar     N x 1 double   the arc's decorrelated residual, ebar = W^-T ehat.
 %                             Pass [] to skip Omega (returns NaN) when only the
 %                             redundancies are wanted.
-%     nMaxLag  1x1 int        number of lags to return (1..N). Lag index runs
-%                             n = 0..nMaxLag-1.
+%     nMaxLag  1x1 int        number of lags to return, a COUNT (1..N; more
+%                             is capped at N), not the highest lag: the lag
+%                             index runs n = 0..nMaxLag-1.
 %
 %   OPTIONS (Name/Value)
 %   (WP-39 stage (b): canonical UpperCamelCase names below; legacy
@@ -139,18 +149,20 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %     WP-139.
 %
 %   ERRORS
-%     lsqvce:redundancyLags:badEbar      the mean-residual argument is malformed
-%     lsqvce:redundancyLags:badW         the weight argument is malformed
-%     lsqvce:redundancyLags:badUiZ       the probe matrix has the wrong shape
+%     lsqvce:redundancyLags:badEbar      ebar (the decorrelated residual) is not
+%                                        empty and does not have N elements
+%     lsqvce:redundancyLags:badW         W is not N x N (N = rows of Abar)
+%     lsqvce:redundancyLags:badUiZ       UiZ does not have P rows (P = columns
+%                                        of Abar)
+%     lsqvce:redundancyLags:badLocal     LocalBbar does not have N rows, or
+%                                        LocalLl is not nl x nl
+%     lsqvce:redundancyLags:badNugget    Nugget does not have N entries, or
+%                                        LawW is not N x N
 %     MATLAB:validators:mustBePositive / mustBeInteger  nMaxLag not a
 %                   positive integer (WP-39: the scalar constraint sits
 %                   in the typed signature; the old badNMaxLag body check
 %                   is gone -- cross-argument shape checks below keep
 %                   their lsqvce: identifiers)
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:redundancyLags:badLocal             LocalBbar has X rows but the arc has X.lsqvce:redundancyLags:badLocal...
-%     lsqvce:redundancyLags:badNugget            Nugget / LawW do not match the arc (R7 WP-115 part 3b)
 %
 %   See also LSQVCE.ENGINE.COVCOMPONENT, LSQVCE.KERNEL.TOEPLITZCOFACTOR, LSQVCE.KERNEL.DCTI,
 %            LSQVCE.ENGINE.TRACEESTIMATE, LSQVCE.ENGINE.STREAMCONTRIBUTION
@@ -200,6 +212,11 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, A-015, B-006, E-025, E-027):
+%   W is stated as the upper Cholesky factor of Sigma, not the whitener; nMaxLag
+%   is a count; MEMORY describes the FFT and Levinson/Gohberg-Semencul sums of
+%   today; every error id has its plain cause. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 arguments
     Abar (:,:) double
     W (:,:) double
@@ -277,12 +294,9 @@ end
     Rt = W \ AU;
 
     % ---- s_n WITHOUT forming the dense Rbar                (eqs. 6.5.51-6.5.52)
-    %   Rbar = Sigma^-1 - Rt*Rt', and we only ever need its n-th sub-diagonal:
-    %       Rbar(i+n,i) = Sinv(i+n,i) - row_{i+n}(Rt) . row_i(Rt)
-    %   With X = W^-1 (upper triangular) we have Sigma^-1 = X*X', so likewise
-    %       Sinv(i+n,i)  = row_{i+n}(X) . row_i(X)
-    %   Both are row dot-products: O(N*Z) and O(N^2_tri) work, never an extra
-    %   dense N x N Rbar. This is what keeps a long arc affordable.
+    %   Rbar = Sigma^-1 - Rt*Rt', and only the SUM over each sub-diagonal
+    %   enters s_n: the Sigma^-1 sums below, the Rt*Rt' sums as column
+    %   autocorrelations (columnLagSums).
     % ---- Sigma^-1 sub-diagonal SUMS without the dense W^-1 (WP-37, F-09) --
     %   Only the SUM over each sub-diagonal of Sigma^-1 enters s_n, so the
     %   N x N inverse never needs to exist. Stationary (Toeplitz) arcs -- the

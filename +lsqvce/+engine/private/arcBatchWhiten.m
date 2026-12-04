@@ -19,7 +19,9 @@ function arcBatchWhiten(a, uo, cb)
 %   INPUT
 %     a    1x1 struct   the loaded arc: .A (m x nc), .B (m x nl), .l (m x 1),
 %                       optional .Wfcn(idx,Ab,Bb,lb,uo) | .Cfcn(idx,uo) | .W
-%                       (a dense m x m whitening matrix), optional
+%                       (a dense m x m WHITENER, applied as W*A: W'*W = C^-1,
+%                       e.g. chol(C,'lower')^-1 -- not the Cholesky factor
+%                       of C), optional
 %                       .filterMemory (default overlap), optional .nAxis
 %                       (rows epoch-major; batches hold whole epochs)
 %                       optional .wholeArc (true: ONE batch, no overlap --
@@ -81,6 +83,9 @@ function arcBatchWhiten(a, uo, cb)
 %   assistance from Claude (Anthropic), model Claude Fable 5.1.
 %   Created 2026-08-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005): a.W
+%   is the whitener, not chol(C). With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
     m   = size(a.A, 1);
     bs  = lsqvce.util.getfielddef(uo, 'BatchSize', 20000);
@@ -130,7 +135,7 @@ function arcBatchWhiten(a, uo, cb)
         elseif hasC
             [Ab, Bb, lb] = denseLawWhiten(a.Cfcn(idx, uo), Ab, Bb, lb);   % WP-155: solves, no inverse
         elseif hasM
-            W  = a.W(idx, idx);
+            W  = a.W(idx, idx);                       % the whitener (W'W = C^-1), not chol(C)
             Ab = W*Ab;  Bb = W*Bb;  lb = W*lb;
         end
         % else: unit weights

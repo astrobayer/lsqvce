@@ -2,6 +2,8 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %LSQVCE.KERNEL.TRUNCATIONDEFICIT  The redundancy a robust sample loses to its truncation, lag by lag.
 %
 %   [du, dt] = LSQVCE.KERNEL.TRUNCATIONDEFICIT(P, X, excl, del, tauBar, nL)
+%     argument groups: the law (P) | the arc's designs and masks (X, excl,
+%     del) | the truncation (tauBar) | the lag count (nL)
 %
 %   The robust noise estimator deletes the epochs it rejects, and the epochs
 %   it KEEPS are a Gaussian sample truncated at the rejection point in their
@@ -9,6 +11,9 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %   is R e_j / sqrt(R_jj), so the expected outer product of etilde = P e (what
 %   the per-lag Omega reads) loses
 %       (1 - tau) R D^-1 R,     D = diag(R) over the kept epochs,
+%   where R = P_k - P_k X (X' P_k X)^+ X' P_k is the residual matrix of one
+%   axis (REDUNDANCYLAGS' Rbar), P_k the law's inverse P with the deleted and
+%   excluded epochs eliminated, and T = inv(P) is the temporal law itself.
 %   and the estimator's expectation of Omega_n is s_n - du_n instead of s_n.
 %   This returns du in LSQVCE.KERNEL.REDUNDANCYLAGS' convention for s (lag 0,
 %   then twice each sub-diagonal sum) and dt, the deficit of the whole law's
@@ -33,11 +38,13 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %     del     m x 1   logical, the epochs the robust pass rejected (deleted)
 %     tauBar  1x1     1 - tau, tau the truncation factor of one axis at the
 %                     rejection point (0: no deficit)
-%     nL      1x1     lags wanted (<= m)
+%     nL      1x1     number of lags wanted, a COUNT (lags 0..nL-1), <= m
 %
 %   OUTPUT
 %     du   nL x 1  the deficit of s, summed over the axes
-%     dt   1x1     the deficit of the whole law's trace, tauBar x kept rows
+%     dt   1x1     the deficit of the whole law's trace, tauBar x kept rows:
+%                    a TRACE deficit (a count of rows), not a sampling
+%                    interval
 %
 %   COST. O(m^2) to form R per axis and O(m^2 log m) for the lag sums (one
 %   FFT per column, in blocks of 512 columns).
@@ -71,6 +78,10 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-014, A-015, D-014, E-027):
+%   the call form names its argument groups; R and T are defined; dt is a trace
+%   deficit; nL is a count of lags. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
     m = size(P, 1);
     d = size(excl, 2);

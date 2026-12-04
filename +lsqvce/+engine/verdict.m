@@ -71,6 +71,10 @@ classdef verdict
 %   and ellipse are this class's static methods, their bodies unchanged but
 %   for the renamed references; stat moved to lsqvce.kernel.stat. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, B-005,
+%   E-010): the method list names diagnose's w without the retired tau; the
+%   helper banners name their callers. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
 methods (Static)
 
@@ -169,6 +173,9 @@ function sol = supersede(sol, D, acc)
 %   R.sigma0 = NaN and NaN formal errors after a refused v'Pv, although the
 %   warning said the residual pass supersedes it. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   A-002): sol.vtv is v'Pv and sol.sigma0 the a-posteriori value. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
     if ~isa(acc, 'lsqvce.engine.BlockAccumulator') || isfinite(lsqvce.util.getfielddef(sol, 's0sq', 1)) ...
             || ~all(isfield(D, {'vPv', 's0sq', 's0'})) || ~isfinite(D.s0sq)
         return
@@ -317,6 +324,10 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   A-002, D-006, E-015): diagSol.sigma0 named the a-priori value, s0sq/vPv
+%   the solve's, options UpperCamel, needKeepLocal's remedy. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
     % The bridge needs the per-system Schur blocks (the cofactor's local
     % factors, the back-substitution, the arc replay). They are only retained
@@ -484,7 +495,8 @@ function D = diagnose(sol, batchFcn, opt)
 %               D.varRatio / D.backstop compare s0 with it. Do NOT pass the
 %               accumulator's or R.sol's struct: their sigma0 is the
 %               A-POSTERIORI value, and the backstop could never fire. sol.r
-%               is the redundancy r = n - u, sol.vPv the v'Pv.
+%               is the redundancy r (n - u for a plain full-rank fit), sol.vPv
+%               the v'Pv.
 %     batchFcn  function handle, [A,l,p] = batchFcn(k), k = 1..nBatch.
 %               Must reproduce EXACTLY the batches given to the accumulator,
 %               in the same order. This is checked: a replay that sees a
@@ -657,6 +669,12 @@ function D = diagnose(sol, batchFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   A-002, A-003, A-004, D-006, E-010, E-024, E-027): the per-observation fields
+%   as the code sets them (sign of D.v, D.rNum vs D.r, D.qv = D.qpp, the signed
+%   w, mdb's units; no h, tau or per-observation ext), sol.sigma0 the a-priori
+%   value, options UpperCamel, a stamp moved after See also. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -693,7 +711,7 @@ Q  = sol.Q;
 x  = sol.x;
 n  = sol.n;
 u  = sol.u;
-rdf = sol.r;                          % redundancy = n - u
+rdf = sol.r;                          % redundancy r: n - u, less the rows of weight 0, plus a ridge's defect
 
 % -------------------------------------------------------------- test setup
 % WP-127: the datum rows of a prior (r = 0 by construction) are constraints,
@@ -981,7 +999,7 @@ for k = 1:nB
     % Verified exact to 2e-15 against a dense reference.
     %
     % When P_k is diagonal this reduces ALGEBRAICALLY to the familiar
-    %       r_i = 1 - p_i a_i' Qxx a_i,     w_i = v_i / sigma_vi
+    %       r_i = 1 - p_i a_i' Qxx a_i,     w_i = v_i / sigma_vi   (v = A x - l)
     % (verified: the two agree to 4.4e-16), so there is one code path, not two.
     isCorr = ~isempty(pk) && ~isvector(pk);
 
@@ -1298,7 +1316,7 @@ D.vPvRelDiff   = vPvRel;
 D.truncation   = lsqvce.util.getfielddef(sol, 'truncation', 1);
 D.s0sq         = s0sq_direct / D.truncation;
 D.s0           = sqrt(max(D.s0sq, 0));
-D.sigma0       = sol.sigma0;
+D.sigma0       = sol.sigma0;           % the A-PRIORI sigma0 of the input rows (1 from source)
 D.varRatio     = D.s0sq / sol.sigma0^2;
 D.s0Fallback   = s0Fallback;
 
@@ -1538,7 +1556,8 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %   When this was actually TESTED, MATLAB-equivalent cholupdate flagged the
 %   dangerous case correctly (it returned a failure code on a zero-redundancy
 %   downdate rather than silently producing a near-singular factor). So the
-%   post-hoc diag(R) check below is belt-and-braces, not the essential guard I
+%   post-hoc diag(R) check (in LSQVCE.ENGINE.BLOCKCOFACTOR's downdate, which
+%   reports failure as its ok flag) is belt-and-braces, not the essential guard I
 %   first assumed it was. It is kept anyway: it costs O(u), it is the only
 %   thing that would catch a slow degradation over many successive downdates,
 %   and a rollback is far cheaper than a silently corrupted factor.
@@ -1695,6 +1714,11 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-004,
+%   B-005, D-006, E-024, E-025): the sign of v_i, REJ.w unsigned, options
+%   UpperCamel, the stamps after See also, one plain cause per identifier,
+%   where the diag(R) check lives. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2100,6 +2124,11 @@ function S = systematic(D, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003,
+%   D-006, E-011, E-024, E-025): the second, wrong INPUT/OUTPUT block replaced
+%   by the real INPUT and OUTPUT (D.w, Store "all"; .pMin, .n, .nControlled),
+%   options UpperCamel, sections in place. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2387,36 +2416,43 @@ function F = ftest(solFull, solRed, opt)
 %   does this GROUP of parameters, taken together, earn its keep.
 %
 %   INPUT
-%     solFull  1x1 struct  solution of the FULL model (from lsqvce.engine.adjustBlock /
-%                          Accumulator.solve); uses .vtv (or .vPv), .m/.n,
-%                          .u/.rank, .r (the redundancy; n - rank without
-%                          it) and .sigma0/.s0 as available.
+%     solFull  1x1 struct  solution of the FULL model in the diagnosed form
+%                          (R.source, LSQVCE.ENGINE.VERDICT.SOURCE's diagSol):
+%                          REQUIRED .vPv (its v'Pv), .n (observations) and
+%                          .rank (the field must exist; [] falls back to .u);
+%                          OPTIONAL .u and .r (the redundancy; n - rank
+%                          without it). An accumulator's sol (R.sol) has no
+%                          .vPv, .n or .rank and is refused by MATLAB.
 %     solRed   1x1 struct  solution of the nested REDUCED model, same fields.
 %
 %   NAME-VALUE
-%     'alpha'    significance (default 0.05 -- model selection is not blunder
+%     'Alpha'    significance (default 0.05 -- model selection is not blunder
 %                detection, and 0.001 here would retain almost nothing)
-%     'verbose'  print (default true)
+%     'Verbose'  print (default true)
+%     'CheckD'   [] (default) | a diagnose D or a SYSTEMATIC S: a contamination
+%                level 'moderate' or worse, or S.detected, makes the test
+%                invalid (F.valid false, lsqvce:ftest:invalidPremise)
 %
 %   OUTPUT F
-%     .F, .p, .df1, .df2, .crit
+%     .F, .p, .df1, .df2, .crit, .alpha
 %     .significant   true if the extra parameters are justified
-%     .dvPv          the improvement in vPv
+%     .dvPv          the improvement in v'Pv (.vPvFull, .vPvRed the two v'Pv)
+%     .valid, .validityWarning   the CheckD premise check
 %
 %   EXAMPLE
 %       % Is the extra parameter justified, or is it fitting noise?
 %       Rfull = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices([A extra], l, Weights=p), Verbose=false);
 %       Rred  = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=p), Verbose=false);
 %
-%       F = lsqvce.engine.verdict.ftest(Rfull.sol, Rred.sol);   % = Rfull.compare(Rred)
+%       F = Rfull.compare(Rred);       % the Results route to this test
 %
 %       % F.significant   false for a pure-noise column (measured p = 0.548)
 %       % F.p             the p-value
 %
 %       % The test assumes the REDUCED model is correct. If a systematic error
 %       % is present, both models are wrong and the p-value means nothing --
-%       % pass 'checkD' and it will refuse:
-%       F = lsqvce.engine.verdict.ftest(sF, sR, 'checkD', S);
+%       % pass 'CheckD' and it will refuse:
+%       F = lsqvce.engine.verdict.ftest(sF, sR, 'CheckD', S);
 %
 %   ACCURACY
 %     F = ((vPv_red - vPv_full) / df1) / (vPv_full / df2) is rounding only;
@@ -2435,16 +2471,16 @@ function F = ftest(solFull, solRed, opt)
 %     lsqvce:ftest:noRedundancy     the fuller model has no degrees of freedom left
 %     lsqvce:ftest:zeroVariance     the residual sum of squares is zero
 %
+%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
+%     lsqvce:ftest:invalidPremise                [warning] CheckD shows contamination or a systematic error
+%
+%   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
+%
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:ftest:invalidPremise                [warning]  ... ... ... ... ... 
-%
-%   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
-%
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
 %   N-014, S-001): the critical value is stat.fCrit(alpha), not
 %   fInv(1 - alpha); the roundoff gate on a negative dvPv is relative to
@@ -2465,6 +2501,11 @@ function F = ftest(solFull, solRed, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-002,
+%   D-006, E-012, E-024, E-025): INPUT names the fields read (.vPv, .n, .rank
+%   required), the example uses Rfull.compare(Rred), CheckD documented,
+%   sections in place. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2618,16 +2659,18 @@ function E = ellipse(D, pair, opt)
 %
 %   INPUT
 %     D     1x1 struct  diagnostics from lsqvce.engine.verdict.diagnose (R.diag); uses
-%                       the parameter estimate and the cofactor D.Q plus sigma0/s0.
+%                       the parameter estimate and the cofactor D.Q plus D.sigma0
+%                       (the A-PRIORI sigma0 of the diagnosed rows) / D.s0 (the
+%                       a-posteriori one).
 %     pair  1x2 double  the two parameter indices [i j] to plot the ellipse for.
 %
 %   NAME-VALUE
-%     'conf'     confidence level (default 0.95)
-%     'scale'    'apriori' (use sigma0) | 'aposteriori' (use s0)  [default
+%     'Conf'     confidence level (default 0.95)
+%     'Scale'    'apriori' (use D.sigma0) | 'aposteriori' (use D.s0)  [default
 %                'aposteriori', matching what the report tabulates]. With
 %                the estimated s0 the region is 2 F(2, r) (r = D.r, the
 %                redundancy), with sigma0 chi2(2) -- R7-39
-%     'npts'     points on the returned outline (default 200)
+%     'NPts'     points on the returned outline (default 200)
 %
 %   OUTPUT E
 %     .semiMajor, .semiMinor    axis half-lengths at the requested confidence
@@ -2636,7 +2679,8 @@ function E = ellipse(D, pair, opt)
 %                               the +i axis
 %     .ratio                    semiMajor/semiMinor -- the elongation. Above
 %                               ~10 the parameters are effectively one.
-%     .xy                       2 x npts outline, centred on the estimate
+%     .xy                       NPts x 2 outline, centred on the estimate
+%                               (plot(E.xy(:,1), E.xy(:,2)))
 %     .centre                   [x_i; x_j]
 %     .corr                     the correlation between them
 %     .sigInd                   [sigma_i; sigma_j] -- the misleading numbers
@@ -2670,13 +2714,13 @@ function E = ellipse(D, pair, opt)
 %     lsqvce:ellipse:badPair        the parameter pair is not two valid indices
 %     lsqvce:ellipse:samePair       both indices are the same parameter
 %
+%   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.BLOCKCOFACTOR.
+%
 %   Updated 2026-08-19 (CEST, UTC+02:00), WP-39 stage (b) b2 (F-07):
 %   typed `arguments` signature, canonical UpperCamelCase option names
 %   (legacy casings keep matching -- MATLAB NV semantics; enum VALUES
 %   case-sensitive lowercase). With assistance from Claude (Anthropic),
 %   model Claude Fable 5.
-%   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.BLOCKCOFACTOR.
-%
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   ACCURACY. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-10 (CEST, UTC+02:00), R7 WP-86 part 2 (R7-24): the 2 x 2
@@ -2691,6 +2735,10 @@ function E = ellipse(D, pair, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
+%   D-006, E-013, E-024): .xy is NPts x 2, sigma0 a-priori vs s0, options
+%   UpperCamel, a stamp moved after See also. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2778,7 +2826,9 @@ end
 end   % methods (Static)
 end   % classdef
 
-% ---------------------------------------------- source (formerly lsqvce.engine.verdict.source)
+% ---------------------------------------------- local helpers: delta0Of, localDatumOf (diagnose);
+% snoopCrit, toOriginalIndex (snoop); redundancyNumbers (diagnose, snoop); datumRowsOf, batchOf,
+% arcRows, keepBatch, enumerateArcs (source)
 
 %==========================================================================
 function d = delta0Of(testName, alphaEff, beta, rdf)
@@ -2967,7 +3017,7 @@ function index = enumerateArcs(stores)
     end
 end
 
-% ---------------------------------------------- diagnose (formerly lsqvce.engine.verdict.diagnose)
+% ---------------------------------------------- local helper: prctileLocal (diagnose)
 
 function q = prctileLocal(x, pct)
 %PRCTILELOCAL  Percentile without the Statistics Toolbox.
@@ -2991,7 +3041,8 @@ function q = prctileLocal(x, pct)
     end
 end
 
-% ---------------------------------------------- snoop (formerly lsqvce.engine.verdict.snoop)
+% ---------------------------------------------- local helpers of snoop (robustScaleOf also
+% serves diagnose)
 
 %% ======================================================== helpers
 
@@ -3174,10 +3225,10 @@ function [bestW, bestI, bestR, bestV, bestP, vPv, nFlag, bestA, sizes, sysOf] = 
     bestW = 0; bestI = 0; bestR = 0; bestV = 0; bestP = 1;
     vPv = 0; nFlag = 0; nSeen = 0;
 
-    % s0 must come from THIS pass, but we need it to studentise... so do two
-    % sub-passes over the (cheap) scalars: first vPv, then w. In practice we
-    % accumulate the raw v and qv and finish afterwards, which needs one pass
-    % and O(1) memory beyond the batch.
+    % s0 must come from THIS scan, but we need it to studentise, so the data
+    % are read TWICE: pass A forms vPv (and, under 'mad', pools one raw score
+    % per surviving row for the robust scale -- O(n) memory), pass B forms w
+    % with the scale from pass A and keeps the worst candidate.
     cand = struct('w', {}, 'i', {}, 'r', {}, 'v', {}, 'p', {});
 
     % --- pass A: vPv
@@ -3338,7 +3389,7 @@ if ~isempty(rawAll) && complete
             % contamination the MAD locks onto the BLUNDER population and
             % the good data become "the outliers". Every scale-based
             % indicator fails this way, which is why fhat alone is not
-            % enough -- see contamBackstop in diagnose.
+            % enough -- see the backstop D.backstop = s0/sigma0 in diagnose.
             fhat = mean(abs(nz / robustScale) > 2.5);
         end
     end
@@ -3424,7 +3475,7 @@ function [A, l, p] = maskedBatch(batchFcn, k, rejected, edges)
     p = p(:);
 end
 
-% ---------------------------------------------- systematic (formerly lsqvce.engine.verdict.systematic)
+% ---------------------------------------------- local helper of ftest
 
 function s = mark(p, a)
 %MARK  Return a '<<< REJECT' tag when a p-value falls below the level a, else ''.

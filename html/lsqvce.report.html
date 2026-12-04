@@ -94,7 +94,9 @@ OUTPUT V
   V.nError, V.nWarn, V.nNote
   V.integrityOK  true when every level-0 check held</pre>
 <h3>Input</h3>
-<pre class="example">D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE
+<pre class="example">D         1x1 struct  diagnostics from LSQVCE.ENGINE.VERDICT.DIAGNOSE; D.sigma0
+                      is the A-PRIORI sigma0 (1 for whitened rows), D.s0
+                      the a-posteriori one (R.sigma0)
 Name/Value: &#x27;Verbose&#x27;, &#x27;Width&#x27;, &#x27;Provenance&#x27;, &#x27;Iteration&#x27; (above).
           The test settings (alpha, rWeak, ...) are not report options:
           they shape D, through lsqvce.Options&#x27; Diagnostics group.</pre>
@@ -199,7 +201,11 @@ references point at the API reference. With assistance from Claude
 (Anthropic), model Claude Opus 5.5.
 Updated 2026-12-04 (CET, UTC+01:00), WP-182: the GLOBAL_STAT note on a
 robust s0^2 names Huber&#x27;s winsorisation next to the truncation. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, E-008):
+D.sigma0 is the a-priori sigma0, D.s0 the a-posteriori; the remedies name
+Options.Diagnostics.Bonferroni / .Test. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

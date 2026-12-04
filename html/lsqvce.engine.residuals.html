@@ -49,20 +49,25 @@ a { color: #0b5ea8; }
 Nothing is retained after accumulation, so residuals require a SECOND
 SWEEP through the loader. The local parameters are recovered by back-
 substitution from the stored Schur blocks, then v = l - A*x - B*y is formed
-arc by arc. The loader is called with exactly the same (day, obsType, arc)
-sequence as during accumulation and MUST return the same data.</pre>
+arc by arc (sign: observed minus computed, in the loader&#x27;s original metric;
+LSQVCE.ENGINE.VERDICT&#x27;s D.v has the OPPOSITE sign, A*x - l). The loader is
+called with exactly the same (day, obsType, arc) sequence as during
+accumulation and MUST return the same data.</pre>
 <h3>Input</h3>
 <pre class="example">acc   the LSQVCE.ENGINE.BLOCKACCUMULATOR, constructed with &#x27;KeepLocal&#x27;, true
-sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncation: s0^2&#x27;s divisor)</pre>
+sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncation: s0^2&#x27;s divisor;
+      .sigma0: the A-POSTERIORI sigma0 of the solve, sqrt(sol.s0sq), cross-checked below)</pre>
 <h3>Options</h3>
-<pre class="example">&#x27;whitened&#x27;   true (default)  also return w = W*v, whose sum of squares is
-                             the quadratic form v&#x27;*inv(C)*v; false keeps
+<pre class="example">&#x27;Whitened&#x27;   true (default)  also return w = W*v (W the arc&#x27;s whitener,
+                             W&#x27;*W = inv(C); same sign as v), whose sum of
+                             squares is the quadratic form v&#x27;*inv(C)*v
+                             = v&#x27;Pv; false keeps
                              e.w out of the series only -- vtv, sigma0
                              and rms are the whitened sums either way
                              (WP-131)
-&#x27;collect&#x27;    true (default)  return the per-observation residual series.
+&#x27;Collect&#x27;    true (default)  return the per-observation residual series.
                              Set false for a memory-light sigma0 check.
-&#x27;verbose&#x27;    true (default)</pre>
+&#x27;Verbose&#x27;    true (default)</pre>
 <h3>Output</h3>
 <pre class="example">  res.sys(k).sysID
   res.sys(k).y            local parameter estimate
@@ -70,15 +75,19 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
                           -- with THIS pass&#x27;s s0^2 and the solve&#x27;s cofactor
                           when the backend refused a cancellation-destroyed
                           vtv (sol.s0sq NaN; WP-132)
-  res.sys(k).vtv          weighted residual square sum of this system
+  res.sys(k).vtv          v&#x27;Pv of this system (= w&#x27;*w; &#x27;vtv&#x27; is the code&#x27;s name for v&#x27;Pv)
   res.sys(k).m            number of observations (not the rows of weight 0)
   res.sys(k).rms          sqrt(vtv/m), in units of sigma0
   res.sys(k).obs(j)       .obsType .day .arc .t .v .w .nAxis .Cep .excluded (weight 0)
+                          (.v = l - A*x - B*y, original metric, coloured;
+                          .w = W*v, whitened, unit variance, same sign)
                           (.nAxis, .Cep: the arc&#x27;s axis count and its
                           per-epoch error information as the loader
                           returned them -- the joint estimator&#x27;s robust
                           pass descales .v by them, R6 WP-105)
-  res.vtv, res.dof, res.s0sq, res.sigma0    recomputed globally -- WITH
+  res.vtv, res.dof, res.s0sq, res.sigma0    recomputed globally (vtv is
+                          v&#x27;Pv, dof is the redundancy r, s0sq = v&#x27;Pv/r,
+                          sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH
                           a common prior&#x27;s pseudo-observations: its
                           residual |(K x - x0)/sigma|^2 in vtv and its nk
                           rows in dof, as the solve counts them (R7 WP-114,
@@ -142,12 +151,14 @@ res = acc.residuals(sol);
 w = vertcat(res.sys(1).obs.w);
 lsqvce.util.log.msg(&#x27;std(w) = %.4f (want 1)\n&#x27;, std(w));
 
-[a, lags] = xcorr(w - mean(w), 100, &#x27;coeff&#x27;);
-stem(lags(lags&gt;=0), a(lags&gt;=0)); yline([-1 1]*1.96/sqrt(numel(w)), &#x27;r--&#x27;);
+wc = w - mean(w);  lags = 0:100;                % base-MATLAB ACF
+a = arrayfun(@(k) wc(1:end-k).&#x27;*wc(1+k:end), lags) / (wc.&#x27;*wc);
+stem(lags, a); yline([-1 1]*1.96/sqrt(numel(w)), &#x27;r--&#x27;);
 title(&#x27;ACF of whitened residuals -- should be white&#x27;);</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:residuals:badSol       the solution is not from this accumulator
-  lsqvce:residuals:noStore      nothing was retained; re-run with &#x27;store&#x27;,&#x27;all&#x27;
+  lsqvce:residuals:noStore      nothing was retained; construct the accumulator
+                                with &#x27;KeepLocal&#x27;, true
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 
@@ -185,7 +196,12 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
+A-003, A-004, D-006, E-015, E-019): sigma0 named a-posteriori, vtv/dof as v&#x27;Pv/r,
+w and the sign of v defined, options UpperCamel, noStore&#x27;s remedy and a
+base-MATLAB ACF in the example. With assistance from Claude (Anthropic), model
+Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

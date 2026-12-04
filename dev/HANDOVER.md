@@ -14084,3 +14084,40 @@ fit at 1e-9): passes, reasons and optima are unchanged.
 **Tests.** test_fit `testGaussNewtonConvergedMeansAtTheOptimum`: at the defaults a run that
 calls itself converged is within 0.1 sd of the optimum (scipy LM, tol 1e-15); with 100
 passes it is converged and within 0.1 sd. DEVELOPMENT.md 865 -> 866 (+1 on WP-185's count).
+
+### 12.120 WP-187 — the readability review's text fixes (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 187 | Readability review of 7.5.1, fix class T: help, comments and README corrected where they were wrong, stale or silent (E-001..E-021, E-024..E-028, A-001/003/004/005/007/008/010/011/012/013/014/015/020/022, B-001..B-008, C-010, C-012, D-006, D-007, D-010 and the text halves of the I/R findings). The time scale stated once (TaskDefinition TIME: integer MJD days, GPS time); README's install default and a runnable quick start; §6.3 amended. No behaviour change; no test point; no version | 186 | **DONE** (2026-12-04, PR #243; no version) |
+
+**The request.** "Fix all of them": every High and Medium finding of the readability review
+(report in the session; 38 High, 51 Medium). Owner decisions 2026-12-04: integer MJD days
+are GPS time, stated once in TaskDefinition; public renames are hard renames in 8.0.0
+(WP-192); help blocks keep Created plus the latest Updated stamp (WP-188); a gate test runs
+every public help EXAMPLE (WP-189). The fix classes go in the report's order: T (this WP),
+the stamp trim, the examples, R (WP-190), S (WP-191), I (WP-192, 8.0.0).
+
+**What changed.** Text only, in 81 files: wrong help (README's "Save=false" under the bare
+setup call; psd2acv's "halve the frequencies"; armaACV's example values, which are 11.3158
+and 10.6842; ellipse's `.xy` shape; ftest's input; covModel's "eight" types; the
+non-existent `'store','all'` and `'bonferroni',true` remedies; retired APIs in eight
+examples), the four meanings of `sigma0`, `w`, `W` and `Sigma` stated at each use, the
+residual sign of each unit, the key orders, the stale comments of WP-115/156/183 and the
+IDENTIFIERS-ALSO-RAISED fragments turned into one cause per id. Messages reworded where a
+finding asked (D-007 names the engine knob and the lsqvce.fit knob; report's remedies; the
+noAccumulator message, which still called an in-memory fit accumulator-less); no id
+changed, and no test matched a changed message. `long_lines.csv` lowered (14 rows; the
+removed fragments were the long lines). §6.3 amended (C-012): UpperCamelCase options,
+warnings and printing through util.log, errors through `error(id, ...)`.
+
+**Left for the later WPs, as found while fixing** (not changed here, behaviour):
+outliers' w = |v|/sqrt(r) assumes sigma0 = 1 on its rows; vce's Sigma0 is not checked
+for positivity; ftest on a struct without `.rank` stops with MATLAB's own error;
+applyRegularisation's 'lm' branch uses `||` on a vector RegLambda; Options Verbose = 2
+cannot take effect through fit (`logical(Verbose)`); `R.convergence(Stream=)` falls back to
+all streams on no match while `plot("residuals")` refuses; `fitEllmer`'s `pri` argument
+feeds only the never-read 'pri' key; jointModelOpt's help names 'ar' as the psdMode
+default, its own default is 'toeplitz'.
+
+**Gates.** Audit CLEAN and its self-test passes; ci_gate on CI (no MATLAB in the container).

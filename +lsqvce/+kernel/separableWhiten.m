@@ -2,11 +2,14 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %LSQVCE.KERNEL.SEPARABLEWHITEN  Whiten multi-axis observations with a separable covariance.
 %
 %   [Aw,Bw,lw] = LSQVCE.KERNEL.SEPARABLEWHITEN(a, s, r, sigEpoch, d, A, B, l, isFirstBatch)
+%     argument groups: the temporal law (a, s, r) | the epoch scaling
+%     (sigEpoch, d) | the data (A, B, l) | the batch state (isFirstBatch)
 %
 %   THE MODEL
-%       C = D * (R_t kron I_d) * D
+%       C = D * (R_t kron I_d) * D'
 %
-%   D        per-epoch scaling (diagonal, or a full d x d covariance per epoch)
+%   D        per-epoch scaling, block diagonal: the sigmas (diagonal), or the
+%            lower Cholesky factor of a full d x d covariance per epoch
 %   R_t      temporal correlation, the SAME for every axis
 %   kron I_d NO cross-axis correlation
 %
@@ -64,9 +67,12 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %     s            1x1     double  innovation std of the temporal law
 %     r            L-vector double temporal ACV for the stationary startup,
 %                                  L >= p, already scaled by s^2
-%     sigEpoch     nEp x d | nEp x d x d  the per-epoch scaling D: a sigma per
-%                                  axis (diagonal D) or a full covariance per
-%                                  epoch (D = its Cholesky factor)
+%     sigEpoch     nEp x d | nEp x d x d  the per-epoch scaling D, in one of
+%                                  two units by its SHAPE: nEp x d holds
+%                                  STANDARD DEVIATIONS [unit], a sigma per
+%                                  axis (D = diag of them); nEp x d x d holds
+%                                  COVARIANCES [unit^2], a full one per epoch
+%                                  (D = its lower Cholesky factor)
 %     d            1x1     double  axes per epoch
 %     A            m x nc  double  common design rows (EPOCH-MAJOR)
 %     B            m x nl  double  local design rows  (may be [] or sparse; sparse in, sparse out)
@@ -91,14 +97,17 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %     lsqvce:separable:notWholeEpochs  m is not a multiple of d, i.e. the
 %                  batch does not contain whole epochs. Rows MUST be epoch-major
 %                  and the arc must set nAxis = d.
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:separable:acvTooShort               The autocovariance has X lags but the startup needs X.lower
-%     lsqvce:separable:badSigma                  Innovation std s = X must be positive
-%     lsqvce:separable:badSigmaShape             sigEpoch must be nEpoch x X (diagonal) or nEpoch x X x X (full per-ep...
-%     lsqvce:separable:epochNotPD                The X x X covariance of epoch X is not positive definite
-%     lsqvce:separable:sigmaLength               sigEpoch has X epochs but the block has X., nE*d, 1); Xpoch-major if...
-%     lsqvce:separable:startupNotPD              [warning] The stationary startup block is not PD; keeping the transient
+%     lsqvce:separable:badSigma        s is not finite and positive, or a
+%                  diagonal sigEpoch holds a value that is not
+%     lsqvce:separable:badSigmaShape   sigEpoch is neither nEp x d nor
+%                  nEp x d x d
+%     lsqvce:separable:sigmaLength     sigEpoch's epoch count is not m/d
+%     lsqvce:separable:epochNotPD      a full per-epoch covariance is not
+%                  positive definite
+%     lsqvce:separable:acvTooShort     r has fewer than min(p, nEpoch) lags
+%                  for the stationary startup
+%     lsqvce:separable:startupNotPD    (warning) toeplitz of the startup lags
+%                  is not positive definite: the zero-state filter is kept
 %
 %   See also LSQVCE.KERNEL.CROSSCORR, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.COVMODEL
 %
@@ -116,6 +125,11 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %
 %   Sparse blocks: 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-123.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-014, E-025, E-027, E-028):
+%   the call form names its argument groups; the model is D (R_t kron I_d) D';
+%   sigEpoch's two shapes say their units (std or covariance); every id has its
+%   plain cause under ERRORS. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
     narginchk(9,9);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense

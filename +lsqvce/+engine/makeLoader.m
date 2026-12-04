@@ -402,6 +402,11 @@ function L = makeLoader(buildDay, opt)
 %   Updated 2026-10-12 (CEST, UTC+02:00), WP-124: references to the data
 %   contract point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   E-018, E-026, A-012, B-004, A-019): addSystem takes the parts of L, not L;
+%   badDay lists .excluded; the runtime opt is documented; days and validity
+%   refer to lsqvce.TaskDefinition; stale comments corrected. With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
     opt.ObservationTypes = {}
@@ -456,7 +461,11 @@ end
     % ---- map long option names onto the short internal fields -------------
     % Canonical long names only. The resolved value is written onto the SHORT
     % field name so the rest of makeLoader (which reads o.obsTypes/o.cov/
-    % o.sysID/... and the local vars) stays unchanged.
+    % o.sysID/... and the local vars) stays unchanged. So o holds several
+    % options twice (o.covariance and o.cov, ...); read the short one.
+    % NOTE: `opt` in THIS function is the Name-Value options; in the closures
+    % and local functions below, `opt` is the RUNTIME struct the engine hands
+    % to .closure / .batch (help, THE RUNTIME opt) -- two different things.
     o.obsTypes = o.observationTypes;
     o.cov      = o.covariance;
     o.sysID    = o.systemId;
@@ -1195,6 +1204,8 @@ function D = dayOf(buildDay, cache, arcCounts, capacity, day, obsType, common, l
 %   day's arc count in ARCCOUNTS for the discovery probe. PREP is the per-day
 %   hook (WP-141, preparedSpec): its result for the day rides into buildDay
 %   as procOpt.prepared, computed once per build of the day (preparedOf).
+%   (Not the field .dayOf of a prior group, which maps its rows to calendar
+%   indices.)
 %   OUTPUT D 1x1 struct  the day data.
     key = dayKey(day, obsType);
     useCache = capacity > 0;

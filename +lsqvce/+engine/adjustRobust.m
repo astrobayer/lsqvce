@@ -152,6 +152,9 @@ function R = adjustRobust(systems, days, opt)
 %   the engine-private lawWhitenedResiduals, the ONE definition this driver
 %   and the joint estimator's robust pass share. With assistance from
 %   Claude (Anthropic), model Claude Fable 5.1.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   D-003): the calendar refers to lsqvce.TaskDefinition; the key order is
+%   commented. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     systems

@@ -55,6 +55,9 @@ function cm = applyCovOverride(cm, ovr, obsType, opt, day, arcID)
 %   Created 2026-08-31 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5 -- R4 G-06, Level L1. Moved verbatim
 %   from the makeLoader local function so there is ONE implementation.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-012):
+%   per-system wording. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
     if isfield(ovr, obsType)
         cm = mergeLayer(cm, ovr.(obsType));
     end

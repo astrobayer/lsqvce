@@ -27,14 +27,16 @@ function r = psd2acv(f, S, dt, n)
 %                  at 1e-9 Hz -- passes unchanged)
 %     S    nf x 1  one-sided PSD [unit^2/Hz], S >= 0
 %     dt   scalar  lag spacing [s], > 0 (the sampling interval of the data)
-%     n    scalar  number of lags to return, >= 1
+%     n    scalar  number of lags to return, >= 1: a COUNT, not the highest
+%                  lag (r holds lags 0..n-1)
 %
 %   OUTPUT
 %     r    n x 1   autocovariance, r(1) = r(0) = variance of the process
 %
 %   CONVENTION
-%     One-sided: var(x) = trapz(f, S) = r(0). If your PSD is two-sided, halve
-%     the frequencies and double S, or simply pass S_two_sided*2 over f >= 0.
+%     One-sided: var(x) = trapz(f, S) = r(0). If your PSD is two-sided over
+%     [-fNy, fNy], pass f >= 0 unchanged and 2*S_two_sided (the two halves of
+%     a symmetric spectrum folded onto f >= 0). Do NOT rescale f.
 %     A factor-of-two error here shows up as sigma0 ~ sqrt(2) or 1/sqrt(2),
 %     not as an obvious failure -- check r(1) against var(residuals).
 %
@@ -61,14 +63,13 @@ function r = psd2acv(f, S, dt, n)
 %     r(1)                                        % ~ 1/(1-0.9^2) = 5.263
 %
 %   ERRORS
-%     lsqvce:psd2acv:tooFewPoints         the PSD has too few ordinates to invert
+%     lsqvce:psd2acv:tooFewPoints         the frequency grid has fewer than 2 points
 %     lsqvce:psd2acv:noZeroFrequency      the grid starts above 0 and the band below
 %                                   it is not negligible: f(1) S(1) > 1e-6 r(0) (WP-153)
 %     lsqvce:psd2acv:nonPositiveVariance  the implied variance is not positive,
 %                                   so the PSD is not a valid spectrum
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:psd2acv:aboveNyquist                [warning] The PSD extends to X Hz, above the Nyquist frequency X Hz implied by...
+%     lsqvce:psd2acv:aboveNyquist         (warning) f extends above the Nyquist
+%                                   frequency 1/(2 dt): see BEST PRACTICE
 %
 %   See also LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.ARMAACV, LSQVCE.ENGINE.CHECKPSD
 %
@@ -86,6 +87,10 @@ function r = psd2acv(f, S, dt, n)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-004, A-015, E-025):
+%   a two-sided PSD is passed as 2*S on the unchanged f >= 0 (halving f was a
+%   factor-2 error); n is a count of lags; every id has its plain cause. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(4,4);
     f = f(:).';   S = S(:).';

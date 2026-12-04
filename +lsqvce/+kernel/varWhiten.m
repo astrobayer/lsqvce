@@ -81,6 +81,10 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %
 %   Sparse blocks: 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-123.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, D-014, Low):
+%   the call form names its argument groups; the operator is chol(C,'lower')^-1,
+%   the lower factor's inverse; mirror paths under dev/validation. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(8,8);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense
@@ -139,7 +143,7 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
         for t = 1:k0
             Z0((t-1)*d + (1:d), :) = Je(:,:,t);
         end
-        W0 = Rs.' \ Z0;                               % chol(Cs)^-1 * Z0
+        W0 = Rs.' \ Z0;                               % chol(Cs,'lower')^-1 * Z0
         for t = 1:k0
             W(:,:,t) = W0((t-1)*d + (1:d), :);
         end

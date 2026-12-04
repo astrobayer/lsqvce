@@ -286,6 +286,10 @@ function R = fitDeclaration(data, opts, nv)
 %   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001,
+%   E-024, B-001, B-007, C-010, A-017): ERRORS regrouped by cause, missingField
+%   once; stale model names and the prior state commented; Koch & Kusche cited.
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     data (1,1) struct
     opts (1,1) lsqvce.Options = lsqvce.Options()

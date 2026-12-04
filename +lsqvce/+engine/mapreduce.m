@@ -27,10 +27,13 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %              leverage blocks, never the accumulator).
 %
 %   OPTIONS
-%     'Mode'      'serial' (default) | 'parfor' | 'spmd'
+%     'Mode'      'serial' (default) | 'parfor' | 'spmd'. The accumulator's
+%                 'Parallel' option (LSQVCE.ENGINE.BLOCKACCUMULATOR) arrives here
+%                 as 'Mode'.
 %     'Threshold' minimum nTask for a parallel schedule (default 8). Below it
 %                 pool startup + serialisation exceed the saving; falls back
-%                 to serial.
+%                 to serial. The accumulator's 'ParallelThreshold' arrives
+%                 here as 'Threshold'.
 %     'Reduce'    @(acc, taskResult) -> acc, applied IN TASK ORDER.
 %                 [] (default): out is the {nTask x 1} cell of raw results.
 %     'Init'      initial accumulator value for 'Reduce'
@@ -107,6 +110,10 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-009):
+%   Mode and Threshold name the accumulator options they receive (Parallel,
+%   ParallelThreshold). With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
 
 arguments
     nTask

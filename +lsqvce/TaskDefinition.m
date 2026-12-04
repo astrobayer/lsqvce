@@ -9,8 +9,9 @@ classdef TaskDefinition < handle
 %   task = lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, X0=x0)
 %
 %   A TaskDefinition is a handle object you fill with flat add-calls. Every
-%   call checks its arguments at once and names the one at fault; nothing is
-%   read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
+%   call checks its arguments at once and names the one at fault -- except a
+%   system's Id and Arcs, which fit checks when it compiles the task
+%   (lsqvce:fit:*); nothing is read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
 %   declared: parameter templates per scope, systems, streams and priors.
 %
 %   WHERE THE DAILY WORK GOES. A system's Prepare function (addSystem) runs
@@ -128,8 +129,9 @@ classdef TaskDefinition < handle
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
-%   A-008, A-011): the TIME block states Days, Valid and t once; Id names the stream key; prior Sigma is
-%   absolute. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   A-008, A-011, D-012): the TIME block states Days, Valid and t once; Id names the stream
+%   key; prior Sigma is absolute; Id / Arcs are checked by fit. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Kind (1,1) string = "streaming"   % "streaming" (the constructor) | "matrices"

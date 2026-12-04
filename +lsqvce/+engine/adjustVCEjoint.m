@@ -612,6 +612,11 @@ function out = adjustVCEjoint(accFcn, opt)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
+%   A-016, B-002, B-008, D-007, E-017, E-024, E-025, E-026): model and history
+%   fields, Smooth and FreezeRedundancy documented; ERRORS and WARNINGS in their
+%   sections; stale comments and engine messages corrected. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (a): typed `arguments` signature (rule 5) replaces
     % inputParser. Names were already UpperCamelCase here; NV name

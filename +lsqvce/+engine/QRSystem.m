@@ -82,6 +82,8 @@ classdef QRSystem < handle
 %     lsqvce:qr:rankDeficient  R is rank deficient and no datum was supplied
 %     lsqvce:qr:singularR      a pivot of the factor is below RankTol (relative):
 %                              a parameter or combination is not determined
+%     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
+%                              reproduces the data exactly by construction)
 %
 %   WARNINGS
 %     lsqvce:qr:cancellation   the residual mass was destroyed by
@@ -107,8 +109,6 @@ classdef QRSystem < handle
 %     rank decision is unit-free (WP-183): commons [1 t t^2 t^3], t in
 %     seconds of a day, solve to 1e-6 formal sd of the equilibrated solve
 %     (testQrRankDecisionIsUnitFree).
-%     lsqvce:qr:noRedundancy   n = rank, so sigma0 is undefined (the model
-%                              reproduces the data exactly by construction)
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
@@ -150,6 +150,9 @@ classdef QRSystem < handle
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-024):
+%   noRedundancy moved from ACCURACY to ERRORS. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     properties (Dependent, SetAccess = private)
         R                       % triangular factor of [A l] (pending rows factored first, WP-178)

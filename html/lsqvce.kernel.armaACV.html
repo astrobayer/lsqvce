@@ -54,7 +54,8 @@ r_phys = sigma^2 * lsqvce.kernel.armaACV(a, b, n).</pre>
 <h3>Input</h3>
 <pre class="example">a    1 x (p+1)  AR polynomial, a(1) must be 1 (normalised)
 b    1 x (q+1)  MA polynomial, b(1) must be 1 (normalised)
-n    scalar     number of lags, &gt;= 1</pre>
+n    scalar     number of lags, &gt;= 1: a COUNT, not the highest lag
+                (r holds lags 0..n-1)</pre>
 <h3>Output</h3>
 <pre class="example">  r    n x 1      autocovariance for unit innovation variance
 
@@ -78,8 +79,8 @@ rho^(2^21) of r(0), rho the largest root modulus, and it is reported
 (lsqvce:armaACV:truncated). Lags beyond the decay length are below
 eps * r(0) absolute (the FFT&#x27;s roundoff floor).</pre>
 <h3>Best Practice</h3>
-<pre class="example">The process must be stationary: all roots of a(z) strictly inside the
-unit circle. A near-unit root (|root| -&gt; 1) means an extremely long
+<pre class="example">The process must be stationary: all roots of the z-polynomial a
+(roots(a)) strictly inside the unit circle. A near-unit root (|root| -&gt; 1) means an extremely long
 correlation length, which makes the AR whitening filter memory p large
 and the batch overlap expensive. If lsqvce.engine.checkPSD reports a marginally
 stable fit, the PSD probably has an unmodelled trend -- detrend the
@@ -87,14 +88,15 @@ residuals before estimating it.</pre>
 <h3>Example</h3>
 <pre class="example">% analytic check against ARMA(1,1): phi = 0.9, theta = 0.5
 r  = lsqvce.kernel.armaACV([1 -0.9], [1 0.5], 3);
-r0 = (1 + 2*0.9*0.5 + 0.5^2)/(1 - 0.9^2);   % = 9.7368
-r1 = 0.9*r0 + 0.5;                          % = 9.2632
+r0 = (1 + 2*0.9*0.5 + 0.5^2)/(1 - 0.9^2);   % = 11.3158
+r1 = 0.9*r0 + 0.5;                          % = 10.6842
 assert(abs(r(1)-r0)/r0 &lt; 1e-8 &amp;&amp; abs(r(2)-r1)/r1 &lt; 1e-8)</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:armaACV:zeroLeadingAR  a(1) is 0: there is no AR polynomial
   lsqvce:armaACV:notNormalised  a(1) or b(1) is not 1
-  lsqvce:armaACV:nonStationary  the AR part has a root on or inside the unit
-                                circle, so no stationary ACV exists
+  lsqvce:armaACV:nonStationary  a root of the z-polynomial a (roots(a)) lies
+                                on or outside the unit circle, so no
+                                stationary ACV exists
 WARNINGS
   lsqvce:armaACV:truncated      the response had not decayed at 2^20
                                 samples; r(0) is low by rho^(2^21) -- once
@@ -120,7 +122,11 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 WP-64a): the KERNEL tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-006, A-015):
+the example&#x27;s r0 and r1 recomputed (11.3158, 10.6842); nonStationary is a
+root of roots(a) on or outside the unit circle; n is a count of lags. With
+assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

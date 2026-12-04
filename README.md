@@ -38,9 +38,10 @@ decisions, measurements) lives in `dev/DEVELOPMENT.md`.
 
 ```matlab
 cd <toolbox root>
-lsqvce_setup           % adds the root (lsqvce.* packages) + examples/,
-                       % registers the Help browser docs -> doc lsqvce
-                       % Save=false: this session only, pathdef.m untouched
+lsqvce_setup                        % adds the root (lsqvce.* packages) + examples/,
+                                    % registers the Help browser docs -> doc lsqvce,
+                                    % and SAVES the path (savepath writes pathdef.m)
+lsqvce_setup("install", Save=false) % the same for this session only; pathdef.m untouched
 ```
 
 The setup adds **only** the root and
@@ -56,10 +57,26 @@ own section 6.
 
 ## Quick start
 
-Declare the problem once, then run it:
+A case that runs as it stands — a straight line through 100 noisy points, its design
+held in memory:
 
 ```matlab
-task = lsqvce.TaskDefinition(Days=59396:59425);          % the calendar (MJD)
+t = (1:100).' / 100;  A = [ones(100, 1), t];             % design: offset and slope
+l = A * [2; 3] + 0.1 * randn(100, 1);                     % observations, sigma 0.1
+R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=ones(100, 1) / 0.1^2));
+R.report                                                  % the five-level verdict
+T = R.coefficients()                                      % estimates, errors, 95 % bounds
+```
+
+`examples/demo_tutorialMatrix.m` is the worked version of this kind (a levelling network,
+a planted blunder, a datum prior).
+
+The streaming kind declares the problem once, then runs it. The block below is a
+**sketch**, not a runnable script: `coeffNames`, `prepareOrbit`, `buildKbrr`, `buildPos`,
+`f` and `S` are yours (`examples/demo_tutorialStreaming.m` is the runnable one):
+
+```matlab
+task = lsqvce.TaskDefinition(Days=59396:59425);          % the calendar (MJD, GPS time)
 task.addCommon(coeffNames);                               % parameters shared by all data
 grace = task.addSystem("graceC", Prepare=@prepareOrbit, Arcs=4);   % one instrument
 grace.addLocal(["x0" "y0" "z0" "vx0" "vy0" "vz0"], Scope="arc");   % eliminated per arc
@@ -89,7 +106,9 @@ end
 ```
 
 Partials of local parameters are given by name; the toolbox places them in the right
-columns. Data that fit in memory, or a design read in batches, take one line each:
+columns. Data that fit in memory, or a design read in batches, take one line each (again
+a sketch: `A`, `l`, `sigma`, `batchFcn`, `K`, `u`, `jacFcn` and `x0` are yours;
+`examples/demo_tutorialBatch.m` runs the batched kind):
 
 ```matlab
 R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=1./sigma.^2));
@@ -124,21 +143,25 @@ closest to your problem.
 **Choosing what to estimate.** `Estimate="none"` (default) is one generalised
 solve under the declared laws. `Estimate="noise"` is the joint (Ellmer)
 variance-component estimator on every stream whose spec allows it: the
-spectral shape per pool group (`Pool="all" | "obsType" | "stream"`), one level
-per stream, and — with `ArcFactors=true` — a keyed factor per arc. The v4
+spectral shape per pool group (`Pool="stream"`, the default: every stream its own;
+`"obsType"`: streams with the same `addStream` name share one shape; `"all"`: one shape
+for all), one level per stream, and — with `ArcFactors=true` — a keyed factor per arc. The v4
 words: `"vce"` = `Estimate="noise", Pool="stream", ArcFactors=false`;
 `"pooled"` = `Estimate="noise", Pool="all", ArcFactors=false`; `"ellmer"` =
-`Estimate="noise"`. `Noise.Grid` is the number of spectral bins of the estimated law
-(default 60; keep it with the default `Noise.Smooth = 1`). `Robust="huber" |
+`Estimate="noise"`. `Options.Noise.Grid` is the number of spectral bins of the estimated
+law (default 60; keep it with the default `Options.Noise.Smooth = 1`). `Robust="huber" |
 "igg3" | "bisquare"` is IRLS on the same loop, on every kind except the nonlinear form.
 
-**Declaring the stochastic model.** Each stream carries its temporal law with its level,
-`Noise=lsqvce.Noise.white(sigma)`, `.arma(ar, sigma)`, `.psd(f, S)`, `.acf(@rho, sigma)`,
-`.var(ar, Sigma)` (axes correlated across time; not under `Estimate="noise"`) or
+**Declaring the stochastic model.** Each stream carries its temporal law with its level
+(the `lsqvce.Noise` object given to `addStream`; the estimator's settings are the
+separate group `Options.Noise`): `Noise=lsqvce.Noise.white(sigma)`, `.arma(ar, sigma)`,
+`.psd(f, S)`, `.acf(@rho, sigma)`, `.var(ar, Sigma)` (axes correlated across time, `Sigma`
+the innovation covariance; not under `Estimate="noise"`) or
 `.custom(@covFcn)`, and on `addStream` what the estimator may change about it:
 `Estimate="law" | "scale" | "none"` and `ArcFactors` (`examples/demo_noisePolicy.m` runs
 all four against a planted truth). The per-epoch accuracy of the observations (a sigma
-per epoch, or a 3 × 3 covariance per epoch for positions) travels with each arc,
+per epoch, or a 3 × 3 covariance per epoch for positions, relative to the law's sigma)
+travels with each arc,
 `out.addArc(..., Sigma=s)`; the toolbox composes the two. Batches are overlapped by the
 filter memory automatically, so batching never changes the result. Priors — a datum, a
 Kaula rule, a background model, calibration constraints — are `task.addPrior` on the
@@ -185,7 +208,7 @@ silent, and never an option: `task.addPrior` on the common parameters and
 `sys.addPrior` on the local ones, each a pseudo-observation group
 that carries its own redundancy (the Manual, chapter Priors and regularisation).
 
-**Parallelism.** Days within a system (`Parallel.DistributeDays = true`), arcs in the
+**Parallelism.** Days within a system (`Options.Parallel.DistributeDays = true`), arcs in the
 redundancy pass, and systems parallelise; nothing inside an arc (filter state)
 or inside the dense solve (BLAS) does. Serial and distributed accumulation are
 pinned equal to 1e-11 by test.

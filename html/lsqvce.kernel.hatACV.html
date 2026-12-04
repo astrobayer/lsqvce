@@ -73,7 +73,8 @@ L) time and O(m + L) memory, against m x L for K itself (37 MB for a
 2160-bin law on a 2160-epoch arc, once per distinct arc length).</pre>
 <h3>Input</h3>
 <pre class="example">L   1x1 integer &gt;= 2   number of bins (the Grid)
-m   1x1 integer &gt;= 1   number of lags (the arc length in samples)
+m   1x1 integer &gt;= 1   number of lags (the arc length in samples): a
+                       COUNT, not the highest lag (lags 0..m-1)
 X   m x p double       optional: lag sums to project (lag 0 first)</pre>
 <h3>Output</h3>
 <pre class="example">K   m x L double       the bin ACVs, lag 0 first; with X: L x p, K&#x27; * X</pre>
@@ -98,7 +99,10 @@ Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Opus 5.5 -- R7 WP-111 part 3 (R7-02).
 Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
 N-015): the envelope as 2 sin^2, without 1 - cos&#x27;s cancellation. With
-assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-015):
+m is stated as a count of lags. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

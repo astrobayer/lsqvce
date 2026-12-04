@@ -2,6 +2,8 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %LSQVCE.KERNEL.WINSORDEFICIT  Huber's winsorisation of an arc, and the redundancy it costs, lag by lag.
 %
 %   [D, du, dt] = LSQVCE.KERNEL.WINSORDEFICIT(P, E, X, excl, c, scale, nL)
+%     argument groups: the law (P) | the arc's residuals, designs and mask
+%     (E, X, excl) | Huber's clip (c, scale) | the lag count (nL)
 %
 %   The robust noise estimator under Huber's influence (WP-182). Huber
 %   rejects nothing, so the deletion machinery of the redescending
@@ -52,13 +54,14 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     c      1x1     Huber's tuning constant (> 0), in units of the scale
 %     scale  1x1     the scale (> 0): the stream's MAD of w, which the
 %                    standardised innovations share in law
-%     nL     1x1     lags wanted (<= m)
+%     nL     1x1     number of lags wanted, a COUNT (lags 0..nL-1), <= m
 %
 %   OUTPUT
 %     D    m x d   the shift per row; 0 on a row excluded on every axis
 %                    (under a white law also on every row within c)
 %     du   nL x 1  the deficit of s, summed over the axes
-%     dt   1x1     the deficit of the whole law's trace
+%     dt   1x1     the deficit of the whole law's trace: a TRACE deficit
+%                    (dimensionless), not a sampling interval
 %
 %   COST. O(m^3) once per arc (C and C^-1) and per axis (W and the dense
 %   Z K Z'; the sweep factors the arc's law at the same order); h on the
@@ -107,6 +110,10 @@ function [D, du, dt] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 %   N-001).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-014, A-015, D-014):
+%   the call form names its argument groups; dt is a trace deficit; nL is a
+%   count of lags. With assistance from Claude (Anthropic), model Claude Opus
+%   5.5.
 
     [m, d] = size(E);
     if ~isequal(size(P), [m m]) || ~isequal(size(excl), [m d]) || numel(X) ~= d

@@ -116,7 +116,8 @@ pri = lsqvce.engine.CommonPrior(diag(1./sig), [], 1.0);
 L   = masconLaplacian(adjacency);           % sparse, nk x nc
 pri = lsqvce.engine.CommonPrior(L, [], 1.0);
 
-sol = acc.solve(&#x27;Prior&#x27;, pri);
+acc.setPrior(pri);              % acc: an lsqvce.engine.BlockAccumulator
+sol = acc.solve();
 lsqvce.util.log.msg(&#x27;prior absorbed %.1f of %d DoF\n&#x27;, sol.priorAbsorbed, pri.nk);</pre>
 <h3>Accuracy</h3>
 <pre class="example">The prior&#x27;s normals are the stacked rows (K/sigma) x ~ x0/sigma: the
@@ -153,7 +154,10 @@ Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
 reference was rewritten mechanically by docs_src/refactor_tiers.py.
 2026-10-12 (CEST, UTC+02:00), R7 WP-119: the per-row group (the datum test&#x27;s
-unit). With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+unit). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-019):
+the example sets the prior with acc.setPrior; solve takes no arguments. With
+assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

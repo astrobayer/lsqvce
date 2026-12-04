@@ -50,6 +50,12 @@ Flags observations whose NORMALISED residual is large:
 
     w_i = |v_i| / sqrt(r_i)        with  r_i = 1 - h_ii
 
+Here v_i is the WHITENED residual of LSQVCE.ENGINE.REDUNDANCY, row i of
+W*(l - A*x - B*y) (observed minus computed), and w_i is UNSIGNED and assumes
+sigma0 = 1 (it is not divided by any sigma0). It is not LSQVCE.ENGINE.VERDICT&#x27;s
+signed D.w, nor the whitened residual res.sys(k).obs(j).w of
+LSQVCE.ENGINE.RESIDUALS.
+
 The normalisation by sqrt(r_i) is what makes this correct. A raw residual is
 misleading: an observation with high leverage (h_ii near 1) is fitted almost
 exactly BY CONSTRUCTION, so its residual is small even when it is badly
@@ -58,26 +64,36 @@ planted blunders -- one flagged in its own arc, clean data without a false
 storm -- is under ACCURACY.</pre>
 <h3>Input</h3>
 <pre class="example">acc      1x1 lsqvce.engine.BlockAccumulator   after solve
-sol      1x1 struct                            its solution (x, Cxx, s0sq)
+sol      1x1 struct                            its solution (x, Cxx, s0sq;
+                                               sol.sigma0 is not used)
 Name, Value                                    the OPTIONS below</pre>
 <h3>Options</h3>
-<pre class="example">&#x27;threshold&#x27;  critical value for w_i (default 4.0)
+<pre class="example">&#x27;Threshold&#x27;  critical value for w_i (default 4.0)
              3.29 = 99.9% for a single test; 4.0 is a sensible default
              once you account for testing millions of observations.
-&#x27;groupBy&#x27;    as LSQVCE.ENGINE.REDUNDANCY, for the summary (default &#x27;arc&#x27;)
-&#x27;minRedundancy&#x27;  observations with r_i below this are NOT testable and are
-             reported separately (default 0.05)
-&#x27;verbose&#x27;    default true</pre>
+&#x27;GroupBy&#x27;    as LSQVCE.ENGINE.REDUNDANCY, for the summary (default &#x27;arc&#x27;)
+&#x27;MinRedundancy&#x27;  per-OBSERVATION threshold on r_i in [0,1] (default
+             0.05): observations with r_i below it are NOT testable and
+             are reported separately. Not REDUNDANCY&#x27;s/VCE&#x27;s
+             &#x27;MinRedundancy&#x27;, which is a per-GROUP threshold on r_g.
+&#x27;Verbose&#x27;    default true</pre>
 <h3>Output</h3>
 <pre class="example">out.flagged(j).sysID .obsType .day .arc .idx .w .v .r .h
+                   (.idx the row in its arc; .w the unsigned w_i above;
+                   .v the signed whitened residual; .r = 1 - .h)
 out.nFlagged
 out.nUntestable    r_i below MinRedundancy: no local redundancy, so a
                    blunder there is INVISIBLE. This is a design weakness
                    in the observation geometry, not a data problem.
-out.byGroup        count per group
+out.byGroup        containers.Map  group key -&gt; flagged count
+out.threshold      the Threshold used
+out.red            the LSQVCE.ENGINE.REDUNDANCY output the test ran on
 out.mask           @(sysID,obsType,day,arc) -&gt; m_arc x 1 logical, true on
                    the arc&#x27;s flagged rows (all false: none flagged; []:
-                   an arc the redundancy pass did not see)</pre>
+                   an arc the redundancy pass did not see). ARGUMENT
+                   ORDER (sysID, obsType, DAY, ARC) -- not GroupBy&#x27;s
+                   (sysID, obsType, arc, day); day and arc are both
+                   numeric, so swapping them silently returns [].</pre>
 <h3>The Untestable Observations Matter</h3>
 <pre class="example">  If r_i ~ 0 the observation is not checked by any other -- an error in it
   passes straight into the parameters undetected. A large nUntestable means
@@ -100,7 +116,7 @@ properties first set in v8verify.py, HANDOVER 6.1.4 row &quot;Python mirrors
 (second language)&quot;). WP-139.</pre>
 <h3>Example</h3>
 <pre class="example">  sol = acc.solve();
-  out = lsqvce.engine.outliers(acc, sol, &#x27;threshold&#x27;, 4.0);
+  out = lsqvce.engine.outliers(acc, sol, &#x27;Threshold&#x27;, 4.0);
 
   lsqvce.util.log.msg(&#x27;%d flagged, %d untestable\n&#x27;, out.nFlagged, out.nUntestable);
 
@@ -137,7 +153,12 @@ Generated with assistance from Claude (Anthropic), model Claude
 Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-003,
+A-004, D-002, D-003, D-006): w and the sign of v defined, MinRedundancy&#x27;s
+per-observation scope and out.mask&#x27;s argument order stated, options
+UpperCamel, out.threshold/out.red listed. With assistance from Claude
+(Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

@@ -15,6 +15,8 @@ function f = validityOf(tbl, valCols)
 %   A row is valid on day d when start < d + 1 and end > d (the half-open
 %   day overlap, R5-D8 round 3); a start after its end is refused (the row
 %   would silently never exist).
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION); the
+%   rule only works with MJD days.
 %
 %   INPUT
 %     tbl      NxC  cell     the template table
@@ -47,6 +49,9 @@ function f = validityOf(tbl, valCols)
 %   makeLoader>validityOf and >toMjd moved here verbatim, the row named in
 %   every message; declaration>mjdOf retired. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001):
+%   days and validity refer to lsqvce.TaskDefinition. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
     if isempty(valCols)
         f = @(row, day) true;
         return

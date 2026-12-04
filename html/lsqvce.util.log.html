@@ -54,16 +54,16 @@ inventory(&#x27;reset&#x27;) -- lsqvce.fit resets at start and stores the list i
 R.meta.warnings, so a run&#x27;s warnings are a RESULT, not scrollback.
 
 TWO SETTINGS (persistent for the MATLAB session)
-  logfid   a FILE IDENTIFIER that receives ALL output (&quot;standard output&quot;).
+  &#x27;fid&#x27;    a FILE IDENTIFIER that receives ALL output (&quot;standard output&quot;).
            Defaults to 1 (the MATLAB command window). Set it to the fid
            returned by fopen(...,&#x27;a&#x27;) to capture to a file, e.g.
                fid = fopen(&#x27;run.log&#x27;,&#x27;a&#x27;);
                lsqvce.util.log.set(&#x27;fid&#x27;, fid, &#x27;screen&#x27;, false);
            Everything the toolbox prints, and every warning it raises, is
            then written to run.log.
-  logflag  a LOGICAL. When true (default), output ALSO appears on screen
-           (fid 1). When false, output goes ONLY to logfid -- nothing on
-           screen. If logfid is itself 1, screen output happens regardless
+  &#x27;screen&#x27; a LOGICAL. When true (default), output ALSO appears on screen
+           (fid 1). When false, output goes ONLY to &#x27;fid&#x27; -- nothing on
+           screen. If &#x27;fid&#x27; is itself 1, screen output happens regardless
            (writing to 1 IS the screen), so set a real file fid when you
            want a quiet run.
 
@@ -74,12 +74,13 @@ USAGE INSIDE THE TOOLBOX (replaces bare fprintf / warning)
 The msg/warn calls take printf-style format + args, exactly like fprintf and
 warning, so converting a call site is a one-token change. warn ALSO raises a
 real MATLAB warning (so lastwarn, warning state, and &#x27;error&#x27;-on-warning all
-keep working) and MIRRORS the text into logfid; it appears on screen only if
-logflag is true (when false, warn suppresses the on-screen display but still
+keep working) and MIRRORS the text into &#x27;fid&#x27;; it appears on screen only if
+&#x27;screen&#x27; is true (when false, warn suppresses the on-screen display but still
 registers the warning and writes it to the log file).
 
 CONFIGURE
-  lsqvce.util.log.set(&#x27;fid&#x27;, logfid, &#x27;screen&#x27;, logflag)   set either/both
+  lsqvce.util.log.set(&#x27;fid&#x27;, fid, &#x27;screen&#x27;, screen)       set either/both
+                       (names case-insensitive and may be abbreviated)
   [fid, screen] = lsqvce.util.log.get()                   read current state
   lsqvce.util.log.reset()                                 back to (1, true)
 
@@ -128,7 +129,9 @@ EXAMPLE (parfor-safe)
 <pre class="example">Not applicable: it routes text and warnings (file identifier, screen
 flag, the worker queue); no number is formed. WP-139.</pre>
 <h3>Errors</h3>
-<pre class="example">  lsqvce:util:log:badKey        an unknown log option key
+<pre class="example">  lsqvce:util:log:badKey        an unknown internal state key (not reachable
+                                through set, whose unknown name raises
+                                MATLAB:InputParser:UnmatchedParameter)
 
 IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
   lsqvce:log:noParallelQueue                 [warning] Worker log messages cannot be forwarded to the client (X); they are p...
@@ -148,7 +151,11 @@ the run inventory (mergeInventory), and a warnOnce id is shown once per
 run, not once per worker. With assistance from Claude (Anthropic), model
 Claude Opus 5.5.
 Created 2026-07-16 (CEST, UTC+02:00) with assistance from
-Claude (Anthropic), model Claude Opus 4.8.</pre>
+Claude (Anthropic), model Claude Opus 4.8.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-022, E-027,
+D-013): the two settings carry their option names &#x27;fid&#x27; / &#x27;screen&#x27;; badKey&#x27;s
+reach and set&#x27;s name matching stated. With assistance from Claude
+(Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

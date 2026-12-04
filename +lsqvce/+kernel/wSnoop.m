@@ -2,6 +2,8 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %LSQVCE.KERNEL.WSNOOP  Baarda's w per epoch of one arc, with iterative data snooping.
 %
 %   [z, q, del] = LSQVCE.KERNEL.WSNOOP(P, E, X, excl, thr, scale)
+%     argument groups: the law (P) | the arc's residuals, designs and mask
+%     (E, X, excl) | the test (thr, scale)
 %
 %   The robust noise estimator's test statistic (WP-156, design F). For an
 %   observation i of an adjustment with residual v, R = P - P X (X' P X)^-1
@@ -88,6 +90,9 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-10-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-156 round 2, design F.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-014):
+%   the call form names its argument groups. With assistance from Claude
+%   (Anthropic), model Claude Opus 5.5.
 
     [m, d] = size(E);
     if ~isequal(size(P), [m m]) || ~isequal(size(excl), [m d]) || numel(X) ~= d

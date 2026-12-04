@@ -11,17 +11,19 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   evaluation (its F decides acceptance), so nothing is read twice.
 %
 %   THE STEP (R7 WP-113). One least-squares solve on the accumulation at x
-%   with two kinds of pseudo-observations on the COMMON block:
-%     the prior, shifted to x:   K dx ~ x0 - K x            (R7-04)
+%   with two kinds of pseudo-observations on the COMMON block (xp below is
+%   the PRIOR's target, Prior.x0 of LSQVCE.ENGINE.COMMONPRIOR -- not the
+%   start point x0 of this function):
+%     the prior, shifted to x:   K dx ~ xp - K x            (R7-04)
 %     Marquardt damping:         sqrt(lam d_j) dx_j ~ 0,  d = diag(J'PJ)  (R7-14)
-%   Until 6.9 the prior entered as K dx ~ x0 -- a prior on the INCREMENT,
+%   Until 6.9 the prior entered as K dx ~ xp -- a prior on the INCREMENT,
 %   whose fixed point is not the declared optimum (b reported +0.60 against
 %   the regularised +0.30 on the decay fixture) -- and the damping was the
 %   accumulator's Reg "lm", which acts on a LOCAL block; a batch source has
 %   none, so the damping was a no-op and a rejected step was re-solved
 %   unchanged until MaxIter (review R7, dom_lsq F2 / F3).
 %
-%   STEP CONTROL. F(x) = l'Pl(x) + |(K x - x0)/sigma|^2, the DECLARED objective.
+%   STEP CONTROL. F(x) = l'Pl(x) + |(K x - xp)/sigma|^2, the DECLARED objective.
 %   A step that raises F is rejected -- from the first pass on -- and lam
 %   grows tenfold (0 -> 1e-3; above 1e12 -> diverged), the shorter step
 %   re-solved on the SAME accumulation -- so does a trial point where the
@@ -93,14 +95,19 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %
 %   INPUT
 %     u         1x1 double          unknowns
-%     batchFcn  1x1 function_handle [A, w(, p)] = batchFcn(k, x)
+%     batchFcn  1x1 function_handle [A, w(, p)] = batchFcn(k, x): batch k at x --
+%                                   A m x u the Jacobian, w m x 1 the reduced
+%                                   observation l - f(x), p (optional) the
+%                                   weights, m x 1 or an m x m SPD matrix
+%                                   (default ones; LSQVCE.ENGINE.BATCHSYSTEM)
 %     nBatch    1x1 double          batches
-%     x0        u x 1 double        starting point
+%     x0        u x 1 double        the STARTING point (not the prior's target)
 %   NAME-VALUE
 %     'MaxIter' 20; 'TolX' 1e-8; 'TolF' 1e-10; 'Lambda0' 1e-6 (0 = start
 %     undamped; a rejected step still turns the damping on); 'NoiseFloor'
 %     false (true: stop at the measured noise floor of F, WP-166);
-%     'Backend' "qr"|"normal"; 'Parallel', 'DistributeDays', 'ParallelThreshold';
+%     'Backend' "qr" (default) | "normal"; 'Parallel' "serial" (default) |
+%     "parfor" | "spmd", 'DistributeDays' false, 'ParallelThreshold' 8;
 %     'Verbose' false; 'Provenance' struct (fit's resolved Options);
 %     'Prior' [] | lsqvce.engine.CommonPrior on the common block; 'Diagnostics'
 %     {} (Name-Value pairs for lsqvce.engine.verdict.diagnose); 'OnPass' [] | @(ctx)
@@ -112,7 +119,8 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %     R  1x1 lsqvce.Results  stopReason "converged" | "maxPasses" | "diverged" |
 %        "noiseFloor" | "userStop"; history(k):
 %        .pass .vPv (F(x), the prior included) .dxRel .lambda .accepted;
-%        R.noise = struct('x0', x0, 'reason', 'kind', 'floorF', 'floorSigma')
+%        R.noise = struct('x0', x0 (the starting point), 'reason', 'kind', 'floorF',
+%        'floorSigma')
 %        (floorF, floorSigma NaN unless the run stopped at the floor; reason
 %        'noiseFloor; TolX met by the undamped step' when that step met TolX);
 %        with 'Groups' also R.noise.groups, a struct of G x 1 fields at the
@@ -198,6 +206,10 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-020,
+%   E-026): the prior target is xp, x0 the start point; p and the option
+%   defaults documented. With assistance from Claude (Anthropic), model Claude
+%   Opus 5.5.
 
 arguments
     u (1,1) double {mustBeInteger, mustBePositive}

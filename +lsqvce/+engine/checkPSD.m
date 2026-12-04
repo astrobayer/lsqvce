@@ -1,5 +1,5 @@
 function chk = checkPSD(cm, dt, opt, doPlot)
-%LSQVCE.ENGINE.CHECKPSD  Verify that the AR/ARMA reduction reproduces the PSD.
+%LSQVCE.ENGINE.CHECKPSD  Verify that the AR reduction reproduces the PSD.
 %
 %   chk = LSQVCE.ENGINE.CHECKPSD(cm, dt, opt)        cm.f, cm.S one-sided PSD
 %   chk = LSQVCE.ENGINE.CHECKPSD(cm, dt, opt, true)  also plots the comparison
@@ -7,7 +7,8 @@ function chk = checkPSD(cm, dt, opt, doPlot)
 %   RUN THIS ONCE PER OBSERVATION TYPE before trusting the filter path. The
 %   AR whitening filter is exact for the AR model it was fitted with -- but
 %   only useful if that model actually reproduces YOUR noise. This function
-%   closes that loop.
+%   closes that loop. It checks the AR(arOrder) reduction only (psdMode
+%   'ar'); an 'arma' reduction is not checked here.
 %
 %   INPUT
 %     cm      struct  .f (nf x 1) [Hz], .S (nf x 1) one-sided PSD
@@ -65,13 +66,13 @@ function chk = checkPSD(cm, dt, opt, doPlot)
 %     (testCheckPSDVerdicts)). WP-139.
 %
 %   ERRORS
-%     lsqvce:checkPSD:badModel      the model struct is not a recognisable
-%                                   spectral model
+%     lsqvce:checkPSD:badModel      cm is not a struct with fields .f and .S
 %
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:checkPSD:badFit                     [warning] AR(X) reproduces the autocovariance to only X. Do NOT use the filter...
-%     lsqvce:checkPSD:marginalFit                [warning] AR(X) reproduces the autocovariance to only X (target < 1e-3)
-%     lsqvce:checkPSD:unstable                   [warning] The fitted AR(X) is not stationary (max |root| = X)
+%   WARNINGS
+%     lsqvce:checkPSD:badFit        verdict 'bad': acvRelErr >= 1e-2
+%     lsqvce:checkPSD:marginalFit   verdict 'marginal': 1e-3 <= acvRelErr < 1e-2
+%     lsqvce:checkPSD:unstable      the fitted AR polynomial has a root on or
+%                                   outside the unit circle (chk.stable false)
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.AR2ARMA
 %
@@ -83,6 +84,9 @@ function chk = checkPSD(cm, dt, opt, doPlot)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-017,
+%   E-025): it checks the AR reduction only; ERRORS and WARNINGS state one plain
+%   cause each. With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,4);
     if nargin < 3 || isempty(opt),    opt    = struct(); end

@@ -36,6 +36,10 @@ function f = makeKeyFcn(g)
 %
 %   Created 2026-08-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-003,
+%   A-012, B-004): the argument order is stated, sysID named, the pointer to a
+%   deleted function removed. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
     if isa(g, 'function_handle')
         f = g;  return

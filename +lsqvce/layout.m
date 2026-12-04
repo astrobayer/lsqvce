@@ -29,6 +29,7 @@ function lay = layout(task)
 %                               instance does not exist
 %     .colCommon     @(row, day) -> column          the same for A ([] day
 %                               for "common" templates)
+%   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   EXAMPLE  (the mean of a "day" common over the calendar is zero)
 %     lay = lsqvce.layout(task);
@@ -60,6 +61,9 @@ function lay = layout(task)
 %   lsqvce.TaskDefinition only; the layout of a struct is
 %   LSQVCE.ENGINE.LAYOUTDECLARATION, where the body of layout (2026-09-03,
 %   R5-D8 round 5, to 2026-11-02, WP-160) now lives.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): the
+%   days refer to the TIME block of LSQVCE.TASKDEFINITION. With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
 arguments
     task (1,1) {mustBeA(task, ["struct", "lsqvce.TaskDefinition"])}
 end

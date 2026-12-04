@@ -28,8 +28,13 @@ function [AtilBar, Bbar, ebar] = jointArcParts(A, B, l, W, x, y, G)
 %     A   m x nc double   the arc's RAW common design (as the loader hands it)
 %     B   m x nl double   the arc's RAW local design; may have nl = 0 columns
 %     l   m x 1  double   the arc's raw observations
-%     W   m x m  double   the arc's whitening factor, upper triangular with
-%                         Sigma = W'*W (as required by LSQVCE.KERNEL.REDUNDANCYLAGS)
+%     W   m x m  double   the UPPER Cholesky factor of the arc's covariance,
+%                         W = chol(Sigma), Sigma = W'*W (as required by
+%                         LSQVCE.KERNEL.REDUNDANCYLAGS). NOT a whitener: the
+%                         whitener is W^-T = chol(Sigma,'lower')^-1, which is
+%                         what W^-T denotes throughout this help (it differs
+%                         from LSQVCE.KERNEL.DECORRFACTOR's W, which IS the
+%                         whitener, W'*W = Sigma^-1)
 %     x   nc x 1 double   the current COMMON solution (pass sol.x(1:nc))
 %     y   nl x 1 double   this SYSTEM's local solution, recovered once per
 %                         pass as Nll_r \ (nl_r - Nlc*x) -- exactly as
@@ -64,6 +69,9 @@ function [AtilBar, Bbar, ebar] = jointArcParts(A, B, l, W, x, y, G)
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-08-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005): W
+%   is chol(Sigma), not the whitener. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 
     m  = size(A, 1);
     nc = size(A, 2);
@@ -80,7 +88,7 @@ function [AtilBar, Bbar, ebar] = jointArcParts(A, B, l, W, x, y, G)
     x = x(:);
     l = l(:);
 
-    Abar = W.' \ A;
+    Abar = W.' \ A;                         % W = chol(Sigma): W' \ A = chol(Sigma,'lower')^-1 A
     if nl == 0
         Bbar    = zeros(m, 0);
         AtilBar = Abar;

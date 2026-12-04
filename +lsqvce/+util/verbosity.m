@@ -34,7 +34,7 @@ classdef verbosity
 %     if lsqvce.util.verbosity.detail(v),     ... end     % same thing, named
 %
 %   BACKWARD COMPATIBILITY (this is why nothing broke)
-%     Every public 'verbose' option still accepts a LOGICAL, and RESOLVE maps it:
+%     Every public 'Verbose' option still accepts a LOGICAL, and RESOLVE maps it:
 %     false -> 0 (SILENT) and true -> 1 (PROGRESS). Those are exactly the two
 %     behaviours the boolean used to select, so existing calls, tests and demos
 %     keep their meaning. Level 2 (DETAIL) is the new capability, reachable

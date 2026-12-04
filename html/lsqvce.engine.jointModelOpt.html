@@ -80,8 +80,22 @@ THREE CONVENTIONS THAT ARE EASY TO GET WRONG (all encoded here)
                           .iter    1x1       iteration number -&gt; uo.pass
                                    (the local priors&#x27; &#x27;from&#x27; reads it)
                           .rowWeights containers.Map (optional) the robust
-                                   pass&#x27;s per-epoch factors -&gt; uo.epochWeights
-                                   (the loader&#x27;s nugget, before the law)
+                                   pass&#x27;s per-EPOCH factors -&gt; uo.epochWeights
+                                   (the loader&#x27;s nugget, before the law). The
+                                   name is historical: uo.rowWeights is a
+                                   different quantity, adjustRobust&#x27;s per-ROW
+                                   factors applied after the law
+                          .streamSigma2 containers.Map (optional)
+                                   &#x27;satKey|obsType&#x27; -&gt; the stream&#x27;s variance
+                                   level; without it every stream takes the
+                                   mean of .sigma2
+                          .Estimate containers.Map (optional) the
+                                   per-stream policy &#x27;satKey|obsType&#x27; -&gt;
+                                   &quot;none&quot; (no override) | &quot;scale&quot; (the
+                                   level only) | &quot;law&quot; (default)
+                          .Pool    &quot;stream&quot; | &quot;obsType&quot; | &quot;all&quot; (default
+                                   &quot;all&quot;): which .Sgroups entry a &quot;law&quot;
+                                   stream takes
                           .arcFactor containers.Map (optional)
                                    LSQVCE.UTIL.ROWWEIGHTKEY -&gt; the arc&#x27;s
                                    variance factor RELATIVE to its stream&#x27;s
@@ -179,7 +193,10 @@ Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 model Claude Opus 4.8.
 Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 WP-64a): the ENGINE tier leaves the USER surface; every qualified
-reference was rewritten mechanically by docs_src/refactor_tiers.py.</pre>
+reference was rewritten mechanically by docs_src/refactor_tiers.py.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
+E-026): model.rowWeights named per-epoch; .streamSigma2, .Estimate, .Pool
+documented. With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

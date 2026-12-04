@@ -23,9 +23,10 @@ function out = solveContributions(C, c, opt)
 %   weights are NOT re-estimated per combination -- a bootstrap of the
 %   estimator under fixed weights. out.weights says which weights those
 %   were. A bootstrap that re-estimates them needs a full fit per replicate.
-%   A robust run's sigma0 is divided by its truncation factor tau (C.truncation)
-%   as fit's hard solution is: every combination of days is a sample of kept
-%   epochs truncated alike.
+%   A robust run's s0sq (and Cxx) is divided by its truncation factor tau
+%   (C.truncation), so sigma0 = sqrt(s0sq) by sqrt(tau), as fit's hard
+%   solution is: every combination of days is a sample of kept epochs
+%   truncated alike.
 %
 %   INPUT
 %     C   1x1 struct   R.contributions() of a linear fit
@@ -39,10 +40,11 @@ function out = solveContributions(C, c, opt)
 %   OUTPUT
 %     out.x       nc x 1   the common parameters
 %     out.Cxx     nc x nc  their covariance (s0sq times the cofactor)
-%     out.sigma0  1x1      sqrt(s0sq);  out.s0sq, out.dof, out.vtv as fit's solve
+%     out.sigma0  1x1      sqrt(s0sq), the a-posteriori std of unit weight;
+%                          out.s0sq, out.dof, out.vtv as fit's solve
 %     out.weights 1x1      C.weights: .estimate, .robust, .fixed = true
 %     out.locals  struct array, with 'Locals' true, one per system and drawn
-%                 day: .sysID, .day, .multiplicity, .localIdx (the system's
+%                 day: .sysID (the system Id), .day, .multiplicity, .localIdx (the system's
 %                 local indices), .y, .Cyy; [] otherwise
 %
 %   EXAMPLE
@@ -86,6 +88,9 @@ function out = solveContributions(C, c, opt)
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-10-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-158 (issue #183).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001): tau
+%   divides s0sq (sigma0 by sqrt(tau)); sigma0 is the a-posteriori std. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     C (1,1) struct

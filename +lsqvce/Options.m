@@ -2,7 +2,8 @@ classdef Options
 %LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 %
 %   opts = lsqvce.Options()                       every default
-%   opts = lsqvce.Options(Name, Value, ...)       override some
+%   opts = lsqvce.Options(Name, Value, ...)       override some (names spelled exactly:
+%                                                 case-sensitive here, unlike fit)
 %   opts.Name = Value                             change one later (a typed knob and a
 %                                                 group field name are checked at once;
 %                                                 Verbose, OnPass, Noise.Grid and
@@ -284,7 +285,7 @@ classdef Options
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-011,
-%   E-021, E-027, low items): Pool, Robust's scope, Verbose's range, when the knobs
+%   E-021, E-027, D-011, low items): Pool, Robust's scope, Verbose's range, when the knobs
 %   are checked and the Diagnostics / GaussNewton fields stated in user-tier names.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 

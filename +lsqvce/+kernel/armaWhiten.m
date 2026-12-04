@@ -2,6 +2,8 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %LSQVCE.KERNEL.ARMAWHITEN  Apply an ARMA whitening filter column-wise (exact).
 %
 %   [Aw,Bw,lw] = LSQVCE.KERNEL.ARMAWHITEN(a, b, s, r, A, B, l, isFirstBatch)
+%     argument groups: the noise law (a, b, s, r) | the data (A, B, l) |
+%     the batch state (isFirstBatch)
 %
 %   Applies the operator F with F'*F = inv(C), where C is the covariance of a
 %   process with ARMA(p,q) structure (a, b) and innovation std s. Costs
@@ -31,12 +33,13 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %   EXACTNESS
 %     This is not an approximation. The operator F satisfies
 %         norm(F'*F - inv(C)) / norm(inv(C))  <  1e-13
-%     (verified for n = 20..300).
+%     as MEASURED for n = 20..300; the tests pin the looser bounds under
+%     ACCURACY (headroom), and those are the guaranteed ones.
 %
 %     In fact F IS the Cholesky inverse factor, not merely another square root
 %     of inv(C): both are lower triangular, and the triangular square root is
-%     unique up to sign, so
-%         norm(F - chol(C)^-1) / norm(chol(C)^-1)  ~  1e-14
+%     unique up to sign, so (measured; pinned under ACCURACY)
+%         norm(F - chol(C,'lower')^-1) / norm(chol(C,'lower')^-1)  ~  1e-14
 %     The FIR filter reproduces the dense decorrelation exactly, row for row,
 %     at O(m*p) instead of O(m^3) and with no matrix ever formed. The steady-
 %     state rows ARE the AR coefficients reversed and divided by s; the leading
@@ -45,12 +48,14 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %   THE STARTUP BLOCK
 %     A zero-state FIR filter mishandles the first p rows: it implicitly
 %     assumes x(k) = 0 for k < 1. Those rows are replaced by the exact
-%     stationary whitener chol(toeplitz(r(1:p)))^-1, which is the leading
-%     p x p block of chol(C)^-1. Only done when isFirstBatch is true.
+%     stationary whitener chol(toeplitz(r(1:p)),'lower')^-1, which is the
+%     leading p x p block of chol(C,'lower')^-1. Only done when isFirstBatch
+%     is true.
 %     With an MA part the recursion 1/B(z) carries state, so the exact block
 %     covers K = numel(r) rows and the recursion continues from their exact
 %     innovations u_k = L(k,k) w_k (WP-127); for K >= p + the decay of 1/B(z)
-%     to eps the operator is chol(C)^-1 to ~1e-13. Cost O(K^3) once per arc.
+%     to eps the operator is chol(C,'lower')^-1 to ~1e-13. Cost O(K^3) once
+%     per arc.
 %
 %   BATCH OVERLAP IS MANDATORY
 %     On any batch after the first, the filter restarts from zero state and
@@ -76,10 +81,10 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %   ACCURACY
 %     Reference: the dense Cholesky inverse of the same Toeplitz C
 %     (LSQVCE.KERNEL.DECORRFACTOR). Pure AR: F'F = inv(C) to 1e-12 relative
-%     at n = 20, 60 and 300, F = chol(C)^-1 to 1e-9 absolute (test_precision
+%     at n = 20, 60 and 300, F = chol(C,'lower')^-1 to 1e-9 absolute (test_precision
 %     (testWhitenerIsExactInverseSquareRoot,
 %     testWhitenerIsTheCholeskyFactorItself)). With an MA part, through
-%     LSQVCE.ENGINE.COVMODEL: F = chol(C)^-1 to 1e-9 relative, at most 3e-13
+%     LSQVCE.ENGINE.COVMODEL: F = chol(C,'lower')^-1 to 1e-9 relative, at most 3e-13
 %     in the mirror dev/validation/wp127_arma_whiten_mirror.py
 %     (testArmaWithMaWhitenerIsTheCholeskyFactor; HANDOVER 12.59). WP-139.
 %
@@ -88,9 +93,10 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %     lsqvce:armaWhiten:acvTooShort   the autocovariance is shorter than the
 %                                     model order needs for its startup block
 %     lsqvce:armaWhiten:sizeMismatch  A and l disagree on their row count
-%
-%   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
-%     lsqvce:armaWhiten:startupNotPD             [warning] The X x X stationary startup block is not positive definite; keeping...
+%     lsqvce:armaWhiten:startupNotPD  (warning) the stationary startup block
+%                                     toeplitz(r) is not positive definite: the
+%                                     zero-state filter is kept, and the first
+%                                     rows of the arc are slightly mis-weighted
 %
 %   See also LSQVCE.KERNEL.DECORRFACTOR, LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN
 %
@@ -113,6 +119,11 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %
 %   Sparse blocks: 2026-10-12 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-123.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, D-014, E-025, E-027):
+%   the call form names its argument groups; the factor is written
+%   chol(C,'lower')^-1; EXACTNESS says its numbers are measured and ACCURACY's
+%   are the pinned ones; startupNotPD sits under ERRORS with its cause. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(8,8);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense
@@ -151,14 +162,14 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
     if hasMA
         % WP-127: with an MA part the recursion 1/B(z) carries STATE. Replacing
         % the leading p rows alone left that state built from the zero-state
-        % transient, so the rows after p were not chol(C)^-1 (F'F off inv(C)
+        % transient, so the rows after p were not chol(C,'lower')^-1 (F'F off inv(C)
         % by 1.6 % at a = [1 -0.5], b = [1 0.4]; whitened variance 10.7 at row 2
         % for b = [1 0.8]). The leading K = numel(r) rows -- the caller passes
         % the ACV over the filter memory p + the decay of 1/B(z) -- are
         % whitened exactly, and the recursion continues from their EXACT
         % innovations u_k = L(k,k) w_k: beyond K the innovations-algorithm
         % coefficients equal b to rounding. Mirror: dev/validation/
-        % wp127_arma_whiten_mirror.py, |F - chol(C)^-1| / |.| <= 3e-13.
+        % wp127_arma_whiten_mirror.py, |F - chol(C,'lower')^-1| / |.| <= 3e-13.
         K = min(numel(r), m);
         if K < min(p, m)
             error('lsqvce:armaWhiten:acvTooShort', ...

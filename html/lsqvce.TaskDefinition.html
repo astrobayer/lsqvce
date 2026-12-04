@@ -52,8 +52,9 @@ task = lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)
 task = lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, X0=x0)
 
 A TaskDefinition is a handle object you fill with flat add-calls. Every
-call checks its arguments at once and names the one at fault; nothing is
-read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
+call checks its arguments at once and names the one at fault -- except a
+system&#x27;s Id and Arcs, which fit checks when it compiles the task
+(lsqvce:fit:*); nothing is read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
 declared: parameter templates per scope, systems, streams and priors.
 
 WHERE THE DAILY WORK GOES. A system&#x27;s Prepare function (addSystem) runs
@@ -68,26 +69,33 @@ are the engines&#x27; own -- this class does no arithmetic.
 METHODS
   addCommon(task, names, Name=Value)    common parameters (every system sees them)
     Scope  &quot;common&quot; (default) | &quot;day&quot;   constant over the run, or one per calendar day
-    Valid  [start end] fractional MJD | [] (default: always)   when a &quot;day&quot; row exists
+    Valid  [start end] fractional MJD (GPS time) | [] (default: always)   when a &quot;day&quot;
+           row exists: on day d when start &lt; d + 1 and end &gt; d (see TIME below)
     Info   table, one row per name      your own columns, readable in ctx.Common
   sys = addSystem(task, name, Name=Value)   an observing system (LSQVCE.SYSTEMDEFINITION)
     Prepare  @(day, ctx) -&gt; anything    once per system and day; result = ctx.Prepared
     Settings struct                     paths, models, thresholds; ctx.Settings
-    Days     integer row vector         the system&#x27;s calendar (default: the task&#x27;s)
+    Days     integer row vector         the system&#x27;s calendar (default: the task&#x27;s;
+                                        see TIME below)
     Arcs     count | id vector | @(day, stream) -&gt; ids   the arc schedule; needed by
                                         Scope=&quot;arc&quot; locals (default: none, the arcs
                                         are what Build returns)
-    Id       number | single character  an identifier (give every system one, or none)
+    Id       number | single character  an identifier (give every system one, or none);
+                                        it names the system in R&#x27;s stream keys
+                                        &quot;&lt;sys&gt;|&lt;stream&gt;&quot;: x&lt;Id&gt; for a number, the
+                                        character itself; without Id, x&lt;k&gt; for the
+                                        k-th system
   addPrior(task, name, Name=Value)      a prior group on the common parameters
     On       regular expression on parameter names (give On or L)
     L        q x nc operator in the columns task.layout() announces
     Value    a-priori value, scalar or q x 1 (default 0)
-    Sigma    one standard deviation for the group (required)
+    Sigma    one standard deviation for the group, absolute, in the unit of the
+             parameters (required; not the relative Sigma of DayData.addArc)
     Estimate &quot;none&quot; (default) | &quot;scale&quot;   estimate the group&#x27;s sigma
     From     pass at which the group becomes active (default 1)
   lay = layout(task)                    the columns of A and B, with names
   data = declaration(task)              the engine-tier declaration struct
-STATIC CONSTRUCTORS (in-memory tasks; both take addPrior with L only)
+STATIC CONSTRUCTORS (in-memory tasks, no Days; both take addPrior with L only)
   fromMatrices(A, l, Weights=p)         A m x u, l m x 1, p m x 1 weights (1./sigma.^2)
   fromBatches(@batchFcn, NumBatches=K, NumUnknowns=u)   [A, l, p] = batchFcn(k)
   fromBatches(@batchFcn, NumBatches=K, X0=x0)          [J, w, p] = batchFcn(k, x)
@@ -97,9 +105,16 @@ STATIC CONSTRUCTORS (in-memory tasks; both take addPrior with L only)
                            lsqvce.fit(task, Estimate=&quot;noise&quot;) estimates one
                            variance factor per group; R.noise.groups reports
                            the factors with their redundancies (both
-                           Estimate values)</pre>
+                           Estimate values)
+
+TIME  (the one statement; every other help refers here)
+  Days   integer MJD in GPS time; day d covers [d, d+1) (fractional MJD, GPS
+         time, in Valid). Any distinct integers work when no Valid window is
+         used -- the EXAMPLE&#x27;s Days=1:3 is such a case.
+  t      seconds on any origin (DayData.addArc); only lags enter the noise
+         law; psd/arma laws assume uniform sampling within an arc.</pre>
 <h3>Input</h3>
-<pre class="example">Days  1 x D double   integer day identifiers (e.g. MJD), each once
+<pre class="example">Days  1 x D double   integer day identifiers, each once (MJD, GPS time; see TIME)
 Name  1x1 string     a label for the run (default &quot;&quot;)</pre>
 <h3>Output</h3>
 <pre class="example">task  1x1 lsqvce.TaskDefinition   the declaration, empty until filled</pre>
@@ -152,7 +167,11 @@ Updated 2026-11-27 (CET, UTC+01:00), WP-170 (issue #225): fromBatches
 takes Groups, the observation groups of the nonlinear form. With
 assistance from Claude (Anthropic), model Claude Opus 5.5.
 Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
-(Anthropic), model Claude Opus 5.5 -- level v7, WP-160.</pre>
+(Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
+Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
+A-008, A-011, D-012): the TIME block states Days, Valid and t once; Id names the stream
+key; prior Sigma is absolute; Id / Arcs are checked by fit. With assistance from
+Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>
