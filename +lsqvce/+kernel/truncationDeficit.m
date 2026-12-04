@@ -16,7 +16,7 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %   Subtracting them from the redundancy makes every lag -- the law's shape,
 %   its level and sigma0 -- consistent to first order in the rejection rate
 %   for any law at a rejection point k >= 3 (WP-156, design F; the claim
-%   restricted by WP-183: on AR(1) phi 0.9 the level read +1.1 % at k = 2.5
+%   restricted by WP-184: on AR(1) phi 0.9 the level read +1.1 % at k = 2.5
 %   and +4.2 % at k = 2 -- the first-order term no longer suffices there,
 %   and the joint estimator warns, lsqvce:adjustVCEjoint:tightRejection;
 %   IGG3's and bisquare's defaults are 3 and 4.685): a uniform division by tau is exact for the
@@ -56,7 +56,7 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %     (testDeficitMakesEveryLagConsistent). In the full loop (20 seeds,
 %     paired against Robust "none"): a red stream's variance -0.10 % at phi
 %     0.9 where the uniform division read +2.4 % (HANDOVER 12.91). Invariant
-%     to the design's units to 1e-8 (WP-183; was 3.8e-5 with locals in
+%     to the design's units to 1e-8 (WP-184; was 3.8e-5 with locals in
 %     seconds of day: testWSnoopAndTheDeficitAreUnitFree).
 %
 %   ERRORS
@@ -65,7 +65,7 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
 %   See also LSQVCE.KERNEL.WSNOOP, LSQVCE.KERNEL.LAWINVERSE,
 %            LSQVCE.KERNEL.REDUNDANCYLAGS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
 %   N-007, N-008): Z' P Z Jacobi-scaled before its eigenvalue cut (unit-free);
 %   the consistency claim restricted to a rejection point >= 3. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -98,7 +98,7 @@ function [du, dt] = truncationDeficit(P, X, excl, del, tauBar, nL)
         if ~isempty(Xk)
             G = PD * Xk;
             N = (Xk.' * G + G.' * Xk) / 2;
-            % WP-183 (N-007): Jacobi-scaled before the eigenvalue cut, as in
+            % WP-184 (N-007): Jacobi-scaled before the eigenvalue cut, as in
             % wSnoop -- unscaled, du moved 3.8e-5 between a design in seconds
             % of day and its equilibrated twin
             dn = diag(N);  dc = ones(numel(dn), 1);  ok = dn > 0;  dc(ok) = 1 ./ sqrt(dn(ok));

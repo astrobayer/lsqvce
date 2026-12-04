@@ -1119,7 +1119,7 @@ end
 
 function testWSnoopMatchesTheDenseOracleWithExclusions(tc)
 % categories: precision, reference, robustness
-% WP-183 (L-001): wSnoop's exclusion paths -- a row excluded on one axis (a
+% WP-184 (L-001): wSnoop's exclusion paths -- a row excluded on one axis (a
 % unit column projected out of that axis alone), a row excluded on every
 % axis (out of the law), a snooped epoch (projected out of both) -- were
 % reached by no test, and two injected faults went unseen. The oracle
@@ -1160,7 +1160,7 @@ end
 
 function testWSnoopAndTheDeficitAreUnitFree(tc)
 % categories: precision, reference, metamorphic
-% WP-183 (N-006, N-007): both kernels project the arc's parameters out
+% WP-184 (N-006, N-007): both kernels project the arc's parameters out
 % through an eigenvalue cut of Z' P Z, relative to its largest eigenvalue;
 % with locals [1 t t^2] in seconds of day the cut dropped the snooped
 % epoch's own unit column -- its neighbour's w read -10.65 against -1.07,

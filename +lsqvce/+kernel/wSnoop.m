@@ -65,7 +65,7 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %     The controlled study (dev/validation/wp156_selection_measure.m):
 %     the level with tau within 0.15 % for phi <= 0.98. Every live epoch's
 %     statistic equals the dense oracle's (rows deleted from the system) to
-%     1e-9, with rows excluded on one axis and on all (WP-183,
+%     1e-9, with rows excluded on one axis and on all (WP-184,
 %     testWSnoopMatchesTheDenseOracleWithExclusions), and is unit-free:
 %     locals [1 t t^2] in seconds of day give the oracle's w to 1e-6, where
 %     the unscaled cut was off by 9.95 (testWSnoopAndTheDeficitAreUnitFree).
@@ -76,7 +76,7 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %   See also LSQVCE.KERNEL.LAWINVERSE, LSQVCE.KERNEL.TRUNCATIONDEFICIT,
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.ENGINE.OUTLIERS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
 %   N-006, L-001): Z' P Z Jacobi-scaled before its eigenvalue cut, so the
 %   cut no longer depends on the design's units; the exclusion paths tested
 %   against the dense oracle. With assistance from Claude (Anthropic),
@@ -149,7 +149,7 @@ function W = axisW(PD, PE, PX, E, X, excl, del)
         dR = dP;
         if ~isempty(G)
             % by its eigenvectors: a column the live rows do not determine (an
-            % arc parameter seen only on deleted rows) drops out. WP-183
+            % arc parameter seen only on deleted rows) drops out. WP-184
             % (N-006): Jacobi-scaled first, so the cut reads the columns'
             % angles, not their units -- with locals [1 t t^2] in seconds of
             % day the relative cut dropped the snooped epoch's own unit

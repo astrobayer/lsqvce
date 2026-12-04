@@ -336,7 +336,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %                                                half its median arc (WP-154, M4)
 %     lsqvce:adjustVCEjoint:tightRejection       [warning] a robust rejection point below 3,
 %                                                where the truncation deficit is first-order
-%                                                and a red stream's level reads high (WP-183)
+%                                                and a red stream's level reads high (WP-184)
 %
 %   WHAT eq. 6.5.28 MULTIPLIES, AND WHY IT MATTERS (R6 WP-98, finding F-01)
 %     gamma2_m = alpha2_m * sigma2_m is correct only when sigma2_m is the factor
@@ -361,7 +361,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %   See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
 %            LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-184 (numerics review of 7.5.0,
 %   N-008): a rejection point below 3 is warned (tightRejection). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
@@ -1112,7 +1112,7 @@ function rob = robustState(robust, o)
     if robust
         [~, ~, ~, ~, kRej] = lsqvce.kernel.robustWeights(linspace(-2, 2, 41).', o.Influence, o.Tuning);
         if kRej < 3
-            % WP-183 (N-008): the deficit is first-order in the truncation
+            % WP-184 (N-008): the deficit is first-order in the truncation
             lsqvce.util.log.warn('lsqvce:adjustVCEjoint:tightRejection', ...
                 ['The rejection point of %s is %.3g < 3. The truncation deficit of the noise ' ...
                  'estimate (lsqvce.kernel.truncationDeficit) is first-order in the truncation and ' ...

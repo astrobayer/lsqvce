@@ -1570,7 +1570,7 @@ end
 
 function testTightRejectionPointIsWarned(tc)
 % categories: contract, robustness | tags: diagnostics
-    % WP-183 (numerics review of 7.5.0, N-008): the truncation deficit is
+    % WP-184 (numerics review of 7.5.0, N-008): the truncation deficit is
     % first-order in the truncation; at a rejection point below 3 a red
     % stream's level reads high (AR(1) phi 0.9: +1.1 % at 2.5, +4.2 % at 2).
     % The joint estimator says so; the defaults (IGG3 3, bisquare 4.685) do not.

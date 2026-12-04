@@ -13716,13 +13716,13 @@ rasterised and read.
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
 
-### 12.116 WP-183 — wSnoop and the truncation deficit without units; a tight rejection point warned (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+### 12.117 WP-184 — wSnoop and the truncation deficit without units; a tight rejection point warned (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 183 | wSnoop (axisW) and truncationDeficit Jacobi-scale the normal matrix before the eigenvalue cut and map back with T = (G .* dc') U S^-1/2; the deficit's claim restricted to a rejection point k >= 3, a tighter one warns lsqvce:adjustVCEjoint:tightRejection; wSnoop's excluded-rows path and raw-unit locals under test. Three test points (the review probes A1, A1b, M1 and the L-001 oracle); no version | 179 | **DONE** (2026-12-04, PR #240; no version) |
+| 184 | wSnoop (axisW) and truncationDeficit Jacobi-scale the normal matrix before the eigenvalue cut and map back with T = (G .* dc') U S^-1/2; the deficit's claim restricted to a rejection point k >= 3, a tighter one warns lsqvce:adjustVCEjoint:tightRejection; wSnoop's excluded-rows path and raw-unit locals under test. Three test points (the review probes A1, A1b, M1 and the L-001 oracle); no version | 179 | **DONE** (2026-12-04, PR #240; no version) |
 
-**The request.** "Fix all" (§12.113). This WP takes the robust pass's kernels: N-006, N-008
+**The request.** "Fix all" (§12.114). This WP takes the robust pass's kernels: N-006, N-008
 (High), N-007 (Medium) and L-001 (High, test gap).
 
 **Findings and fixes.**
