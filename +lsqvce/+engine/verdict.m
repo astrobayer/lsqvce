@@ -540,7 +540,10 @@ function D = diagnose(sol, batchFcn, opt)
 %     relative (test_lsqvce, test_external_reliability_is_exact). The
 %     critical values and delta0 are the Baarda / Pope textbook values at
 %     the quoted decimals and scipy.stats to 1e-9 relative down to alpha =
-%     1e-17 (HANDOVER 6.1.4, the "Baarda / Pope" and "scipy.stats" rows).
+%     1e-17 (HANDOVER 6.1.4, the "Baarda / Pope" and "scipy.stats" rows),
+%     at every redundancy since WP-181 (tCrit was 1.5e-2 off from r = 3e7);
+%     delta0 under Test 'mad' (Student t, nu = r/2) to 1e-7 absolute against
+%     a Monte Carlo-checked integral (dev/validation/wp181_tcrit_mirror.py).
 %     The contamination gauge's null band (fhatTol) keeps false alarms <=
 %     0.25 % for n = 20..2000 (the third review's mirrors row; the private
 %     contaminationOf). WP-138.
@@ -564,6 +567,11 @@ function D = diagnose(sol, batchFcn, opt)
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
+%   N-011): under Test 'mad' delta0 is the Student-t one (nu = r/2), the
+%   non-centrality at which the applied t threshold has power 1 - beta; it
+%   was the normal value (reverses the WP-135 label-only decision). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   ACCURACY; a local prior batch with a full weight matrix is judged by the
 %   generalised redundancy (it was skipped without a word, its datum row
@@ -708,7 +716,7 @@ switch testName
                 % the unknown-test error branch here was unreachable)
         kCrit = lsqvce.kernel.stat.normCrit(alphaEff);
 end
-delta0 = lsqvce.kernel.stat.delta0(alphaEff, o.beta);
+delta0 = delta0Of(testName, alphaEff, o.beta, rdf);   % WP-181: the applied test's
 
 % Pope's tau is bounded by sqrt(rdf): under a hard Bonferroni correction on a
 % weak network the critical value creeps up to that bound, and the snooping
@@ -2383,8 +2391,9 @@ function F = ftest(solFull, solRed, opt)
 %   ACCURACY
 %     F = ((vPv_red - vPv_full) / df1) / (vPv_full / df2) is rounding only;
 %     the p-value is betainc's UPPER tail (the 1 - lower form lost every p
-%     below ~1e-16, WP-135) and the critical value LSQVCE.KERNEL.STAT.FINV
-%     (betaincinv). Against the closed form of F(2, r), P(F > f) =
+%     below ~1e-16, WP-135) and the critical value LSQVCE.KERNEL.STAT.FCRIT
+%     (betaincinv on the upper tail itself, WP-181; fInv(1 - alpha) lost
+%     the digits of 1 - alpha). Against the closed form of F(2, r), P(F > f) =
 %     (1 + 2f/r)^(-r/2) and F_crit = (r/2)(alpha^(-2/r) - 1): p to 1e-12,
 %     crit to 1e-10 relative (test_errorDoctrine,
 %     testFtestMatchesTheClosedFormOfF2). WP-138.
@@ -2406,6 +2415,11 @@ function F = ftest(solFull, solRed, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181 (numerics review of 7.5.0,
+%   N-014, S-001): the critical value is stat.fCrit(alpha), not
+%   fInv(1 - alpha); the roundoff gate on a negative dvPv is relative to
+%   v'Pv (its floor of 1 passed a better reduced model when v'Pv < 1e-6).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-15 (CEST, UTC+02:00), WP-138 (code review of WP-135):
 %   ACCURACY, the p-value and the critical value pinned against the closed
 %   form of F(2, r). With assistance from Claude (Anthropic), model Claude
@@ -2464,7 +2478,9 @@ end
 dvPv = solRed.vPv - solFull.vPv;
 
 if dvPv < 0
-    if abs(dvPv) < 1e-8 * max(solFull.vPv, 1)
+    % WP-181 (review of 7.5.0, S-001): relative to v'Pv itself -- the floor
+    % of 1 waved through a reduced model 1 % better whenever v'Pv < 1e-6
+    if abs(dvPv) <= 1e-8 * solFull.vPv
         dvPv = 0;      % roundoff
     else
         error('lsqvce:ftest:notNested', ...
@@ -2483,7 +2499,7 @@ if s0sqF <= 0
 end
 
 Fstat = (dvPv / df1) / s0sqF;
-crit  = lsqvce.kernel.stat.fInv(1 - o.alpha, df1, df2);
+crit  = lsqvce.kernel.stat.fCrit(o.alpha, df1, df2);   % WP-181: no 1 - alpha
 % p-value from the F CDF, via the incomplete beta
 xb = (df1 * Fstat) / (df1 * Fstat + df2);
 pval = betainc(xb, df1/2, df2/2, 'upper');   % WP-135: 1 - lower lost every p below ~1e-16
@@ -2735,6 +2751,20 @@ end   % classdef
 % ---------------------------------------------- source (formerly lsqvce.engine.verdict.source)
 
 %==========================================================================
+function d = delta0Of(testName, alphaEff, beta, rdf)
+%DELTA0OF  The MDB's non-centrality for the test that is applied (WP-181,
+%   numerics review of 7.5.0, N-011). Under Test 'mad' the threshold is
+%   Student t with nu = r/2 (madCrit), and the normal delta0 understated the
+%   bias that hides from it (n 30, u 10: 4.99 against 8.47 -- the "80 %" MDB
+%   was found 15 % of the time). Pope and Baarda keep Baarda's normal
+%   delta0, the textbook convention the ACCURACY block pins.
+    if strcmp(testName, 'mad') && rdf > 1
+        d = lsqvce.kernel.stat.delta0(alphaEff, beta, rdf / 2);
+    else
+        d = lsqvce.kernel.stat.delta0(alphaEff, beta);
+    end
+end
+
 function k = snoopCrit(useRobust, alphaEff, rdf)
 %SNOOPCRIT  The snooping threshold: Student t on the MAD's efficiency for a
 %   robust scale (lsqvce.kernel.stat.madCrit, WP-128), Pope's tau otherwise.

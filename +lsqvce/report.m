@@ -86,6 +86,10 @@ function V = report(D, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-181: under Test "mad" the
+%   reliability note says the MDB belongs to the MAD test's threshold
+%   (delta0 is the Student-t one now); it labelled the Baarda value. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-03 (CET, UTC+01:00), WP-162: the examples fit a
 %   lsqvce.TaskDefinition (lsqvce.fit takes no struct since 7.0.0). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
@@ -488,21 +492,18 @@ end
 % The level people skip, and the level that actually determines whether the
 % result can be trusted.
 if integrityOK
-    % WP-135 (review 3, lane 1; user decision): the MDB, the envelope and the
-    % external reliability use the normal delta0 -- Baarda's known-sigma value.
-    % Under Test "mad" the threshold is Student t (nu = r/2), and the bias that
-    % hides from THAT test is larger (power 0.8 at its critical value: +50 % at
-    % n = 30, +25 % at n = 50, +6 % at n = 200): labelled, not recomputed.
-    baarda = '';
+    % WP-181 (numerics review of 7.5.0, N-011): under Test "mad" delta0 is the
+    % Student-t one (nu = r/2), so the MDB, the envelope and the external
+    % reliability belong to the threshold that is applied. WP-135 had labelled
+    % them the Baarda (known-sigma) values instead of recomputing them.
+    madNote = '';
     if strcmp(lsqvce.util.getfielddef(D, 'test', ''), 'mad')
-        baarda = ['\nThe MDB, the envelope and the external reliability below are ' ...
-                  'the Baarda (known-sigma) values. The MAD test''s threshold is ' ...
-                  'Student t (nu = r/2): the bias that can hide from it is larger -- ' ...
-                  'by about 50%% at n = 30, 25%% at n = 50, 6%% at n = 200.'];
+        madNote = ['\nThe MDB, the envelope and the external reliability below are ' ...
+                  'those of the MAD test''s threshold (Student t, nu = r/2).'];
     end
     push(3, 'NOTE', 'REL_HEAD', ...
         ['Redundancy numbers: min = %.4e (observation %d), mean = %.4f\n' ...
-         'MDB non-centrality delta0 = %.4f  (alpha_eff = %.2e, beta = %.2f)' baarda], ...
+         'MDB non-centrality delta0 = %.4f  (alpha_eff = %.2e, beta = %.2f)' madNote], ...
          D.rMinSeen, D.rMinIdx, D.r / D.n, D.delta0, D.alphaEff, D.beta);
 
     % ---- THE JOINT (w, r) PICTURE -------------------------------------
