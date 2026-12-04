@@ -61,7 +61,9 @@ function V = report(D, opt)
 %               they shape D, through lsqvce.Options' Diagnostics group.
 %
 %   EXAMPLE
-%       task = lsqvce.TaskDefinition.fromBatches(src, NumBatches=4, NumUnknowns=u);
+%       A = [ones(200, 1), (1:200).' / 200];  l = A * [2; 0.5] + 0.1 * randn(200, 1);
+%       src = @(k) deal(A(k:4:end, :), l(k:4:end), 100 * ones(50, 1));   % batch k: [A, l, p]
+%       task = lsqvce.TaskDefinition.fromBatches(src, NumBatches=4, NumUnknowns=2);
 %       R = lsqvce.fit(task, Verbose=false);
 %       V = lsqvce.report(R.diag);         % prints the five levels (= R.report)
 %
@@ -71,7 +73,8 @@ function V = report(D, opt)
 %       % Drive a pipeline off the codes rather than the text:
 %       codes = cellfun(@(f) f.code, V.findings, 'UniformOutput', false);
 %       if ismember('SNOOP_CONTAMINATED', codes)
-%           error('Pope is blind here -- re-run with Diagnostics.Test = "mad".');
+%           error('my:pipeline:contaminated', ...
+%                 'Pope is blind here -- re-run with Diagnostics.Test = "mad".');
 %       end
 %
 %   ACCURACY
@@ -88,10 +91,8 @@ function V = report(D, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, E-008):
-%   D.sigma0 is the a-priori sigma0, D.s0 the a-posteriori; the remedies name
-%   Options.Diagnostics.Bonferroni / .Test. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 b2: typed `arguments` signature (canonical Verbose/Width;
 % legacy casings keep matching -- MATLAB NV semantics).

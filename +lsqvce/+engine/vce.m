@@ -114,10 +114,26 @@ function vc = vce(accFcn, opt)
 %     noise is genuinely higher.
 %
 %   EXAMPLE
-%     accFcn = @(sig) buildAccumulator(cfg, sig);   % you write this
-%     vc = lsqvce.engine.vce(accFcn, 'GroupBy','arc', 'MaxIter',6);
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
+%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
+%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map(1, randn(2, 1));
+%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);      % the TRUE noise:
+%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 2.5);    % kbr 2.5 times noisier
+%     loader = @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo);
 %
-%     bar(vc.sigma);  xlabel('arc');  ylabel('\sigma_g');
+%     % accFcn(sig): a FRESH accumulator whose loader weights each stream by sig
+%     % (UserOpt.covOverride). addSystem returns nothing, so the anonymous
+%     % function runs it through lsqvce.util.callUser and returns the accumulator.
+%     second = @(a, b) b;
+%     filled = @(acc) second(lsqvce.util.callUser(@() acc.addSystem(1, 2, loader, 1:2), 0, 0, ...
+%                                                 'addSystem'), acc);
+%     accFcn = @(sig) filled(lsqvce.engine.BlockAccumulator(4, 'Verbose', false, 'UserOpt', ...
+%                  struct('covOverride', struct('pos', struct('sigma', sig(1)), ...
+%                                               'kbr', struct('sigma', sig(2))))));
+%     vc = lsqvce.engine.vce(accFcn, 'GroupBy', 'obsType', 'Groups', {'pos', 'kbr'}, ...
+%                            'MaxIter', 20, 'Verbose', false);   % vc.sigma(2)/vc.sigma(1) ~ 2.5
+%
+%     bar(vc.sigma);  xticklabels(vc.groups);  ylabel('\sigma_g');
 %     yline(1, 'r--');
 %     lsqvce.util.log.msg('converged in %d iterations\n', vc.nIter);
 %
@@ -144,10 +160,8 @@ function vc = vce(accFcn, opt)
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.OUTLIERS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
-%   A-018, D-001, D-002, E-014, E-025): Sigma0 is a starting value, .sigma a std
-%   scale, badSigma0's real cause, MinRedundancy's per-group scope and the name
-%   pairs stated. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     accFcn                       % WP-134: untyped, so lsqvce:vce:badAccFcn (below) can fire
     opt.Groups = []

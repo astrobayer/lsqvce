@@ -86,9 +86,16 @@ function out = psdVCE(Q, T, Sprior, opt)
 %                       standard error of about sqrt(2 / r) (WP-147)
 %
 %   EXAMPLE
-%     K = lsqvce.kernel.hatACV(L, m);         % per arc length
-%     Q(:, a) = lam(a) * (K' * r.omega);  T(:, a) = lam(a) * (K' * r.s);
-%     p = lsqvce.engine.psdVCE(Q, T, S);  S = p.Shat;
+%     % one arc of AR(1) residuals (phi 0.8), no unknowns, weighted white: the
+%     % redundancy matrix is I, so s = [m; 0; ...] and Omega the lag sums of e
+%     % (the joint estimator takes both from LSQVCE.KERNEL.REDUNDANCYLAGS)
+%     m = 512;  L = 30;  S = ones(L, 1);               % the white prior law
+%     e = filter(1, [1 -0.8], randn(m, 1));
+%     c = conv(e, flipud(e));  omega = c(m:end);  omega(2:end) = 2 * omega(2:end);
+%     s = [m; zeros(m - 1, 1)];
+%     K = lsqvce.kernel.hatACV(L, m);                  % per arc length
+%     p = lsqvce.engine.psdVCE(K' * omega, K' * s, S);  S = p.Shat;
+%     plot(S)                                          % red: high at low bins, low at high
 %
 %   ACCURACY
 %     The update is exact arithmetic, a ratio of bin sums; the spectrum is a
@@ -110,10 +117,8 @@ function out = psdVCE(Q, T, Sprior, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-152 (review 12.84, N1): .dev and
-%   .maxDev measure the change of the shape, alpha2 / abar; a held bin takes
-%   abar and keeps its share of the shape; output .abar. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     Q (:,:) double
     T (:,:) double

@@ -26,8 +26,19 @@ function x = collectResiduals(res, satId, obsType, field)
 %                             matching arcs; [] if nothing matches.
 %
 %   EXAMPLE
-%     w = lsqvce.engine.collectResiduals(res, 'C', 'pos');       % GRACE-C, whitened
-%     vAll = lsqvce.engine.collectResiduals(res, [], 'rr', 'v'); % raw, all systems
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
+%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
+%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map([1 2], {randn(2, 1), randn(2, 1)});
+%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);
+%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 1);
+%     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
+%     for s = 1:2                                                  % two systems
+%         acc.addSystem(s, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, s, d, ot, a, uo), 1:2);
+%     end
+%     sol = acc.solve();
+%     res = acc.residuals(sol);
+%     w = lsqvce.engine.collectResiduals(res, 2, 'pos');          % system 2, whitened
+%     vAll = lsqvce.engine.collectResiduals(res, [], 'kbr', 'v'); % raw, all systems
 %
 %   ACCURACY
 %     Not applicable: the selected field's values are copied unchanged into
@@ -43,10 +54,8 @@ function x = collectResiduals(res, satId, obsType, field)
 %
 %   Created 2026-07-15 13:40 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003, A-004,
-%   A-012): satId described as the system identifier; w and v defined with their
-%   sign; badRes' causes from the code. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     narginchk(3, 4);
     if nargin < 4 || isempty(field), field = 'w'; end
     field = char(field);

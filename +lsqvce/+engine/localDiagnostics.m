@@ -53,6 +53,9 @@ function dg = localDiagnostics(Nll, opt)
 %     CondAbort = 1e14  effectively singular; 'auto' regularisation goes TSVD
 %
 %   EXAMPLE
+%     t   = (0:99).';                                   % a bias, a drift, and a second
+%     B   = [ones(100, 1), t, t + 1e-4 * randn(100, 1)];  % drift the arc cannot tell apart
+%     Nll = B.' * B;
 %     opt = struct('TruncTol',1e-10, 'CondWarn',1e8, 'CondAbort',1e14);
 %     dg  = lsqvce.engine.localDiagnostics(Nll, opt);
 %     if ~strcmp(dg.status,'ok')
@@ -77,10 +80,8 @@ function dg = localDiagnostics(Nll, opt)
 %
 %   See also LSQVCE.ENGINE.APPLYREGULARISATION, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-10-18 (CEST, UTC+02:00), WP-151 (review 12.84, S1): the spectrum, condNll, rankDef,
-%   status and nullDir read the Jacobi-equilibrated block, so a block in mixed
-%   units is not classified ill-conditioned (and 'auto' does not regularise it).
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,2);
     validateattributes(Nll, {'double'}, {'2d','square','nonempty'}, mfilename, 'Nll', 1);

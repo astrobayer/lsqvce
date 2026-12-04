@@ -78,23 +78,31 @@ function out = outliers(acc, sol, opt)
 %     (second language)"). WP-139.
 %
 %   EXAMPLE
+%     m = 200;  A = randn(m, 3);  B = [ones(m, 1), (1:m).' / m];    % 3 commons, 2 locals
+%     l = A * [1; 2; -1] + B * [0.5; -0.3] + randn(m, 1);           % unit-weight noise
+%     l(77) = l(77) + 15;                                           % one blunder
+%     cov.obs = struct('type', 'diag', 'sigma', 1);
+%     loaderOf = @(keep) lsqvce.engine.makeLoader(@(d, ot) struct('A', {{A(keep, :)}}, ...
+%         'B', {{B(keep, :)}}, 'l', {{l(keep)}}, 't', {{find(keep)}}), 'ObservationTypes', {'obs'}, ...
+%         'Covariance', cov, 'Arcs', 1, 'NumCommon', 3, 'NumLocal', 2, 'Days', 1);
+%     L = loaderOf(true(m, 1));
+%     acc = lsqvce.engine.BlockAccumulator(3, 'Verbose', false);
+%     acc.addSystem(L.sysID, L.nl, L.closure, L.days);
 %     sol = acc.solve();
-%     out = lsqvce.engine.outliers(acc, sol, 'Threshold', 4.0);
+%     out = lsqvce.engine.outliers(acc, sol, 'Threshold', 4.0, 'Verbose', false);
 %
 %     lsqvce.util.log.msg('%d flagged, %d untestable\n', out.nFlagged, out.nUntestable);
 %
-%     % feed the mask back to the loader and re-solve
-%     opt.rejectMask = out.mask;
-%     acc2 = buildAccumulator(cfg, opt);
+%     % drop the flagged rows (mask arguments: sysID, obsType, DAY, ARC) and re-solve
+%     L2 = loaderOf(~out.mask(L.sysID, 'obs', 1, 1));
+%     acc2 = lsqvce.engine.BlockAccumulator(3, 'Verbose', false);
+%     acc2.addSystem(L2.sysID, L2.nl, L2.closure, L2.days);
 %     sol2 = acc2.solve();
 %
 %   See also LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-003,
-%   A-004, D-002, D-003, D-006): w and the sign of v defined, MinRedundancy's
-%   per-observation scope and out.mask's argument order stated, options
-%   UpperCamel, out.threshold/out.red listed. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     acc

@@ -110,25 +110,26 @@ classdef TaskDefinition < handle
 %                                            (Scope, Estimate, Days, ...)
 %
 %   EXAMPLE
+%     % Build is a function file of your own; this one is written to the current folder.
+%     % It returns the same rows for the same day on every call (its noise is seeded).
+%     writelines(["function out = buildLine(day, ctx)"
+%                 "t = (0:99).' + 100 * day;   out = ctx.newDay();"
+%                 "e = 0.1 * randn(RandStream('twister', 'Seed', day), 100, 1);"
+%                 "out.addArc([ones(100, 1), t / 1e3], 2 + 3e-3 * t + e, t);"
+%                 "end"], "buildLine.m");
 %     task = lsqvce.TaskDefinition(Days=1:3);
 %     task.addCommon(["a" "b"]);
 %     sys = task.addSystem("line");
 %     sys.addStream("y", Build=@buildLine, Noise=lsqvce.Noise.white(0.1));
 %     R = lsqvce.fit(task);
-%     % with  function out = buildLine(day, ctx)
-%     %           t = (0:99).' + 100 * day;   out = ctx.newDay();
-%     %           out.addArc([ones(100, 1), t / 1e3], 2 + 3e-3 * t + 0.1 * randn(100, 1), t);
-%     %       end
 %
 %   See also LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE, LSQVCE.DAYCONTEXT, LSQVCE.DAYDATA,
 %            LSQVCE.FIT, LSQVCE.LAYOUT, LSQVCE.OPTIONS
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
-%   A-008, A-011, D-012): the TIME block states Days, Valid and t once; Id names the stream
-%   key; prior Sigma is absolute; Id / Arcs are checked by fit. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Kind (1,1) string = "streaming"   % "streaming" (the constructor) | "matrices"

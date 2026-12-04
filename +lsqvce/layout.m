@@ -32,6 +32,12 @@ function lay = layout(task)
 %   Days and validity windows: MJD, GPS time (see LSQVCE.TASKDEFINITION).
 %
 %   EXAMPLE  (the mean of a "day" common over the calendar is zero)
+%     task = lsqvce.TaskDefinition(Days=1:3);
+%     task.addCommon("trend");
+%     task.addCommon("offset", Scope="day");          % one column per day
+%     sys = task.addSystem("gauge");
+%     sys.addStream("y", Build=@(day, ctx) ctx.newDay(), Noise=lsqvce.Noise.white(0.1));
+%     % (layout reads no data, so a Build that adds no arc serves here)
 %     lay = lsqvce.layout(task);
 %     c   = find([lay.common.name] == "offset");
 %     L   = zeros(1, lay.nc);  L(c) = 1 / numel(c);
@@ -61,9 +67,8 @@ function lay = layout(task)
 %   lsqvce.TaskDefinition only; the layout of a struct is
 %   LSQVCE.ENGINE.LAYOUTDECLARATION, where the body of layout (2026-09-03,
 %   R5-D8 round 5, to 2026-11-02, WP-160) now lives.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): the
-%   days refer to the TIME block of LSQVCE.TASKDEFINITION. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     task (1,1) {mustBeA(task, ["struct", "lsqvce.TaskDefinition"])}
 end

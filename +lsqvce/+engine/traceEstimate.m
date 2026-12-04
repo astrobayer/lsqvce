@@ -106,6 +106,10 @@ function [t, info] = traceEstimate(M, opt)
 %     fprintf('exact %.3f  est %.3f\n', trace(M), te);
 %
 %   EXAMPLE 2 -- matrix-free, reuse a shared factor (Ellmer eq. 6.5.48)
+%     nGroup = 3;  Ng = cell(1, nGroup);    % one normal matrix per group
+%     for g = 1:nGroup, Ag = randn(50, 20); Ng{g} = Ag'*Ag; end
+%     N    = Ng{1} + Ng{2} + Ng{3};          % N = sum_g N_g
+%     t    = zeros(1, nGroup);
 %     U    = chol(N);                       % N = U'*U, computed once
 %     raw  = sign(randn(size(N,1), 100));   % raw Rademacher probes
 %     Ubar = U \ raw;                        % ONE triangular solve = U^-1*raw,
@@ -114,7 +118,7 @@ function [t, info] = traceEstimate(M, opt)
 %         t(g) = lsqvce.engine.traceEstimate(@(Z) Ng{g}*Z, 'Probes', Ubar, 'Size', size(N,1));
 %     end
 %     % (U^-1 U^-T = N^-1, so tr(U^-T N_g U^-1) = tr(N^-1 N_g). The estimator
-%     %  normalises the supplied probes by 1/sqrt(Z) internally.)
+%     %  normalises the supplied probes by 1/sqrt(Z) internally.) sum(t) ~ 20 = tr(I).
 %
 %   REFERENCES
 %     Hutchinson, M.F. (1990). A stochastic estimator of the trace of the
@@ -136,10 +140,8 @@ function [t, info] = traceEstimate(M, opt)
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-018, D-001,
-%   D-006, E-019): 'Probes' stated as a P-by-Z probe BLOCK, options UpperCamel,
-%   the "workhorse" claim replaced by who calls it, ERRORS causes from the code.
-%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     M

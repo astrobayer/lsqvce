@@ -87,16 +87,12 @@ function uo = jointModelOpt(model, streams, opt)
 %                       the levels by their truncation factor)
 %
 %   EXAMPLE
-%     streams = {'x1|posC', 'x1|posD', 'x1|rr', 'x2|posE'};
-%     accFcn  = @(model) buildAcc(cfg, lsqvce.engine.jointModelOpt(model, streams));
-%     out     = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 60);
-%
-%     function acc = buildAcc(cfg, uo)
-%         acc = lsqvce.engine.BlockAccumulator(cfg.nc, 'KeepLocal', true, 'UserOpt', uo);
-%         for s = cfg.sats
-%             acc.addSystem(s, cfg.nl, cfg.loader(s), cfg.days);
-%         end
-%     end
+%     model   = struct('S', ones(30, 1), 'sigma2', [], 'iter', 1);   % the white start
+%     streams = {'x1|pos', 'x1|kbr'};          % system 1 (key x1), two streams
+%     uo   = lsqvce.engine.jointModelOpt(model, streams);
+%     spec = uo.covOverride.bySys.x1.pos       % type 'psd' on fNorm, sigmaScale 1
+%     % an accFcn builds BlockAccumulator(nc, 'UserOpt', uo) and adds the
+%     % systems; the whole loop is LSQVCE.ENGINE.ADJUSTVCEJOINT's EXAMPLE
 %
 %   NOTE: LSQVCE.FIT drives LSQVCE.ENGINE.ADJUSTVCEJOINT through this helper;
 %   it is public for callers driving the joint estimator themselves. The
@@ -123,9 +119,8 @@ function uo = jointModelOpt(model, streams, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
-%   E-026): model.rowWeights named per-epoch; .streamSigma2, .Estimate, .Pool
-%   documented. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (b) b2: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV

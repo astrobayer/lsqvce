@@ -123,9 +123,16 @@ function red = redundancy(acc, sol, opt)
 %     'obsType' or 'day' in that case; the warning fires automatically.
 %
 %   EXAMPLE
+%     cfg = struct('nc', 4, 'nl', 2, 'obsTypes', {{'pos', 'kbr'}}, 'arcsPerDay', 2, ...
+%                  'mArc', 100, 'dt', 5, 'seed', 1);          % LSQVCE.ENGINE.SYNTHLOADER's data
+%     cfg.x_c = randn(4, 1);  cfg.y = containers.Map(1, randn(2, 1));
+%     cfg.cov.pos = struct('type', 'diag', 'sigma', 1);
+%     cfg.cov.kbr = struct('type', 'diag', 'sigma', 1);
+%     acc = lsqvce.engine.BlockAccumulator(4, 'Verbose', false);   % KeepLocal true by default
+%     acc.addSystem(1, 2, @(d, ot, a, uo) lsqvce.engine.synthLoader(cfg, 1, d, ot, a, uo), 1:2);
 %     sol = acc.solve();
-%     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', 'arc');
-%     disp(red.check)                             % must be ~1e-9
+%     red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', 'arc', 'Verbose', false);
+%     disp(red.check)                             % must be ~0 (rounding)
 %
 %     for k = 1:numel(red.group)
 %         g = red.group(k);
@@ -157,11 +164,8 @@ function red = redundancy(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.ENGINE.VCE, LSQVCE.ENGINE.OUTLIERS, LSQVCE.ENGINE.RESIDUALS
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001, A-002,
-%   A-004, A-018, D-001, D-002, E-015, E-019, E-025): per-group sigma0, v'Pv, the
-%   sign of v, MinRedundancy's scope, the Hutchinson path and the remedy stated;
-%   the IDENTIFIERS lines are plain causes. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol

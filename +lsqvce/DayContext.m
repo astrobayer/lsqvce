@@ -65,22 +65,29 @@ classdef DayContext
 %                                     LSQVCE.DAYDATA of ctx.newDay()
 %
 %   EXAMPLE
-%     function out = buildKbr(day, ctx)
-%         P = ctx.Prepared;                         % what Prepare returned today
-%         out = ctx.newDay();
-%         for a = 1:numel(P.arc)
-%             out.addArc(P.arc(a).A, P.arc(a).omc, P.arc(a).t, ...
-%                        Local={"kbrBias", ones(numel(P.arc(a).t), 1)});
-%         end
-%     end
+%     % a Build is a function file of its own; this one is written to the current folder
+%     writelines(["function out = buildGauge(day, ctx)"
+%                 "t0 = ctx.Prepared;                     % what Prepare returned today"
+%                 "out = ctx.newDay();"
+%                 "for a = ctx.ArcIds                     % this day's scheduled arcs"
+%                 "    t = t0 + 3600 * a;  A = [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];"
+%                 "    e = 0.1 * randn(RandStream('twister', 'Seed', 10 * day + a), numel(t), 1);"
+%                 "    out.addArc(A, A * [0.8; -0.3] + 0.5 + e, t, Local={'bias', ones(numel(t), 1)});"
+%                 "end"
+%                 "end"], "buildGauge.m");
+%     task = lsqvce.TaskDefinition(Days=1:2);
+%     task.addCommon(["cosAmp" "sinAmp"]);
+%     sys = task.addSystem("gauge", Prepare=@(day, ctx) 86400 * day + 30 * (0:119).', Arcs=2);
+%     sys.addLocal("bias", Scope="arc");
+%     sys.addStream("y", Build=@buildGauge, Noise=lsqvce.Noise.white(0.1));
+%     R = lsqvce.fit(task);
 %
 %   See also LSQVCE.DAYDATA, LSQVCE.SYSTEMDEFINITION, LSQVCE.TASKDEFINITION
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001): Day
-%   refers to the TIME block of LSQVCE.TASKDEFINITION. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Day double = []

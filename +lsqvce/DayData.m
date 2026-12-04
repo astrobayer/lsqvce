@@ -71,18 +71,30 @@ classdef DayData < handle
 %                                     Sigma shapes), with day and stream named
 %
 %   EXAMPLE
-%     out = ctx.newDay();
-%     out.addArc(A1, l1, t1, Local={["x0" "y0" "z0"], P1; "kbrBias", ones(numel(t1), 1)});
-%     out.addArc(A2, l2, t2, Local={["x0" "y0" "z0"], P2; "kbrBias", ones(numel(t2), 1)}, ...
-%                Excluded=flagged2);
+%     % a Build is a function file of its own; this one is written to the current folder
+%     writelines(["function out = buildArcs(day, ctx)"
+%                 "out = ctx.newDay();  rs = RandStream('twister', 'Seed', day);"
+%                 "for a = ctx.ArcIds"
+%                 "    t = 3600 * a + 30 * (0:119).';  A = [cos(2 * pi * t / 3600), sin(2 * pi * t / 3600)];"
+%                 "    l = A * [0.8; -0.3] + 0.5 * a + 0.1 * randn(rs, 120, 1);"
+%                 "    bad = false(120, 1);  bad(7) = a == 2;   % one flagged epoch on arc 2"
+%                 "    A(bad, :) = 0;  l(bad) = 0;  P = [ones(120, 1), (t - t(1)) / 3600] .* ~bad;"
+%                 "    out.addArc(A, l, t, Local={'bias', P(:, 1); 'drift', P(:, 2)}, Excluded=bad);"
+%                 "end"
+%                 "end"], "buildArcs.m");
+%     task = lsqvce.TaskDefinition(Days=1:2);
+%     task.addCommon(["cosAmp" "sinAmp"]);
+%     sys = task.addSystem("gauge", Arcs=2);
+%     sys.addLocal(["bias" "drift"], Scope="arc");
+%     sys.addStream("y", Build=@buildArcs, Noise=lsqvce.Noise.white(0.1));
+%     R = lsqvce.fit(task);
 %
 %   See also LSQVCE.DAYCONTEXT, LSQVCE.SYSTEMDEFINITION, LSQVCE.NOISE
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-007,
-%   E-027): t, Sigma and Excluded state their unit, frame and duty. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Day double = []

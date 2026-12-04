@@ -248,10 +248,27 @@ function out = adjustVCEjoint(accFcn, opt)
 %                             cycling set was frozen at, 0 none)
 %
 %   EXAMPLE
-%     accFcn = @(model) buildAccumulatorWithModel(cfg, model);
-%     r = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 60, 'MaxIter', 8);
+%     % one system, two common parameters, four arcs of AR(1) noise on one day
+%     m = 100;  t = (0:m-1).' * 5;
+%     e = filter(1, [1 -0.8], randn(m + 200, 4));  e = e(201:end, :);
+%     A = arrayfun(@(a) randn(m, 2), 1:4, 'UniformOutput', false);
+%     l = arrayfun(@(a) A{a} * [1; -1] + e(:, a), 1:4, 'UniformOutput', false);
+%     bd = @(d, ot) struct('A', {A}, 'B', {repmat({zeros(m, 0)}, 1, 4)}, 'l', {l}, ...
+%                          't', {repmat({t}, 1, 4)});
+%     L = lsqvce.engine.makeLoader(bd, 'ObservationTypes', {'pos'}, 'NumCommon', 2, ...
+%             'NumLocal', 0, 'Days', 1, 'Covariance', struct('pos', struct('type', 'diag', 'sigma', 1)));
+%     accFcn = @(model) buildAcc(L, lsqvce.engine.jointModelOpt(model, {'x1|pos'}));
+%     r = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 20, 'MaxIter', 8);
 %     semilogy(r.S);             % the estimated noise spectrum (the bins)
 %     plot(r.sigma2);            % the arc-wise weights
+%
+%     % accFcn adds the system to a NEW accumulator under each model, which
+%     % takes a function (save the example as a script; it ends with this one)
+%     function acc = buildAcc(L, uo)
+%         acc = lsqvce.engine.BlockAccumulator(2, 'KeepLocal', true, 'Verbose', false, ...
+%                                              'UserOpt', uo);
+%         acc.addSystem(L.sysID, L.nl, L.closure, L.days);
+%     end
 %
 %   ACCURACY
 %     The update is Ellmer's PSD-VCE law (HANDOVER 6.1.4, the Ellmer (2018)
@@ -358,11 +375,8 @@ function out = adjustVCEjoint(accFcn, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-006,
-%   A-016, B-002, B-008, D-007, E-017, E-024, E-025, E-026): model and history
-%   fields, Smooth and FreezeRedundancy documented; ERRORS and WARNINGS in their
-%   sections; stale comments and engine messages corrected. With assistance from
-%   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     % WP-39 stage (a): typed `arguments` signature (rule 5) replaces
     % inputParser. Names were already UpperCamelCase here; NV name

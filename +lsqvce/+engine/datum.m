@@ -56,14 +56,19 @@ function [B, info] = datum(N, opt)
 %           A(i, edges(i,1)) = -1;  A(i, edges(i,2)) = 1;
 %       end
 %
-%       [B, info] = lsqvce.engine.datum(A'*A);
-%       % info.defect -> 1        B -> spans ones(u,1), the constant shift
+%       l = A * (1:u).' + 0.01 * randn(size(A, 1), 1);    % observed height differences
 %
-%       % v5: the datum is a DECLARED prior on the null space (exact minimum
+%       % You KNOW this datum: state it, and datum checks it. Without 'DatumB' the
+%       % eigenvalue threshold finds the same B, but as a guess, and warns
+%       % (lsqvce:datum:autoDetected).
+%       [B, info] = lsqvce.engine.datum(A'*A, 'DatumB', ones(u, 1), 'Verbose', false);
+%       % info.defect -> 1        B -> ones(u,1)/sqrt(u), the constant shift
+%
+%       % The datum is a DECLARED prior on the null space (exact minimum
 %       % constraints for any weight, because range(A) and null(N) are orthogonal)
-%       data = struct('batchFcn', src, 'numUnknowns', u, 'numBatches', nB);
-%       data.priors = struct('L', B.', 'x0', 0, 'sigma', 1);
-%       R = lsqvce.engine.fitDeclaration(data);
+%       task = lsqvce.TaskDefinition.fromMatrices(A, l);
+%       task.addPrior("datum", L=B.', Sigma=1);
+%       R = lsqvce.fit(task, Verbose=false);
 %
 %       % B must span null(N) -- an INNER constraint. "Fix station 3"
 %       % (B = e_3) is NOT one: the data see that direction, so fit takes
@@ -93,11 +98,8 @@ function [B, info] = datum(N, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-006, E-017, E-019, E-025):
-%   options spelled DatumB, Tol, Verbose as in the arguments block (no
-%   varargin); badB names the row-count test; the example fits data with
-%   lsqvce.engine.fitDeclaration; the two warnings sit under ERRORS with their
-%   causes. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (c) c1: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
