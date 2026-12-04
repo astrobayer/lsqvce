@@ -101,13 +101,23 @@ epochs are rejected at the Gaussian 0.27 % within four Poisson sd
 (testSnoopingFindsSmallBlundersOnARedStream); the statistic and the set
 are invariant to the level (testRobustKernelIsScaleEquivariant).
 The controlled study (dev/validation/wp156_selection_measure.m):
-the level with tau within 0.15 % for phi &lt;= 0.98.</pre>
+the level with tau within 0.15 % for phi &lt;= 0.98. Every live epoch&#x27;s
+statistic equals the dense oracle&#x27;s (rows deleted from the system) to
+1e-9, with rows excluded on one axis and on all (WP-183,
+testWSnoopMatchesTheDenseOracleWithExclusions), and is unit-free:
+locals [1 t t^2] in seconds of day give the oracle&#x27;s w to 1e-6, where
+the unscaled cut was off by 9.95 (testWSnoopAndTheDeficitAreUnitFree).</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:wSnoop:badSize   E, X or excl do not match P
 
 See also LSQVCE.KERNEL.LAWINVERSE, LSQVCE.KERNEL.TRUNCATIONDEFICIT,
          LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.ENGINE.OUTLIERS
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+N-006, L-001): Z&#x27; P Z Jacobi-scaled before its eigenvalue cut, so the
+cut no longer depends on the design&#x27;s units; the exclusion paths tested
+against the dense oracle. With assistance from Claude (Anthropic),
+model Claude Opus 5.5.
 Updated 2026-10-18 (CEST, UTC+02:00), WP-155: the snooped epochs are
 projected out with the parameters (a deletion is a free parameter for
 the observation) instead of updating the inverse law per deletion; the

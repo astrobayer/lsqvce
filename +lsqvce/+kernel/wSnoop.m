@@ -63,7 +63,12 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %     (testSnoopingFindsSmallBlundersOnARedStream); the statistic and the set
 %     are invariant to the level (testRobustKernelIsScaleEquivariant).
 %     The controlled study (dev/validation/wp156_selection_measure.m):
-%     the level with tau within 0.15 % for phi <= 0.98.
+%     the level with tau within 0.15 % for phi <= 0.98. Every live epoch's
+%     statistic equals the dense oracle's (rows deleted from the system) to
+%     1e-9, with rows excluded on one axis and on all (WP-183,
+%     testWSnoopMatchesTheDenseOracleWithExclusions), and is unit-free:
+%     locals [1 t t^2] in seconds of day give the oracle's w to 1e-6, where
+%     the unscaled cut was off by 9.95 (testWSnoopAndTheDeficitAreUnitFree).
 %
 %   ERRORS
 %     lsqvce:wSnoop:badSize   E, X or excl do not match P
@@ -71,6 +76,11 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %   See also LSQVCE.KERNEL.LAWINVERSE, LSQVCE.KERNEL.TRUNCATIONDEFICIT,
 %            LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.ENGINE.OUTLIERS
 %
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+%   N-006, L-001): Z' P Z Jacobi-scaled before its eigenvalue cut, so the
+%   cut no longer depends on the design's units; the exclusion paths tested
+%   against the dense oracle. With assistance from Claude (Anthropic),
+%   model Claude Opus 5.5.
 %   Updated 2026-10-18 (CEST, UTC+02:00), WP-155: the snooped epochs are
 %   projected out with the parameters (a deletion is a free parameter for
 %   the observation) instead of updating the inverse law per deletion; the
@@ -139,17 +149,31 @@ function W = axisW(PD, PE, PX, E, X, excl, del)
         dR = dP;
         if ~isempty(G)
             % by its eigenvectors: a column the live rows do not determine (an
-            % arc parameter seen only on deleted rows) drops out
-            [U, S] = eig((N + N.') / 2);
+            % arc parameter seen only on deleted rows) drops out. WP-183
+            % (N-006): Jacobi-scaled first, so the cut reads the columns'
+            % angles, not their units -- with locals [1 t t^2] in seconds of
+            % day the relative cut dropped the snooped epoch's own unit
+            % column, and its neighbour's w read -10.65 against -1.07
+            dc = jacobi(N);
+            [U, S] = eig((N .* dc .* dc.' + (N .* dc .* dc.').') / 2);
             sv = diag(S);
             keep = sv > 1e3 * eps * max([sv; 0]);
-            T = G * (U(:, keep) ./ sqrt(sv(keep)).'); % T T' = PD Z N^+ Z' PD
+            T = (G .* dc.') * (U(:, keep) ./ sqrt(sv(keep)).'); % T T' = PD Z N^+ Z' PD
             Pe = Pe - T * (T.' * E(:, k));
             dR = dR - sum(T.^2, 2);
         end
         live = ~gone & ~excl(:, k) & dR > 0;
         W(live, k) = Pe(live) ./ sqrt(dR(live));
     end
+end
+
+function dc = jacobi(N)
+%JACOBI  1 / sqrt(diag N), 1 where the diagonal is not positive (a column the
+%   live rows do not see: zero, and dropped by the eigenvalue cut).
+    dn = diag(N);
+    dc = ones(numel(dn), 1);
+    ok = isfinite(dn) & dn > 0;
+    dc(ok) = 1 ./ sqrt(dn(ok));
 end
 
 function [z, q] = epochStat(W, excl, del, scale)

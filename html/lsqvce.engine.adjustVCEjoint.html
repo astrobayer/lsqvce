@@ -369,7 +369,10 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
                                              arcs&#x27; levels scatter beyond their sampling
                                              error (WP-154, M3)
   lsqvce:adjustVCEjoint:memoryVsArc          [warning] a law&#x27;s correlation time above
-                                             half its median arc (WP-154, M4)</pre>
+                                             half its median arc (WP-154, M4)
+  lsqvce:adjustVCEjoint:tightRejection       [warning] a robust rejection point below 3,
+                                             where the truncation deficit is first-order
+                                             and a red stream&#x27;s level reads high (WP-183)</pre>
 <h3>WHAT eq. 6.5.28 MULTIPLIES, AND WHY IT MATTERS (R6 WP-98, finding F-01)</h3>
 <pre class="example">  gamma2_m = alpha2_m * sigma2_m is correct only when sigma2_m is the factor
   the WEIGHTING used. Since 6.1.6 (R7-13) that IS the per-arc factor for a
@@ -393,6 +396,9 @@ IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 See also LSQVCE.ENGINE.PSDVCE, LSQVCE.ENGINE.ARCVARIANCEFACTORS,
          LSQVCE.KERNEL.REDUNDANCYLAGS, LSQVCE.ENGINE.SHAREDPROBE
 
+Updated 2026-12-04 (CET, UTC+01:00), WP-183 (numerics review of 7.5.0,
+N-008): a rejection point below 3 is warned (tightRejection). With
+assistance from Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-10-18 (CEST, UTC+02:00), WP-156 (design F, user decision
 2026-10-18): the robust pass rejects on Baarda&#x27;s w per epoch, formed and
 snooped in the sweep (the separate residual pass is gone), the kept
