@@ -2274,6 +2274,7 @@ What `fit` dispatches to and what it is built from: one line per public unit, fr
 | `lawInverse` | explicit inverse of an arc's covariance law |
 | `redundancyLags` | redundancy per lag without the dense W^-1 |
 | `truncationDeficit` | the redundancy a robust sample loses to its truncation |
+| `winsorDeficit` | Huber's winsorisation of an arc and the redundancy it costs |
 | `wSnoop` | Baarda's w per epoch with iterative data snooping |
 | `separableWhiten` | separable (temporal x axis) whitening |
 | `stat` | distributions and test thresholds, base MATLAB only |
@@ -2629,6 +2630,8 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:traceEstimate:notSquare` | engine.traceEstimate | error | v4.0 |
 | `lsqvce:traceEstimate:sizeMismatch` | engine.traceEstimate | error | v4.0 |
 | `lsqvce:truncationDeficit:badSize` | kernel.truncationDeficit | error | v6.34.0 |
+| `lsqvce:winsorDeficit:badSize` | kernel.winsorDeficit | error | v7.5.2 |
+| `lsqvce:winsorDeficit:badTuning` | kernel.winsorDeficit | error | v7.5.2 |
 | `lsqvce:util:log:badKey` | util.log | error | v4.0 |
 | `lsqvce:varACV:badA` | kernel.varACV | error | v4.0 |
 | `lsqvce:varACV:notStationary` | kernel.varACV | error | v4.0 |

@@ -3212,13 +3212,13 @@ end
 
 function testContributionsOfANoiseAndARobustRun(tc)
 % categories: reference, precision, robustness
-    % Under Estimate = "noise" (and with Robust = "igg3") the days carry the
+    % Under Estimate = "noise" (and with Robust = "igg3" / "huber") the days carry the
     % run's FINAL weights, fixed: c = 1 reproduces the run's x, Cxx and
     % sigma0 -- a robust run's sigma0 with its truncation factor, as fit's
     % hard solution -- and C.weights says which weights those are.
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % 4 passes on 3 short days: the weights are read, not judged
     data = bootFixture(1:3, 1:3, "law");
-    for rb = ["none", "igg3"]
+    for rb = ["none", "igg3", "huber"]               % WP-182: Huber's partial factors and winsorised sigma0
         R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Robust=rb, MaxPasses=4, Verbose=false));
         C = R.contributions();
         tc.verifyEqual(C.weights.estimate, "noise");

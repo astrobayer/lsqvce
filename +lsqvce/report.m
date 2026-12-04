@@ -159,6 +159,9 @@ function V = report(D, opt)
 %   out of the help text (it lives in RELEASE_NOTES.md and dev/HANDOVER.md);
 %   references point at the API reference. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-182: the GLOBAL_STAT note on a
+%   robust s0^2 names Huber's winsorisation next to the truncation. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 b2: typed `arguments` signature (canonical Verbose/Width;
 % legacy casings keep matching -- MATLAB NV semantics).
@@ -299,8 +302,8 @@ if integrityOK
 
     trunc = '';
     if lsqvce.util.getfielddef(D, 'truncation', 1) ~= 1
-        trunc = sprintf(['\ns0^2 is corrected for the truncation of the robust ' ...
-                         'rejections (tau = %.4f), as R.sigma0 is.'], D.truncation);
+        trunc = sprintf(['\ns0^2 is the robust one, v''Pv / (r tau) with tau = %.4f (the truncation of the ' ...
+                         'rejections, or Huber''s winsorisation), as R.sigma0 is.'], D.truncation);
     end
     push(1, 'NOTE', 'GLOBAL_STAT', ...
         ['s0^2/sigma0^2 = %.6f     T = vPv/sigma0^2 = %.4e\n' ...

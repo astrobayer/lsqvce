@@ -13805,6 +13805,99 @@ test_errorDoctrine `testFtestRoundoffGateIsRelative` (metamorphic, robustness).
 DEVELOPMENT.md 847 -> 852. `diagnose` keeps its length ceiling: the choice of delta0 is a
 local function (`delta0Of`); `report`'s ceiling is lowered to 525 (the note is shorter).
 
+### 12.115 WP-182 — Huber under Estimate "noise" winsorises (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 182 | `lsqvce.kernel.winsorDeficit` (new): Huber's winsorisation of an arc (every standardised innovation, whitened under the arc's law, moved to psi by a pseudo-observation shift) and the deficit it costs the redundancy, per lag and in the whole law's pair, exact in expectation for any law; `adjustVCEjoint` under Huber: the sweep winsorises in the arc's law units (Proposal 2), the law update is relaxed (0.5), the final solve keeps the partial factors, sigma0^2 the winsorised Helmert pair. Mirror `dev/validation/wp182_winsor_mirror.py`; eight test points; no version | 179 | **DONE** (2026-12-04, PR #238; no version) |
+
+**The number.** Opened as WP-181 (branch `claude/wp-181`); renumbered with the five around it when #236 took WP-180 (§12.114).
+
+**The request.** The owner: "Fix all" (§12.114). This WP takes N-001 (Critical): Robust
+"huber" under Estimate "noise" returned the non-robust answer -- the level x 13.2 against
+1.01, x 6.1 sd off, silently (review probe H1: 3 days x 4 arcs x 256 epochs, 5 blunders of
+25 sigma per arc; "none" gave 13.19 / 6.04, IGG3 1.020 / 0.20). The owner's decision of
+2026-12-03: Huber with noise is SUPPORTED, by carrying its factors into the final solution
+and the sweep -- refusing the combination is not an option.
+
+**Cause.** Huber rejects nothing (kRej = Inf). The sweep deletes only the REJECTED epochs
+(R7-12, user decision 2026-10-11: partial factors inside the component update read a clean
+level 14-19 % low), so it saw every blunder; and the hard final solution maps every partial
+factor to 1, so x was the plain solution too.
+
+**The design** (derived and mirrored before the code; the dead ends are on the record):
+- Partial factors as nuggets in the sweep, the weighted Helmert estimator: the level +78 %
+  with blunders (w-nuggets), -21 % on AR(0.9) clean (w^2-nuggets). Rejected.
+- WINSORISATION (Huber 1981, sec. 7.8; first form, whitened in the review round below):
+  the sweep moves every epoch's w beyond c (the
+  stream's scale, level-free, as wSnoop uses it) to +-c by the shift D_i = (psi(w_i) - w_i) s /
+  sqrt(R_ii) on the observation -- the residual moves along R e_i only, its v'Pv share becomes
+  psi^2, bounded. ~18 % of a clean sample is clipped at c = 1.345, so the deficit must hold
+  for the clipped epochs jointly: for Gaussian data
+  E[etilde etilde'] = R + R D^-1/2 (2 (k1 - 1) I + H) D^-1/2 R, k1 = E[psi'] = 2 Phi(c) - 1,
+  H_ij = h(rho_ij) = E[g(u_i) g(u_j)], g = psi - id (Stein's lemma for the cross term).
+  du / dt are minus its lag sums and its trace against the law, (1 - k2) n -
+  sum_{i ~= j} h rho. The first-order form (H diagonal) misses lag 0 by 4 % at AR(1) 0.9 and
+  12 % at AR(2) (mirror); the exact form is within 1 se at lags 0..2 for white, AR(1)
+  0.5 / 0.9 / 0.98, AR(2) and a two-axis arc with excluded rows (3000 / 2000 arcs).
+  h is tabulated on 801 cosine-spaced points from the clipped normal's conditional mean
+  (one quadrature, cached per c) and interpolated (pchip).
+- The final solve keeps Huber's partial factors (the IRLS solution). Its v'Pv is not robust
+  (a blunder adds c |w|), so sigma0^2 is the pooled winsorised Helmert pair of the last pass
+  under the final levels (`winsorSigma0`): 1 where every level is estimated, a fixed level's
+  own ratio otherwise; sol.truncation carries the ratio to the solve's v'Pv, so
+  `residuals`, the verdict and `solveContributions` divide by it as for IGG3's tau. Cxx =
+  sigma0^2 Q: Huber's asymptotic efficiency factor E[psi^2] E[w] / E[psi']^2 (1.0104, white)
+  is NOT applied -- Cxx stays sigma0^2 times the solve's cofactor, as for every other
+  influence.
+- IGG3, bisquare and "none" are untouched (rob.winsor is [] for them).
+
+**Review round (CI, 2026-12-04).** The first CI run (47255289577) failed
+`testHuberUnderNoiseIsRobust`: not converged, levels off. Probes on a scratch branch
+(`claude/probe-wp182`, measure.yml, never merged) found three causes, each fixed:
+- The shift on Baarda's w does not clip a red stream: neighbouring w correlate (-0.5 at
+  phi 0.9), so moving one w to c moves its neighbours; the mirror's red arc kept max |w|
+  at 10-22 c and the level under 2 % blunders at +655 %. The kernel now WHITENS: P = C'C,
+  z = C e, W = I - Q Q' (Q from a pivoted QR of C X, Jacobi-scaled), u = z / sqrt(W_ii) is
+  clipped, the shift is D = C^-1 delta, the deficit's Z = C' W(:, live) / sqrt(W_ii). For
+  white noise it is the old kernel; on the red arc max |u| 1.38 c, max |w| 1.42 c (200 arcs,
+  test bound 1.5 c), level +9.1 % (`testWinsorDeficitClipsARedArc`). Forming
+  C^-T R C^-1 lost 8.3e-7 against the unit-free bound; the QR projector holds 1.8e-12.
+- The scale: a MAD of the w two-cycled with the level. Huber's Proposal 2: the scale is
+  the arc's own estimated level, i.e. 1 in its law units (`robustContext.lawUnits`, wSnoop
+  and the sweep's factors in the same units).
+- The law two-cycled (maxDev 1.25 / 1.89 for 30 passes, also with the factors off): the
+  clipped set moves with the shape. A fixed step of 0.5 from pass 2 maps that eigenvalue -1
+  to 0 with the same fixed point: 10 passes, geometric. The decaying step 2 / (2 + it)
+  stopped in 12 but froze the shape early: a clean red level -10 %
+  (`testHuberKeepsTheCleanLevel` failed) -- not used.
+
+The bars are now DERIVED, not the review's 5 %: Huber is biased under contamination. For 2 %
+blunders of 10 sigma at c = 1.345 the level is E[psi^2] / E[psi'] -- +5.96 % on a white
+stream, +12.4 % on AR(1) 0.9 of known shape (each blunder clips two innovations,
+contamination 3.96 %); Monte Carlo sd 2.3 %. Measured: +5.98 / -1.6 % (the red shape is
+co-estimated), the plain run x 3.0, x 0.31 sd. The test's bar is the bias + 3 sd.
+
+**Tests.** test_precision `testWinsorDeficitMakesEveryLagConsistent` (Monte Carlo, white and
+AR(1) 0.9, 3000 arcs, lags 0..2 and the law pair within 4 se),
+`testWinsorDeficitClipsOneEpochExactly` (w to c to 1e-12, v'Pv by psi^2 - w^2 to 1e-10, the
+others along R e_i, exclusions), `testWinsorDeficitIsScaleEquivariant`,
+`testWinsorDeficitRefusesWhatItCannotUse`, `testWinsorDeficitIsUnitFree` (locals in seconds
+of day against the equilibrated design: the cut runs on the Jacobi-scaled normal matrix as
+WP-184 makes wSnoop's; mirror 1.8e-12 with the QR projector, unscaled 1.4e-4); test_vcePolicy `testHuberUnderNoiseIsRobust`
+(redFixture, 2 % blunders of 10 sigma: levels within the derived bias + 3 sd, x within 1 sd,
+sigma0 within 5 %, the residual pass agrees) and `testHuberKeepsTheCleanLevel` (clean, 4
+seeds paired with the plain run: levels and sigma0^2 within 1 %); test_fit
+`testContributionsOfANoiseAndARobustRun` also under Huber; `testWinsorDeficitClipsARedArc`
+(review round: m = 256, phi 0.9, 6 blunders of 10: max |u|, |w| below 1.5 c, the pointwise
+shift above 5 c). DEVELOPMENT.md 866 -> 874 (+8, after WP-183 .. WP-186 merged). The new kernel's
+vectorisation and speed categories are exempt as truncationDeficit's are (its cost is the
+sweep's O(m^3) per arc). `adjustVCEjoint` lowers its length ceiling 273 -> 271 (the s0 update is a local
+function).
+
+**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
+MATLAB suite is CI's verdict and the owner's local postflight.
+
 ### 12.116 WP-183 — guards that see the conditioning, rank decisions without units (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
@@ -13988,6 +14081,3 @@ fit at 1e-9): passes, reasons and optima are unchanged.
 **Tests.** test_fit `testGaussNewtonConvergedMeansAtTheOptimum`: at the defaults a run that
 calls itself converged is within 0.1 sd of the optimum (scipy LM, tol 1e-15); with 100
 passes it is converged and within 0.1 sd. DEVELOPMENT.md 865 -> 866 (+1 on WP-185's count).
-
-**Gates.** Recorded in the PR description. MATLAB was not available in the session: the
-MATLAB suite is CI's verdict and the owner's local postflight.

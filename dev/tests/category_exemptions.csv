@@ -260,6 +260,8 @@ kernel.wSnoop,vectorisation,already the vectorised form (rank-one updates and ma
 kernel.wSnoop,speed,its cost is inside its caller's budget (the noise sweep, O(m^2) per snooped epoch against the sweep's O(m^3) factor; HANDOVER 12.91); a standalone budget would pin BLAS, not the toolbox
 kernel.truncationDeficit,vectorisation,already the vectorised form (FFT lag sums in column blocks, the private columnLagSums the speed budget pins through redundancyLags); a loop reference would be the slower twin
 kernel.truncationDeficit,speed,its cost is inside its caller's budget (the noise sweep, O(m^2 log m) against the sweep's O(m^3) factor; measured 0.12 s at m = 4000, HANDOVER 12.91); a standalone budget would pin FFTW, not the toolbox
+kernel.winsorDeficit,vectorisation,already the vectorised form (one dense product R D^-1/2 K D^-1/2 R per axis and h by interpolation on the whole correlation matrix); a loop reference would be the slower twin
+kernel.winsorDeficit,speed,its cost is inside its caller's budget (the noise sweep under Huber, O(m^3) per axis like the sweep's own factor); a standalone budget would pin BLAS, not the toolbox
 solveContributions,vectorisation,already the vectorised form (one merge of stacked square-root rows per day and one solve); a loop reference would be the slower twin
 SystemDefinition,metamorphic,as TaskDefinition: compiled to the declaration test_metamorphic transports, pinned bitwise in test_taskDefinition
 SystemDefinition,speed,its compiled Build/Prepare wrappers are the per-build cost timed by test_taskDefinition testTaskOverheadIsSmall (named there through TaskDefinition)

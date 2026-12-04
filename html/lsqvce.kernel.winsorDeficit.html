@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>lsqvce.kernel.winsorDeficit</title><style>
+body { font-family: Helvetica, Arial, sans-serif; font-size: 14px;
+       color: #000; background: #fff; margin: 0; padding: 0 20px 40px 20px;
+       max-width: 900px; line-height: 1.5; }
+h1 { font-size: 24px; font-weight: normal; color: #d9541e;
+     border-bottom: 1px solid #d9541e; padding-bottom: 6px; margin-top: 24px; }
+h2 { font-size: 18px; font-weight: bold; color: #000; margin-top: 28px; }
+h3 { font-size: 15px; font-weight: bold; margin-top: 20px; }
+.purpose { font-size: 15px; font-style: italic; color: #444;
+           margin: 4px 0 20px 0; }
+pre.syntax, pre.example {
+  background: #f3f3f3; border: 1px solid #d3d3d3; border-left: 4px solid #d9541e;
+  padding: 10px 12px; font-family: Menlo, Consolas, monospace; font-size: 13px;
+  overflow-x: auto; white-space: pre-wrap; }
+pre.example { border-left-color: #4a90d9; }
+code { font-family: Menlo, Consolas, monospace; background: #f3f3f3;
+       padding: 1px 4px; border-radius: 2px; }
+table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+th { background: #eee; text-align: left; padding: 6px 10px;
+     border: 1px solid #ccc; font-size: 13px; }
+td { padding: 6px 10px; border: 1px solid #ccc; vertical-align: top;
+     font-size: 13px; }
+td.name { font-family: Menlo, Consolas, monospace; white-space: nowrap;
+          width: 1%; }
+.warn { background: #fff4e5; border-left: 4px solid #e8912d; padding: 10px 12px;
+        margin: 14px 0; }
+.danger { background: #fdecea; border-left: 4px solid #c0392b; padding: 10px 12px;
+          margin: 14px 0; }
+.note { background: #eaf3fb; border-left: 4px solid #4a90d9; padding: 10px 12px;
+        margin: 14px 0; }
+.nav { font-size: 13px; color: #666; margin: 14px 0 0 0; }
+.nav a { color: #0b5ea8; text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
+a { color: #0b5ea8; }
+.seealso { margin-top: 26px; padding-top: 10px; border-top: 1px solid #ddd;
+           font-size: 13px; }
+.footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid #ddd;
+          font-size: 12px; color: #888; }
+</style></head>
+<body>
+<div class="nav"><a href="index.html">lsqvce</a> &rsaquo; lsqvce.kernel.winsorDeficit</div>
+<h1>lsqvce.kernel.winsorDeficit</h1>
+<div class="purpose">Huber&#x27;s winsorisation of an arc, and the redundancy it costs, lag by lag.</div>
+<h2>Description</h2>
+<pre class="example">[D, du, dt] = LSQVCE.KERNEL.WINSORDEFICIT(P, E, X, excl, c, scale, nL)
+
+The robust noise estimator under Huber&#x27;s influence (WP-182). Huber
+rejects nothing, so the deletion machinery of the redescending
+influences (LSQVCE.KERNEL.WSNOOP, LSQVCE.KERNEL.TRUNCATIONDEFICIT) leaves
+every blunder in the component update, and the level came out 13 x the
+clean one (numerics review of 7.5.0, N-001). Here the arc&#x27;s residual is
+WHITENED, z = C e with P = C&#x27;C (C the Cholesky factor of the law
+inverse on the epochs that remain), and every innovation whose
+standardised value u_i = z_i / sqrt(W_ii) lies beyond c in units of the
+scale is WINSORISED: W = C^-T R C^-1 (R = P - P X (X&#x27; P X)^-1 X&#x27; P) is
+the projector of the whitened residual, delta_i = (psi(u_i) - u_i)
+scale / sqrt(W_ii), psi(u) = sign(u) min(|u|, c), and D = C^-1 delta is
+the pseudo-observation shift of the arc&#x27;s rows (Huber 1981, sec. 7.8).
+The innovations of a correct law are independent, so clipping one moves
+no other (to the leverage of the design); Baarda&#x27;s w = R e / sqrt(R_ii)
+are not -- R&#x27;s neighbours correlate -0.5 at AR(1) phi 0.9 -- and a
+shift epoch by epoch on w left max |w| at 10 .. 22 c after six
+blunders, and the level of a red stream x 7.5 under 2 % of them (WP-182
+review round, dev/validation/wp182_winsor_mirror.py). Under a white law
+C = I and z = R e: the two are the same.</pre>
+<h3>THE DEFICIT. For Gaussian data the winsorised etilde = R (e + D) has</h3>
+<pre class="example">    E[etilde etilde&#x27;] = R + Z (2 (k1 - 1) I + H) Z&#x27;,
+Z = R C^-1 D_W^-1/2, D_W = diag(W), k1 = E[psi&#x27;] = 2 Phi(c) - 1, H_ij =
+E[g(u_i) g(u_j)] for g = psi - id and the correlation rho_ij = W_ij /
+sqrt(W_ii W_jj) of the u&#x27;s (H_ii = 1 - 2 k1 + k2, k2 = E[psi^2]):
+Stein&#x27;s lemma gives the cross term, H the square. du is minus the lag
+sums of the second term in LSQVCE.KERNEL.REDUNDANCYLAGS&#x27; convention
+(lag 0, then twice each sub-diagonal sum), dt minus its trace against
+the law, (1 - k2) n - sum_{i ~= j} H_ij rho_ij (W is a projector).
+Subtracting them from the redundancy makes every lag -- the law, its
+level and sigma0 -- consistent for ANY law, exactly in expectation for
+Gaussian data. Huber clips ~18 % of a clean sample at c = 1.345; the
+innovations correlate only through the design&#x27;s projector, so H&#x27;s
+off-diagonal terms are small (the first-order form, H diagonal, is
+within 2 se in the mirror) -- they are kept. h(rho) = E[g(u_i)
+g(u_j)] is tabulated on 801 points of [-1, 1] from the clipped-normal
+mean and interpolated (pchip). The arc is d single-axis series sharing
+the temporal law; every axis is winsorised on its own innovations and
+the deficits add.</pre>
+<h3>Input</h3>
+<pre class="example">P      m x m   inverse temporal law (LSQVCE.KERNEL.LAWINVERSE)
+E      m x d   residual per axis (the arc&#x27;s rows, descaled)
+X      1 x d   cell, X{k} m x n_k: the parameters of axis k estimated
+               with this law (the arc&#x27;s local design, descaled)
+excl   m x d   logical, rows excluded from the data
+c      1x1     Huber&#x27;s tuning constant (&gt; 0), in units of the scale
+scale  1x1     the scale (&gt; 0): the stream&#x27;s MAD of w, which the
+               standardised innovations share in law
+nL     1x1     lags wanted (&lt;= m)</pre>
+<h3>Output</h3>
+<pre class="example">D    m x d   the shift per row; 0 on a row excluded on every axis
+               (under a white law also on every row within c)
+du   nL x 1  the deficit of s, summed over the axes
+dt   1x1     the deficit of the whole law&#x27;s trace</pre>
+<h3>COST. O(m^3) once per arc (C and C^-1) and per axis (W and the dense</h3>
+<pre class="example">Z K Z&#x27;; the sweep factors the arc&#x27;s law at the same order); h on the
+m^2 correlations by interpolation.</pre>
+<h3>Example</h3>
+<pre class="example">Sig = toeplitz(0.9 .^ (0:127));  P = lsqvce.kernel.lawInverse(Sig);
+e = chol(Sig, &#x27;lower&#x27;) * randn(128, 1);  e(50) = e(50) + 20;   % a blunder
+[D, du] = lsqvce.kernel.winsorDeficit(P, e, {ones(128, 1)}, ...
+                                      false(128, 1), 1.345, 1, 128);</pre>
+<h3>Accuracy</h3>
+<pre class="example">One winsorised epoch of a white arc moves its u to +-c to 1e-12 and
+v&#x27;Pv by psi^2 - u^2 to 1e-10 relative. After six blunders of 10
+sigma on an AR(1) arc (phi 0.9, 256 epochs, offset and trend) every
+|u| is within 1.38 c (median 1.03 c: the design&#x27;s leverage moves the
+clipped innovations a little) and every |w| within 1.42 c over 200
+arcs of the mirror; the shift epoch by epoch on w left 9.9 .. 22 c
+(testWinsorDeficitClipsARedArc: 20 arcs, both within 1.5 c). The
+expected Omega of 3000 AR(1) arcs (phi 0.9) and white arcs equals
+s - du within four Monte Carlo standard errors at lags 0..2
+(test_precision testWinsorDeficitMakesEveryLagConsistent; the
+mirror, dev/validation/wp182_winsor_mirror.py: within 1 se for white,
+AR(1) phi 0.5 .. 0.98, an AR(2), and two axes with exclusions). h is
+interpolated to ~1e-6 absolute (pchip on 801 points, mirrored against
+direct quadrature). The projector is W = I - Q Q&#x27; from a column-
+pivoted QR of the whitened, Jacobi-scaled design C X (rank cut at
+sqrt(1e3 eps) of the largest pivot, the 1e3-eps cut on the normal
+matrix): no R is formed, which C^-T R C^-1 would amplify by cond(C)^2
+(8.3e-7 relative, measured). Locals in raw units (t in s of day) give
+the equilibrated D to 1.8e-12 relative in the mirror
+(testWinsorDeficitIsUnitFree).</pre>
+<h3>Errors</h3>
+<pre class="example">  lsqvce:winsorDeficit:badSize    E, X or excl do not match P
+  lsqvce:winsorDeficit:badTuning  c or scale is not a positive finite scalar
+
+See also LSQVCE.KERNEL.TRUNCATIONDEFICIT, LSQVCE.KERNEL.WSNOOP,
+         LSQVCE.KERNEL.ROBUSTWEIGHTS, LSQVCE.KERNEL.REDUNDANCYLAGS
+
+Updated 2026-12-04 (CET, UTC+01:00), WP-182 review round: the
+winsorisation runs on the whitened residual (C e, P = C&#x27;C), whose
+innovations are independent; the shift on Baarda&#x27;s w did not clip a
+red stream&#x27;s blunders. With assistance from Claude (Anthropic), model
+Claude Opus 5.5.
+Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
+(Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
+N-001).</pre>
+<div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
+<div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
+</body></html>
