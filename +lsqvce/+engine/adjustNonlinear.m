@@ -34,7 +34,7 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   of a zero-residual fit, where no step would ever meet it). The candidate
 %   is confirmed by the UNDAMPED step left at x: for TolX it must meet TolX
 %   too, and in either case it is taken only if F does not rise -- otherwise
-%   the loop goes on (WP-185, review of 7.5.0 N-002: Osborne 1 with unit
+%   the loop goes on (WP-186, review of 7.5.0 N-002: Osborne 1 with unit
 %   weights at Tolerance 1e-2 stopped "converged" at F 1.90 F*, 3 sd off, its
 %   final step rejected; now maxPasses within 10 passes and converged at
 %   the optimum, 5e-4 sd, given 60 -- test_fit
@@ -154,7 +154,7 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   See also LSQVCE.ENGINE.BATCHSYSTEM,
 %            LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-186 (numerics review of 7.5.0,
 %   N-002): a TolX/TolF stop is a candidate confirmed by the undamped step
 %   left at x (TolX met, F not rising), else the loop goes on; a converged
 %   run can no longer carry a rejected final step. With assistance from
@@ -263,7 +263,7 @@ end
     % even when that step was rejected (sigma0 0.19 against sqrt(F/r) = 0.77
     % on a logistic plateau: formal errors 4x too small), and D.x was the
     % increment, so the report's x column and the ellipse centre read ~0.
-    % WP-185 (N-002): a converged run took its final undamped step in the
+    % WP-186 (N-002): a converged run took its final undamped step in the
     % loop (where a rise sends the loop on), so x is the point to return
     acc = finalAcc(L, days, x, state, opt);  xR = x;  FR = F;
     state('x') = xR;                          % the diagnostics replay the batches at xR
@@ -452,7 +452,7 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
                      'sigma0', sol.sigma0, 's0sq', sol.s0sq, 'vPv', F, 'dxRel', dxRel, ...
                      'lambda', lam, 'acc', acc);
         userStop = ~lsqvce.util.onPass(opt.OnPass, opt.OnPassContext, ctx);
-        % WP-185 (review of 7.5.0, N-002): a damped step meeting TolX said
+        % WP-186 (review of 7.5.0, N-002): a damped step meeting TolX said
         % "converged" with the undamped step that was then rejected (Osborne 1
         % at Tolerance 1e-2: F 1.90 F*, 3 sd off, converged). A stop is now a
         % CANDIDATE: the undamped step left at x must meet TolX too, and it is

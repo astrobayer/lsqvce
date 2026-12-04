@@ -77,7 +77,7 @@ weights (the cofactor: an a-posteriori sigma0 vanishes with the residuals
 of a zero-residual fit, where no step would ever meet it). The candidate
 is confirmed by the UNDAMPED step left at x: for TolX it must meet TolX
 too, and in either case it is taken only if F does not rise -- otherwise
-the loop goes on (WP-185, review of 7.5.0 N-002: Osborne 1 with unit
+the loop goes on (WP-186, review of 7.5.0 N-002: Osborne 1 with unit
 weights at Tolerance 1e-2 stopped &quot;converged&quot; at F 1.90 F*, 3 sd off, its
 final step rejected; now maxPasses within 10 passes and converged at
 the optimum, 5e-4 sd, given 60 -- test_fit
@@ -193,7 +193,7 @@ their own sampling error is sqrt(2 / r_g) relative in f_g.</pre>
 See also LSQVCE.ENGINE.BATCHSYSTEM,
          LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.FIT
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-185 (numerics review of 7.5.0,
+Updated 2026-12-04 (CET, UTC+01:00), WP-186 (numerics review of 7.5.0,
 N-002): a TolX/TolF stop is a candidate confirmed by the undamped step
 left at x (TolX met, F not rising), else the loop goes on; a converged
 run can no longer carry a rejected final step. With assistance from

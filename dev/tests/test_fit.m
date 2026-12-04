@@ -1813,7 +1813,7 @@ end
 
 function testGaussNewtonConvergedMeansAtTheOptimum(tc)
 % categories: precision, reference, robustness
-    % WP-185 (review of 7.5.0, N-002, probe G1): Osborne 1 with unit weights
+    % WP-186 (review of 7.5.0, N-002, probe G1): Osborne 1 with unit weights
     % (sigma0 1.4e-3, so TolX is 700x looser than in a-posteriori sd) stopped
     % at the fit defaults "converged" with F 1.90 F* and 3 sd off -- the
     % damped step met TolX and the undamped one it then applied was rejected.

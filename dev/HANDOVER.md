@@ -13716,13 +13716,13 @@ rasterised and read.
 **Gates.** Recorded in the PR description. MATLAB was not available in the session: the
 MATLAB suite is CI's verdict and the owner's local postflight.
 
-### 12.118 WP-185 — a Gauss-Newton stop is confirmed by the undamped step (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
+### 12.119 WP-186 — a Gauss-Newton stop is confirmed by the undamped step (2026-12-04, model Claude Opus 5.5, no tier in the session: container, no MATLAB)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 185 | adjustNonlinear: a TolX/TolF stop is a candidate, confirmed by the undamped step left at x (TolX met for a TolX stop; F not rising for either), else the loop goes on; the post-loop final step and its "final step rejected" suffix are gone. One test point (the review probe G1, Osborne 1); no version | 179 | **DONE** (2026-12-04, PR #242; no version) |
+| 186 | adjustNonlinear: a TolX/TolF stop is a candidate, confirmed by the undamped step left at x (TolX met for a TolX stop; F not rising for either), else the loop goes on; the post-loop final step and its "final step rejected" suffix are gone. One test point (the review probe G1, Osborne 1); no version | 179 | **DONE** (2026-12-04, PR #242; no version) |
 
-**The request.** "Fix all" (§12.113). This WP takes N-002 (High), the last finding of the
+**The request.** "Fix all" (§12.114). This WP takes N-002 (High), the last finding of the
 review that changes code.
 
 **The finding.** Osborne 1 with unit weights at the fit defaults (Tolerance 1e-2, 10
