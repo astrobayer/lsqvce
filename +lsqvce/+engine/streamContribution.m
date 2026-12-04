@@ -186,8 +186,8 @@ function out = streamContribution(acc, sol, opt)
 %
 %   Created 2026-07-17 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     acc
     sol
@@ -240,18 +240,7 @@ end
     %   G_s = inv(Nll_s) Nlc_s (nl x nc), the per-system Schur factor, identical
     %   to the G of LSQVCE.ENGINE.BLOCKCOFACTOR. Precompute G_s*Z (nl x Z) once per system.
     nSys   = numel(ids);
-    stores = cell(nSys, 1);
-    for k = 1:nSys
-        st = acc.getStore(ids(k));
-        [~, G] = lsqvce.engine.BlockAccumulator.localSolveOf(st, []);   % nl x nc (WP-128)
-        % WP-131: the exact local leverage of a group is tr(Qll Mll_g), Qll the
-        % solve's local cofactor (on its factor, or its pseudo-inverse: the
-        % accumulator's localCovariance with Cxx = 0, s0^2 = 1)
-        Qll = acc.localCovariance(st.sysID, zeros(nc), 1);
-        stores{k} = struct('sysID', st.sysID, 'dataFcn', st.dataFcn, ...
-                           'uo', st.uo, 'dayList', st.dayList, ...
-                           'G', G, 'GZ', G * Z, 'Qll', Qll);
-    end
+    stores = systemStates(acc, ids, Z, nc);
 
     % ---- group bookkeeping (pinned order if 'Groups' given) --------------
     if isempty(o.Groups)
@@ -288,51 +277,39 @@ end
         gN   = [];                                    % rows per local group
         gIdx = [];                                    % global group index per local
         for d = st.dayList(:).'
-            meta = st.dataFcn('meta', d, [], uo);
-            for ot = 1:numel(meta.obsTypes)
-                obsType = meta.obsTypes{ot};
-                for a = meta.arcs{ot}(:).'
-                    key  = keyFcn(st.sysID, obsType, a, d);
-                    ckey = char(string(key));
-                    [tf, gi] = ismember(ckey, keys);
-                    if ~tf
-                        keys{end+1}    = ckey;        %#ok<AGROW>
-                        keyVals{end+1} = key;         %#ok<AGROW>
-                        gi = numel(keys);
-                        AccAZ{gi} = zeros(nc, o.Probes); %#ok<AGROW>
-                        nObs(gi)  = 0;                   %#ok<AGROW>
-                        locA(gi)  = 0;                   %#ok<AGROW>
-                    end
-                    lg = find(gIdx == gi, 1);
-                    if isempty(lg)
-                        gIdx(end+1) = gi;            %#ok<AGROW>
-                        lg          = numel(gIdx);
-                        gAZ{lg}     = zeros(nc, o.Probes);   %#ok<AGROW>
-                        gNlc{lg}    = zeros(size(st.G));      %#ok<AGROW> % nl x nc
-                        gMll{lg}    = zeros(size(st.G,1));    %#ok<AGROW> % nl x nl
-                        gN(lg)      = 0;                      %#ok<AGROW>
-                    end
-                    [AZ, NlcArc, MllArc, nArc] = arcCommonProbe(st, obsType, a, d, uo, Z);
-                    if ~isempty(AZ)
-                        gAZ{lg}  = gAZ{lg}  + AZ;
-                        gNlc{lg} = gNlc{lg} + NlcArc;
-                        gMll{lg} = gMll{lg} + MllArc;
-                        gN(lg)   = gN(lg)   + nArc;
-                    end
+            addr = arcAddresses(st, d, uo);           % meta per day, between the loads
+            for j = 1:numel(addr)
+                obsType = addr(j).obsType;  a = addr(j).arc;
+                key  = keyFcn(st.sysID, obsType, a, d);
+                ckey = char(string(key));
+                [tf, gi] = ismember(ckey, keys);
+                if ~tf
+                    keys{end+1}    = ckey;        %#ok<AGROW>
+                    keyVals{end+1} = key;         %#ok<AGROW>
+                    gi = numel(keys);
+                    AccAZ{gi} = zeros(nc, o.Probes); %#ok<AGROW>
+                    nObs(gi)  = 0;                   %#ok<AGROW>
+                    locA(gi)  = 0;                   %#ok<AGROW>
+                end
+                lg = find(gIdx == gi, 1);
+                if isempty(lg)
+                    gIdx(end+1) = gi;            %#ok<AGROW>
+                    lg          = numel(gIdx);
+                    gAZ{lg}     = zeros(nc, o.Probes);   %#ok<AGROW>
+                    gNlc{lg}    = zeros(size(st.G));      %#ok<AGROW> % nl x nc
+                    gMll{lg}    = zeros(size(st.G,1));    %#ok<AGROW> % nl x nl
+                    gN(lg)      = 0;                      %#ok<AGROW>
+                end
+                [AZ, NlcArc, MllArc, nArc] = arcCommonProbe(st, obsType, a, d, uo, Z);
+                if ~isempty(AZ)
+                    gAZ{lg}  = gAZ{lg}  + AZ;
+                    gNlc{lg} = gNlc{lg} + NlcArc;
+                    gMll{lg} = gMll{lg} + MllArc;
+                    gN(lg)   = gN(lg)   + nArc;
                 end
             end
         end
-        % Fold this system's per-group pieces into the global accumulators:
-        % the leverage-split matvec and the exact local leverage tr(Qll Mll_g)
-        for lg = 1:numel(gIdx)
-            gi   = gIdx(lg);
-            NlcG = gNlc{lg};                          % Nlc_g^(s), nl x nc
-            MllG = gMll{lg};                          % B_g'B_g,   nl x nl
-            AccAZ{gi} = AccAZ{gi} + gAZ{lg} - NlcG.' * st.GZ - st.G.' * (NlcG * Z) ...
-                                  + st.G.' * (MllG * st.GZ);
-            locA(gi)  = locA(gi) + sum(sum(st.Qll .* MllG));   % tr(Qll Mll_g), both symmetric
-            nObs(gi) = nObs(gi) + gN(lg);
-        end
+        [AccAZ, locA, nObs] = foldSystem(st, Z, gIdx, gAZ, gNlc, gMll, gN, AccAZ, locA, nObs);
         if o.Verbose
             lsqvce.util.log.msg('%sstreamed system %s\n', lsqvce.util.verbosity.banner('Contribution'), ...
                 string(st.sysID));
@@ -349,29 +326,7 @@ end
     % WP-32: alongside the cc-attribution trace, every group now carries the
     % STREAMED REDUNDANCY  r_g = n_g - local_g - tr(N^-1 N_g^cc). Only the
     % trace term is stochastic, so r inherits the trace's Monte-Carlo se.
-    grp = struct('key', {}, 'trace', {}, 'diag', {}, 'se', {}, 'relSE', {}, ...
-                 'n', {}, 'localAbsorbed', {}, 'r', {}, 'rSE', {});
-    traceSum = 0;
-    for gi = 1:nG
-        NgZ  = AccAZ{gi};                             % N_g Z (leverage split), nc x Z
-        W    = Lc.' \ (Lc \ NgZ);                     % N^-1 N_g^cc Z, nc x Z
-        % Hutchinson trace: mean_z z'(N^-1 N_g Z);  per-probe values for the se.
-        perProbe = sum(Z .* W, 1);                    % 1 x Z
-        tG       = mean(perProbe);
-        se       = NaN;                               % WP-134: one draw has no spread
-        if o.Probes > 1, se = std(perProbe) / sqrt(o.Probes); end
-        if tG ~= 0, rse = se / abs(tG); else, rse = NaN; end
-        if wantDiag
-            dG = mean(Z .* W, 2);                     % nc x 1
-        else
-            dG = [];
-        end
-        grp(gi) = struct('key', keyVals{gi}, 'trace', tG, 'diag', dG, ...
-                         'se', se, 'relSE', rse, ...
-                         'n', nObs(gi), 'localAbsorbed', locA(gi), ...
-                         'r', nObs(gi) - locA(gi) - tG, 'rSE', se); %#ok<AGROW>
-        traceSum = traceSum + tG;
-    end
+    [grp, traceSum] = groupTraces(nG, AccAZ, Lc, Z, o.Probes, wantDiag, keyVals, nObs, locA);
 
     out = struct('group', grp, 'nc', nc, 'probes', o.Probes, ...
                  'traceSum', traceSum, 'seedUsed', seedUsed, ...
@@ -387,6 +342,75 @@ end
 end
 
 %==========================================================================
+function stores = systemStates(acc, ids, Z, nc)
+%SYSTEMSTATES  The per-system broadcast state of the sweep, one struct per kept
+%   system: its loader, UserOpt and days, the Schur factor G (nl x nc), G*Z
+%   (nl x Z) and the local cofactor Qll.
+%   OUTPUT stores nSys x 1 cell of 1x1 struct (.sysID .dataFcn .uo .dayList
+%          .G .GZ .Qll).
+    nSys   = numel(ids);
+    stores = cell(nSys, 1);
+    for k = 1:nSys
+        st = acc.getStore(ids(k));
+        [~, G] = lsqvce.engine.BlockAccumulator.localSolveOf(st, []);   % nl x nc (WP-128)
+        % WP-131: the exact local leverage of a group is tr(Qll Mll_g), Qll the
+        % solve's local cofactor (on its factor, or its pseudo-inverse: the
+        % accumulator's localCovariance with Cxx = 0, s0^2 = 1)
+        Qll = acc.localCovariance(st.sysID, zeros(nc), 1);
+        stores{k} = struct('sysID', st.sysID, 'dataFcn', st.dataFcn, ...
+                           'uo', st.uo, 'dayList', st.dayList, ...
+                           'G', G, 'GZ', G * Z, 'Qll', Qll);
+    end
+end
+
+%==========================================================================
+function [AccAZ, locA, nObs] = foldSystem(st, Z, gIdx, gAZ, gNlc, gMll, gN, AccAZ, locA, nObs)
+%FOLDSYSTEM  Fold one system's per-group pieces into the global accumulators:
+%   the leverage-split matvec N_g Z, the exact local leverage tr(Qll Mll_g)
+%   and the row count. OUTPUT the updated AccAZ, locA, nObs.
+    for lg = 1:numel(gIdx)
+        gi   = gIdx(lg);
+        NlcG = gNlc{lg};                          % Nlc_g^(s), nl x nc
+        MllG = gMll{lg};                          % B_g'B_g,   nl x nl
+        AccAZ{gi} = AccAZ{gi} + gAZ{lg} - NlcG.' * st.GZ - st.G.' * (NlcG * Z) ...
+                              + st.G.' * (MllG * st.GZ);
+        locA(gi)  = locA(gi) + sum(sum(st.Qll .* MllG));   % tr(Qll Mll_g), both symmetric
+        nObs(gi) = nObs(gi) + gN(lg);
+    end
+end
+
+%==========================================================================
+function [grp, traceSum] = groupTraces(nG, AccAZ, Lc, Z, nProbes, wantDiag, keyVals, nObs, locA)
+%GROUPTRACES  Apply N^-1 to every group's N_g Z and reduce it to the
+%   Hutchinson trace (with its se), the diagonal (if wantDiag) and the
+%   streamed redundancy. OUTPUT grp 1 x nG struct (the out.group of
+%   STREAMCONTRIBUTION), traceSum 1x1 double the sum of the traces.
+    grp = struct('key', {}, 'trace', {}, 'diag', {}, 'se', {}, 'relSE', {}, ...
+                 'n', {}, 'localAbsorbed', {}, 'r', {}, 'rSE', {});
+    traceSum = 0;
+    for gi = 1:nG
+        NgZ  = AccAZ{gi};                             % N_g Z (leverage split), nc x Z
+        W    = Lc.' \ (Lc \ NgZ);                     % N^-1 N_g^cc Z, nc x Z
+        % Hutchinson trace: mean_z z'(N^-1 N_g Z);  per-probe values for the se.
+        perProbe = sum(Z .* W, 1);                    % 1 x Z
+        tG       = mean(perProbe);
+        se       = NaN;                               % WP-134: one draw has no spread
+        if nProbes > 1, se = std(perProbe) / sqrt(nProbes); end
+        if tG ~= 0, rse = se / abs(tG); else, rse = NaN; end
+        if wantDiag
+            dG = mean(Z .* W, 2);                     % nc x 1
+        else
+            dG = [];
+        end
+        grp(gi) = struct('key', keyVals{gi}, 'trace', tG, 'diag', dG, ...
+                         'se', se, 'relSE', rse, ...
+                         'n', nObs(gi), 'localAbsorbed', locA(gi), ...
+                         'r', nObs(gi) - locA(gi) - tG, 'rSE', se); %#ok<AGROW>
+        traceSum = traceSum + tG;
+    end
+end
+
+%==========================================================================
 function [AZ, Nlc, Mll, nRows] = arcCommonProbe(st, obsType, arc, day, uo, Z)
 %ARCCOMMONPROBE  Stream one arc: A_w'(A_w Z), cross block B_w'A_w, local Gram.
 %   AZ    (nc x Z)  the arc's contribution to sum_arc A'(A Z)
@@ -396,10 +420,7 @@ function [AZ, Nlc, Mll, nRows] = arcCommonProbe(st, obsType, arc, day, uo, Z)
 %   nRows (1 x 1)   observation rows this arc contributes (n_g bookkeeping)
 %   Whitening is applied EXACTLY as the exact leverage path (LSQVCE.ENGINE.REDUNDANCY),
 %   so grouping/scaling stay consistent. Returns [] for a data gap.
-    uo.obsType = obsType;
-    uo.day     = day;
-    uo.arc     = arc;
-    a = st.dataFcn(day, obsType, arc, uo);
+    [a, uo] = loadArc(st, day, obsType, arc, uo);
     if isempty(a) || ~isfield(a, 'l') || isempty(a.l)
         AZ = [];  Nlc = [];  Mll = [];  nRows = 0;  return
     end

@@ -80,6 +80,9 @@ c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof)
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof, [], ltlMass)
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], dof, Rows)
 c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(..., Rows, ltlMass, colMass)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, dof, ltlMass, colMass)
+c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows, ltlMass, colMass)
+    the two forms by name, without [] placeholders (ltlMass, colMass optional)
 
 ltl IS NOT OPTIONAL
   It carries the residual sum of squares of the pre-eliminated system. Both
@@ -106,7 +109,7 @@ WP-139, WP-140.</pre>
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 
-Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-011).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

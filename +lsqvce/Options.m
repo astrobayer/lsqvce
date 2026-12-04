@@ -2,8 +2,9 @@ classdef Options
 %LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 %
 %   opts = lsqvce.Options()                       every default
-%   opts = lsqvce.Options(Name, Value, ...)       override some (names spelled exactly:
-%                                                 case-sensitive here, unlike fit)
+%   opts = lsqvce.Options(Name, Value, ...)       override some (names in any case, as
+%                                                 on fit; an unknown name or an unpaired
+%                                                 argument is refused by MATLAB)
 %   opts.Name = Value                             change one later (a typed knob and a
 %                                                 group field name are checked at once;
 %                                                 Verbose, OnPass, Noise.Grid and
@@ -208,8 +209,8 @@ classdef Options
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009, D-011).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties
         Estimate   (1,1) string {mustBeMember(Estimate, ["none","noise"])} = "none"
@@ -226,18 +227,23 @@ classdef Options
         OnPass     = []
 
         Noise       (1,1) struct = lsqvce.Options.noiseDefaults()
-        RobustOpts  (1,1) struct = struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3)
+        RobustOpts  (1,1) struct = lsqvce.Options.robustOptsDefaults()
         Diagnostics (1,1) struct = lsqvce.Options.diagnosticsDefaults()
-        Parallel    (1,1) struct = struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8)
+        Parallel    (1,1) struct = lsqvce.Options.parallelDefaults()
         GaussNewton (1,1) struct = lsqvce.Options.gaussNewtonDefaults()
 
     end
 
     methods
-        function obj = Options(varargin)
-            for k = 1:2:numel(varargin)
-                name = char(string(varargin{k}));
-                obj.(name) = varargin{k+1};
+        function obj = Options(nv)
+            % WP-191 (D-011): the same name matching as lsqvce.fit's nv.?lsqvce.Options
+            % (any case; an odd argument count is refused by MATLAB, not an index error).
+            arguments
+                nv.?lsqvce.Options
+            end
+            names = fieldnames(nv);
+            for k = 1:numel(names)
+                obj.(names{k}) = nv.(names{k});
             end
             obj.validate();
         end
@@ -245,9 +251,9 @@ classdef Options
         % group setters MERGE a partial struct onto the defaults, so
         % Options(Noise=struct('Grid', 2160)) and opts.Noise.Grid = 2160 both work
         function obj = set.Noise(obj, s),       obj.Noise       = lsqvce.Options.mergeGroup(lsqvce.Options.noiseDefaults(), s, 'Noise'); end
-        function obj = set.RobustOpts(obj, s),  obj.RobustOpts  = lsqvce.Options.mergeGroup(struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3), s, 'RobustOpts'); end
+        function obj = set.RobustOpts(obj, s),  obj.RobustOpts  = lsqvce.Options.mergeGroup(lsqvce.Options.robustOptsDefaults(), s, 'RobustOpts'); end
         function obj = set.Diagnostics(obj, s), obj.Diagnostics = lsqvce.Options.mergeGroup(lsqvce.Options.diagnosticsDefaults(), s, 'Diagnostics'); end
-        function obj = set.Parallel(obj, s),    obj.Parallel    = lsqvce.Options.mergeGroup(struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8), s, 'Parallel'); end
+        function obj = set.Parallel(obj, s),    obj.Parallel    = lsqvce.Options.mergeGroup(lsqvce.Options.parallelDefaults(), s, 'Parallel'); end
         function obj = set.GaussNewton(obj, s), obj.GaussNewton = lsqvce.Options.mergeGroup(lsqvce.Options.gaussNewtonDefaults(), s, 'GaussNewton'); end
 
         function validate(obj)
@@ -400,15 +406,23 @@ classdef Options
                 g.(f{k}) = s.(f{k});
             end
         end
+        function s = robustOptsDefaults()
+        %ROBUSTOPTSDEFAULTS  The RobustOpts group's defaults, one authority (WP-191).
+            s = struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3);
+        end
+        function s = parallelDefaults()
+        %PARALLELDEFAULTS  The Parallel group's defaults, one authority (WP-191).
+            s = struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8);
+        end
         function d = gaussNewtonDefaults()
         %GAUSSNEWTONDEFAULTS  The GaussNewton group's defaults, one authority (WP-166).
             d = struct('TolF', 1e-10, 'Lambda0', 1e-6, 'NoiseFloor', false);
         end
         function d = groupDefaults()
             d = struct('Noise', lsqvce.Options.noiseDefaults(), ...
-                       'RobustOpts', struct('Tuning', [], 'MaxIter', 30, 'Tol', 1e-8, 'Stall', 1e-3), ...
+                       'RobustOpts', lsqvce.Options.robustOptsDefaults(), ...
                        'Diagnostics', lsqvce.Options.diagnosticsDefaults(), ...
-                       'Parallel', struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8), ...
+                       'Parallel', lsqvce.Options.parallelDefaults(), ...
                        'GaussNewton', lsqvce.Options.gaussNewtonDefaults());
         end
     end

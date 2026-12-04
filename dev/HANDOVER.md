@@ -14196,3 +14196,48 @@ snoop 177 -> 176, makeLoader 150 -> 136.
 vectors `nll`/`ncc`; fitDeclaration's `%FITNOISEMODEL` comment sits after code lines, so it
 is not that function's help; adjustVCEjoint's EXAMPLE names the loader `L`, which its help
 also uses for NumLags.
+
+### 12.124 WP-191 — the readability review's structural splits (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 191 | Readability review, class S (C-001..C-007, C-009, C-011, C-013..C-016, D-011, D-012): the longest and most branched functions split into local functions with their expressions unchanged; the arc enumeration and arc load written once (`+engine/private/arcAddresses.m`, `loadArc.m`); duplicated kernel blocks shared (`+kernel/private/startupWhitener.m`, `deleteRows.m`) and the RobustOpts/Parallel defaults given one source each (`Options.robustOptsDefaults`, `parallelDefaults`); ReducedContribution factories `fromNormals`/`fromRows`; `Options(Name=Value)` gets an arguments block (names match in any case, as on fit); TaskDefinition refuses a bad system Id (`lsqvce:TaskDefinition:badId`) and bad Arcs at declaration with fit's own rule. 2 new test points (test_options, test_taskDefinition): 29 suite files, 879 test points. C-008 not done (see below) | 190 | **DONE** (2026-12-04, PR #247; no version) |
+
+**The splits** (local functions in the same file unless said otherwise):
+verdict diagnose -> `madPrepass`, `diagnoseBatch`, `reservoirAdd`, `assembleDiagnostics`, the
+running sums carried in one `state` struct and the pass constants in one `setup` struct
+(ceiling 443 -> 135); scanWorst takes a `scope` struct and reuses `redundancyNumbers` and a
+new `madOf`; systematic -> `runsTest`, `ljungBoxTest`, `binnedTests`, `logSystematic`; ftest ->
+`checkPremise`; snoop -> `resolveSurvivors` (ceiling 176 -> 162). adjustVCEjoint main ->
+`updateLaws`, `updateArcFactors` (ceiling 271 -> 209); oneArc -> `oneArcAxes`, `arcLawFactor`,
+`skipArc`. makeLoader batchOf -> `epochWeightsOf`, `excludedEpochNugget`, `composeCep`,
+`deleteExcludedRows`, `wrapRowWeights`; validateDay -> one check per clause of the day
+contract; validatePriors -> one helper per prior field group. BlockAccumulator preeliminate
+-> `eliminateNoLocals`, `eliminateOnFactor`, `eliminateBlockDiagonal`, `eliminateDense`;
+solve -> `solveNormalWithPrior`, `logSolveSummary`. fitDeclaration priorsOf ->
+`parsePriorGroup`; declaration validateData -> `checkCommonParams`, `checkSystem`,
+`parseParamColumns`. covModel: one local per law type. adjustNonlinear gaussNewton ->
+`noiseFloorCheck`; Results declarationTables -> `localTable`. report -> `level0Integrity` ..
+`level4Parameters`, `verdictOf`, `printReport` (its long_functions row goes). residuals,
+redundancy and streamContribution split around the arc helpers.
+
+**Where a move is not literally a move.** Each was traced and is unobservable from outside:
+a `continue` or `return` in a moved block became a `return` plus the caller's `continue` or
+`break`; outputs of a helper that the original could leave unassigned get a start value
+that is never read (makeLoader `exEp`, BlockAccumulator `rc0`/`rc1`, adjustVCEjoint
+`skipArc`); `RHS = [Nlc, rhsL_r]` in preeliminate is formed once before the coupling check
+instead of after it; streamContribution and adjustVCEjoint's sweep enumerate one day's
+arcs before loading them (same loader calls, same order), so a malformed meta fails before
+that day's first load instead of after. Warnings raised in a helper keep id and message;
+only MATLAB's backtrace line names the helper.
+
+**Not done, on purpose.** C-008 (Huber's c = 1.345 written in adjustVCEjoint and as
+robustWeights' default): robustWeights has no output that states the constant it used, so
+one source needs an interface change (a sixth output with the tuning constants); it goes
+to WP-192. residuals' own enumeration stays: it loops per observation type with a timer and
+a log row for every type, also an empty one, which an address list loses. adjustVCEjoint's
+oneArc keeps its inline load (the `uo` stamping is interleaved with start values).
+
+**Audit.** `option_groups` (check 27) read the RobustOpts and Parallel fields from the
+property line, which now calls the defaults function: it reads all five groups from their
+defaults functions (GaussNewton is checked for the first time).

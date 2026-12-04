@@ -105,7 +105,7 @@ function [D, du, dTrace] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-182 (numerics review of 7.5.0,
 %   N-001).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-014).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     [m, d] = size(E);
@@ -121,13 +121,7 @@ function [D, du, dTrace] = winsorDeficit(P, E, X, excl, c, scale, nL)
     D = zeros(m, d);  du = zeros(nL, 1);  dTrace = 0;
     excl = logical(excl);
     gone = all(excl, 2);
-    PD = P;
-    g = find(gone);
-    if ~isempty(g)                                   % the excluded epochs out of the law, exactly
-        Pg = P(:, g);
-        PD = P - Pg * (P(g, g) \ Pg.');
-        PD(:, g) = 0;  PD(g, :) = 0;
-    end
+    PD = deleteRows(P, gone);                        % the excluded epochs out of the law, exactly
     ng = find(~gone);
     if isempty(ng), return, end
     Cu = chol(full(PD(ng, ng) + PD(ng, ng).') / 2);    % PD = Cu' Cu on the epochs that remain

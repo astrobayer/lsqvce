@@ -260,8 +260,8 @@ function [Cfcn, Wfcn, info] = covModel(cm, t, opt)
 %   See also LSQVCE.ENGINE.CHECKPSD, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.KERNEL.SEPARABLEWHITEN,
 %            LSQVCE.KERNEL.DECORRFACTOR, LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.MAKELOADER
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-015).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,3);
     if nargin < 3 || isempty(opt), opt = struct(); end
@@ -323,34 +323,11 @@ function [Cfcn, Wfcn, info] = covModel(cm, t, opt)
 
     %------------------------------------------------------------------ diag
     case 'diag'
-        s = lsqvce.util.getfielddef(cm, 'sigma', []);
-        if isempty(s)
-            error('lsqvce:covModel:noSigma', '''diag'' requires cm.sigma.');
-        end
-        if isscalar(s), s = s*ones(m,1); else, s = s(:); end
-        if numel(s) ~= m
-            error('lsqvce:covModel:sigmaLength', ...
-                  'cm.sigma has %d entries but the arc has %d epochs.', numel(s), m);
-        end
-        if any(s <= 0) || any(~isfinite(s))
-            error('lsqvce:covModel:badSigma', ...
-                  'cm.sigma must be finite and strictly positive.');
-        end
-
-        Cfcn = @(idx,o) diag(s(idx).^2);
-        Wfcn = @(idx,A,B,l,o) diagWhiten(s(idx), A, B, l);
-        info.sigma = mean(s);
-        info.cost  = 'O(b)';
+        [Cfcn, Wfcn, info] = diagModel(cm, m, info);
 
     %------------------------------------------------------------------- acf
     case 'acf'
-        if ~isfield(cm,'acf') || ~isa(cm.acf,'function_handle')
-            error('lsqvce:covModel:noACF', '''acf'' requires cm.acf as a function handle.');
-        end
-        s = rowSigma(cm, m);                         % WP-134: per row, C = D R D
-        Cfcn = @(idx,o) (s(idx) .* s(idx).') .* cm.acf( t(idx) - t(idx).', o );
-        info.sigma = mean(s);
-        info.cost  = 'O(m^3)';
+        [Cfcn, info] = acfModel(cm, t, m, info);
 
     %------------------------------------------------------------------- psd
     case 'psd'
@@ -358,76 +335,18 @@ function [Cfcn, Wfcn, info] = covModel(cm, t, opt)
 
     %------------------------------------------------------------------ arma
     case 'arma'
-        a = lsqvce.util.getfielddef(cm, 'ar', []);
-        if isempty(a)
-            error('lsqvce:covModel:noAR', '''arma'' requires cm.ar.');
-        end
-        a = a(:).';
-        b = lsqvce.util.getfielddef(cm, 'ma', 1);
-        b = b(:).';
-        s = lsqvce.util.getfielddef(cm, 'sigma', []);
-        if isempty(s) || ~isscalar(s) || ~isfinite(s) || s <= 0     % WP-134: a vector hit ||
-            error('lsqvce:covModel:badSigma', ...
-                  ['''arma'' requires ONE positive innovation std cm.sigma; a per-row ' ...
-                   'standard deviation is a ''diag'' or ''acf'' law, or the day''s Cep.']);
-        end
-
-        p  = numel(a) - 1;  fm = filterMemoryOf(p, b);   % WP-125: an MA part makes it IIR
-        % WP-153 (C5): the exact start-up of an MA part is a dense
-        % min(fm, m)^2 block (armaWhiten) -- uncapped, an MA root near the unit
-        % circle asked for up to 65 536^2 doubles
-        if fm > p, denseArcGuard(cm, min(fm, numel(t)), 'arma', 'maStartup'); end
-        r  = s^2 * lsqvce.kernel.armaACV(a, b, max(fm, 2));    % WP-127: the exact startup spans fm
-
-        Wfcn = @(idx,A,B,l,o) lsqvce.kernel.armaWhiten(a, b, s, r, A, B, l, idx(1)==1);
-        Cfcn = @(idx,o) s^2 * symToeplitz(lsqvce.kernel.armaACV(a, b, numel(idx)));
-
-        info.filterMemory = fm;
-        info.arOrder      = p;
-        info.sigma        = s;
-        info.acv          = r;
-        info.cost         = sprintf('O(b*%d)', p);
+        [Cfcn, Wfcn, info] = armaModel(cm, t, info);
 
     %------------------------------------------------------------------- var
     % Vector AR: temporal cross-axis correlation, the 'needs-var' verdict of
     % LSQVCE.KERNEL.CROSSCORR. Rows must be epoch-major; the arc must carry
     % nAxis = d so the accumulator batches on whole epochs.
     case 'var'
-        Av = lsqvce.util.getfielddef(cm, 'ar', []);
-        % WP-134 (third review, finding 10): MATLAB drops a trailing
-        % singleton, so a VAR(1)'s d x d x 1 has ndims 2 -- 'ndims ~= 3'
-        % refused every VAR(1), whittle(G, 1)'s own output included
-        if isempty(Av) || ndims(Av) > 3 || size(Av,1) ~= size(Av,2)
-            error('lsqvce:covModel:noVAR', ...
-                  '''var'' requires cm.ar as a d x d x p array (p >= 1; d x d is a VAR(1)).');
-        end
-        d  = size(Av, 1);
-        p  = size(Av, 3);
-        Sg = lsqvce.util.getfielddef(cm, 'sigma', []);
-        if isempty(Sg) || ~isequal(size(Sg), [d d])
-            error('lsqvce:covModel:badSigma', ...
-                  '''var'' requires cm.sigma as the d x d innovation covariance.');
-        end
-        Gv = lsqvce.util.getfielddef(cm, 'acv', []);
-        if isempty(Gv)
-            Gv = lsqvce.kernel.varACV(Av, Sg, max(p, 1));   % startup block; stationarity check
-        end
-
-        Wfcn = @(idx,A,B,l,o) lsqvce.kernel.varWhiten(Av, Sg, Gv, d, A, B, l, idx(1)==1);
-        Cfcn = @(idx,o) varDense(Av, Sg, d, numel(idx));
-
-        info.filterMemory = p * d;                % ROWS of overlap
-        info.nAxis        = d;
-        info.arOrder      = p;
-        info.cost         = sprintf('O(b*%d*%d^2)', p, d);
+        [Cfcn, Wfcn, info, d] = varModel(cm, info);
 
     %---------------------------------------------------------------- custom
     case 'custom'
-        if ~isfield(cm,'fcn') || ~isa(cm.fcn,'function_handle')
-            error('lsqvce:covModel:noFcn', '''custom'' requires cm.fcn as a function handle.');
-        end
-        Cfcn      = @(idx,o) cm.fcn(t(idx), o);
-        info.cost = 'O(m^3)';
+        [Cfcn, info] = customModel(cm, t, info);
 
     otherwise
         error('lsqvce:covModel:unknownType', ...
@@ -772,6 +691,118 @@ function De = epochSlice(Cep, idx, d)
         error('lsqvce:covModel:badCep', ...
               'cm.Cep must be nEpoch x %d or nEpoch x %d x %d.', d, d, d);
     end
+end
+
+function [Cfcn, Wfcn, info] = diagModel(cm, m, info)
+%DIAGMODEL  The 'diag' law: per-epoch standard deviations cm.sigma (scalar or m-vector).
+%   Returns the dense form Cfcn, the diagonal whitener Wfcn and info with .sigma/.cost set.
+    s = lsqvce.util.getfielddef(cm, 'sigma', []);
+    if isempty(s)
+        error('lsqvce:covModel:noSigma', '''diag'' requires cm.sigma.');
+    end
+    if isscalar(s), s = s*ones(m,1); else, s = s(:); end
+    if numel(s) ~= m
+        error('lsqvce:covModel:sigmaLength', ...
+              'cm.sigma has %d entries but the arc has %d epochs.', numel(s), m);
+    end
+    if any(s <= 0) || any(~isfinite(s))
+        error('lsqvce:covModel:badSigma', ...
+              'cm.sigma must be finite and strictly positive.');
+    end
+
+    Cfcn = @(idx,o) diag(s(idx).^2);
+    Wfcn = @(idx,A,B,l,o) diagWhiten(s(idx), A, B, l);
+    info.sigma = mean(s);
+    info.cost  = 'O(b)';
+end
+
+function [Cfcn, info] = acfModel(cm, t, m, info)
+%ACFMODEL  The 'acf' law: C = D R D with R from the handle cm.acf and D the row sigmas.
+%   Returns the dense form Cfcn (no filter form) and info with .sigma/.cost set.
+    if ~isfield(cm,'acf') || ~isa(cm.acf,'function_handle')
+        error('lsqvce:covModel:noACF', '''acf'' requires cm.acf as a function handle.');
+    end
+    s = rowSigma(cm, m);                         % WP-134: per row, C = D R D
+    Cfcn = @(idx,o) (s(idx) .* s(idx).') .* cm.acf( t(idx) - t(idx).', o );
+    info.sigma = mean(s);
+    info.cost  = 'O(m^3)';
+end
+
+function [Cfcn, Wfcn, info] = armaModel(cm, t, info)
+%ARMAMODEL  The 'arma' law: AR part cm.ar, MA part cm.ma, ONE innovation std cm.sigma.
+%   Returns the dense form Cfcn, the ARMA whitener Wfcn and info with the filter fields set.
+    a = lsqvce.util.getfielddef(cm, 'ar', []);
+    if isempty(a)
+        error('lsqvce:covModel:noAR', '''arma'' requires cm.ar.');
+    end
+    a = a(:).';
+    b = lsqvce.util.getfielddef(cm, 'ma', 1);
+    b = b(:).';
+    s = lsqvce.util.getfielddef(cm, 'sigma', []);
+    if isempty(s) || ~isscalar(s) || ~isfinite(s) || s <= 0     % WP-134: a vector hit ||
+        error('lsqvce:covModel:badSigma', ...
+              ['''arma'' requires ONE positive innovation std cm.sigma; a per-row ' ...
+               'standard deviation is a ''diag'' or ''acf'' law, or the day''s Cep.']);
+    end
+
+    p  = numel(a) - 1;  fm = filterMemoryOf(p, b);   % WP-125: an MA part makes it IIR
+    % WP-153 (C5): the exact start-up of an MA part is a dense
+    % min(fm, m)^2 block (armaWhiten) -- uncapped, an MA root near the unit
+    % circle asked for up to 65 536^2 doubles
+    if fm > p, denseArcGuard(cm, min(fm, numel(t)), 'arma', 'maStartup'); end
+    r  = s^2 * lsqvce.kernel.armaACV(a, b, max(fm, 2));    % WP-127: the exact startup spans fm
+
+    Wfcn = @(idx,A,B,l,o) lsqvce.kernel.armaWhiten(a, b, s, r, A, B, l, idx(1)==1);
+    Cfcn = @(idx,o) s^2 * symToeplitz(lsqvce.kernel.armaACV(a, b, numel(idx)));
+
+    info.filterMemory = fm;
+    info.arOrder      = p;
+    info.sigma        = s;
+    info.acv          = r;
+    info.cost         = sprintf('O(b*%d)', p);
+end
+
+function [Cfcn, Wfcn, info, d] = varModel(cm, info)
+%VARMODEL  The 'var' law: d x d x p VAR coefficients cm.ar, innovation covariance cm.sigma.
+%   Returns the dense form Cfcn, the VAR whitener Wfcn, info with the filter fields set,
+%   and d, the axis count (covModel's d from here on).
+    Av = lsqvce.util.getfielddef(cm, 'ar', []);
+    % WP-134 (third review, finding 10): MATLAB drops a trailing
+    % singleton, so a VAR(1)'s d x d x 1 has ndims 2 -- 'ndims ~= 3'
+    % refused every VAR(1), whittle(G, 1)'s own output included
+    if isempty(Av) || ndims(Av) > 3 || size(Av,1) ~= size(Av,2)
+        error('lsqvce:covModel:noVAR', ...
+              '''var'' requires cm.ar as a d x d x p array (p >= 1; d x d is a VAR(1)).');
+    end
+    d  = size(Av, 1);
+    p  = size(Av, 3);
+    Sg = lsqvce.util.getfielddef(cm, 'sigma', []);
+    if isempty(Sg) || ~isequal(size(Sg), [d d])
+        error('lsqvce:covModel:badSigma', ...
+              '''var'' requires cm.sigma as the d x d innovation covariance.');
+    end
+    Gv = lsqvce.util.getfielddef(cm, 'acv', []);
+    if isempty(Gv)
+        Gv = lsqvce.kernel.varACV(Av, Sg, max(p, 1));   % startup block; stationarity check
+    end
+
+    Wfcn = @(idx,A,B,l,o) lsqvce.kernel.varWhiten(Av, Sg, Gv, d, A, B, l, idx(1)==1);
+    Cfcn = @(idx,o) varDense(Av, Sg, d, numel(idx));
+
+    info.filterMemory = p * d;                % ROWS of overlap
+    info.nAxis        = d;
+    info.arOrder      = p;
+    info.cost         = sprintf('O(b*%d*%d^2)', p, d);
+end
+
+function [Cfcn, info] = customModel(cm, t, info)
+%CUSTOMMODEL  The 'custom' law: the dense form from the handle cm.fcn(t(idx), o).
+%   Returns Cfcn (no filter form) and info with .cost set.
+    if ~isfield(cm,'fcn') || ~isa(cm.fcn,'function_handle')
+        error('lsqvce:covModel:noFcn', '''custom'' requires cm.fcn as a function handle.');
+    end
+    Cfcn      = @(idx,o) cm.fcn(t(idx), o);
+    info.cost = 'O(m^3)';
 end
 
 %==========================================================================

@@ -100,11 +100,8 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %
 %   See also LSQVCE.KERNEL.DECORRFACTOR, LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, D-014, E-025, E-027):
-%   the call form names its argument groups; the factor is written
-%   chol(C,'lower')^-1; EXACTNESS says its numbers are measured and ACCURACY's
-%   are the pinned ones; startupNotPD sits under ERRORS with its cause. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-009).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(8,8);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense
@@ -174,10 +171,8 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
                 ['The autocovariance has %d lags but the startup block needs ' ...
                  '%d. Pass r(0..p).'], numel(r), nS);
         end
-        G = toeplitz(r(1:nS));
-        [Lc, fail] = chol(G, 'lower');
-        if fail == 0
-            Wp = Lc \ eye(nS);
+        [Wp, ok] = startupWhitener(r, nS);
+        if ok
             if ~isempty(A), Aw(1:nS,:) = Wp * A(1:nS,:); end
             if ~isempty(B), Bw(1:nS,:) = Wp * B(1:nS,:); end
             lw(1:nS,:) = Wp * l(1:nS,:);

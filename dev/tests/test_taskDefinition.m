@@ -23,6 +23,8 @@ function tests = test_taskDefinition
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
     tests = functiontests(localfunctions);
 end
 
@@ -215,6 +217,43 @@ function testDeclarationRefusesWhatItCannotCompile(tc)
     d = struct('A', eye(2), 'l', [1; 2]);
     tc.verifyError(@() lsqvce.fit(d), 'lsqvce:fit:structDeclaration');
     tc.verifyError(@() lsqvce.layout(d), 'lsqvce:layout:structDeclaration');
+end
+
+function testIdAndArcsAreRefusedAtDeclaration(tc)
+% categories: contract, robustness
+    % WP-191 (readability review D-012): a system's Id and Arcs were stored as
+    % given and refused only by fit, in engine wording ("data.systems(1).id").
+    % They are refused by the call that declares them, by fit's own rule -- and
+    % only what fit refuses: a count, a valid id vector, a handle, a number or
+    % one character still pass.
+    noise = lsqvce.Noise.white(1);
+    build = @(d, c) c;
+    t = lsqvce.TaskDefinition(Days=1);
+    t.addCommon("c");
+    tc.verifyError(@() t.addSystem("A", Id=[1 2]), 'lsqvce:TaskDefinition:badId');
+    tc.verifyError(@() t.addSystem("A", Id="ab"), 'lsqvce:TaskDefinition:badId');
+    tc.verifyError(@() t.addSystem("A", Id=NaN), 'lsqvce:TaskDefinition:badId');
+    s = t.addSystem("A", Id='a');                                    % one character: accepted
+    tc.verifyEqual(s.Id, 'a');
+    tc.verifyError(@() s.addStream("y", Build=build, Noise=noise, Arcs=[1 1 2]), ...
+                   'lsqvce:TaskDefinition:badArcs', 'a repeated arc id');
+    tc.verifyError(@() s.addStream("y", Build=build, Noise=noise, Arcs=[0 1]), ...
+                   'lsqvce:TaskDefinition:badArcs', 'an arc id below 1');
+    tc.verifyError(@() s.addStream("y", Build=build, Noise=noise, Arcs="all"), ...
+                   'lsqvce:TaskDefinition:badArcs', 'text is no schedule');
+    s.addStream("y", Build=build, Noise=noise, Arcs=[2 5]);         % distinct positive ids
+    s.addStream("z", Build=build, Noise=noise, Arcs=@(day, ~) 1);   % a resolver
+    % the system's schedule is checked by the stream that inherits it
+    b = t.addSystem("B", Arcs=[1.5 2]);
+    b.addStream("y", Build=build, Noise=noise, Arcs=3);             % its own count: B's is unused
+    tc.verifyError(@() b.addStream("z", Build=build, Noise=noise), 'lsqvce:TaskDefinition:badArcs');
+    % the rule is fit's: the same Id put into the compiled declaration is refused by fit
+    u = lsqvce.TaskDefinition(Days=1);
+    u.addCommon("c");
+    u.addSystem("U", Id=1).addStream("y", Build=build, Noise=noise);
+    d = u.declaration();
+    d.systems(1).id = [1 2];
+    tc.verifyError(@() lsqvce.engine.fitDeclaration(d, lsqvce.Options(Verbose=false)), 'lsqvce:fit:badId');
 end
 
 function testDayContextRefusesWhatItCannotPlace(tc)

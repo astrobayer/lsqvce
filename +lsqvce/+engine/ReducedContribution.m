@@ -37,6 +37,9 @@ classdef ReducedContribution
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(N, n, ltl, dof, [], ltlMass)
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION([], [], [], dof, Rows)
 %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION(..., Rows, ltlMass, colMass)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, dof, ltlMass, colMass)
+%   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows, ltlMass, colMass)
+%       the two forms by name, without [] placeholders (ltlMass, colMass optional)
 %
 %   ltl IS NOT OPTIONAL
 %     It carries the residual sum of squares of the pre-eliminated system. Both
@@ -65,7 +68,7 @@ classdef ReducedContribution
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.NORMALEQSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-190 (readability review, internal renames A-013).
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-011).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
@@ -103,6 +106,35 @@ classdef ReducedContribution
             o.ltlMass = ltl;
             if nargin >= 6 && ~isempty(ltlMass), o.ltlMass = max(ltlMass, ltl); end
             if nargin >= 7, o.colMass = colMass(:); end
+        end
+    end
+
+    methods (Static)
+        function c = fromNormals(N, n, ltl, dof, ltlMass, colMass)
+        %FROMNORMALS  A contribution in normal form (N, n, ltl), no Rows.
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(N, n, ltl, dof)
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMNORMALS(..., ltlMass, colMass)
+        %   ltlMass [] = ltl; colMass omitted = []. The constructor with Rows = [].
+            if nargin < 5, ltlMass = []; end
+            if nargin < 6
+                c = lsqvce.engine.ReducedContribution(N, n, ltl, dof, [], ltlMass);
+            else
+                c = lsqvce.engine.ReducedContribution(N, n, ltl, dof, [], ltlMass, colMass);
+            end
+        end
+
+        function c = fromRows(dof, Rows, ltlMass, colMass)
+        %FROMROWS  A contribution as square-root rows [Rc rv]; N, n, ltl derived.
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows)
+        %   c = LSQVCE.ENGINE.REDUCEDCONTRIBUTION.FROMROWS(dof, Rows, ltlMass, colMass)
+        %   ltlMass [] = the derived ltl; colMass omitted = []. The constructor
+        %   with N, n, ltl = [].
+            if nargin < 3, ltlMass = []; end
+            if nargin < 4
+                c = lsqvce.engine.ReducedContribution([], [], [], dof, Rows, ltlMass);
+            else
+                c = lsqvce.engine.ReducedContribution([], [], [], dof, Rows, ltlMass, colMass);
+            end
         end
     end
 end

@@ -1239,12 +1239,11 @@ DEAD_GROUP_DEBT = set()   # emptied by WP-116 (R7-22): both fields wired
 def option_groups(src):
     """{group: [field, ...]} from Options.m's group defaults."""
     groups = {}
-    for g, fn in (('Noise', 'noiseDefaults'), ('Diagnostics', 'diagnosticsDefaults')):
-        m = re.search(r'function s = %s\(\)\s*\n(.*?)\n        end' % fn, src, re.S)
-        if m:
-            groups[g] = re.findall(r"'([A-Z]\w*)'\s*,", m.group(1))
-    for g in ('RobustOpts', 'Parallel', 'GaussNewton'):
-        m = re.search(r'^        %s\s+\(1,1\) struct = struct\((.*)\)\s*$' % g, src, re.M)
+    # WP-191 (C-009): every group's defaults live in one static function.
+    for g, fn in (('Noise', 'noiseDefaults'), ('Diagnostics', 'diagnosticsDefaults'),
+                  ('RobustOpts', 'robustOptsDefaults'), ('Parallel', 'parallelDefaults'),
+                  ('GaussNewton', 'gaussNewtonDefaults')):
+        m = re.search(r'function \w+ = %s\(\)\s*\n(.*?)\n        end' % fn, src, re.S)
         if m:
             groups[g] = re.findall(r"'([A-Z]\w*)'\s*,", m.group(1))
     return groups

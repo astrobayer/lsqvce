@@ -133,8 +133,8 @@ function res = residuals(acc, sol, opt)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-007, C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     acc
@@ -191,15 +191,7 @@ end
         % The readable label travels on UserOpt, published by
         % BlockAccumulator.processSystem, so the SECOND pass over the data
         % labels its lines exactly as the first did. Falls back to the id.
-        sysName = char(string(ids(k)));
-        if isfield(uo, 'systemName') && ~isempty(uo.systemName)
-            sysName = char(uo.systemName);
-        end
-        if isnumeric(ids(k)) && isscalar(ids(k))
-            sysIdx = double(ids(k));
-        else
-            sysIdx = k;
-        end
+        [sysName, sysIdx] = systemLabel(uo, ids(k), k);
         for d = st.dayList(:).'
             tDay = tic;
             mDay0 = S.m;
@@ -211,60 +203,13 @@ end
                 tType = tic;  mType0 = S.m;
 
                 for a = meta.arcs{ot}(:).'
-                    uo.day = d;  uo.arc = a;
-                    arc = st.dataFcn(d, uo.obsType, a, uo);
-                    if isempty(arc) || ~isfield(arc,'l') || isempty(arc.l)
-                        continue
-                    end
-
-                    [v, w] = arcResiduals(arc, x, y, uo);
-                    % WP-133: rows of weight 0 keep their place, not the solve's count
-                    ex  = lsqvce.util.getfielddef(arc, 'excluded', []);  nEx = nnz(ex);
-
-                    S.vtv = S.vtv + w.'*w;
-                    S.m   = S.m   + numel(v) - nEx;
-
-                    if ~otMap.isKey(uo.obsType)
-                        otMap(uo.obsType) = struct('m', 0, 'vtv', 0);
-                        otKeys{end+1} = uo.obsType;            %#ok<AGROW>
-                    end
-                    g = otMap(uo.obsType);
-                    g.m   = g.m + numel(v) - nEx;
-                    g.vtv = g.vtv + w.'*w;
-                    otMap(uo.obsType) = g;
-
-                    if opt.Collect
-                        e = struct('obsType', uo.obsType, 'day', d, 'arc', a, ...
-                                   't', lsqvce.util.getfielddef(arc,'t',[]), ...
-                                   'nAxis', lsqvce.util.getfielddef(arc, 'nAxis', 1), ...   % R6 WP-105
-                                   'Cep', lsqvce.util.getfielddef(arc, 'Cep', []), ...
-                                   'excluded', logical(ex(:)), ...                       % WP-133
-                                   'v', v, 'w', []);
-                        if opt.Whitened, e.w = w; end
-                        if isempty(S.obs), S.obs = e; else, S.obs(end+1) = e; end
-                    end
+                    [S, uo, otKeys] = arcPass(st, d, a, uo, x, y, S, otMap, otKeys, opt);
                 end
                 dayType(end+1) = struct('obsType', char(uo.obsType), ...
                                         'm', S.m - mType0, ...
                                         'seconds', toc(tType));   %#ok<AGROW>
             end
-            if stageDetail
-                % One line per observation type, identical in shape to the
-                % accumulation block. The previous form collapsed all types into
-                % ONE line per day, so a system with three streams appeared to
-                % have one -- and it passed the count into the obsType slot, so
-                % the line read: type "4200 residual(s)" for "1".
-                lsqvce.util.log.msg('%s', lsqvce.util.verbosity.dayLine(d));
-                for t = 1:numel(dayType)
-                    lsqvce.util.log.msg('%s', lsqvce.util.verbosity.typeLine( ...
-                        sysIdx, t, dayType(t).obsType, sysName, ...
-                        sprintf('%d obs', dayType(t).m), dayType(t).seconds));
-                end
-            elseif lsqvce.util.verbosity.progress(opt.Verbose)
-                lsqvce.util.log.msg('%ssystem %s, day %s : %d residual(s)   %.2f s\n', ...
-                    lsqvce.util.verbosity.banner('Residuals'), string(ids(k)), string(d), ...
-                    S.m - mDay0, toc(tDay));
-            end
+            logDay(d, dayType, stageDetail, opt.Verbose, sysIdx, sysName, ids(k), S.m - mDay0, tDay);
         end
 
         S.rms   = sqrt(S.vtv / max(S.m,1));
@@ -316,15 +261,47 @@ end
     % < 2% at u/m ~ 2e-3, v4verify.py) but real for small groups. It costs
     % nothing and tells you "kbr at 1.02, pos at 3.4" BEFORE you decide to pay
     % for a full LSQVCE.ENGINE.VCE. It is a triage number, not a variance component.
+    res.obsType = obsTypeTable(res.obsType, otMap, otKeys);
+
+    logSummary(res, opt.Verbose);
+
+    res = crossCheck(res, sol);
+end
+
+%==========================================================================
+function [sysName, sysIdx] = systemLabel(uo, sysID, k)
+%SYSTEMLABEL  The readable label of system sysID (k-th kept) for the log:
+%   uo.systemName if set, else the id; sysIdx the numeric id, else k.
+    sysName = char(string(sysID));
+    if isfield(uo, 'systemName') && ~isempty(uo.systemName)
+        sysName = char(uo.systemName);
+    end
+    if isnumeric(sysID) && isscalar(sysID)
+        sysIdx = double(sysID);
+    else
+        sysIdx = k;
+    end
+end
+
+%==========================================================================
+function T = obsTypeTable(T, otMap, otKeys)
+%OBSTYPETABLE  Append one quick-look row per observation type, in first-seen
+%   order otKeys, to T: m, vtv and rms = sqrt(vtv/m) from the map otMap.
+%   OUTPUT T the extended struct array (res.obsType).
     for k = 1:numel(otKeys)
         g = otMap(otKeys{k});
         e = struct('obsType', otKeys{k}, 'm', g.m, 'vtv', g.vtv, ...
                    'rms', sqrt(g.vtv / max(g.m, 1)));
-        if isempty(res.obsType), res.obsType = e;
-        else,                    res.obsType(end+1) = e; end       %#ok<AGROW>
+        if isempty(T), T = e;
+        else,          T(end+1) = e; end       %#ok<AGROW>
     end
+end
 
-    if lsqvce.util.verbosity.progress(opt.Verbose)
+%==========================================================================
+function logSummary(res, verbose)
+%LOGSUMMARY  The residual pass's titled summary block (per-obsType rows, v'Pv,
+%   the degrees of freedom, sigma0), printed at progress level.
+    if lsqvce.util.verbosity.progress(verbose)
         % A TITLED BLOCK, like every other summary. It used to put the title in
         % the LABEL COLUMN with 'vtv = ...' on the same line, and then indent the
         % per-type rows by that column's width to line up under it -- so the
@@ -346,8 +323,13 @@ end
         lsqvce.util.log.msg('%s', lsqvce.util.verbosity.labelledRow( ...
             'sigma0', sprintf('%.8g', res.sigma0)));
     end
+end
 
-    % --- cross-check against the accumulation ------------------------------
+%==========================================================================
+function res = crossCheck(res, sol)
+%CROSSCHECK  Cross-check this pass's sigma0 against the accumulation's: sets
+%   res.supersedesSol and warns lsqvce:residuals:supersedesSol (the solve's
+%   sigma0 is non-finite) or lsqvce:residuals:sigma0Mismatch (beyond 1e-6).
     % WP-49: three outcomes, each named. (1) The accumulated sigma0 is
     % NON-FINITE -- the backend NaN-poisoned a cancellation-destroyed vtv;
     % this pass's number SUPERSEDES it (that is the documented repair path,
@@ -376,6 +358,69 @@ end
                  'non-deterministic data selection, or a cache key that is missing ' ...
                  'a field that opt varies over.'], res.sigma0, sol.sigma0, rel);
         end
+    end
+end
+
+%==========================================================================
+function [S, uo, otKeys] = arcPass(st, d, a, uo, x, y, S, otMap, otKeys, opt)
+%ARCPASS  One arc of the residual pass: load it (its address on UO), form its
+%   residuals and fold them into the system's sums S, the per-obsType map
+%   otMap (a handle, updated in place) and, if opt.Collect, S.obs. A data gap
+%   leaves S and otKeys unchanged. OUTPUT the updated S, uo and otKeys.
+    [arc, uo] = loadArc(st, d, uo.obsType, a, uo);
+    if isempty(arc) || ~isfield(arc,'l') || isempty(arc.l)
+        return
+    end
+
+    [v, w] = arcResiduals(arc, x, y, uo);
+    % WP-133: rows of weight 0 keep their place, not the solve's count
+    ex  = lsqvce.util.getfielddef(arc, 'excluded', []);  nEx = nnz(ex);
+
+    S.vtv = S.vtv + w.'*w;
+    S.m   = S.m   + numel(v) - nEx;
+
+    if ~otMap.isKey(uo.obsType)
+        otMap(uo.obsType) = struct('m', 0, 'vtv', 0);
+        otKeys{end+1} = uo.obsType;
+    end
+    g = otMap(uo.obsType);
+    g.m   = g.m + numel(v) - nEx;
+    g.vtv = g.vtv + w.'*w;
+    otMap(uo.obsType) = g;                     % a containers.Map: the caller's map
+
+    if opt.Collect
+        e = struct('obsType', uo.obsType, 'day', d, 'arc', a, ...
+                   't', lsqvce.util.getfielddef(arc,'t',[]), ...
+                   'nAxis', lsqvce.util.getfielddef(arc, 'nAxis', 1), ...   % R6 WP-105
+                   'Cep', lsqvce.util.getfielddef(arc, 'Cep', []), ...
+                   'excluded', logical(ex(:)), ...                       % WP-133
+                   'v', v, 'w', []);
+        if opt.Whitened, e.w = w; end
+        if isempty(S.obs), S.obs = e; else, S.obs(end+1) = e; end
+    end
+end
+
+%==========================================================================
+function logDay(d, dayType, stageDetail, verbose, sysIdx, sysName, sysID, mDay, tDay)
+%LOGDAY  The residual pass's log of one day of one system: one line per
+%   observation type at detail level, else one progress line (mDay
+%   residuals, the time since tic tDay).
+    if stageDetail
+        % One line per observation type, identical in shape to the
+        % accumulation block. The previous form collapsed all types into
+        % ONE line per day, so a system with three streams appeared to
+        % have one -- and it passed the count into the obsType slot, so
+        % the line read: type "4200 residual(s)" for "1".
+        lsqvce.util.log.msg('%s', lsqvce.util.verbosity.dayLine(d));
+        for t = 1:numel(dayType)
+            lsqvce.util.log.msg('%s', lsqvce.util.verbosity.typeLine( ...
+                sysIdx, t, dayType(t).obsType, sysName, ...
+                sprintf('%d obs', dayType(t).m), dayType(t).seconds));
+        end
+    elseif lsqvce.util.verbosity.progress(verbose)
+        lsqvce.util.log.msg('%ssystem %s, day %s : %d residual(s)   %.2f s\n', ...
+            lsqvce.util.verbosity.banner('Residuals'), string(sysID), string(d), ...
+            mDay, toc(tDay));
     end
 end
 

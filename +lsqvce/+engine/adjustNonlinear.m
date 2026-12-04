@@ -169,8 +169,8 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-006).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     u (1,1) double {mustBeInteger, mustBePositive}
@@ -377,27 +377,7 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
                     floorHits = 0;
                 end
                 if floorHits >= 2
-                    s0 = stepSolve(acc, x, 0, d, opt);         % the undamped step left at x
-                    sig0 = sqrt(max(real(diag(s0.Cxx)), 0)) / max(s0.sigma0, realmin);
-                    floorSigma = max(abs(s0.x(:)) ./ sig0);
-                    converged = floorSigma < 1;
-                    if floorSigma < opt.TolX
-                        % WP-167: the undamped step left meets TolX -- the run IS
-                        % converged by TolX's own measure, found at a rejection
-                        % instead of at an acceptance; nothing to warn about
-                        reason = 'noiseFloor; TolX met by the undamped step';
-                        break
-                    end
-                    reason = 'noiseFloor';
-                    verdict = ['UNCONVERGED: a step that large unresolved means F is ' ...
-                        'that noisy or the Jacobian is wrong (check it against a finite ' ...
-                        'difference)'];
-                    if converged, verdict = 'converged: the step left lies inside one formal sigma'; end
-                    lsqvce.util.log.warn('lsqvce:adjustNonlinear:noiseFloor', ...
-                        ['Stopped at the noise floor of F: two steps in a row were predicted ' ...
-                         'to lower F by less than their observed change differs from the ' ...
-                         'prediction (%.3e). The undamped step left at the best accepted x is ' ...
-                         '%.3e sigma (TolX %.3e); %s.'], floorF, floorSigma, opt.TolX, verdict);
+                    [floorSigma, converged, reason] = noiseFloorCheck(acc, x, d, floorF, opt);
                     break
                 end
             end
@@ -461,6 +441,34 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
 
     gn = struct('converged', converged, 'reason', reason, 'userStop', userStop, ...
                 'floorF', floorF, 'floorSigma', floorSigma);
+end
+
+function [floorSigma, converged, reason] = noiseFloorCheck(acc, x, d, floorF, opt)
+%NOISEFLOORCHECK  The noise-floor stop of GAUSSNEWTON (WP-166 / WP-167), taken after two
+%   unresolved steps in a row: floorSigma is the undamped step left at x in formal sigmas,
+%   converged whether it lies inside one sigma, reason the stop reason; warns
+%   lsqvce:adjustNonlinear:noiseFloor unless the step meets TolX. The caller stops the loop.
+    s0 = stepSolve(acc, x, 0, d, opt);         % the undamped step left at x
+    sig0 = sqrt(max(real(diag(s0.Cxx)), 0)) / max(s0.sigma0, realmin);
+    floorSigma = max(abs(s0.x(:)) ./ sig0);
+    converged = floorSigma < 1;
+    if floorSigma < opt.TolX
+        % WP-167: the undamped step left meets TolX -- the run IS
+        % converged by TolX's own measure, found at a rejection
+        % instead of at an acceptance; nothing to warn about
+        reason = 'noiseFloor; TolX met by the undamped step';
+        return
+    end
+    reason = 'noiseFloor';
+    verdict = ['UNCONVERGED: a step that large unresolved means F is ' ...
+        'that noisy or the Jacobian is wrong (check it against a finite ' ...
+        'difference)'];
+    if converged, verdict = 'converged: the step left lies inside one formal sigma'; end
+    lsqvce.util.log.warn('lsqvce:adjustNonlinear:noiseFloor', ...
+        ['Stopped at the noise floor of F: two steps in a row were predicted ' ...
+         'to lower F by less than their observed change differs from the ' ...
+         'prediction (%.3e). The undamped step left at the best accepted x is ' ...
+         '%.3e sigma (TolX %.3e); %s.'], floorF, floorSigma, opt.TolX, verdict);
 end
 
 function r = stepSigmas(dx, sol, x)

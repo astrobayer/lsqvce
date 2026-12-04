@@ -72,8 +72,13 @@ classdef SystemDefinition < handle
 %     lsqvce:TaskDefinition:missingArgument  addStream without Build or Noise; a prior
 %                                            without Sigma
 %     lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
-%     lsqvce:TaskDefinition:badArcs          (at declaration) some streams have a
-%                                            schedule and others none
+%     lsqvce:TaskDefinition:badArcs          addStream: the stream's Arcs, or the system's
+%                                            it inherits, is no count, no vector of
+%                                            distinct positive integer ids and no
+%                                            function handle; (at declaration) some
+%                                            streams have a schedule and others none
+%     lsqvce:TaskDefinition:badId            addSystem: Id is neither a finite real number
+%                                            nor a single character
 %     lsqvce:TaskDefinition:incomplete       (at declaration) a system without a stream,
 %                                            or without a calendar
 %     MATLAB:validators:*                    Scope, Estimate, Axes of the wrong kind
@@ -91,9 +96,8 @@ classdef SystemDefinition < handle
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-001, A-008):
-%   Days and Valid refer to the TIME block of LSQVCE.TASKDEFINITION; the stream key is
-%   named. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-012).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         Name (1,1) string = ""
@@ -114,6 +118,7 @@ classdef SystemDefinition < handle
 
     methods (Access = {?lsqvce.TaskDefinition})
         function obj = SystemDefinition(name, opts)
+            lsqvce.SystemDefinition.checkId(opts.Id, name);     % WP-191 (D-012): fit's rule, at addSystem
             obj.Name = name;
             obj.Prepare = opts.Prepare;
             obj.Settings = opts.Settings;
@@ -166,6 +171,15 @@ classdef SystemDefinition < handle
                       'addStream("%s", ...) needs Build=@build and Noise=lsqvce.Noise.<law>(...).', name);
             end
             lsqvce.TaskDefinition.checkHandle(opts.Build, 'Build');
+            % WP-191 (D-012): the schedule this stream will be read with, by fit's rule --
+            % its own, or the system's when it has none (a system struct is the engine's
+            % per-stream form and is left to fit)
+            if ~isempty(opts.Arcs)
+                lsqvce.SystemDefinition.checkArcs(opts.Arcs, sprintf('Stream "%s": Arcs', name));
+            elseif ~isempty(obj.Arcs) && ~isstruct(obj.Arcs)
+                lsqvce.SystemDefinition.checkArcs(obj.Arcs, ...
+                    sprintf('System "%s": Arcs (the schedule of stream "%s")', obj.Name, name));
+            end
             obj.Streams(end + 1) = struct('Name', name, 'Build', opts.Build, 'Noise', opts.Noise, ...
                                           'Estimate', opts.Estimate, 'ArcFactors', opts.ArcFactors, ...
                                           'Axes', opts.Axes, 'Arcs', {opts.Arcs});
@@ -262,6 +276,40 @@ classdef SystemDefinition < handle
                        'processingOptions', obj.Settings, ...
                        'priors', lsqvce.TaskDefinition.compilePriors(obj.Priors), ...
                        'prepareDay', {prep});
+        end
+    end
+
+    methods (Static, Access = private)
+        function checkId(id, name)
+            % CHECKID  [] or an id fit accepts: a finite real numeric scalar or one character
+            %   (lsqvce.engine.declaration's rule, lsqvce:fit:badId; WP-191, D-012).
+            if isempty(id), return, end
+            if ~((isnumeric(id) && isscalar(id) && isreal(id) && isfinite(id)) || ...
+                 (ischar(id) && isscalar(id)) || ...
+                 (isstring(id) && isscalar(id) && strlength(id) == 1))
+                error('lsqvce:TaskDefinition:badId', ...
+                      'System "%s": Id must be a finite real number or a single character (got a %s of size %s).', ...
+                      name, class(id), mat2str(size(id)));
+            end
+        end
+
+        function checkArcs(arcs, what)
+            % CHECKARCS  A non-empty schedule fit can read: a function handle, a count (a
+            %   numeric scalar), or a vector of distinct positive integer arc ids
+            %   (lsqvce.engine.makeLoader's rule, lsqvce:makeLoader:badArcs and, for text,
+            %   lsqvce:fit:badArcs; WP-191, D-012). WHAT names the argument in the message.
+            if isa(arcs, 'function_handle') || (isnumeric(arcs) && isscalar(arcs)), return, end
+            ok = isnumeric(arcs);
+            if ok
+                v = arcs(:).';
+                ok = all(isfinite(v)) && all(v >= 1) && all(v == round(v)) && numel(unique(v)) == numel(v);
+            end
+            if ~ok
+                error('lsqvce:TaskDefinition:badArcs', ...
+                      ['%s must be a count, a vector of distinct positive integer arc ids, or a ' ...
+                       'function handle @(day, stream) (got a %s of size %s).'], ...
+                      what, class(arcs), mat2str(size(arcs)));
+            end
         end
     end
 end

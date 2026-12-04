@@ -274,8 +274,8 @@ classdef BlockAccumulator < handle
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.CHECKPSD, LSQVCE.ENGINE.QRSYSTEM
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
-%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-004, C-011, C-016).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         nc                          % number of common parameters
@@ -574,59 +574,7 @@ classdef BlockAccumulator < handle
                     rc0 = rcond(full((Ncc + Ncc.')/2));  rc1 = rcond(full((Ncc + Nk + (Ncc + Nk).')/2));
                 end
             else
-                % Fold the prior in as pseudo-observations, then solve.
-                [Nk, nk] = obj.prior.normals();
-                [Ncc, nc_, ltl, m] = obj.sys.commonBlocks();
-
-                N = Ncc + Nk;
-                n = nc_ + nk;
-                N = (N + N.')/2;
-
-                if lsqvce.util.verbosity.detail(obj.opt.Verbose)
-                    rc0 = rcond(full((Ncc + Ncc.')/2));   % BEFORE the prior
-                    rc1 = rcond(N);                       % AFTER the prior
-                end
-
-                [Lc, fail] = chol(N, 'lower');
-                if fail > 0
-                    error('lsqvce:accum:priorNotPD', ...
-                        ['Even with the prior, the common normal matrix is not ' ...
-                         'positive definite. The prior does not span the null ' ...
-                         'space of the data.']);
-                end
-
-                % WP-133: no redundancy is refused first -- the exact fit's v'Pv ~ 0
-                % would read as cancellation below
-                dof  = m + obj.prior.nk - obj.nc;
-                lsqvce.engine.BlockAccumulator.needRedundancy(dof, m, obj.prior.nk, obj.nc);
-                x   = Lc.' \ (Lc \ n);
-                vtv = ltl + obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2 - n.'*x;
-                % WP-49: same rule and same guard as the backends -- one
-                % failure mode, one identifier per namespace. Negative OR
-                % > 8 digits lost against the total quadratic mass -> NaN;
-                % lsqvce.engine.residuals() supersedes it from a second pass.
-                % WP-151 (S2): against the l'Pl before the local elimination
-                % WP-183 (N-003): + n'x's own error, eps || |Lc'| |x| ||^2 (NormalEqSystem)
-                lPlTot = max([ltl, obj.sys.ltlMass, norm(abs(Lc.') * abs(x))^2]) + ...
-                         obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2;
-                poisoned = vtv < 0 || (lPlTot > 0 && ...
-                    log10(max(lPlTot / max(vtv, realmin), 1)) > 8);
-                if poisoned
-                    lsqvce.util.log.warn('lsqvce:accum:cancellation', ...
-                        ['v''Pv = %.3e on the prior-folded solve was ' ...
-                         'destroyed by cancellation (total quadratic mass ' ...
-                         '%.6e). RETURNING NaN; lsqvce.engine.residuals() ' ...
-                         'recomputes it honestly and SUPERSEDES it.'], ...
-                         vtv, lPlTot);
-                    vtv = NaN;
-                end
-
-                [rK, priorAbsorbed] = obj.prior.redundancy(Lc);
-                s0sq = vtv / dof;
-
-                Ri  = Lc \ eye(obj.nc);
-                Cxx = s0sq * (Ri.' * Ri);
-                Cxx = (Cxx + Cxx.')/2;
+                [x, Cxx, s0sq, dof, vtv, rK, priorAbsorbed, rc0, rc1] = obj.solveNormalWithPrior();
             end
 
             % R7 WP-114 (R7-05): a DATUM prior (the data do not see its
@@ -661,40 +609,7 @@ classdef BlockAccumulator < handle
                          'regDefect', regDef);
 
             if lsqvce.util.verbosity.detail(obj.opt.Verbose)
-                % Conditioning: rcond is MATLAB's cheap 1-norm reciprocal
-                % condition estimate (0 = singular, 1 = perfectly conditioned).
-                % Show before and, if a common-side prior regularised the system,
-                % after -- so the effect of the regularisation is visible.
-                if ~isempty(obj.prior)
-                    lsqvce.util.log.msg(['%srcond(N) = %.3e  ->  common prior ' ...
-                            '(regularisation)  ->  rcond(N_reg) = %.3e\n'], lsqvce.util.verbosity.banner('Conditioning'), rc0, rc1);
-                else
-                    lsqvce.util.log.msg('%srcond(N) = %.3e   (no regularisation applied)\n', ...
-                        lsqvce.util.verbosity.banner('Conditioning'), rc0);
-                end
-                lsqvce.util.log.msg(['           nc = %d   dof = %.6g (redundancy = obs - params)   ' ...
-                        'sigma0 = %.6g\n'], obj.nc, dof, sqrt(s0sq));
-                lsqvce.util.log.msg(['           sigma0 is the a-posteriori variance factor; ' ...
-                        'it should be ~1 (>1 => noise larger than the model says).\n']);
-                if ~isempty(obj.prior)
-                    lsqvce.util.log.msg(['           prior absorbed %.1f of %d DoF ' ...
-                             '(r_K = %.1f)\n'], priorAbsorbed, obj.prior.nk, rK);
-                    if priorAbsorbed < 0.01*obj.prior.nk
-                        lsqvce.util.log.msg(['           the prior is doing almost nothing ' ...
-                                 '-- you may not need it\n']);
-                    elseif priorAbsorbed > 0.99*obj.prior.nk
-                        lsqvce.util.log.msg(['           the prior is doing almost EVERYTHING ' ...
-                                 '-- the data is barely contributing\n']);
-                    end
-                end
-                if sqrt(s0sq) < 0.5 || sqrt(s0sq) > 2
-                    lsqvce.util.log.msg(['           sigma0 is far from 1 -- the covariance ' ...
-                             'model is off by roughly this factor.\n']);
-                end
-                % Compact per-system LOCAL parameter summary (estimates + sds),
-                % written to the log after the common solve. Full vectors are
-                % available via R.backSubstitute / acc.backSubstitute(sysID, x).
-                obj.logLocalSummary(x, Cxx, s0sq);
+                obj.logSolveSummary(x, Cxx, s0sq, dof, priorAbsorbed, rK, rc0, rc1);
             end
         end
 
@@ -1337,8 +1252,7 @@ classdef BlockAccumulator < handle
                 if numel(pv) < numel(act) || any(pv <= lsqvce.engine.QRSystem.RankTol * max([pv; 0]))
                     lsqvce.engine.BlockAccumulator.dayRankRefusal(sysID, d);
                 end
-                red = lsqvce.engine.ReducedContribution([], [], [], loc.m - numel(act), rows, [], ...
-                                                        loc.colMass(ic));
+                red = lsqvce.engine.ReducedContribution.fromRows(loc.m - numel(act), rows, [], loc.colMass(ic));
                 it = struct('sysID', sysID, 'day', d, 'red', red, 'localIdx', act, 'm', loc.m, ...
                             'R11', R11, 'R12', R12, 'r1', r1, 'Nll', [], 'Nlc', [], 'nll', []);
                 return
@@ -1351,8 +1265,8 @@ classdef BlockAccumulator < handle
             if fail > 0, lsqvce.engine.BlockAccumulator.dayRankRefusal(sysID, d); end
             X = Ls \ (dsc .* Nlc);  z = Ls \ (dsc .* nll);
             Nred = Ncc - X.' * X;  Nred = (Nred + Nred.') / 2;
-            red = lsqvce.engine.ReducedContribution(Nred, ncc - X.' * z, ltl - z.' * z, m - numel(act), [], ...
-                                                    max(ltl, loc.ltlMass));
+            red = lsqvce.engine.ReducedContribution.fromNormals(Nred, ncc - X.' * z, ltl - z.' * z, m - numel(act), ...
+                                                                max(ltl, loc.ltlMass));
             it = struct('sysID', sysID, 'day', d, 'red', red, 'localIdx', act, 'm', m, ...
                         'R11', [], 'R12', [], 'r1', [], 'Nll', Nll, 'Nlc', Nlc, 'nll', nll);
         end
@@ -1381,11 +1295,11 @@ classdef BlockAccumulator < handle
                 if w == 0, continue, end
                 r = C.items(k).red;
                 if ~isempty(r.Rows)
-                    rs = lsqvce.engine.ReducedContribution([], [], [], w * r.dof, sqrt(w) * r.Rows, ...
-                                                           w * r.ltlMass, w * r.colMass);
+                    rs = lsqvce.engine.ReducedContribution.fromRows(w * r.dof, sqrt(w) * r.Rows, ...
+                                                                    w * r.ltlMass, w * r.colMass);
                 else
-                    rs = lsqvce.engine.ReducedContribution(w * r.N, w * r.n, w * r.ltl, w * r.dof, [], ...
-                                                           w * r.ltlMass, w * r.colMass);
+                    rs = lsqvce.engine.ReducedContribution.fromNormals(w * r.N, w * r.n, w * r.ltl, w * r.dof, ...
+                                                                       w * r.ltlMass, w * r.colMass);
                 end
                 acc.sys.merge(rs);
             end
@@ -1690,6 +1604,110 @@ classdef BlockAccumulator < handle
 
 
         %------------------------------------------------------------------
+        function [x, Cxx, s0sq, dof, vtv, rK, priorAbsorbed, rc0, rc1] = solveNormalWithPrior(obj)
+        %SOLVENORMALWITHPRIOR  solve on the normal backend with a common prior: the
+        %   prior folded into the reduced normals, Cholesky, the cancellation guard.
+        %   OUTPUT  as solveQRWithPrior, plus rc0, rc1  rcond of the common normal
+        %           before and after the prior (verbose only; [] otherwise)
+            rc0 = [];  rc1 = [];
+            % Fold the prior in as pseudo-observations, then solve.
+            [Nk, nk] = obj.prior.normals();
+            [Ncc, nc_, ltl, m] = obj.sys.commonBlocks();
+
+            N = Ncc + Nk;
+            n = nc_ + nk;
+            N = (N + N.')/2;
+
+            if lsqvce.util.verbosity.detail(obj.opt.Verbose)
+                rc0 = rcond(full((Ncc + Ncc.')/2));   % BEFORE the prior
+                rc1 = rcond(N);                       % AFTER the prior
+            end
+
+            [Lc, fail] = chol(N, 'lower');
+            if fail > 0
+                error('lsqvce:accum:priorNotPD', ...
+                    ['Even with the prior, the common normal matrix is not ' ...
+                     'positive definite. The prior does not span the null ' ...
+                     'space of the data.']);
+            end
+
+            % WP-133: no redundancy is refused first -- the exact fit's v'Pv ~ 0
+            % would read as cancellation below
+            dof  = m + obj.prior.nk - obj.nc;
+            lsqvce.engine.BlockAccumulator.needRedundancy(dof, m, obj.prior.nk, obj.nc);
+            x   = Lc.' \ (Lc \ n);
+            vtv = ltl + obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2 - n.'*x;
+            % WP-49: same rule and same guard as the backends -- one
+            % failure mode, one identifier per namespace. Negative OR
+            % > 8 digits lost against the total quadratic mass -> NaN;
+            % lsqvce.engine.residuals() supersedes it from a second pass.
+            % WP-151 (S2): against the l'Pl before the local elimination
+            % WP-183 (N-003): + n'x's own error, eps || |Lc'| |x| ||^2 (NormalEqSystem)
+            lPlTot = max([ltl, obj.sys.ltlMass, norm(abs(Lc.') * abs(x))^2]) + ...
+                     obj.prior.x0.'*obj.prior.x0/obj.prior.sigma^2;
+            poisoned = vtv < 0 || (lPlTot > 0 && ...
+                log10(max(lPlTot / max(vtv, realmin), 1)) > 8);
+            if poisoned
+                lsqvce.util.log.warn('lsqvce:accum:cancellation', ...
+                    ['v''Pv = %.3e on the prior-folded solve was ' ...
+                     'destroyed by cancellation (total quadratic mass ' ...
+                     '%.6e). RETURNING NaN; lsqvce.engine.residuals() ' ...
+                     'recomputes it honestly and SUPERSEDES it.'], ...
+                     vtv, lPlTot);
+                vtv = NaN;
+            end
+
+            [rK, priorAbsorbed] = obj.prior.redundancy(Lc);
+            s0sq = vtv / dof;
+
+            Ri  = Lc \ eye(obj.nc);
+            Cxx = s0sq * (Ri.' * Ri);
+            Cxx = (Cxx + Cxx.')/2;
+        end
+
+        %------------------------------------------------------------------
+        function logSolveSummary(obj, x, Cxx, s0sq, dof, priorAbsorbed, rK, rc0, rc1)
+        %LOGSOLVESUMMARY  The verbose block of solve: conditioning, dof, sigma0,
+        %   the prior's share, and the per-system local summary.
+        %   OUTPUT none (writes via lsqvce.util.log.msg)
+            % Conditioning: rcond is MATLAB's cheap 1-norm reciprocal
+            % condition estimate (0 = singular, 1 = perfectly conditioned).
+            % Show before and, if a common-side prior regularised the system,
+            % after -- so the effect of the regularisation is visible.
+            if ~isempty(obj.prior)
+                lsqvce.util.log.msg(['%srcond(N) = %.3e  ->  common prior ' ...
+                        '(regularisation)  ->  rcond(N_reg) = %.3e\n'], ...
+                        lsqvce.util.verbosity.banner('Conditioning'), rc0, rc1);
+            else
+                lsqvce.util.log.msg('%srcond(N) = %.3e   (no regularisation applied)\n', ...
+                    lsqvce.util.verbosity.banner('Conditioning'), rc0);
+            end
+            lsqvce.util.log.msg(['           nc = %d   dof = %.6g (redundancy = obs - params)   ' ...
+                    'sigma0 = %.6g\n'], obj.nc, dof, sqrt(s0sq));
+            lsqvce.util.log.msg(['           sigma0 is the a-posteriori variance factor; ' ...
+                    'it should be ~1 (>1 => noise larger than the model says).\n']);
+            if ~isempty(obj.prior)
+                lsqvce.util.log.msg(['           prior absorbed %.1f of %d DoF ' ...
+                         '(r_K = %.1f)\n'], priorAbsorbed, obj.prior.nk, rK);
+                if priorAbsorbed < 0.01*obj.prior.nk
+                    lsqvce.util.log.msg(['           the prior is doing almost nothing ' ...
+                             '-- you may not need it\n']);
+                elseif priorAbsorbed > 0.99*obj.prior.nk
+                    lsqvce.util.log.msg(['           the prior is doing almost EVERYTHING ' ...
+                             '-- the data is barely contributing\n']);
+                end
+            end
+            if sqrt(s0sq) < 0.5 || sqrt(s0sq) > 2
+                lsqvce.util.log.msg(['           sigma0 is far from 1 -- the covariance ' ...
+                         'model is off by roughly this factor.\n']);
+            end
+            % Compact per-system LOCAL parameter summary (estimates + sds),
+            % written to the log after the common solve. Full vectors are
+            % available via R.backSubstitute / acc.backSubstitute(sysID, x).
+            obj.logLocalSummary(x, Cxx, s0sq);
+        end
+
+        %------------------------------------------------------------------
         function commit(obj, out)
         %COMMIT  Merge one processed system into the accumulator (serial).
             obj.sys.merge(out.red);
@@ -1845,38 +1863,8 @@ classdef BlockAccumulator < handle
             [Nll, Nlc, Ncc, rhsL, rhsC, ltl, mObs] = loc.blocks(ic, il);
 
             if nl == 0
-                % R4 G-07: no local block. The Schur complement is the
-                % identity (Ncc_red = Ncc, dof_red = mObs); the stored blocks
-                % are the consistent EMPTY shapes so backSubstitute returns a
-                % 0x1 y, localCovariance a 0x0 Cyy, and residuals form
-                % l - A*x - B*y with B m x 0. localDiagnostics /
-                % applyRegularisation are bypassed (eig of an empty matrix is
-                % not a diagnostic); dg carries their full field set so every
-                % consumer (report, commit, verbose block) reads it unchanged.
-                if mObs == 0
-                    error('lsqvce:accum:localNotRedundant', ...
-                        'System %s has no observations.', string(sysID));
-                end
-                dg = struct('eig', zeros(0,1), 'V', zeros(0,0), 'condNll', 1, ...
-                            'rankDef', 0, 'spd', true, 'nullDir', zeros(0,1), ...
-                            'diagDom', 1, 'status', 'ok', 'regUsed', 'none', ...
-                            'lambdaUsed', 0);
-                Ncc  = (Ncc + Ncc.')/2;
-                if isa(loc, 'lsqvce.engine.QRSystem')     % R7 WP-112: the factor itself
-                    red = lsqvce.engine.ReducedContribution([], [], [], mObs, loc.reducedRows(0), [], ...
-                                                            loc.colMass);
-                else
-                    red = lsqvce.engine.ReducedContribution(Ncc, rhsC, ltl, mObs, [], [], diag(Ncc));
-                end
-                keep = struct('Nll_r', zeros(0,0), 'Nlc', zeros(0,nc), ...
-                              'rhsL_r', zeros(0,1), 'ltl', ltl, 'mObs', mObs, ...
-                              's0sq_hint', max(ltl,0)/max(mObs,1), ...
-                              'Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
-                if lsqvce.util.verbosity.detail(opt.Verbose)
-                    lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock(sprintf('System %s "%s"', string(sysID), sysName), ...
-                        {'observations',   sprintf('%d', mObs); ...
-                         'local unknowns', '0 (no pre-elimination)'}));
-                end
+                [red, dg, keep] = lsqvce.engine.BlockAccumulator.eliminateNoLocals( ...
+                                      loc, sysID, nc, opt, sysName, Ncc, rhsC, ltl, mObs);
                 return
             end
 
@@ -1896,34 +1884,8 @@ classdef BlockAccumulator < handle
             % (the regularisation is defined on Nll) and for a local factor
             % whose pivots fail QRSystem.RankTol (the pinv fallback's case).
             if isa(loc, 'lsqvce.engine.QRSystem') && strcmp(dg.regUsed, 'none')
-                [rows, R11, R12, r1] = loc.reducedRows(nl);
-                % WP-151 (S1): the pivots relative to their COLUMN's norm -- the
-                % sine of each local column's angle to the ones before it, which
-                % no choice of units moves; raw pivots read a t^2 column (t in
-                % seconds) as rank-deficient (x 10.7 formal sd off, dof + 1)
-                dR = abs(diag(R11)) .* lsqvce.engine.BlockAccumulator.columnScale(R11);
-                if numel(dR) == nl && min(dR) > lsqvce.engine.QRSystem.RankTol * max(dR)
-                    red  = lsqvce.engine.ReducedContribution([], [], [], mObs - nl, rows, [], ...
-                                                             loc.colMass(1:nc));
-                    keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
-                                  'ltl', ltl, 'mObs', mObs, ...
-                                  's0sq_hint', max(red.ltl, 0)/max(mObs - nl, 1), ...
-                                  'Rll', R11, 'Rlc', R12, 'rl', r1, 'Vll', []);   % WP-128: the exact factor
-                    if lsqvce.util.verbosity.detail(opt.Verbose)
-                        hdr = sprintf('System %s "%s"', string(sysID), sysName);
-                        lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock(hdr, ...
-                            {'observations',    sprintf('%d', mObs); ...
-                             'local unknowns',  sprintf('%d (eliminated on the QR factor)', nl); ...
-                             'cond(Nll)',       sprintf('%.3e', dg.condNll)}));
-                    end
-                    return
-                end
-                % WP-130: a pivot below RankTol -- the rank is decided ON the
-                % factor and the block stays there (rankReduced), instead of
-                % the pinv of the squared Nll below
-                [red, keep, dg] = lsqvce.engine.BlockAccumulator.rankReduced(R11, R12, r1, rows, ...
-                                      mObs, Nll_r, Nlc, rhsL_r, ltl, dg, loc.colMass(1:nc));
-                lsqvce.engine.BlockAccumulator.warnPinv(sysID, opt, dg);
+                [red, dg, keep] = lsqvce.engine.BlockAccumulator.eliminateOnFactor( ...
+                                      loc, nl, nc, sysID, sysName, opt, dg, mObs, Nll_r, Nlc, rhsL_r, ltl);
                 return
             end
 
@@ -1937,27 +1899,6 @@ classdef BlockAccumulator < handle
             isTsvd  = strcmp(dg.regUsed, 'tsvd');
             useBlk  = ~isempty(blkSize) && blkSize > 0 && mod(nl, blkSize) == 0 ...
                       && nl > blkSize && ~isTsvd;
-            if useBlk
-                % WP-133 (review 3): the block solve IGNORES the coupling between
-                % blocks -- a local column that spans two blocks put x 27 formal
-                % sd off without a word. Verify the declared structure first.
-                dq  = lsqvce.engine.BlockAccumulator.jacobiScale(Nll_r);   % WP-151: unit-free
-                off = Nll_r .* (dq * dq.');
-                for b = 1:nl / blkSize
-                    ib = (b-1)*blkSize + (1:blkSize);
-                    off(ib, ib) = 0;
-                end
-                % tol: the Schur complement's own rounding is ~eps |Nll|; 1e-12
-                % relative leaves 4 orders for accumulated rounding of the blocks
-                if norm(off, 'fro') > 1e-12 * norm(Nll_r .* (dq * dq.'), 'fro')
-                    lsqvce.util.log.warn('lsqvce:accum:notBlockDiagonal', ...
-                        ['System %s: LocalBlockSize = %d but the local normal matrix couples ' ...
-                         'its blocks (off-block norm %.2e of %.2e); the dense Schur ' ...
-                         'complement is used instead.'], string(sysID), blkSize, ...
-                         norm(off, 'fro'), norm(Nll_r, 'fro'));
-                    useBlk = false;
-                end
-            end
 
             % Pre-elimination must never abort. Ordinary ill conditioning is the
             % QR backend's job and the regularisation above; only a genuinely
@@ -1965,43 +1906,167 @@ classdef BlockAccumulator < handle
             RHS = [Nlc, rhsL_r];
 
             if useBlk
-                nBlk = nl / blkSize;
-                Z    = zeros(nl, nc+1);
-                ok   = true;
-                for b = 1:nBlk
-                    ib = (b-1)*blkSize + (1:blkSize);
-                    db = dq(ib);  Nb = Nll_r(ib, ib) .* (db * db.');   % WP-151: equilibrated
-                    if rcond(Nb) < eps
-                        ok = false;  break
-                    end
-                    Z(ib,:) = db .* (Nb \ (db .* RHS(ib,:)));
-                end
-                if ok
-                    Ncc_red = Ncc    - Nlc.'*Z(:,1:nc);
-                    ncc_red = rhsC   - Nlc.'*Z(:,end);
-                    ltl_red = ltl    - rhsL_r.'*Z(:,end);
-                    dof_red = mObs   - nl;
-                    Ncc_red = (Ncc_red + Ncc_red.')/2;
-                    red  = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
-                                                             [], ltl, diag(Ncc));   % WP-151/182: + the masses
-                    keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
-                                  'ltl', ltl, 'mObs', mObs, ...
-                                  's0sq_hint', max(ltl_red,0)/max(dof_red,1), ...
-                                  'Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
-                    if lsqvce.util.verbosity.detail(opt.Verbose)
-                        lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock(sprintf('System %s "%s"', string(sysID), sysName), ...
-                            {'observations',    sprintf('%d', mObs); ...
-                             'local unknowns',  sprintf('%d (%d blocks of %d)', nl, nBlk, blkSize); ...
-                             'cond(Nll)',       sprintf('%.3e', dg.condNll); ...
-                             'regularisation',  char(dg.regUsed)}));
-                    end
-                    return
-                end
-                lsqvce.util.log.warn('lsqvce:accum:blockSchurFailed', ...
-                    ['A local block of system %s is singular; falling back to the ' ...
-                     'dense Schur complement.'], string(sysID));
+                [red, keep, done] = lsqvce.engine.BlockAccumulator.eliminateBlockDiagonal( ...
+                                        Nll_r, Nlc, rhsL_r, RHS, Ncc, rhsC, ltl, mObs, nl, nc, blkSize, ...
+                                        sysID, sysName, opt, dg);
+                if done, return, end
             end
 
+            [red, dg, keep] = lsqvce.engine.BlockAccumulator.eliminateDense( ...
+                                  Nll, Nll_r, Nlc, rhsL_r, RHS, Ncc, rhsC, ltl, mObs, nl, nc, isTsvd, ...
+                                  sysID, sysName, opt, dg);
+        end
+
+        %------------------------------------------------------------------
+        function [red, dg, keep] = eliminateNoLocals(loc, sysID, nc, opt, sysName, Ncc, rhsC, ltl, mObs)
+        %ELIMINATENOLOCALS  preeliminate for a system without local parameters (nl = 0).
+        %   OUTPUT  red  the unreduced contribution;  dg  the diagnostics of an
+        %           empty local block;  keep  the empty local blocks
+            % R4 G-07: no local block. The Schur complement is the
+            % identity (Ncc_red = Ncc, dof_red = mObs); the stored blocks
+            % are the consistent EMPTY shapes so backSubstitute returns a
+            % 0x1 y, localCovariance a 0x0 Cyy, and residuals form
+            % l - A*x - B*y with B m x 0. localDiagnostics /
+            % applyRegularisation are bypassed (eig of an empty matrix is
+            % not a diagnostic); dg carries their full field set so every
+            % consumer (report, commit, verbose block) reads it unchanged.
+            if mObs == 0
+                error('lsqvce:accum:localNotRedundant', ...
+                    'System %s has no observations.', string(sysID));
+            end
+            dg = struct('eig', zeros(0,1), 'V', zeros(0,0), 'condNll', 1, ...
+                        'rankDef', 0, 'spd', true, 'nullDir', zeros(0,1), ...
+                        'diagDom', 1, 'status', 'ok', 'regUsed', 'none', ...
+                        'lambdaUsed', 0);
+            Ncc  = (Ncc + Ncc.')/2;
+            if isa(loc, 'lsqvce.engine.QRSystem')     % R7 WP-112: the factor itself
+                red = lsqvce.engine.ReducedContribution.fromRows(mObs, loc.reducedRows(0), [], loc.colMass);
+            else
+                red = lsqvce.engine.ReducedContribution.fromNormals(Ncc, rhsC, ltl, mObs, [], diag(Ncc));
+            end
+            keep = struct('Nll_r', zeros(0,0), 'Nlc', zeros(0,nc), ...
+                          'rhsL_r', zeros(0,1), 'ltl', ltl, 'mObs', mObs, ...
+                          's0sq_hint', max(ltl,0)/max(mObs,1), ...
+                          'Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
+            if lsqvce.util.verbosity.detail(opt.Verbose)
+                lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock( ...
+                    sprintf('System %s "%s"', string(sysID), sysName), ...
+                    {'observations',   sprintf('%d', mObs); ...
+                     'local unknowns', '0 (no pre-elimination)'}));
+            end
+        end
+
+        %------------------------------------------------------------------
+        function [red, dg, keep] = eliminateOnFactor(loc, nl, nc, sysID, sysName, opt, dg, ...
+                                                     mObs, Nll_r, Nlc, rhsL_r, ltl)
+        %ELIMINATEONFACTOR  preeliminate on the QR factor (QR backend, no regularisation).
+        %   Full-rank local pivots: the reduced rows; otherwise rankReduced.
+        %   OUTPUT  red, dg, keep as preeliminate (dg changed by rankReduced only)
+            [rows, R11, R12, r1] = loc.reducedRows(nl);
+            % WP-151 (S1): the pivots relative to their COLUMN's norm -- the
+            % sine of each local column's angle to the ones before it, which
+            % no choice of units moves; raw pivots read a t^2 column (t in
+            % seconds) as rank-deficient (x 10.7 formal sd off, dof + 1)
+            dR = abs(diag(R11)) .* lsqvce.engine.BlockAccumulator.columnScale(R11);
+            if numel(dR) == nl && min(dR) > lsqvce.engine.QRSystem.RankTol * max(dR)
+                red  = lsqvce.engine.ReducedContribution.fromRows(mObs - nl, rows, [], loc.colMass(1:nc));
+                keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
+                              'ltl', ltl, 'mObs', mObs, ...
+                              's0sq_hint', max(red.ltl, 0)/max(mObs - nl, 1), ...
+                              'Rll', R11, 'Rlc', R12, 'rl', r1, 'Vll', []);   % WP-128: the exact factor
+                if lsqvce.util.verbosity.detail(opt.Verbose)
+                    hdr = sprintf('System %s "%s"', string(sysID), sysName);
+                    lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock(hdr, ...
+                        {'observations',    sprintf('%d', mObs); ...
+                         'local unknowns',  sprintf('%d (eliminated on the QR factor)', nl); ...
+                         'cond(Nll)',       sprintf('%.3e', dg.condNll)}));
+                end
+                return
+            end
+            % WP-130: a pivot below RankTol -- the rank is decided ON the
+            % factor and the block stays there (rankReduced), instead of
+            % the pinv of the squared Nll below
+            [red, keep, dg] = lsqvce.engine.BlockAccumulator.rankReduced(R11, R12, r1, rows, ...
+                                  mObs, Nll_r, Nlc, rhsL_r, ltl, dg, loc.colMass(1:nc));
+            lsqvce.engine.BlockAccumulator.warnPinv(sysID, opt, dg);
+        end
+
+        %------------------------------------------------------------------
+        function [red, keep, done] = eliminateBlockDiagonal(Nll_r, Nlc, rhsL_r, RHS, Ncc, rhsC, ltl, ...
+                                                            mObs, nl, nc, blkSize, sysID, sysName, opt, ...
+                                                            dg)
+        %ELIMINATEBLOCKDIAGONAL  preeliminate block by block (LocalBlockSize), after
+        %   verifying that Nll_r does not couple its blocks.
+        %   OUTPUT  red, keep as preeliminate;  done  false when the blocks are coupled
+        %           or one is singular (each warns; red, keep are then [] and the
+        %           caller takes the dense path)
+            red = [];  keep = [];  done = false;
+            % WP-133 (review 3): the block solve IGNORES the coupling between
+            % blocks -- a local column that spans two blocks put x 27 formal
+            % sd off without a word. Verify the declared structure first.
+            dq  = lsqvce.engine.BlockAccumulator.jacobiScale(Nll_r);   % WP-151: unit-free
+            off = Nll_r .* (dq * dq.');
+            for b = 1:nl / blkSize
+                ib = (b-1)*blkSize + (1:blkSize);
+                off(ib, ib) = 0;
+            end
+            % tol: the Schur complement's own rounding is ~eps |Nll|; 1e-12
+            % relative leaves 4 orders for accumulated rounding of the blocks
+            if norm(off, 'fro') > 1e-12 * norm(Nll_r .* (dq * dq.'), 'fro')
+                lsqvce.util.log.warn('lsqvce:accum:notBlockDiagonal', ...
+                    ['System %s: LocalBlockSize = %d but the local normal matrix couples ' ...
+                     'its blocks (off-block norm %.2e of %.2e); the dense Schur ' ...
+                     'complement is used instead.'], string(sysID), blkSize, ...
+                     norm(off, 'fro'), norm(Nll_r, 'fro'));
+                return
+            end
+
+            nBlk = nl / blkSize;
+            Z    = zeros(nl, nc+1);
+            ok   = true;
+            for b = 1:nBlk
+                ib = (b-1)*blkSize + (1:blkSize);
+                db = dq(ib);  Nb = Nll_r(ib, ib) .* (db * db.');   % WP-151: equilibrated
+                if rcond(Nb) < eps
+                    ok = false;  break
+                end
+                Z(ib,:) = db .* (Nb \ (db .* RHS(ib,:)));
+            end
+            if ok
+                Ncc_red = Ncc    - Nlc.'*Z(:,1:nc);
+                ncc_red = rhsC   - Nlc.'*Z(:,end);
+                ltl_red = ltl    - rhsL_r.'*Z(:,end);
+                dof_red = mObs   - nl;
+                Ncc_red = (Ncc_red + Ncc_red.')/2;
+                red  = lsqvce.engine.ReducedContribution.fromNormals(Ncc_red, ncc_red, ltl_red, dof_red, ...
+                                                                     ltl, diag(Ncc));   % WP-151/182: + the masses
+                keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
+                              'ltl', ltl, 'mObs', mObs, ...
+                              's0sq_hint', max(ltl_red,0)/max(dof_red,1), ...
+                              'Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
+                if lsqvce.util.verbosity.detail(opt.Verbose)
+                    lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock( ...
+                        sprintf('System %s "%s"', string(sysID), sysName), ...
+                        {'observations',    sprintf('%d', mObs); ...
+                         'local unknowns',  sprintf('%d (%d blocks of %d)', nl, nBlk, blkSize); ...
+                         'cond(Nll)',       sprintf('%.3e', dg.condNll); ...
+                         'regularisation',  char(dg.regUsed)}));
+                end
+                done = true;
+                return
+            end
+            lsqvce.util.log.warn('lsqvce:accum:blockSchurFailed', ...
+                ['A local block of system %s is singular; falling back to the ' ...
+                 'dense Schur complement.'], string(sysID));
+        end
+
+        %------------------------------------------------------------------
+        function [red, dg, keep] = eliminateDense(Nll, Nll_r, Nlc, rhsL_r, RHS, Ncc, rhsC, ltl, ...
+                                                  mObs, nl, nc, isTsvd, sysID, sysName, opt, dg)
+        %ELIMINATEDENSE  preeliminate by the dense Schur complement of the Jacobi-
+        %   equilibrated block, with the pseudo-inverse fallback (or the TSVD
+        %   truncation) when it is singular.
+        %   OUTPUT  red, dg, keep as preeliminate
             kPinv = struct('Rll', zeros(0), 'Rlc', zeros(0, nc), 'rl', zeros(0, 1), 'Vll', []);
             nRank = nl;
             % WP-151 (S1): every rank decision and solve on the JACOBI-EQUILIBRATED
@@ -2048,8 +2113,8 @@ classdef BlockAccumulator < handle
 
             Ncc_red = (Ncc_red + Ncc_red.')/2;
 
-            red = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
-                                                    [], ltl, diag(Ncc));   % WP-151 (S2), WP-183: the masses
+            red = lsqvce.engine.ReducedContribution.fromNormals(Ncc_red, ncc_red, ltl_red, dof_red, ...
+                                                                ltl, diag(Ncc));   % WP-151 (S2), WP-183: the masses
 
             keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, ...
                           'ltl', ltl, 'mObs', mObs, ...
@@ -2057,7 +2122,8 @@ classdef BlockAccumulator < handle
                           'Rll', kPinv.Rll, 'Rlc', kPinv.Rlc, 'rl', kPinv.rl, 'Vll', kPinv.Vll);
 
             if lsqvce.util.verbosity.detail(opt.Verbose)
-                lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock(sprintf('System %s "%s"', string(sysID), sysName), ...
+                lsqvce.util.log.msg('%s', lsqvce.util.verbosity.fieldBlock( ...
+                    sprintf('System %s "%s"', string(sysID), sysName), ...
                     {'observations',    sprintf('%d', mObs); ...
                      'local unknowns',  sprintf('%d', nl); ...
                      'cond(Nll)',       sprintf('%.3e', dg.condNll); ...
@@ -2087,7 +2153,7 @@ classdef BlockAccumulator < handle
             kp = sv > lsqvce.engine.QRSystem.RankTol * max(sv);
             Us = U(:, 1:ns);  U2 = [Us(:, ~kp), U(:, ns+1:end)];  U1 = Us(:, kp);
             V1 = V(:, 1:ns);  V1 = dc .* V1(:, kp);  k = nnz(kp);
-            red = lsqvce.engine.ReducedContribution([], [], [], mObs - k, [U2.' * [R12, r1]; rows], [], mass);
+            red = lsqvce.engine.ReducedContribution.fromRows(mObs - k, [U2.' * [R12, r1]; rows], [], mass);
             keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'rhsL_r', rhsL_r, 'ltl', ltl, 'mObs', mObs, ...
                           's0sq_hint', max(red.ltl, 0)/max(mObs - k, 1), ...
                           'Rll', diag(sv(kp)), 'Rlc', U1.' * R12, 'rl', U1.' * r1, 'Vll', V1);

@@ -1111,10 +1111,12 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
   task = lsqvce.TaskDefinition.fromBatches(@batchFcn, NumBatches=K, X0=x0)
 
   A TaskDefinition is a handle object you fill with flat add-calls. Every
-  call checks its arguments at once and names the one at fault -- except a
-  system's Id and Arcs, which fit checks when it compiles the task
-  (lsqvce:fit:*); nothing is read until LSQVCE.FIT(task, ...) runs. disp(task) prints what was
-  declared: parameter templates per scope, systems, streams and priors.
+  call checks its arguments at once and names the one at fault (a system's
+  Arcs when the first stream that reads them is added); what spans systems
+  or streams -- unique Ids of one kind, a schedule on every stream or none --
+  is checked when the task compiles. Nothing is read until
+  LSQVCE.FIT(task, ...) runs. disp(task) prints what was declared: parameter
+  templates per scope, systems, streams and priors.
 
   WHERE THE DAILY WORK GOES. A system's Prepare function (addSystem) runs
   once per system and day, before its streams; each stream's Build function
@@ -1203,8 +1205,13 @@ LSQVCE.TASKDEFINITION  Declare a least-squares task: parameters, systems, stream
                                            on an in-memory task
     lsqvce:TaskDefinition:badGroups        Groups without X0, or names that are
                                            empty or repeated (fromBatches)
-    lsqvce:TaskDefinition:badArcs          a system mixes scheduled and
-                                           unscheduled streams
+    lsqvce:TaskDefinition:badArcs          an Arcs that is no count, no vector of
+                                           distinct positive integer ids and no
+                                           function handle (raised by the addStream
+                                           that reads it); a system mixes scheduled
+                                           and unscheduled streams
+    lsqvce:TaskDefinition:badId            a system's Id is neither a finite real
+                                           number nor a single character
     lsqvce:TaskDefinition:incomplete       declaration() of a task without a
                                            common parameter, a system, a stream
                                            per system, or a calendar
@@ -1306,8 +1313,13 @@ LSQVCE.SYSTEMDEFINITION  One observing system of a task: local parameters, strea
     lsqvce:TaskDefinition:missingArgument  addStream without Build or Noise; a prior
                                            without Sigma
     lsqvce:TaskDefinition:priorTarget      a prior gives both On and L, or neither
-    lsqvce:TaskDefinition:badArcs          (at declaration) some streams have a
-                                           schedule and others none
+    lsqvce:TaskDefinition:badArcs          addStream: the stream's Arcs, or the system's
+                                           it inherits, is no count, no vector of
+                                           distinct positive integer ids and no
+                                           function handle; (at declaration) some
+                                           streams have a schedule and others none
+    lsqvce:TaskDefinition:badId            addSystem: Id is neither a finite real number
+                                           nor a single character
     lsqvce:TaskDefinition:incomplete       (at declaration) a system without a stream,
                                            or without a calendar
     MATLAB:validators:*                    Scope, Estimate, Axes of the wrong kind
@@ -1695,8 +1707,9 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
 
   opts = lsqvce.Options()                       every default
-  opts = lsqvce.Options(Name, Value, ...)       override some (names spelled exactly:
-                                                case-sensitive here, unlike fit)
+  opts = lsqvce.Options(Name, Value, ...)       override some (names in any case, as
+                                                on fit; an unknown name or an unpaired
+                                                argument is refused by MATLAB)
   opts.Name = Value                             change one later (a typed knob and a
                                                 group field name are checked at once;
                                                 Verbose, OnPass, Noise.Grid and
@@ -2816,6 +2829,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:TaskDefinition:badGroups` | TaskDefinition | error | v7.2 |
 | `lsqvce:TaskDefinition:wrongKind` | TaskDefinition | error | v7.0.0 |
 | `lsqvce:TaskDefinition:badArcs` | SystemDefinition | error | v7.0.0 |
+| `lsqvce:TaskDefinition:badId` | SystemDefinition | error | v7.5.2 |
 | `lsqvce:TaskDefinition:incomplete` | SystemDefinition, TaskDefinition | error | v7.0.0 |
 | `lsqvce:DayContext:unknownName` | DayContext | error | v7.0.0 |
 | `lsqvce:DayContext:arcRequired` | DayContext | error | v7.0.0 |

@@ -12,11 +12,8 @@ function tests = test_options
 %
 %   See also LSQVCE.OPTIONS, LSQVCE.FIT, TEST_FIT
 %
-%   Updated 2026-10-14 (CEST, UTC+02:00), WP-135: Noise.Whitener validated in
-%   any case. With assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-10-13 (CEST, UTC+02:00), WP-131: fit's pairs override opts
-%   field by field. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits D-011).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87.
     tests = functiontests(localfunctions);
@@ -80,6 +77,28 @@ function testTypedRefusalsAtAssignment(tc)
     tc.verifyError(@() lsqvce.Options(Backend="lu"),     'MATLAB:validators:mustBeMember');
     tc.verifyError(@() lsqvce.Options(Verbose=7),        'lsqvce:Options:badVerbose');
     tc.verifyError(@() lsqvce.Options(Noise=struct('Grid', "lots")), 'lsqvce:Options:badGrid');
+end
+
+function testConstructorMatchesNamesLikeFit(tc)
+% categories: contract, robustness
+    % WP-191 (readability review D-011): the constructor had no arguments block --
+    % its name lookup was case-sensitive, unlike fit(..., Name=Value), and an odd
+    % argument count died on an index error. It now declares nv.?lsqvce.Options,
+    % the block fit uses.
+    o = lsqvce.Options(estimate="noise", maxpasses=3, noise=struct('Grid', 16));
+    tc.verifyEqual(o.Estimate, "noise", 'a name in another case matches, as on fit');
+    tc.verifyEqual(o.MaxPasses, 3);
+    tc.verifyEqual(o.Noise.Grid, 16, 'the group setter still merges onto the defaults');
+    tc.verifyEqual(o.Noise.Whitener, "toeplitz");
+    threw = false;  id = '';
+    try
+        lsqvce.Options('Estimate', "noise", 'MaxPasses');
+    catch ex
+        threw = true;  id = ex.identifier;
+    end
+    tc.verifyTrue(threw, 'an odd argument count is refused');
+    tc.verifyFalse(any(strcmp(id, {'MATLAB:badsubscript', 'MATLAB:index:outOfBounds'})), ...
+        sprintf('refused by the argument validation, not an index error (got %s)', id));
 end
 
 function testWhitenerIsValidatedInAnyCase(tc)
