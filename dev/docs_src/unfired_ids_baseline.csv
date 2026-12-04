@@ -47,7 +47,6 @@ lsqvce:covModel:noSigma,engine.covModel
 lsqvce:covModel:noVAR,engine.covModel
 lsqvce:covModel:notWholeEpochs,engine.covModel
 lsqvce:covModel:psdSanitationEscape,engine.covModel
-lsqvce:crossCorr:shortSeries,kernel.crossCorr
 lsqvce:datum:BnotNull,engine.datum
 lsqvce:datum:badB,engine.datum
 lsqvce:datum:rankDeficientB,engine.datum

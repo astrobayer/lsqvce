@@ -2404,6 +2404,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:arcVarianceFactors:clamped` | engine.arcVarianceFactors | warning | v4.0 |
 | `lsqvce:armaACV:nonStationary` | kernel.armaACV | error | v4.0 |
 | `lsqvce:armaACV:zeroLeadingAR` | kernel.armaACV | error | v4.0 |
+| `lsqvce:armaACV:notNormalised` | kernel.armaACV | error | v7.5.2 |
 | `lsqvce:armaWhiten:acvTooShort` | kernel.armaWhiten | error | v4.0 |
 | `lsqvce:armaWhiten:badSigma` | kernel.armaWhiten | error | v4.0 |
 | `lsqvce:armaWhiten:sizeMismatch` | kernel.armaWhiten | error | v4.0 |

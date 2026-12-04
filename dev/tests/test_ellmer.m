@@ -527,6 +527,19 @@ function test_psdVCE_freeze_redundancy_holds_weak_bins(tc)
     k = find(strcmp(a.nv(1:2:end), 'Smooth'));
     tc.verifyEqual(a.nv{2*k}, 2);
 end
+function test_psdVCE_end_bins_weigh_as_r0_does(tc)
+% categories: precision, reference
+    % WP-184 (review of 7.5.0, L-004): abar weighs the free bins as r(0) does
+    % (hatACV: c_j = 2 inside, 1 at both ends); an end weight of 2 went
+    % undetected. Both ends free, two inner bins held: abar by hand is
+    % (1*2 + 2*3 + 2*3 + 1*6) / (1 + 2 + 2 + 1) = 10/3 (with 2 at the ends: 3.5).
+    T = [1; 0.1; 0.1; 1; 1; 1];  Q = [2; 7; 7; 3; 3; 6] .* T;
+    p = lsqvce.engine.psdVCE(Q, T, ones(6, 1), 'FreezeRedundancy', 0.5);
+    tc.verifyEqual(p.frozen, [false; true; true; false; false; false]);
+    % tol: 1e-14 absolute -- four products and one division of O(10) numbers
+    tc.verifyEqual(p.abar, 10/3, 'AbsTol', 1e-14, 'the ends weigh 1, the inner bins 2');
+    tc.verifyEqual(p.alpha2([2 3]), [10/3; 10/3], 'AbsTol', 1e-14, 'a held bin takes abar');   % tol: as above
+end
 function test_psdVCE_smoothed_fixed_point_settles(tc)
 % categories: robustness, contract
     % WP-131: with Smooth > 0 the state S is smoothed but maxDev was max|alpha2
