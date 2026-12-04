@@ -162,11 +162,14 @@ function out = adjustVCEjoint(accFcn, opt)
 %              HUBER (WP-182, numerics review of 7.5.0, N-001): with nothing
 %              rejected the sweep saw every blunder and the hard solution set
 %              every factor to 1 -- "huber" returned the plain answer (level
-%              x 13.2, x 6 sd off). Now the sweep WINSORISES: every epoch's w
-%              beyond c (the scale as above) is moved to +-c by a pseudo-
-%              observation shift, and the deficit this costs the redundancy
-%              enters lag by lag (LSQVCE.KERNEL.WINSORDEFICIT, exact in
-%              expectation for any law: ~18 % of a clean sample is clipped,
+%              x 13.2, x 6 sd off). Now the sweep WINSORISES: every arc's
+%              residual is whitened under its law (z = C e, P = C'C), each
+%              standardised innovation beyond c (the scale as above) is moved
+%              to +-c by a pseudo-observation shift, and the deficit this
+%              costs the redundancy enters lag by lag
+%              (LSQVCE.KERNEL.WINSORDEFICIT; on Baarda's w, whose neighbours
+%              correlate, the shift did not clip a red stream's blunders;
+%              exact in expectation for any law: ~18 % of a clean sample is clipped,
 %              so the cross terms between clipped epochs count). The
 %              returned solution keeps Huber's partial factors (it is the
 %              IRLS solution), and its sigma0^2 is the winsorised Helmert
