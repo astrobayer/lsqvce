@@ -17,17 +17,16 @@ function key = rowWeightKey(sysID, day, obsType, arcId)
 %           %d, other numbers with %.17g (round-trip exact; R7-06: %g kept
 %           six digits and merged day ids). WP-139.
 %   ERRORS  none of its own
-%   EXAMPLE lsqvce.util.rowWeightKey(1, 59396, 'kbr', 3)     -> '1|59396|kbr|3'
-%           lsqvce.util.rowWeightKey(1, 20260901, 'kbr', 3)  -> '1|20260901|kbr|3'
+%   EXAMPLE
+%       k1 = lsqvce.util.rowWeightKey(1, 59396, 'kbr', 3)      % '1|59396|kbr|3'
+%       k2 = lsqvce.util.rowWeightKey(1, 20260901, 'kbr', 3)   % '1|20260901|kbr|3'
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.MAKELOADER
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b.
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-140: the H1 line names the unit
-%   in full, lsqvce.util.rowWeightKey, as HANDOVER 6.2.1 asks (it read the
-%   bare name). With assistance from Claude (Anthropic), model Claude Opus
-%   5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     key = sprintf('%s|%s|%s|%s', asText(sysID), asText(day), char(obsType), asText(arcId));
 end
 

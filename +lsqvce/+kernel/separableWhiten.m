@@ -53,13 +53,15 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %     detects that case and reports 'needs-var'. Do not assume; test.
 %
 %   EXAMPLE
-%     % 3-D positions, 5 s sampling, full per-epoch covariance from PPP
-%     d   = 3;
-%     Cep = ppp.covariance;                     % nEpoch x 3 x 3
-%     [a, s2] = lsqvce.kernel.levinsonDurbin(lsqvce.kernel.psd2acv(f, S, dt, p+1), p);
-%     r   = lsqvce.kernel.psd2acv(f, S, dt, max(p,2));
-%
-%     [Aw,Bw,lw] = lsqvce.kernel.separableWhiten(a, sqrt(s2), r, Cep, d, A, B, l, true);
+%     % 3-D positions, 200 epochs, an AR(1) in time, a full 3 x 3 covariance per epoch
+%     d = 3;  nE = 200;  m = d*nE;
+%     a = [1 -0.8];  s = 0.5;
+%     r = s^2 * lsqvce.kernel.armaACV(a, 1, 2);        % startup lags, scaled by s^2
+%     C0  = [4 1 0.5; 1 4 0.8; 0.5 0.8 9];             % vertical worse, correlated
+%     Cep = repmat(reshape(C0, [1 3 3]), nE, 1, 1);    % nEpoch x 3 x 3
+%     A = randn(m, 4);  l = randn(m, 1);               % EPOCH-MAJOR rows
+%     [Aw,~,lw] = lsqvce.kernel.separableWhiten(a, s, r, Cep, d, A, [], l, true);
+%     x = Aw \ lw;                                     % the GLS estimate
 %
 %   INPUT
 %     a            1x(p+1) double  temporal AR polynomial [1 a1 ... ap], shared
@@ -111,11 +113,8 @@ function [Aw, Bw, lw] = separableWhiten(a, s, r, sigEpoch, d, A, B, l, isFirstBa
 %
 %   See also LSQVCE.KERNEL.CROSSCORR, LSQVCE.KERNEL.ARMAWHITEN, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, D-014, E-025, E-027, E-028):
-%   the call form names its argument groups; the model is D (R_t kron I_d) D';
-%   sigEpoch's two shapes say their units (std or covariance); every id has its
-%   plain cause under ERRORS. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(9,9);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense

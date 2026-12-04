@@ -67,12 +67,13 @@ classdef QRSystem < handle
 %     comment in merge().
 %
 %   EXAMPLE
-%     acc = lsqvce.engine.QRSystem(10);
-%     for k = 1:nBatch
-%         [Ab, lb] = getWhitenedBatch(k);
+%     acc = lsqvce.engine.QRSystem(3);
+%     x0  = [1; 2; 3];
+%     for k = 1:4                                % four whitened batches of 50 rows
+%         Ab = randn(50, 3);  lb = Ab*x0 + 0.1*randn(50, 1);
 %         acc.add(Ab, lb);
 %     end
-%     [x, Cxx, s0sq, dof] = acc.solve();
+%     [x, Cxx, s0sq, dof] = acc.solve();         % x ~ x0, s0sq ~ 0.01, dof = 197
 %
 %   ERRORS
 %     lsqvce:qr:badWidth       a block's column count disagrees with the first
@@ -112,9 +113,8 @@ classdef QRSystem < handle
 %
 %   See also LSQVCE.ENGINE.NORMALEQSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-024):
-%   noRedundancy moved from ACCURACY to ERRORS. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %
 %   Generated with assistance from Claude (Anthropic), model Claude
 %   Opus 4.8.

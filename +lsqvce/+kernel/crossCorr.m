@@ -79,9 +79,8 @@ function c = crossCorr(w, d, opt)
 %     testCrossCorrDetectsNeedsVAR)). WP-139.
 %
 %   EXAMPLE
-%     res = acc.residuals(sol);
-%     w   = vertcat(res.sys(1).obs.w);
-%     c   = lsqvce.kernel.crossCorr(w, 3, 'Plot', true);
+%     w = randn(3*2000, 1);              % white residuals, 2000 epochs of 3 axes
+%     c = lsqvce.kernel.crossCorr(w, 3, 'Plot', true);
 %
 %     lsqvce.util.log.msg('%s: %s\n', c.verdict, c.advice);
 %     disp(squeeze(c.Rcorr(1,:,:)))      % R(0) as a correlation -- ~ the identity
@@ -96,12 +95,8 @@ function c = crossCorr(w, d, opt)
 %
 %   See also LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.COVMODEL
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003, A-015, D-006, E-019, E-025, E-027):
-%   w is defined as the whitened residual F*v; options spelled MaxLag, Alpha,
-%   Plot, MaxLag stated as the highest lag; the verdict's 3 x band margin is
-%   stated; a VAR is fitted by WHITTLE and VARWHITEN, not 'not implemented';
-%   shortSeries has its cause. With assistance from Claude (Anthropic), model
-%   Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     w

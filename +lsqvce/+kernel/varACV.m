@@ -40,6 +40,11 @@ function G = varACV(A, Sigma, K)
 %     lags exactly (test_signalCore (testCovModelTakesAVar1)). The Python
 %     mirror dev/validation/v6verify.py holds both to 1e-11. WP-139.
 %
+%   EXAMPLE
+%     A1 = [0.4 0.1; -0.2 0.5];  Sigma = [1 0.3; 0.3 0.73];   % VAR(1), d = 2
+%     G = lsqvce.kernel.varACV(A1, Sigma, 5);   % Gamma(0..5), 2 x 2 x 6
+%     norm(G(:,:,1) - A1*G(:,:,2).' - Sigma)    % ~ 1e-16: Yule-Walker at lag 0
+%
 %   ERRORS
 %     lsqvce:varACV:badA           the coefficient array is not d x d x p
 %     lsqvce:varACV:notStationary  the VAR process is not stationary, so no
@@ -47,9 +52,8 @@ function G = varACV(A, Sigma, K)
 %
 %   See also LSQVCE.KERNEL.WHITTLE, LSQVCE.KERNEL.VARWHITEN, LSQVCE.KERNEL.ARMAACV
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-015, Low):
-%   K is stated as the highest lag; the mirror's path is dev/validation. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(3,3);
     [d, d2, p] = size(A);

@@ -53,7 +53,7 @@ function chk = checkPSD(cm, dt, opt, doPlot)
 %     H  = 1 ./ (exp(-1i*2*pi*f*dt*(0:3)) * [1 -1.6 0.9 -0.25].');
 %     cm = struct('type','psd','f',f,'S', 0.7^2*dt*2*abs(H).^2);
 %
-%     chk = lsqvce.engine.checkPSD(cm, dt, struct('arOrder',20), true);
+%     chk = lsqvce.engine.checkPSD(cm, dt, struct('arOrder',20));   % add true to plot
 %     assert(strcmp(chk.verdict,'good'), 'raise arOrder');
 %
 %   ACCURACY
@@ -76,9 +76,8 @@ function chk = checkPSD(cm, dt, opt, doPlot)
 %
 %   See also LSQVCE.ENGINE.COVMODEL, LSQVCE.KERNEL.LEVINSONDURBIN, LSQVCE.KERNEL.AR2ARMA
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-017,
-%   E-025): it checks the AR reduction only; ERRORS and WARNINGS state one plain
-%   cause each. With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(2,4);
     if nargin < 3 || isempty(opt),    opt    = struct(); end

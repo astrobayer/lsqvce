@@ -129,12 +129,18 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %                (v10review.py T3c: block realisation == joint inverse)
 %
 %   EXAMPLE
-%     % Sigma = W'W for this arc; A its design; N = U'U the accumulated normals.
+%     % one arc of 120 epochs: AR(1)-like Sigma = W'W, a quadratic trend design A
+%     n = 120;  t = (0:n-1).'/n;  P = 3;
+%     W = chol(toeplitz(0.9 .^ (0:n-1)));       % upper factor of Sigma
+%     A = [ones(n,1) t t.^2];
+%     l = A*[1; 2; 3] + W' * randn(n, 1);
+%     Abar = W' \ A;   lbar = W' \ l;          % as the accumulator whitened
+%     U = chol(Abar.'*Abar);                     % N = U'U, the accumulated normals
+%     ebar = lbar - Abar * (U \ (U.' \ (Abar.'*lbar)));   % = W^-T ehat
 %     Zb  = sign(randn(P, 100))/sqrt(100);
-%     UiZ = U \ Zb;                       % ONCE for all arcs
-%     Abar = W' \ A;   ebar = W' \ ehat;  % per arc (as the accumulator whitened)
+%     UiZ = U \ Zb;                              % ONCE for all arcs
 %     r = lsqvce.kernel.redundancyLags(Abar, W, UiZ, ebar, 60);
-%     r.s(1)          % s_0
+%     r.s(1)          % s_0 = trace(Rbar), a stochastic (100-probe) estimate
 %
 %   ACCURACY
 %     Independent dense references on the same arc (test_ellmer): s_n and
@@ -169,11 +175,8 @@ function out = redundancyLags(Abar, W, UiZ, ebar, nMaxLag, opt)
 %
 %   Created 2026-07-18 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, A-015, B-006, E-025, E-027):
-%   W is stated as the upper Cholesky factor of Sigma, not the whitener; nMaxLag
-%   is a count; MEMORY describes the FFT and Levinson/Gohberg-Semencul sums of
-%   today; every error id has its plain cause. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     Abar (:,:) double
     W (:,:) double

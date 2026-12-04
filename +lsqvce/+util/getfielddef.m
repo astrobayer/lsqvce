@@ -22,13 +22,14 @@ function v = getfielddef(s, f, d)
 %     WP-139.
 %
 %   EXAMPLE
-%     p = lsqvce.util.getfielddef(opt, 'arOrder', 30);
+%     opt = struct('arOrder', [], 'grid', 2160);
+%     p = lsqvce.util.getfielddef(opt, 'arOrder', 30)   % 30: an empty field is absent
+%     g = lsqvce.util.getfielddef(opt, 'grid', 1024)    % 2160
 %
 %   See also LSQVCE.UTIL.MERGESTRUCT, ISFIELD
 %
-%   Updated 2026-10-15 (CEST, UTC+02:00), WP-139: the help states its
-%   accuracy, "Not applicable" with its reason. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Created 2026-07-19 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 4.8.
 

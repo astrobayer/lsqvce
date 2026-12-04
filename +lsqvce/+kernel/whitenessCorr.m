@@ -26,16 +26,17 @@ function maxCorr = whitenessCorr(series, maxLag)
 %     row). WP-139.
 %
 %   EXAMPLE
-%     w = randn(4000,1);
-%     assert(lsqvce.kernel.whitenessCorr(w, 5) < 3/sqrt(4000));   % white -> below band
+%     w = randn(4000,1);                   % white: each lag ~ N(0, 1/4000)
+%     assert(lsqvce.kernel.whitenessCorr(w, 5) < 5/sqrt(4000));   % below a 5-sigma band
+%     v = filter(1, [1 -0.8], w);          % AR(1), phi = 0.8
+%     lsqvce.kernel.whitenessCorr(v, 5)    % ~ 0.8, far above the band
 %
 %   See also LSQVCE.ENGINE.COLLECTRESIDUALS, LSQVCE.KERNEL.CROSSCORR
 %
 %   Created 2026-07-15 13:40 (CEST, UTC+02:00) with assistance from
 %   Claude (Anthropic), model Claude Opus 4.8.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
-%   the mirror's path is dev/validation. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     narginchk(2, 2);
     validateattributes(series, {'numeric'}, {'vector'}, mfilename, 'series', 1);
     validateattributes(maxLag, {'numeric'}, ...

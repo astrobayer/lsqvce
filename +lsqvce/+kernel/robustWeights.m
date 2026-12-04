@@ -56,17 +56,17 @@ function [fac, s, w, scalePath, kReject] = robustWeights(vw, influence, tuning)
 %   ACCURACY  exact arithmetic on the inputs; no tolerance of its own.
 %
 %   EXAMPLE
-%     fac = lsqvce.kernel.robustWeights(vw, 'huber', []);  % 1 below 1.345 sigma
+%     vw = randn(200, 1);  vw(17) = 25;                    % one blunder
+%     [fac, s] = lsqvce.kernel.robustWeights(vw, 'huber', []);  % 1 below 1.345 s
+%     fac(17)                                              % ~ 1.345*s/25, down-weighted
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.ADJUSTVCEJOINT
 %
 %   Created 2026-09-02 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2b
 %   (extracted verbatim from lsqvce.engine.robust so there is ONE definition).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003):
-%   output w is defined as vw / s, signed, apart from the whitened residual and
-%   Baarda's w; the example passes vw. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     vw = vw(:);
     infl = lower(char(influence));

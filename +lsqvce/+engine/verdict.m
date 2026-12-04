@@ -34,9 +34,12 @@ classdef verdict
 %   Each method's own help: help lsqvce.engine.verdict.<method>.
 %
 %   EXAMPLE
-%       R = lsqvce.fit(task, Verbose=false);          % R.diag is the verdict
+%       n = 300;  A = [ones(n, 1), randn(n, 2)];
+%       l = A * [1; 2; -1] + randn(n, 1);             % unit-weight noise
+%       l([40 150]) = l([40 150]) + [10; -12];        % two blunders
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);   % R.diag is the verdict
 %       [D, dsol, src, nB] = lsqvce.engine.verdict.fromAccumulator(R.acc, R.sol, 'Test', "mad");
-%       S = lsqvce.engine.verdict.systematic(D);      % what R.systematic() runs
+%       S = lsqvce.engine.verdict.systematic(D, 'Verbose', false);   % what R.systematic() runs
 %
 %   See also LSQVCE.RESULTS, LSQVCE.REPORT, LSQVCE.ENGINE.BLOCKCOFACTOR, LSQVCE.KERNEL.STAT
 %
@@ -45,10 +48,8 @@ classdef verdict
 %   and ellipse are this class's static methods, their bodies unchanged but
 %   for the renamed references; stat moved to lsqvce.kernel.stat. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, B-005,
-%   E-010): the method list names diagnose's w without the retired tau; the
-%   helper banners name their callers. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 methods (Static)
 
@@ -86,13 +87,14 @@ function [D, diagSol, batchFcn, nBatch] = fromAccumulator(acc, sol, varargin)
 %     adds no arithmetic of its own (WP-138).
 %
 %   EXAMPLE
+%       A = [ones(50, 1), randn(50, 2)];  l = A * [1; 2; -1] + randn(50, 1);
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
 %       [D, dsol, src, nB] = lsqvce.engine.verdict.fromAccumulator(R.acc, R.sol, 'Test', "mad");
 %
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.ENGINE.VERDICT.DIAGNOSE
 %
-%   Updated 2026-10-17 (CEST, UTC+02:00), WP-150 (F6): a refused v'Pv is
-%   diagnosed again with the pass's own s0^2. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     [diagSol, batchFcn, nBatch] = lsqvce.engine.verdict.source(acc, sol);
     D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'nBatch', nBatch, varargin{:});
     if ~isfinite(diagSol.s0sq) && D.s0Fallback && isfinite(D.s0sq) && D.s0sq > 0
@@ -135,8 +137,12 @@ function sol = supersede(sol, D, acc)
 %     solution's truncation divisor, as sol.s0sq would have.
 %
 %   EXAMPLE
+%       A = [ones(50, 1), randn(50, 2)];  l = A * [1; 2; -1] + randn(50, 1);
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
+%       acc = R.acc;  sol = R.sol;                % a solved accumulator and its solution
 %       [D, dsol] = lsqvce.engine.verdict.fromAccumulator(acc, sol);
 %       sol = lsqvce.engine.verdict.supersede(sol, D, acc);   % what Results does
+%       % sol is unchanged here: this v'Pv was not refused
 %
 %   See also LSQVCE.RESULTS, LSQVCE.ENGINE.RESIDUALS, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
@@ -144,9 +150,8 @@ function sol = supersede(sol, D, acc)
 %   R.sigma0 = NaN and NaN formal errors after a refused v'Pv, although the
 %   warning said the residual pass supersedes it. With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
-%   A-002): sol.vtv is v'Pv and sol.sigma0 the a-posteriori value. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     if ~isa(acc, 'lsqvce.engine.BlockAccumulator') || isfinite(lsqvce.util.getfielddef(sol, 's0sq', 1)) ...
             || ~all(isfield(D, {'vPv', 's0sq', 's0'})) || ~isfinite(D.s0sq)
         return
@@ -491,15 +496,17 @@ function D = diagnose(sol, batchFcn, opt)
 %       % The SAME batch source must be replayed -- this is checked. On the
 %       % block path (v5) R.source is the diagnosed solution and R.batchFcn /
 %       % R.nBatch the replayable source LSQVCE.ENGINE.VERDICT.SOURCE built.
-%       data = struct('batchFcn', src, 'numUnknowns', u, 'numBatches', 4);
-%       R = lsqvce.fit(task, Verbose=false);           % R.diag is this D
+%       n = 300;  A = [ones(n, 1), randn(n, 2)];
+%       l = A * [1; 2; -1] + randn(n, 1);             % unit-weight noise
+%       l([40 150]) = l([40 150]) + [10; -12];        % two blunders
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);   % R.diag is this D
 %
 %       % Re-diagnose with the ROBUST scale instead of Pope's tau. Do this
 %       % whenever D.contamLevel is 'moderate' or worse: Pope goes BLIND at
 %       % ~10%% contamination because the blunders inflate the s0 it divides by.
 %       Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'NBatch', R.nBatch, 'Test', 'mad');
 %
-%       % Dm.flagIdx    -> [40 150]
+%       % Dm.flagIdx    -> the planted 40 and 150
 %       % Dm.quad       -> the (w, r) quadrants; read UNTESTED, not just w
 %       % Dm.mdb        -> largest error that could hide in each observation
 %
@@ -535,12 +542,8 @@ function D = diagnose(sol, batchFcn, opt)
 %   See also LSQVCE.ENGINE.VERDICT.SOURCE, LSQVCE.REPORT, LSQVCE.ENGINE.VERDICT.SNOOP,
 %   LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
-%   A-002, A-003, A-004, D-006, E-010, E-024, E-027): the per-observation fields
-%   as the code sets them (sign of D.v, D.rNum vs D.r, D.qv = D.qpp, the signed
-%   w, mdb's units; no h, tau or per-observation ext), sol.sigma0 the a-priori
-%   value, options UpperCamel, a stamp moved after See also. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -1463,18 +1466,21 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %                 critical value tested against, WP-130)
 %
 %   EXAMPLE
-%       data = struct('batchFcn', src, 'numUnknowns', u, 'numBatches', 4);
-%       R = lsqvce.fit(task, Verbose=false);
-%       [sol, D, REJ] = lsqvce.engine.verdict.snoop(R.source, R.diag, R.batchFcn);
+%       n = 300;  A = [ones(n, 1), randn(n, 2)];
+%       l = A * [1; 2; -1] + randn(n, 1);             % unit-weight noise
+%       l([40 150]) = l([40 150]) + [10; -12];        % two blunders
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
+%       [sol, D, REJ] = lsqvce.engine.verdict.snoop(R.source, R.diag, R.batchFcn, 'Verbose', false);
 %
-%       % REJ.idx       -> [40 150]     rejected, one at a time
+%       % REJ.idx       -> the planted 40 and 150, the larger |w| first
 %       % REJ.refused   -> observations too weakly controlled to judge
 %       % REJ.history   -> the full rejection sequence, for the record
 %
 %       % Under heavy contamination Pope cannot see the blunders at all, so
 %       % this loop would exit having rejected NOTHING and report 'converged'.
 %       % Use the robust scale there:
-%       [sol, D, REJ] = lsqvce.engine.verdict.snoop(R.source, R.diag, R.batchFcn, 'Test', 'mad');
+%       [sol, D, REJ] = lsqvce.engine.verdict.snoop(R.source, R.diag, R.batchFcn, 'Test', 'mad', ...
+%                                                   'Verbose', false);
 %
 %   INPUT
 %     sol       1x1 struct  the solution to start from (R.source): x, Q (its
@@ -1523,11 +1529,8 @@ function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
 %
 %   See also LSQVCE.ENGINE.ADJUSTROBUST, LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.SYSTEMATIC.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-004,
-%   B-005, D-006, E-024, E-025): the sign of v_i, REJ.w unsigned, options
-%   UpperCamel, the stamps after See also, one plain cause per identifier,
-%   where the diag(R) check lives. With assistance from Claude (Anthropic),
-%   model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -1879,12 +1882,13 @@ function S = systematic(D, opt)
 %       % The failure that snooping CANNOT see. A smooth drift produces no
 %       % single large residual: the variance factor inflates, the flag list
 %       % stays clean, and THAT COMBINATION is the signature.
-%       data = struct('batchFcn', src, 'numUnknowns', u, 'numBatches', 4);
-%       R = lsqvce.fit(task, Verbose=false);
+%       n = 300;  t = (1:n).';  elev = 90 * rand(n, 1);
+%       A = [ones(n, 1), randn(n, 2)];
+%       l = A * [1; 2; -1] + randn(n, 1) + 0.8 * sin(2*pi*t/n);   % an unmodelled drift
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
 %
-%       t = (1:n).';
 %       S = lsqvce.engine.verdict.systematic(R.diag, 'Covariates', ...
-%                              struct('time', t, 'elev', elev));
+%                              struct('time', t, 'elev', elev), 'Verbose', false);
 %
 %       % S.detected     did anything fire?
 %       % S.ljungBox.p   autocorrelation in the residual sequence
@@ -1917,11 +1921,8 @@ function S = systematic(D, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.VERDICT.FTEST.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-003,
-%   D-006, E-011, E-024, E-025): the second, wrong INPUT/OUTPUT block replaced
-%   by the real INPUT and OUTPUT (D.w, Store "all"; .pMin, .n, .nControlled),
-%   options UpperCamel, sections in place. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2234,18 +2235,22 @@ function F = ftest(solFull, solRed, opt)
 %
 %   EXAMPLE
 %       % Is the extra parameter justified, or is it fitting noise?
-%       Rfull = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices([A extra], l, Weights=p), Verbose=false);
-%       Rred  = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l, Weights=p), Verbose=false);
+%       n = 200;  A = [ones(n, 1), randn(n, 2)];  l = A * [1; 2; -1] + randn(n, 1);
+%       extra = randn(n, 1);                     % a pure-noise candidate column
+%       Rfull = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices([A extra], l), Verbose=false);
+%       Rred  = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
 %
 %       F = Rfull.compare(Rred);       % the Results route to this test
 %
-%       % F.significant   false for a pure-noise column (measured p = 0.548)
+%       % F.significant   false for a pure-noise column, but for 5 % of draws
 %       % F.p             the p-value
 %
 %       % The test assumes the REDUCED model is correct. If a systematic error
 %       % is present, both models are wrong and the p-value means nothing --
-%       % pass 'CheckD' and it will refuse:
-%       F = lsqvce.engine.verdict.ftest(sF, sR, 'CheckD', S);
+%       % pass 'CheckD' (a diagnose D or a systematic S): contamination or a
+%       % detected systematic sets F.valid false and warns. These data are clean.
+%       F = lsqvce.engine.verdict.ftest(Rfull.source, Rred.source, 'CheckD', Rfull.diag, ...
+%                                       'Verbose', false);
 %
 %   ACCURACY
 %     F = ((vPv_red - vPv_full) / df1) / (vPv_full / df2) is rounding only;
@@ -2269,11 +2274,8 @@ function F = ftest(solFull, solRed, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.SYSTEMATIC, LSQVCE.ENGINE.ADJUSTBLOCK.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-002,
-%   D-006, E-012, E-024, E-025): INPUT names the fields read (.vPv, .n, .rank
-%   required), the example uses Rfull.compare(Rred), CheckD documented,
-%   sections in place. With assistance from Claude (Anthropic), model Claude
-%   Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV
@@ -2456,9 +2458,11 @@ function E = ellipse(D, pair, opt)
 %                               combination of the two parameters you know least
 %
 %   EXAMPLE
-%       data = struct('batchFcn', src, 'numUnknowns', u, 'numBatches', 4);
-%       R = lsqvce.fit(task, Verbose=false);
-%       E = lsqvce.engine.verdict.ellipse(R.diag, [1 2]);       % parameters 1 and 2
+%       n = 100;  A = [ones(n, 1), randn(n, 1)];
+%       A(:, 3) = A(:, 2) + 0.2 * randn(n, 1);      % parameters 2 and 3 barely separable
+%       l = A * [1; 2; -1] + randn(n, 1);
+%       R = lsqvce.fit(lsqvce.TaskDefinition.fromMatrices(A, l), Verbose=false);
+%       E = lsqvce.engine.verdict.ellipse(R.diag, [2 3]);       % parameters 2 and 3
 %
 %       plot(E.xy(:,1), E.xy(:,2), 'LineWidth', 1.5);  hold on
 %       plot(E.centre(1), E.centre(2), 'r+');
@@ -2484,10 +2488,8 @@ function E = ellipse(D, pair, opt)
 %
 %   See also LSQVCE.ENGINE.VERDICT.DIAGNOSE, LSQVCE.ENGINE.BLOCKCOFACTOR.
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-001,
-%   D-006, E-013, E-024): .xy is NPts x 2, sigma0 a-priori vs s0, options
-%   UpperCamel, a stamp moved after See also. With assistance from Claude
-%   (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 stage (b) b2: typed `arguments` signature (canonical
 % UpperCamelCase; legacy casings keep matching -- MATLAB NV

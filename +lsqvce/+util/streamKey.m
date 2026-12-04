@@ -23,17 +23,17 @@ function [key, satKey] = streamKey(sysID, obsType)
 %           Not applicable: exact string formatting; test_streamUtils pins every
 %           byte (testStreamAndArcKeysAreDefinedOnce). WP-139.
 %   ERRORS  none of its own
-%   EXAMPLE lsqvce.util.streamKey(1, 'kbr')      -> 'x1|kbr'
-%           [~, s] = lsqvce.util.streamKey("C")  -> s = 'C'
+%   EXAMPLE
+%       key = lsqvce.util.streamKey(1, 'kbr')     % 'x1|kbr'
+%       [~, s] = lsqvce.util.streamKey("C")       % s = 'C'
 %
 %   See also LSQVCE.UTIL.ARCKEY, LSQVCE.UTIL.ROWWEIGHTKEY,
 %            LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.ENGINE.JOINTMODELOPT
 %
 %   Created 2026-10-11 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- R7 WP-115 part 4 (R7-43).
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-008, A-012):
-%   the key is described in user-tier words (system key, stream name). With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     satKey = matlab.lang.makeValidName(char(string(sysID)));
     if nargin < 2
         key = satKey;

@@ -58,6 +58,14 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %     (testVarWhitenEqualsDenseDecorrelation)), two batches the whole arc to
 %     1e-10 (testVarGLSThroughAccumulatorBatched). WP-139.
 %
+%   EXAMPLE
+%     d = 2;  nE = 100;  m = d*nE;
+%     A1 = [0.4 0.1; -0.2 0.5];  Sigma = [1 0.3; 0.3 0.73];   % VAR(1)
+%     G = lsqvce.kernel.varACV(A1, Sigma, 1);   % Gamma(0..1) for the startup
+%     A = randn(m, 3);  l = randn(m, 1);         % EPOCH-MAJOR rows
+%     [Aw, ~, lw] = lsqvce.kernel.varWhiten(A1, Sigma, G, d, A, [], l, true);
+%     x = Aw \ lw;                               % the GLS estimate
+%
 %   ERRORS
 %     lsqvce:varWhiten:badA         the VAR coefficient array has the wrong shape
 %     lsqvce:varWhiten:badSigma     the innovation covariance is not d x d
@@ -67,10 +75,8 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %
 %   See also LSQVCE.KERNEL.WHITTLE, LSQVCE.KERNEL.VARACV, LSQVCE.KERNEL.SEPARABLEWHITEN, LSQVCE.KERNEL.ARMAWHITEN
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-005, D-014, Low):
-%   the call form names its argument groups; the operator is chol(C,'lower')^-1,
-%   the lower factor's inverse; mirror paths under dev/validation. With
-%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(8,8);
     % WP-123: sparse blocks (makeLoader allows a sparse B) run the dense

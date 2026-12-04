@@ -33,12 +33,13 @@ classdef NormalEqSystem < handle
 %     is the single easiest thing to get wrong in a batch accumulator.
 %
 %   EXAMPLE
-%     acc = lsqvce.engine.NormalEqSystem(10);
-%     for k = 1:nBatch
-%         [Ab, lb] = getWhitenedBatch(k);
+%     acc = lsqvce.engine.NormalEqSystem(3);
+%     x0  = [1; 2; 3];
+%     for k = 1:4                                % four whitened batches of 50 rows
+%         Ab = randn(50, 3);  lb = Ab*x0 + 0.1*randn(50, 1);
 %         acc.add(Ab, lb);
 %     end
-%     [x, Cxx, s0sq, dof] = acc.solve();
+%     [x, Cxx, s0sq, dof] = acc.solve();         % x ~ x0, s0sq ~ 0.01, dof = 197
 %
 %   ACCURACY
 %     x from a Cholesky solve of N = A'A: relative error ~ eps*cond(A)^2
@@ -79,9 +80,8 @@ classdef NormalEqSystem < handle
 %
 %   See also LSQVCE.ENGINE.QRSYSTEM, LSQVCE.ENGINE.BLOCKACCUMULATOR
 %
-%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-025):
-%   sizeMismatch is listed under ERRORS with its plain cause. With assistance
-%   from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
+%   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = private)
         N                       % dim x dim normal matrix
