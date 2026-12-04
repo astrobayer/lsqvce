@@ -2,6 +2,8 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %LSQVCE.KERNEL.VARWHITEN  Whiten multi-axis observations against a vector-AR model.
 %
 %   [Aw,Bw,lw] = LSQVCE.KERNEL.VARWHITEN(Avar, Sigma, G, d, A, B, l, isFirstBatch)
+%     argument groups: the model (Avar, Sigma, G, d) | the data (A, B, l) |
+%     the batch state (isFirstBatch)
 %
 %   The case LSQVCE.KERNEL.CROSSCORR flags as 'needs-var': axes cross-correlated IN
 %   TIME (axis i at epoch k with axis j at epoch k-tau), which the separable
@@ -15,9 +17,9 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %
 %   EXACTNESS
 %     With the startup block, the operator equals the dense block-Cholesky
-%     inverse chol(C)^-1 ROW FOR ROW (C the block-Toeplitz covariance):
+%     inverse chol(C,'lower')^-1 ROW FOR ROW (C the block-Toeplitz covariance):
 %     relative difference ~1e-10, and the GLS solution through it matches the
-%     dense solve to 1e-9 (validation/v6verify.py tests 5-6). Not an
+%     dense solve to 1e-9 (dev/validation/v6verify.py tests 5-6). Not an
 %     approximation.
 %
 %   ROW ORDERING -- EPOCH-MAJOR, exactly as LSQVCE.KERNEL.SEPARABLEWHITEN
@@ -50,7 +52,7 @@ function [Aw, Bw, lw] = varWhiten(Avar, Sigma, G, d, A, B, l, isFirstBatch)
 %     Reference: the dense GLS on the block-Toeplitz C of LSQVCE.KERNEL.VARACV.
 %     x and l'C^-1 l agree to 1e-8 relative for a VAR(1), d = 2
 %     (test_signalCore (testVarWhitenMatchesDenseGLS)); the Python mirror
-%     v8verify.py measures 2e-16 (HANDOVER 6.1.4, Python mirrors row). For a
+%     dev/validation/v8verify.py measures 2e-16 (HANDOVER 6.1.4, Python mirrors row). For a
 %     VAR(2), d = 3, through LSQVCE.ENGINE.COVMODEL against the dense factor
 %     of its own Cfcn: A'A and l'l to 1e-9, A'l to 1e-8 (test_parallel
 %     (testVarWhitenEqualsDenseDecorrelation)), two batches the whole arc to

@@ -1,7 +1,7 @@
 % lsqvce.kernel -- the KERNEL tier of lsqvce (R4-D1, WP-64a).
 %
 % Users reach these through lsqvce.fit / lsqvce.Options / lsqvce.Results;
-% experts call them directly. Roles from docs_src/tiers.csv, the ONE tier
+% experts call them directly. Roles from dev/docs_src/tiers.csv, the ONE tier
 % authority (audit check 18).
 %
 %   ar2arma              - AR -> ARMA conversion
@@ -23,6 +23,6 @@
 %   toeplitzCofactor     - Toeplitz cofactor construction
 %   varACV               - VAR autocovariance
 %   varWhiten            - VAR whitening
-%   whitenessCorr        - whiteness (Ljung-Box) statistic
+%   whitenessCorr        - largest absolute autocorrelation over lags 1..maxLag
 %   whittle            - multichannel Levinson (Whittle) VAR fit
 %   robustWeights      - IRLS weight factors from standardised residuals

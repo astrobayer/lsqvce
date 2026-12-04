@@ -38,8 +38,22 @@ function uo = jointModelOpt(model, streams, opt)
 %                             .iter    1x1       iteration number -> uo.pass
 %                                      (the local priors' 'from' reads it)
 %                             .rowWeights containers.Map (optional) the robust
-%                                      pass's per-epoch factors -> uo.epochWeights
-%                                      (the loader's nugget, before the law)
+%                                      pass's per-EPOCH factors -> uo.epochWeights
+%                                      (the loader's nugget, before the law). The
+%                                      name is historical: uo.rowWeights is a
+%                                      different quantity, adjustRobust's per-ROW
+%                                      factors applied after the law
+%                             .streamSigma2 containers.Map (optional)
+%                                      'satKey|obsType' -> the stream's variance
+%                                      level; without it every stream takes the
+%                                      mean of .sigma2
+%                             .Estimate containers.Map (optional) the
+%                                      per-stream policy 'satKey|obsType' ->
+%                                      "none" (no override) | "scale" (the
+%                                      level only) | "law" (default)
+%                             .Pool    "stream" | "obsType" | "all" (default
+%                                      "all"): which .Sgroups entry a "law"
+%                                      stream takes
 %                             .arcFactor containers.Map (optional)
 %                                      LSQVCE.UTIL.ROWWEIGHTKEY -> the arc's
 %                                      variance factor RELATIVE to its stream's

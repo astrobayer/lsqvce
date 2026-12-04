@@ -14,7 +14,7 @@ function G = varACV(A, Sigma, K)
 %     p <= 6 cases this exists for. Gamma(0..p-1) are read off Gx; higher
 %     lags follow the Yule-Walker recursion Gamma(j) = sum A_k Gamma(j-k).
 %
-%   VERIFIED (validation/v6verify.py)
+%   VERIFIED (dev/validation/v6verify.py)
 %     * Gamma(0) - sum A_k Gamma(k)' = Sigma and the recursion hold to 1e-11.
 %     * Matches the empirical ACV of a 4e5-sample simulation to a few percent.
 %
@@ -22,7 +22,8 @@ function G = varACV(A, Sigma, K)
 %     A       d x d x p   coefficient matrices A_1..A_p; p = 0 (d x d x 0)
 %                         is white noise: Gamma(0) = Sigma, zero beyond
 %     Sigma   d x d       innovation covariance (symmetric positive definite)
-%     K       scalar      highest lag
+%     K       scalar      highest lag (a highest lag, not a count: the
+%                         output has K+1 lags, 0..K)
 %
 %   STATIONARITY IS CHECKED
 %     The companion spectral radius must be < 1, or there is no stationary
@@ -58,6 +59,9 @@ function G = varACV(A, Sigma, K)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+kernel (R4 decision R4-D1,
 %   WP-64a): the KERNEL tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, A-015, Low):
+%   K is stated as the highest lag; the mirror's path is dev/validation. With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     narginchk(3,3);
     [d, d2, p] = size(A);

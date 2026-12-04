@@ -638,14 +638,14 @@ arguments
     opt.Estimate = []            % containers.Map key -> "none"|"scale"|"law"; [] = "law" for all
     opt.ArcFactors = []          % containers.Map key -> logical;              [] = true for all
     % R6 WP-105: the ROBUST pass inside the loop. "none" = the plain estimator
-    % (bitwise the old behaviour). Otherwise every pass ends with one residual
-    % sweep whose LAW-whitened residuals give the next pass's per-observation
-    % factors (lsqvce.kernel.robustWeights); the factors ride inside every
-    % arc's whitener (model.rowWeights -> the factory's UserOpt.rowWeights),
-    % so the accumulation, the probe redundancies and the component update
-    % of the next pass all see ONE re-weighted problem. Prior streams are
-    % never re-weighted (a down-weighted datum is a rank defect, not an
-    % outlier).
+    % (bitwise the old behaviour). Otherwise every pass's sweep forms Baarda's
+    % w per EPOCH (WP-156) and the influence turns it into the next pass's
+    % per-epoch factors (lsqvce.kernel.robustWeights); they enter the next
+    % accumulation as an additive NUGGET before the temporal law
+    % (model.rowWeights -> jointModelOpt -> UserOpt.epochWeights -> covModel's
+    % cm.nugget; R7 WP-115 part 3b), while the sweep's component update sees
+    % only the rejected epochs (help, 'Influence'). Prior streams are never
+    % re-weighted (a down-weighted datum is a rank defect, not an outlier).
     opt.Influence (1,1) string {mustBeMember(opt.Influence, ["none","huber","igg3","bisquare"])} = "none"
     opt.Tuning double = []       % tuning constants of the influence ([] = its defaults)
     opt.OnPass = []              % R5 M5 5c': function handle fired after EVERY pass
@@ -858,16 +858,14 @@ end
         end
         pv = struct('maxDev', pvMax, 'binRatio', binMax);
         s2Cols = cellfun(@(k) s2Map(k), keys(:));    % survived, keyed lookup
-        % R6 WP-98 (finding F-01): eq. 6.5.28 multiplies alpha2_m by the factor
-        % the WEIGHTING used. What the weighting used is the per-STREAM level --
-        % LSQVCE.ENGINE.JOINTMODELOPT can express nothing finer -- so that is
-        % what must multiply here. Multiplying by the per-ARC factor instead
-        % makes the update a geometric recursion with no fixed point, because
+        % THE RULE: eq. 6.5.28 multiplies alpha2_m by the factor the WEIGHTING
+        % used (R6 WP-98, finding F-01). Multiplying by any other factor makes
+        % the update a geometric recursion with no fixed point, because
         % alpha2_m cancels its own arc's factor exactly (the arc's numerator and
-        % denominator both carry it) and so never responds to it: MEASURED
-        % growth of 8.4x per pass over four decades. For a stream with
-        % arcFactors = false every arc already carries the one stream level, so
-        % these two are the same number and such runs cannot move.
+        % denominator both carry it): MEASURED growth of 8.4x per pass over four
+        % decades. (In WP-98 only the per-STREAM level reached the weighting,
+        % so the stream level multiplied for every arc; R7-13 changed what
+        % the weighting uses, not the rule:)
         % R7-13 (WP-116 part 2): an arc-factor stream's factors now REACH the
         % weighting (arcFactorMap -> jointModelOpt byArc -> the loader), so for
         % its arcs the factor the weighting used IS the per-arc factor, and that
@@ -1214,7 +1212,8 @@ function rob = robustState(robust, o)
                  'estimate (lsqvce.kernel.truncationDeficit) is first-order in the truncation and ' ...
                  'is measured unbiased at 3 and above; below it a red stream''s level reads high ' ...
                  '(AR(1) phi 0.9: +1.1 %% at 2.5, +4.2 %% at 2). Prefer a rejection point >= 3 ' ...
-                 '(RobustOpts.Tuning) when the noise is estimated.'], char(o.Influence), kRej);
+                 '(''Tuning''; lsqvce.fit: RobustOpts.Tuning) when the noise is estimated.'], ...
+                 char(o.Influence), kRej);
         end
     end
     rob = struct('on', robust, 'kRej', kRej, 'tau', @(d) truncationFactor(kRej, d), 'winsor', winsor, ...
@@ -1231,7 +1230,8 @@ function rc = robustContext(rob, W, lvl)
 %   streamSigma2; 1 where none), .W the factors the arcs were weighted with
 %   (which epochs the robust pass deleted, as opposed to the data's own
 %   exclusions), and .tauBar(d) = 1 - tau(d) once a robust pass has rejected
-%   (else []). WHY level-free: w is standardised by the law, which carries the
+%   (else []). L in this help is the stream's level factor, not NumLags.
+%   WHY level-free: w is standardised by the law, which carries the
 %   estimated level, so w scales as 1 / sqrt(L); a scale carried in w units
 %   from the last pass lagged every change of the level (pass 0 -> 1 moves it
 %   from the declared to the estimated one: 4 x for a stream declared 1 and
@@ -1471,9 +1471,11 @@ function [gamma2, sigma2, pooled] = arcLevels(avk, s2Applied)
 end
 
 function t = tauRow(tauMap, streams)
-%TAUROW  The truncation factors of STREAMS (1 x S, aligned): the level's
-%   divisor per stream, 1 where none applies (no robust pass, Huber, a
-%   prior stream, or tauMap = [] before the first robust sweep).
+%TAUROW  The truncation factors of STREAMS (1 x nStream, aligned): per
+%   stream the factor the HARD sigma0 is divided by (WP-156: the level is no
+%   longer divided by it -- the truncation enters the redundancy lag by lag),
+%   1 where none applies (no robust pass, Huber, a prior stream, or
+%   tauMap = [] before the first robust sweep).
     t = ones(1, numel(streams));
     if isempty(tauMap), return, end
     for si = 1:numel(streams)
@@ -1694,7 +1696,7 @@ function checks = modelChecks(hist, Cmap, dispMap, lagRaw, streamOf, o)
                  '(Ljung-Box p = %.2g): the law does not fit that stream -- streams of different ' ...
                  'spectra in one group (which biases both levels and the formal errors), or ' ...
                  'something unmodelled in it (an event, a drift). Compare Pool = "stream" ' ...
-                 '(R.noise.checks).'], g{1}, nnz(in), streams{bad(1)}, p(bad(1)));
+                 '(out.checks; lsqvce.fit: R.noise.checks).'], g{1}, nnz(in), streams{bad(1)}, p(bad(1)));
         end
     end
     noAF = ~strcmp(pol, 'none') & ~cellfun(@(sk) arcFactorsOf(o.ArcFactors, sk), streams);
@@ -1707,10 +1709,11 @@ function checks = modelChecks(hist, Cmap, dispMap, lagRaw, streamOf, o)
             ['Stream %s carries one level for all its arcs, but the arcs'' levels scatter %.3g ' ...
              'times their sampling variance (bound %.3g): the level changes from arc to arc (or day to ' ...
              'day). Give the stream arc factors (ArcFactors = true, or arcFactors on its ' ...
-             'covariance spec) (R.noise.checks).'], streams{bad(1)}, D(bad(1)), Dmax(bad(1)));
+             'covariance spec) (out.checks; lsqvce.fit: R.noise.checks).'], ...
+             streams{bad(1)}, D(bad(1)), Dmax(bad(1)));
     end
     gk = Cmap.keys;  G = numel(gk);
-    tau = nan(G, 1);  mMed = nan(G, 1);
+    tau = nan(G, 1);  mMed = nan(G, 1);   % tau HERE: the correlation time, not the truncation factor
     arcGrp = cellfun(@(sk) groupKeyOf(o.Pool, sk), streamOf(:), 'UniformOutput', false);
     for gi = 1:G
         Cg = Cmap(gk{gi});
@@ -1724,7 +1727,8 @@ function checks = modelChecks(hist, Cmap, dispMap, lagRaw, streamOf, o)
             ['The law of %s has a correlation time of %.3g epochs, more than half of its ' ...
              'median arc (%d epochs): the arcs'' local parameters absorb the long memory and ' ...
              'its level comes out low (measured: -12 %% at 200 against 256 epochs). Longer ' ...
-             'arcs, or a law that models the low frequencies, read it (R.noise.checks).'], ...
+             'arcs, or a law that models the low frequencies, read it (out.checks; lsqvce.fit: ' ...
+             'R.noise.checks).'], ...
              gk{bad(1)}, tau(bad(1)), round(mMed(bad(1))));
     end
     checks = struct('stream', {streams}, 'group', {grp}, 'whitePval', p, 'dispersion', D, ...
@@ -1806,8 +1810,9 @@ function [om, sn, r, why, wsum, wm, qw, tw, zE, dE] = oneArc(st, obsType, arc, d
         % accumulator's full nugget) and are NOT repeated here, because the
         % influence selects exactly the epochs with large residuals and the
         % level of a clean stream came back 14-19 % low with them inside
-        % (HANDOVER 12.43). The truncation this leaves is corrected per
-        % stream (truncationFactor).
+        % (HANDOVER 12.43). The truncation this leaves enters the redundancy
+        % lag by lag (WP-156: lsqvce.kernel.truncationDeficit through rc.tauBar;
+        % it was a per-stream division of the level by truncationFactor).
         % WP-152 (N4): the EXCLUDED rows (arc.excluded, weight 0) are deleted
         % the same way, per axis: under a 'diag' or 'var' law the loader leaves
         % them as zero rows without a nugget, and the sweep counted each as an
@@ -2065,7 +2070,8 @@ function skipGuard(skips, keysAll, streamAll, it, thr)
                  ['Pass %d skipped %d of the %d arcs of stream %s (%.0f %% > SkipThreshold ' ...
                   '%.0f %%): %s. A noise law or level estimated from its remaining arcs would ' ...
                   'not describe the stream; fix its covariance model or raise ' ...
-                  'Options.SkipThreshold deliberately.'], it, nnz(mine), nS, sk{1}, ...
+                  'SkipThreshold deliberately (lsqvce.fit: Options.Noise.SkipThreshold).'], ...
+                  it, nnz(mine), nS, sk{1}, ...
                   100 * nnz(mine) / nS, 100 * thr, skipSummary(skips(mine, :)));
         end
     end
@@ -2073,6 +2079,7 @@ end
 
 function L = logLaws(Smap)
 %LOGLAWS  A snapshot of every pool group's law, log domain (AvgTail, WP-134).
+%   OUTPUT L containers.Map, group -> log S (L here is a map, not NumLags).
     L = containers.Map('KeyType', 'char', 'ValueType', 'any');
     for g = keys(Smap)
         L(g{1}) = log(max(Smap(g{1}), realmin));
@@ -2176,7 +2183,7 @@ function F = arcFactorMap(arcStreams, rowKeys, sigma2, o)
 end
 
 function arcSpreadGuard(spreadHist)
-%ARCSPREADGUARD  Refuse to return a DIVERGING set of arc factors in silence.
+%ARCSPREADGUARD  Warn when a set of arc factors DIVERGES (it never refuses).
 %   R6 WP-97, kept as a RATCHET by WP-98 (HANDOVER 12.21, 12.22). An arc
 %   variance factor is a RELATIVE weight inside its stream, so over the passes
 %   its spread must settle. Finding F-01 was that it did not: eq. 6.5.28
@@ -2204,7 +2211,8 @@ function arcSpreadGuard(spreadHist)
                ['Stream %s: the spread of its per-arc variance factors grew from %.3g to ' ...
                 '%.3g over %d passes and was still growing at the last one. Per-arc factors ' ...
                 'that compound instead of settling are not an estimate (the class of finding ' ...
-                'F-01). Take the ONE-PASS estimate (MaxPasses = 1) for per-arc factors, or set ' ...
+                'F-01). Take the ONE-PASS estimate (MaxIter = 1; lsqvce.fit: MaxPasses = 1) for ' ...
+                'per-arc factors, or set ' ...
                 'arcFactors = false on this stream and read its level instead. A stream with ' ...
                 'arcFactors = false is unaffected; the level of THIS stream is the mean of ' ...
                 'these factors, so it drifts with them.'], ...

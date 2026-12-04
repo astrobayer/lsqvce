@@ -11,7 +11,9 @@ classdef Results < handle
 %
 %   PROPERTIES (read-only)
 %     x          nc x 1   double   Common-parameter estimate (the field).
-%     sigma0     1x1      double   A-posteriori variance factor (global).
+%     sigma0     1x1      double   A-posteriori standard deviation of unit
+%                                  weight, sqrt(sol.s0sq) (global; a std, not
+%                                  a variance).
 %     stopReason 1x1      string   Why the loop stopped: "single" |
 %                                  "converged" | "maxPasses" | "userStop" |
 %                                  "diverged" (Gauss-Newton) | "noiseFloor"
@@ -24,16 +26,24 @@ classdef Results < handle
 %                                  solve; set by the iterative engines.)
 %     diag       1x1      struct   Per-observation diagnostics (LSQVCE.ENGINE.VERDICT.DIAGNOSE):
 %                                  redundancy, leverage, w-tests, MDB, ...
-%     history    1xI      struct   Per-iteration record (empty for a single
-%                                  solve; filled by LSQVCE.ENGINE.ADJUSTVCEJOINT:
-%                                  .maxDev .binRatio .xStep .S .streams
-%                                  .sigma .white .whitePval per pass,
-%                                  .skips, .nIter, and
-%                                  under Robust the per-pass .robustScale (one
-%                                  column per stream) .nDown .nZero;
-%                                  by LSQVCE.ENGINE.ADJUSTROBUST: .scale .dx
-%                                  .nDown .nZero and, on the last pass, .factor
-%                                  .keys).
+%     history    struct           Per-iteration record, in one of TWO shapes:
+%                                  empty for a single solve;
+%                                  1x1 under Estimate "noise"
+%                                  (LSQVCE.ENGINE.ADJUSTVCEJOINT): one row per
+%                                  pass inside each field -- .maxDev .binRatio
+%                                  .xStep (nPass x 1), .S (nPass x bins),
+%                                  .sigma .white .whitePval (nPass x streams,
+%                                  columns in the order of .streams), .skips,
+%                                  .nIter, and under Robust the per-pass
+%                                  .robustScale (one column per stream) .nDown
+%                                  .nZero;
+%                                  1 x nPass, one element per pass, for the
+%                                  stand-alone IRLS (LSQVCE.ENGINE.ADJUSTROBUST:
+%                                  .pass .scale .dx .nDown .nZero, and .factor
+%                                  .keys on the last pass) and for Gauss-Newton
+%                                  (LSQVCE.ENGINE.ADJUSTNONLINEAR: .pass .vPv
+%                                  .dxRel .lambda .accepted, rejected steps
+%                                  included).
 %     noise      1x1      struct   Fitted noise models per stream (empty until
 %                                  the variance-component loop populates it):
 %                                  .stream (keys) .model{k} (.sigma the level,
@@ -45,7 +55,11 @@ classdef Results < handle
 %                                  .robust (.influence, .scale per stream,
 %                                  .streams, .factor ONE PER EPOCH in sweep
 %                                  order, .keys, .truncation, .frozen; empty
-%                                  fields under "none").
+%                                  fields under "none"). The stand-alone IRLS
+%                                  (Robust without Estimate "noise") fills
+%                                  .influence .scale .floorSigma at the TOP
+%                                  level instead (R.noise.influence, not
+%                                  R.noise.robust.influence).
 %     sol        1x1      struct   Raw output of acc.solve() (.x, .sigma0, ...).
 %     acc        1x1      lsqvce.engine.BlockAccumulator   The accumulator (drop here
 %                                  to re-solve, inspect blocks, get residuals).
@@ -75,7 +89,8 @@ classdef Results < handle
 %     V = R.report(Name,Value,...)   Print/return the level-0..4 verdict
 %                                    (LSQVCE.REPORT); options pass straight through.
 %     r = R.redundancy()             Total redundancy sum(r_i) = n - u.
-%     res = R.residuals(Name,Value)  Whitened/raw residuals (acc.residuals).
+%     res = R.residuals(Name,Value)  Raw and whitened residuals by a second data
+%                                    pass (options and fields: R.residuals help).
 %     C = R.contributions()          Every (system, day)'s reduced contribution under
 %                                    the run's final weights, for
 %                                    LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
@@ -90,6 +105,12 @@ classdef Results < handle
 %     E = R.ellipse(i, j, ...)       Confidence ellipse of the parameter pair (i, j).
 %     fh = R.plot(kind)              "residuals" | "contribution" | "psd" | "convergence"
 %                                    (one figure per question, nothing exported).
+%   STREAM KEYS. A stream is named "<system key>|<stream name>": the system
+%   key is x<Id> for a numeric Id, the character itself for a character Id,
+%   x<k> for the k-th system without Id (LSQVCE.TASKDEFINITION, addSystem Id);
+%   the stream name is the addStream name. R.plot(..., Stream=) matches the
+%   key EXACTLY; R.convergence(Stream=) keeps every key that CONTAINS the
+%   text.
 %     T = R.toTable(task)            One table of every parameter of a lsqvce.TaskDefinition:
 %                                    System, Name, Scope, Day, Arc, Estimate, Std (WP-161)
 %     T = R.summary()                Per-STREAM final state: sigma, AR order,
@@ -121,7 +142,8 @@ classdef Results < handle
 %     lsqvce:Results:noCovariance   coefficients() on a Results whose sol
 %                                   carries no Cxx
 %     lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
-%                                   without an accumulator (fit kinds B / C)
+%                                   built without an accumulator (by hand;
+%                                   every task kind of lsqvce.fit carries one)
 %     lsqvce:Results:noPerObservation reliability() on a fit whose diagnostics
 %                                   kept no per-observation vectors
 %     lsqvce:Results:badPlotKind    plot() with an unknown kind, or a Stream
@@ -142,7 +164,9 @@ classdef Results < handle
 %     backend refused as cancelled is the verdict's residual pass,
 %     LSQVCE.ENGINE.VERDICT.SUPERSEDE),
 %     report() is lsqvce.report on .diag, coefficients() is arithmetic on x
-%     and diag(Cxx) with z(0.05) = 1.959963984540054 in closed form.
+%     and diag(Cxx) with the two-sided Student-t critical value on sol.dof
+%     (lsqvce.kernel.stat.tCrit; the normal z only without a positive
+%     sol.dof), t(0.975, 5) to 1e-12 relative (R.coefficients help).
 %
 %   See also LSQVCE.FIT, LSQVCE.ENGINE.ADJUSTBLOCK, LSQVCE.ENGINE.ADJUSTVCEJOINT, LSQVCE.REPORT,
 %            LSQVCE.ENGINE.VERDICT, LSQVCE.ENGINE.BLOCKACCUMULATOR

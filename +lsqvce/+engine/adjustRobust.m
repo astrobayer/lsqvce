@@ -351,7 +351,8 @@ end
 
 %==========================================================================
 function key = weightKey(row)
-%WEIGHTKEY  W's key of one (sys, obsType, day, arc) row of keys.
+%WEIGHTKEY  W's key of one (sys, obsType, day, arc) row of keys. The order
+%   is permuted on purpose: rowWeightKey takes (sysID, day, obsType, arcId).
     key = lsqvce.util.rowWeightKey(row{1}, row{3}, row{2}, row{4});
 end
 

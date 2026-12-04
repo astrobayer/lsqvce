@@ -7,7 +7,7 @@ function [A, Sigma, info] = whittle(G, p)
 %   cross-autocovariance sequence by the Whittle recursion -- the exact
 %   multichannel generalisation of LSQVCE.KERNEL.LEVINSONDURBIN. On the EXACT ACV of a
 %   VAR(p) it returns the generating coefficients to ~1e-9, and fitting a
-%   higher order makes the extra matrices vanish (validation/v6verify.py
+%   higher order makes the extra matrices vanish (dev/validation/v6verify.py
 %   tests 3-4) -- the same order-sufficiency signature as the scalar
 %   Levinson-Durbin recursion.
 %
@@ -39,7 +39,7 @@ function [A, Sigma, info] = whittle(G, p)
 %     on A, 1e-10 on Sigma and 1e-8 on the extra matrices. WP-139.
 %
 %   ERRORS
-%     lsqvce:whittle:badG    the periodogram argument has the wrong shape
+%     lsqvce:whittle:badG    the cross-ACV G is not d x d x (>= p+1)
 %     lsqvce:whittle:notPD   the fitted innovation covariance is not positive
 %                            definite
 %
@@ -60,6 +60,10 @@ function [A, Sigma, info] = whittle(G, p)
 %   Moved 2026-09-01 (CEST, UTC+02:00) into +lsqvce/+engine (R4 decision R4-D1,
 %   WP-64a): the ENGINE tier leaves the USER surface; every qualified
 %   reference was rewritten mechanically by docs_src/refactor_tiers.py.
+%   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, E-027, Low):
+%   badG names the cross-ACV G, not a periodogram; the mirror's path is
+%   dev/validation. With assistance from Claude (Anthropic), model Claude Opus
+%   5.5.
 
     narginchk(2,2);
     d = size(G,1);

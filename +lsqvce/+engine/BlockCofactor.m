@@ -185,7 +185,8 @@ classdef BlockCofactor
                     % the systems in the order given
         Rm = []     % [] | nc x nc, Rm'*Rm = N_red + Ki'Ki + c^2 Kd'Kd (the datum re-weighted, R7 WP-114/119)
         Dm = []     % nc x k, Dm*Dm' = K'(KK')^-2 K / c^2: Qcc = inv(Rm'Rm) - Dm*Dm'
-        dq = []     % [] | u x 1, diag(Qxx) kept by withDiagonal; downdate empties it (WP-177)
+        dq = []     % [] | u x 1, diag(Qxx) kept by withDiagonal; downdate empties it (WP-177).
+                    % NOT the Jacobi scale diag(Nll)^-1/2 that dq names in BlockAccumulator
     end
 
     methods
