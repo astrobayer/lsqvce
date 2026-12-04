@@ -261,7 +261,7 @@ function out = adjustVCEjoint(accFcn, opt)
 %     newAcc = @(uo) lsqvce.engine.BlockAccumulator(2, 'KeepLocal', true, 'Verbose', false, 'UserOpt', uo);
 %     filled = @(acc) acc.addSystem(L.sysID, L.nl, L.closure, L.days);
 %     accFcn = @(model) filled(newAcc(lsqvce.engine.jointModelOpt(model, {'x1|pos'})));
-%     r = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 20, 'MaxIter', 8);
+%     r = lsqvce.engine.adjustVCEjoint(accFcn, 'NumLags', 20, 'MaxIter', 30);
 %     semilogy(r.S);             % the estimated noise spectrum (the bins)
 %     plot(r.sigma2);            % the arc-wise weights
 %

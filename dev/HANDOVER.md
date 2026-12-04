@@ -14141,3 +14141,27 @@ stamps that is not a stamp (CommonPrior's and QRSystem's "Generated with", gravf
 VERIFIED paragraph) is kept, below the stamps, after one blank line. The three dated
 "Sparse blocks: 2026-10-12 ... WP-123" lines of the whiteners went by hand. The trim itself
 adds no stamp: a WP-188 stamp would have become "the latest Updated" in every file.
+
+### 12.122 WP-189 — every public help EXAMPLE runs, and a gate test runs it (2026-12-04, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 189 | Readability review E-022 (owner decision 2026-12-04): a gate test runs every EXAMPLE section of the public help (`test_helpExamples`, 3 points, in `run_all_lsqvce`; extractor `dev/tests/private/helpExamples.m`); exemptions only in its table, each with a written reason (two: `lsqvce_setup.m#1` saves the path, `+util/log.m#2` shows the parfor pattern). About 85 examples rewritten to be self-contained (no undefined `task`, `src`, `acc`, `R`; no retired APIs; no fragments); `DayData.addArc` and `BlockAccumulator.addSystem` return their handle when asked for an output (additive), so a Build or accFcn fits in one anonymous function. Probe on CI: 89/89 examples run, none warns. 29 suite files, 877 test points | 188 | **DONE** (2026-12-04, PR #PRNUM; no version) |
+
+**What the test runs.** Each EXAMPLE section (house layout 6.2.1: the header `%   EXAMPLE`,
+`EXAMPLES` or `EXAMPLE 2 -- title`, the code indented deeper, the section ending at the next
+line indented no deeper) of every unit under `+lsqvce` outside `private/` (Contents.m
+excepted) and of `lsqvce_setup.m`, by evalc in a workspace of its own, in an empty temporary
+folder, figures off, `rng(0,'twister')` before and the global stream restored after. Its
+warnings reach the gate through `echoWarnings`, so an example that warns fails gate rule 7
+as a demo does. Nothing about printed numbers is asserted: the units' own tests hold those.
+
+**Before.** The review's run of R2026a (E-022): 46 public units' examples failed, 21 ran.
+
+**Found on the way, not fixed (candidates, not yet WPs).** outliers' `w = |v|/sqrt(r)`
+assumes sigma0 = 1; vce does not check Sigma0 > 0; ftest on a struct without `.rank` gives a
+raw MATLAB error; applyRegularisation 'lm' applies `||` to a vector RegLambda; Options
+Verbose=2 is lost through fit (`logical(Verbose)`); `R.convergence(Stream=)` falls back to
+every stream when none matches; fitEllmer's `pri` argument is dead; jointModelOpt's help
+gives psdMode's default as 'ar' (the code: 'toeplitz'); traceEstimate ignores Size with an
+explicit matrix; adjustBlock's 'Diagnostics' option is undocumented.

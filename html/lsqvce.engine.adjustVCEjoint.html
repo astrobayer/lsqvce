@@ -299,7 +299,7 @@ L = lsqvce.engine.makeLoader(bd, &#x27;ObservationTypes&#x27;, {&#x27;pos&#x27;}
 newAcc = @(uo) lsqvce.engine.BlockAccumulator(2, &#x27;KeepLocal&#x27;, true, &#x27;Verbose&#x27;, false, &#x27;UserOpt&#x27;, uo);
 filled = @(acc) acc.addSystem(L.sysID, L.nl, L.closure, L.days);
 accFcn = @(model) filled(newAcc(lsqvce.engine.jointModelOpt(model, {&#x27;x1|pos&#x27;})));
-r = lsqvce.engine.adjustVCEjoint(accFcn, &#x27;NumLags&#x27;, 20, &#x27;MaxIter&#x27;, 8);
+r = lsqvce.engine.adjustVCEjoint(accFcn, &#x27;NumLags&#x27;, 20, &#x27;MaxIter&#x27;, 30);
 semilogy(r.S);             % the estimated noise spectrum (the bins)
 plot(r.sigma2);            % the arc-wise weights</pre>
 <h3>Accuracy</h3>
