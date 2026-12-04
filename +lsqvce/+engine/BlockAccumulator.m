@@ -1373,7 +1373,8 @@ classdef BlockAccumulator < handle
                 if numel(pv) < numel(act) || any(pv <= lsqvce.engine.QRSystem.RankTol * max([pv; 0]))
                     lsqvce.engine.BlockAccumulator.dayRankRefusal(sysID, d);
                 end
-                red = lsqvce.engine.ReducedContribution([], [], [], loc.m - numel(act), rows);
+                red = lsqvce.engine.ReducedContribution([], [], [], loc.m - numel(act), rows, [], ...
+                                                        loc.colMass(ic));
                 it = struct('sysID', sysID, 'day', d, 'red', red, 'localIdx', act, 'm', loc.m, ...
                             'R11', R11, 'R12', R12, 'r1', r1, 'Nll', [], 'Nlc', [], 'nll', []);
                 return
@@ -1416,9 +1417,11 @@ classdef BlockAccumulator < handle
                 if w == 0, continue, end
                 r = C.items(k).red;
                 if ~isempty(r.Rows)
-                    rs = lsqvce.engine.ReducedContribution([], [], [], w * r.dof, sqrt(w) * r.Rows, w * r.ltlMass);
+                    rs = lsqvce.engine.ReducedContribution([], [], [], w * r.dof, sqrt(w) * r.Rows, ...
+                                                           w * r.ltlMass, w * r.colMass);
                 else
-                    rs = lsqvce.engine.ReducedContribution(w * r.N, w * r.n, w * r.ltl, w * r.dof, [], w * r.ltlMass);
+                    rs = lsqvce.engine.ReducedContribution(w * r.N, w * r.n, w * r.ltl, w * r.dof, [], ...
+                                                           w * r.ltlMass, w * r.colMass);
                 end
                 acc.sys.merge(rs);
             end
@@ -1695,10 +1698,12 @@ classdef BlockAccumulator < handle
         %   OUTPUT  as solve(), plus rK / absorbed (CommonPrior.redundancy).
             nc = obj.nc;
             w  = 1 / obj.prior.sigma;
-            G  = triu(qr([obj.sys.R; full(obj.prior.K) * w, obj.prior.x0 * w], 0));
+            Kw = full(obj.prior.K) * w;
+            G  = triu(qr([obj.sys.R; Kw, obj.prior.x0 * w], 0));
             G  = G(1:min(size(G, 1), nc + 1), :);
             Gc = G(1:min(nc, size(G, 1)), 1:nc);
-            dR = abs(diag(Gc)) .* lsqvce.engine.BlockAccumulator.columnScale(Gc);   % WP-182 (N-005)
+            % WP-182 (N-005): pivots relative to each column's mass as added (data + prior)
+            dR = lsqvce.engine.QRSystem.relPivots(Gc, obj.sys.colMass + sum(Kw.^2, 1).');
             if numel(dR) < nc || min(dR) <= lsqvce.engine.QRSystem.RankTol * max(dR)
                 error('lsqvce:accum:priorNotPD', ...
                     ['Even with the prior, the common normal matrix is not ' ...
@@ -1894,9 +1899,10 @@ classdef BlockAccumulator < handle
                             'lambdaUsed', 0);
                 Ncc  = (Ncc + Ncc.')/2;
                 if isa(loc, 'lsqvce.engine.QRSystem')     % R7 WP-112: the factor itself
-                    red = lsqvce.engine.ReducedContribution([], [], [], mObs, loc.reducedRows(0));
+                    red = lsqvce.engine.ReducedContribution([], [], [], mObs, loc.reducedRows(0), [], ...
+                                                            loc.colMass);
                 else
-                    red = lsqvce.engine.ReducedContribution(Ncc, nc_rhs, ltl, mObs);
+                    red = lsqvce.engine.ReducedContribution(Ncc, nc_rhs, ltl, mObs, [], [], diag(Ncc));
                 end
                 keep = struct('Nll_r', zeros(0,0), 'Nlc', zeros(0,nc), ...
                               'nl_r', zeros(0,1), 'ltl', ltl, 'mObs', mObs, ...
@@ -1933,7 +1939,8 @@ classdef BlockAccumulator < handle
                 % seconds) as rank-deficient (x 10.7 formal sd off, dof + 1)
                 dR = abs(diag(R11)) .* lsqvce.engine.BlockAccumulator.columnScale(R11);
                 if numel(dR) == nl && min(dR) > lsqvce.engine.QRSystem.RankTol * max(dR)
-                    red  = lsqvce.engine.ReducedContribution([], [], [], mObs - nl, rows);
+                    red  = lsqvce.engine.ReducedContribution([], [], [], mObs - nl, rows, [], ...
+                                                             loc.colMass(1:nc));
                     keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
                                   'ltl', ltl, 'mObs', mObs, ...
                                   's0sq_hint', max(red.ltl, 0)/max(mObs - nl, 1), ...
@@ -2012,7 +2019,7 @@ classdef BlockAccumulator < handle
                     dof_red = mObs   - nl;
                     Ncc_red = (Ncc_red + Ncc_red.')/2;
                     red  = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
-                                                             [], ltl);   % WP-151: + the mass
+                                                             [], ltl, diag(Ncc));   % WP-151/182: + the masses
                     keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
                                   'ltl', ltl, 'mObs', mObs, ...
                                   's0sq_hint', max(ltl_red,0)/max(dof_red,1), ...
@@ -2078,7 +2085,7 @@ classdef BlockAccumulator < handle
             Ncc_red = (Ncc_red + Ncc_red.')/2;
 
             red = lsqvce.engine.ReducedContribution(Ncc_red, ncc_red, ltl_red, dof_red, ...
-                                                    [], ltl);   % WP-151 (S2): + the mass
+                                                    [], ltl, diag(Ncc));   % WP-151 (S2), WP-182: the masses
 
             keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, ...
                           'ltl', ltl, 'mObs', mObs, ...
@@ -2116,7 +2123,8 @@ classdef BlockAccumulator < handle
             kp = sv > lsqvce.engine.QRSystem.RankTol * max(sv);
             Us = U(:, 1:ns);  U2 = [Us(:, ~kp), U(:, ns+1:end)];  U1 = Us(:, kp);
             V1 = V(:, 1:ns);  V1 = dc .* V1(:, kp);  k = nnz(kp);
-            red = lsqvce.engine.ReducedContribution([], [], [], mObs - k, [U2.' * [R12, r1]; rows]);
+            red = lsqvce.engine.ReducedContribution([], [], [], mObs - k, [U2.' * [R12, r1]; rows], [], ...
+                                                    loc.colMass(1:nc));
             keep = struct('Nll_r', Nll_r, 'Nlc', Nlc, 'nl_r', nl_r, 'ltl', ltl, 'mObs', mObs, ...
                           's0sq_hint', max(red.ltl, 0)/max(mObs - k, 1), ...
                           'Rll', diag(sv(kp)), 'Rlc', U1.' * R12, 'rl', U1.' * r1, 'Vll', V1);

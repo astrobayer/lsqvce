@@ -1037,6 +1037,16 @@ function testQrRankDecisionIsUnitFree(tc)
         tc.verifyLessThan(max(abs(s.x - ref(1:4)) ./ sqrt(diag(s.Cxx))), 1e-6, sprintf('t %g: the fit solves', tmax));
         tc.verifyWarningFree(@() acc.dayContributions(), sprintf('t %g: its days are not refused', tmax));
     end
+    % a common column the locals absorb whole (a common offset under one local
+    % offset per day: a datum) is rounding noise after the elimination, and
+    % against its own reduced norm its pivot read O(1) -- solved, not refused
+    % (demo_priors). Each pivot is measured against the column as ADDED.
+    rs = RandStream('mt19937ar', 'Seed', 17);  T = rand(rs, 50, 3);  Y = randn(rs, 50, 3);
+    L = lsqvce.engine.batchSystem(2, @(k) deal([0.37 * ones(50, 1), 1.3 * T(:, k), ones(50, 1)], Y(:, k)), 3, ...
+                                  'LocalColumns', 3);
+    acc = lsqvce.engine.BlockAccumulator(2, 'Backend', 'qr', 'Verbose', false);
+    acc.addSystem(L.sysID, 1, L.closure, 1:3);
+    tc.verifyError(@() acc.solve(), 'lsqvce:qr:singularR', 'the absorbed common column is refused');
 end
 
 function testQrRotationGuardFiresAtItsThreshold(tc)

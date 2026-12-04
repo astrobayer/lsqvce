@@ -13748,6 +13748,17 @@ decisions: N-003, N-004, N-005 (High), R-002 and L-003 (Medium).
   it, WP-151's test for the locals. Householder QR is columnwise backward stable, so a
   dependent column's pivot is eps times ITS norm and a free network is still refused.
   solveQRWithPrior's test the same.
+  CI (run 47247236202) then failed test_fit testDemoPriorsIsTheWorkedLayoutExample: the
+  datum of demo_priors -- a common column the per-day local offsets absorb whole -- was no
+  longer refused. After the local elimination such a column is rounding noise, and
+  measured against its own REDUCED norm its pivot reads O(1) (mirror: 1.0 against 2.7e-16
+  raw). The norm is now the column's as ADDED: QRSystem.colMass sums each column's
+  squares in add/mergeRaw/merge, ReducedContribution carries the common columns' mass
+  before the reduction (colMass, from the local system's colMass or diag(Ncc)), and
+  QRSystem.relPivots divides by max(the reduced norm, that mass); solveQRWithPrior adds the
+  prior rows' mass. Without locals the two are the same, so N-005's commons are unchanged
+  (mirror 5.3e-16: refused). testQrRankDecisionIsUnitFree now also refuses an absorbed
+  common offset.
 - R-002: reduceDay (WP-158) kept the raw-pivot test WP-151 had removed elsewhere:
   dayContributions refused locals [1 t^2] at t = 2e7 s that the fit solved (probe B2).
   Column-scaled, RankTol as everywhere.
