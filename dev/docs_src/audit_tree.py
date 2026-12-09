@@ -1355,17 +1355,23 @@ def check_superseded_claims():
     for f in pglob(PKG_GLOB, recursive=True):
         messages.extend((f, ln, txt) for ln, txt in message_bodies(f))
     n = 0
+    # WP-199 (finding F3): each surface's lines and their prose are made once,
+    # not once per pattern (1.8 million _prose calls per run before); the
+    # matching itself is unchanged.
+    split = []
+    for f, text in surfaces:
+        lines = text.split('\n')
+        split.append((f, lines, [_prose(ln) for ln in lines]))
     for pattern, by, claim in rows:
         rx = re.compile(pattern)
-        for f, text in surfaces:
-            lines = text.split('\n')
+        for f, lines, prose in split:
             for i, ln in enumerate(lines, 1):
                 if rx.search(ln):
                     note('superseded', '%s:%d still makes a claim retired by %s (%s): %r'
                          % (f, i, by, claim, ln.strip()[:100]))
                     n += 1
                 elif i < len(lines) and not rx.search(lines[i]):
-                    joined = _prose(ln) + ' ' + _prose(lines[i])
+                    joined = prose[i - 1] + ' ' + prose[i]
                     if rx.search(joined):
                         note('superseded', '%s:%d still makes a claim retired by %s (%s), '
                              'wrapped onto the next line: %r' % (f, i, by, claim, joined[:100]))

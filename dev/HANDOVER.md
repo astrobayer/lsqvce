@@ -14611,6 +14611,12 @@ kind and its fast representatives, and audit check 35 holds the list (six fault 
   poolReady -- which opens a pool -- BEFORE it reads ParallelThreshold, so a request below
   the threshold still starts a pool (10.7 s on the PC) and then runs serially. The new
   routing point meets it and closes the pool it opened.
-- F3 (open): the audit selftest takes about 2 min 10 s on A8 (82 cases, each copying the tree);
-  a pull request that changes dev/docs_src/ runs it, which puts the whole job above 8 minutes.
-  The stop stays 10 minutes, reported under D-27 rule 3.
+- F3 (closed in this WP, the owner's approval of 2026-12-09): the audit selftest took about
+  2 min 10 s on A8 (82 cases, each copying the tree and running its check twice); a pull
+  request that changes dev/docs_src/ ran it, which put the whole job above 8 minutes. Now the
+  tree is copied once and restored after each case (byte-exact for all 82, verified; a failed
+  restore is a failure, fault-injected: 77 of 77 caught), a check's healthy run is made once
+  per check, and check 28 makes each surface's prose once instead of once per pattern (its
+  output identical). In the container 30.7 s -> 14.9 s. The stop is 8 minutes again.
+- F1 (the owner, 2026-12-09: investigate) and F2 (the owner: fix as its own WP) are WP-200 and
+  WP-201, each its own PR.
