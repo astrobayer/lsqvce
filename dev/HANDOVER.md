@@ -14473,3 +14473,20 @@ NaN, Inf, `1+2i`, `[]` through addSystem and addSystems; old code accepted the f
 
 **Gates.** Audit CLEAN, selftest every fault caught; [readme] 29 files / 887 points.
 ci_gate on CI.
+
+### 12.130 WP-198 — the audit on A8, no GitHub-hosted job per pull request (2026-12-09, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 198 | `ci.yml` on `astrobayer/ci-actions` `matlab-local.yml@v2.0.1`: the hosted job `audit` becomes the local job's `script` (audit_tree, audit_selftest, v10review on A8 under Git Bash, numpy in a venv in `$RUNNER_TEMP`); `audit_tree.py` check 23 skips its byte-for-byte Manual rebuild when `LSQVCE_AUDIT_NO_PANDOC=1` and says so; the full audit with that rebuild is the new manual tier `docs` (ubuntu-24.04, pandoc 3.1.3). `speed` takes `label: speed`; `measure.yml` moves to v2.0.1. Required check: `local / MATLAB local` alone (ci-admin `repos.json`) | 173 | **DONE** (2026-12-09, PR #NNN; no version) |
+
+**Why.** The owner's decisions of 2026-12-09 (ci-admin CI_GUIDE): as few GitHub-hosted
+minutes as possible, one A8 job per push, heavy work only when started by hand. The hosted
+`audit` billed 1-12 minutes on every push (apt-get pandoc, numpy). On A8 the audit takes a
+few seconds and the selftest about 40 s (measured here: 4.5 s and 41 s).
+
+**What A8 cannot check.** Check 23's rebuild needs the pandoc the committed Manual was built
+with (3.1.3); A8 carries none. The check is not silently passed: it prints
+`Manual rebuild comparison SKIPPED`, and the Options/API half of check 23 still runs. A
+change to `dev/docs_src/` or a help block that the Manual draws from is checked by a manual
+run of `ci.yml` with `tier=docs` before release.

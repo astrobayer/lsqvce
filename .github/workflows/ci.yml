@@ -3,8 +3,11 @@
 # R2026a with the Parallel Computing Toolbox): since R6 WP-103 it runs EVERY
 # suite, test_parallel included, so the CI run IS the full gate on the target
 # platform (tier B); the MATLAB MCP bridge is the interactive tier (tier A).
-# Checks `audit` + `local / MATLAB local` are the branch-protection requirements
-# on main (shared workflows since 2026-11-22, CI_GUIDE stage 2).
+# Check `local / MATLAB local` is the branch-protection requirement on main
+# (shared workflows since 2026-11-22, CI_GUIDE stage 2). Since WP-198
+# (2026-12-09) the audit runs in that same job on A8, before MATLAB: a pull
+# request costs no GitHub-hosted minute. Only the `docs` tier, by hand,
+# uses one: it rebuilds the Manual with the pinned pandoc.
 name: lsqvce CI
 
 on:
@@ -19,9 +22,12 @@ on:
           fast = the gate every pull request runs; speed = the benchmarks
           (test_speedBudget, test_speed) and the slow test points of
           ci_gate's speed list, which the fast tier leaves out (WP-173,
-          plan of 2026-11-29: speed work runs only when started by hand).
+          plan of 2026-11-29: speed work runs only when started by hand);
+          docs = the full audit on ubuntu-24.04, with audit check 23's
+          byte-for-byte Manual rebuild (pandoc 3.1.3), which A8 cannot run
+          (WP-198).
         type: choice
-        options: [fast, speed]
+        options: [fast, speed, docs]
         default: fast
   pull_request:        # ONE run per dev push, on the MERGE PREVIEW commit.
                        # User decision 2026-08-19: the previous push-on-all-
@@ -36,33 +42,27 @@ permissions:
   pull-requests: read
 
 jobs:
-  audit:                       # < 1 min, no MATLAB: fail fast
-    # Pinned, not ubuntu-latest: audit check 23 rebuilds the Manual with the
-    # runner's pandoc and compares it byte for byte. ubuntu-latest moved to
-    # 26.04 (pandoc 3.7) after 2026-11-09 and the committed build is pandoc
-    # 3.1.3's (24.04). Move the pin together with a rebuild of the Manual.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with: { python-version: '3.12' }
-      - run: pip install numpy
-      - run: sudo apt-get install -y -qq pandoc   # the Manual check (audit 23) rebuilds html/lsqvce_manual.html
-      - run: python dev/docs_src/audit_tree.py
-      - run: python dev/docs_src/audit_selftest.py   # R5 M0: every new check must fire on its fault
-      - run: for f in dev/validation/v10review.py; do python "$f"; done
-
   # The gate on the local runner, through the organisation's shared workflow
-  # (CI_GUIDE stage 2): gate job, MATLAB probe, checkout and the log artifact
-  # live there. LSQVCE_CI=1 (headless figures) is set in the command, since
-  # the shared workflow takes no environment. Check: "local / MATLAB local".
+  # (ci-actions matlab-local v2, CI_GUIDE): MATLAB probe, checkout and the
+  # log artifact live there. The audit runs first in the same job (input
+  # `script`, Git Bash), numpy in a virtual environment in the job's
+  # temporary folder; LSQVCE_AUDIT_NO_PANDOC=1 makes check 23 SAY that its
+  # Manual rebuild is skipped (A8 has no pandoc 3.1.3; tier=docs runs it).
+  # LSQVCE_CI=1 (headless figures) is set in the command, since the shared
+  # workflow takes no environment. Check: "local / MATLAB local".
   # WP-173: the fast tier takes 5 minutes or less on A8 (plan of 2026-11-29,
   # D6); 8 minutes is the hard stop, not the budget.
   local:
-    if: ${{ inputs.tier != 'speed' }}
-    needs: audit
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    if: ${{ inputs.tier != 'speed' && inputs.tier != 'docs' }}
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.0.1
     with:
+      script: |
+        python3 -m venv "$RUNNER_TEMP/audit-venv"
+        PY="$RUNNER_TEMP/audit-venv/Scripts/python"
+        "$PY" -m pip install --quiet --disable-pip-version-check numpy
+        LSQVCE_AUDIT_NO_PANDOC=1 "$PY" dev/docs_src/audit_tree.py
+        "$PY" dev/docs_src/audit_selftest.py   # R5 M0: every new check must fire on its fault
+        for f in dev/validation/v10review.py; do "$PY" "$f"; done
       command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
       timeout-minutes: 8
       artifact-name: run_all_log
@@ -73,10 +73,25 @@ jobs:
   # the benchmarks and the speed list's points, and errors on a failure.
   speed:
     if: ${{ inputs.tier == 'speed' }}
-    needs: audit
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.0.1
     with:
-      labels: '["speed"]'
+      label: speed
       timeout-minutes: 45
       artifact-name: speed
       command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate('speed')
+
+  # The full audit, check 23 included, on a manual run with tier=docs only
+  # (WP-198). Pinned, not ubuntu-latest: audit check 23 rebuilds the Manual
+  # with the runner's pandoc and compares it byte for byte. ubuntu-latest
+  # moved to 26.04 (pandoc 3.7) after 2026-11-09 and the committed build is
+  # pandoc 3.1.3's (24.04). Move the pin together with a rebuild of the Manual.
+  docs:
+    if: ${{ inputs.tier == 'docs' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: '3.12' }
+      - run: pip install numpy
+      - run: sudo apt-get install -y -qq pandoc   # the Manual check (audit 23) rebuilds html/lsqvce_manual.html
+      - run: python dev/docs_src/audit_tree.py
