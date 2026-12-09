@@ -61,8 +61,17 @@ jobs:
         PY="$RUNNER_TEMP/audit-venv/Scripts/python"
         "$PY" -m pip install --quiet --disable-pip-version-check numpy
         LSQVCE_AUDIT_NO_PANDOC=1 "$PY" dev/docs_src/audit_tree.py
-        "$PY" dev/docs_src/audit_selftest.py   # R5 M0: every new check must fire on its fault
+        # R5 M0: every new check must fire on its fault. The selftest takes ~2 min on A8
+        # (76 cases, each a new process), so a pull request runs it only when it touches
+        # the audit's sources (HEAD^1 is the base: the checkout is the merge preview);
+        # a manual run and tier=docs always run it.
+        if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ -n "$(git diff --name-only HEAD^1 HEAD -- dev/docs_src/)" ]; then
+          "$PY" dev/docs_src/audit_selftest.py
+        else
+          echo "audit_selftest: skipped, the pull request does not touch dev/docs_src/"
+        fi
         for f in dev/validation/v10review.py; do "$PY" "$f"; done
+      fetch-depth: 2
       command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
       timeout-minutes: 8
       artifact-name: run_all_log
@@ -95,3 +104,4 @@ jobs:
       - run: pip install numpy
       - run: sudo apt-get install -y -qq pandoc   # the Manual check (audit 23) rebuilds html/lsqvce_manual.html
       - run: python dev/docs_src/audit_tree.py
+      - run: python dev/docs_src/audit_selftest.py

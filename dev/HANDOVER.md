@@ -14535,6 +14535,14 @@ minutes as possible, one A8 job per push, heavy work only when started by hand. 
 `audit` billed 1-12 minutes on every push (apt-get pandoc, numpy). On A8 the audit takes a
 few seconds and the selftest about 40 s (measured here: 4.5 s and 41 s).
 
+**Measured on A8, and corrected.** The first A8 run (job 148358193514) refuted the 40 s: the
+selftest took about 2 min 10 s there (76 cases, each a new Python process under Windows),
+the static part 2 min 50 s, and the job hit its 8-minute hard stop in the last seconds of
+the suite, every suite green up to it. A pull request therefore runs `audit_selftest.py`
+only when it touches `dev/docs_src/` (the checkout is the merge preview, `fetch-depth: 2`,
+so `HEAD^1` is the base); a manual run and `tier=docs` always run it. The hard stop stays
+8 minutes.
+
 **What A8 cannot check.** Check 23's rebuild needs the pandoc the committed Manual was built
 with (3.1.3); A8 carries none. The check is not silently passed: it prints
 `Manual rebuild comparison SKIPPED`, and the Options/API half of check 23 still runs. A
