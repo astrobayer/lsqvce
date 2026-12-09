@@ -987,6 +987,7 @@ function testArmaAndPsdLawsAgreeNoWorseUnderIrls(tc)
     % re-weighting AMPLIFY it? It must not, because the factors are a
     % Lipschitz function of residuals that differ only by that gap.
     [dArma, cfg] = declaration();
+    dArma.days = dArma.days(1);   % WP-199 (CI_GUIDE D-27): one day; the claims are ratios of two fits of it
     dPsd = withPsdLaw(dArma, cfg);
     xA = lsqvce.engine.fitDeclaration(dArma, Verbose=false).x;
     xP = lsqvce.engine.fitDeclaration(dPsd,  Verbose=false).x;
@@ -1013,6 +1014,7 @@ function testWhitenerReachesADeclaredPsdLaw(tc)
     % route makes them bitwise equal), both of the same process (the gap is
     % the AR(30) fit, small against the estimate), with plain GLS and IRLS.
     [dArma, cfg] = declaration();
+    dArma.days = dArma.days(1);   % WP-199 (CI_GUIDE D-27): one day; the claims are ratios of two fits of it
     dPsd = withPsdLaw(dArma, cfg);
     xT = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(NoiseEstimation=struct('Whitener', "toeplitz"), Verbose=false)).x;
     xR = lsqvce.engine.fitDeclaration(dPsd, lsqvce.Options(NoiseEstimation=struct('Whitener', "ar"), Verbose=false)).x;
@@ -1553,6 +1555,36 @@ function testDistributeDaysThroughFitEqualsFused(tc)
     tc.verifyEqual(R2.meta.options.Parallel.Threshold, 2);
     tc.verifyEqual(R1.meta.options.Parallel.DistributeDays, false);
     % the same knobs are accepted by the VCE engine's constructor (signature)
+end
+
+function testDistributeDaysOptionsReachTheFit(tc)
+% categories: contract
+    % WP-199 (CI_GUIDE D-27): the fast-tier half of
+    % testDistributeDaysThroughFitEqualsFused, which opens a pool (15 s) and
+    % runs in the deep tier. Its numerical claim is test_parallel's
+    % testDistributeDaysEqualsFusedSerial (the same distributed path, the same
+    % 1e-11); its routing claim is this one: ONE Parallel struct reaches the
+    % accumulator with Mode, DistributeDays and Threshold as given (R7-29: a
+    % second struct reset Mode to "serial"). A threshold above the day count
+    % keeps the run serial. It should open no pool, but mapreduce asks for one
+    % BEFORE it reads the threshold (found here, recorded in HANDOVER 12.132):
+    % until that is fixed, a pool this point opens is closed again (validation
+    % Part 10: a test does not change the machine it measures).
+    if exist('gcp', 'file') == 2 && license('test', 'Distrib_Computing_Toolbox') ...
+            && isempty(gcp('nocreate'))
+        tc.addTeardown(@() delete(gcp('nocreate')));
+    end
+    muteWarn(tc, 'lsqvce:mapreduce:serialFallback');   % below the threshold on purpose
+    [data, ~] = declaration();
+    R1 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Verbose=false));
+    R2 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Verbose=false, Parallel=struct('Mode', "parfor", ...
+                                         'DistributeDays', true, 'Threshold', 1e6)));
+    tc.verifyEqual(string(R2.meta.options.Parallel.Mode), "parfor", 'one Parallel struct, Mode not reset (R7-29)');
+    tc.verifyEqual(R2.meta.options.Parallel.DistributeDays, true, 'the policy is recorded in the provenance');
+    tc.verifyEqual(R2.meta.options.Parallel.Threshold, 1e6);
+    tc.verifyEqual(R1.meta.options.Parallel.DistributeDays, false);
+    % tol: 1e-11 -- as testDistributeDaysThroughFitEqualsFused
+    tc.verifyEqual(R2.x, R1.x, 'RelTol', 1e-11);
 end
 
 %% ================================================== WP-67: the user-path demo

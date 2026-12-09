@@ -14551,3 +14551,82 @@ with (3.1.3); A8 carries none. The check is not silently passed: it prints
 `Manual rebuild comparison SKIPPED`, and the Options/API half of check 23 still runs. A
 change to `dev/docs_src/` or a help block that the Manual draws from is checked by a manual
 run of `ci.yml` with `tier=docs` before release.
+
+### 12.132 WP-199 — the fast and the speed tier by what a test protects (2026-12-09, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 199 | CI_GUIDE D-27 / A.8 in lsqvce: the log lists every test point's duration (slowest first; the slowest ten on the console); an inventory of the fast tier and of WP-173's speed list; the speed tier is the deep tier, each deep point named with its kind and its fast representatives (audit check 35); four new fast points (two small-seed cases with derived bounds, the 6 h KBR loop, the DistributeDays routing); the audit selftest in half the time; the hard stop back to 8 minutes | 173, 198 | **DONE** (2026-12-09, PR #255; no version) |
+
+**Why.** The owner, 09-Dec-2026, approved as CI_GUIDE D-27 (ci-admin #36): quick tests
+for the development cycle, deep tests now and then; the limit is the whole job on A8
+(5 minutes aimed at, 8 the stop); "It is not helpful if precision is silently lost only
+since a test is slow". WP-173 chose its twelve speed-tier points by measured time alone;
+D-27 lets a correctness point leave the fast tier only when a fast point keeps its code
+path at the same tolerance.
+
+**Measured before (A8, job of PR #254, 2026-12-09).** The job 9 min 02 s with the audit
+selftest (2 min 10 s, run because #254 changed `dev/docs_src/`); the suite 347 s, of it
+test_vcePolicy 99 s, test_fit 51 s, test_examples 36 s, test_util 21 s, test_parallel
+20 s, test_precision 16 s, test_physOracle 14 s. The log held per-suite times only.
+
+**Step 1.** `run_all_lsqvce` writes every point's duration to the log, slowest first, and
+the slowest ten on the console. First A8 run with it (job 148498842191, #255): 849 points,
+317.8 s; the 69 points of 1 s or more 238.7 s; job 6 min 42 s (static 22 s, MATLAB 5 min 54 s).
+
+**Step 2, the inventory (times on the owner's PC, R2026a; A8 is about 1.5 times slower).**
+The fast tier held 213.4 s of points, WP-173's twelve speed-tier points 111.4 s. Every point
+of 1 s or more was classified by what it protects (CI_GUIDE A.8: F1 contract .. F6 static;
+D1 speed .. D5 release); the points under 1 s (about 780) stay fast. What changed:
+
+| point | protects | before | now |
+|---|---|---|---|
+| test_examples/testEveryExampleRuns | D2, a smoke run; the demos with numbers have their own guards | fast, 24.9 s | deep; representatives the seven demo guards |
+| test_helpExamples/testEveryHelpExampleRuns | D2 | fast, 6.2 s | deep |
+| test_util/testSetup* (3) | F1, the Save option and savepath | fast, 19.8 s (the real index build) | fast, 0.9 s: builddocsearchdb stubbed and its calls counted (new assertion: 2 per two installs) |
+| test_vcePolicy/testHuberKeepsTheCleanLevel | D4, many seeds | fast, 9.8 s | deep; representatives testWinsorDeficitMakesEveryLagConsistent, testHuberUnderNoiseIsRobust; finding F1 below |
+| test_physOracle/testKbrClosedLoopThroughFit | F4, the template end to end | speed, 32.3 s | fast on the first 6 h, two 3 h arcs: 5.7 s, relative error 6.1e-5 against the unchanged bound 1e-3 (`fixture_kbr_l1b(pool, hours)`) |
+| test_physOracle/testKbrClosedLoopThroughFitOverADay | D3, the whole day | (new) | deep; representative the 6 h point |
+| test_vcePolicy/testRobustLevelOfARedStreamMatchesThePlainRun | D4, 16 + 6 seeds at 0.5 % | speed, 18.1 s | deep; representative testRobustLevelOfARedStreamOnFourSeeds (new, fast: igg3, seeds 1..4, bound 1.6 % = 4 SE from a per-stream-seed sd of 1.16 % over 16 seeds; the defect it guards read +2.2 / +2.5 %) |
+| test_vcePolicy/testRobustKeepsTheVarianceOfARedStreamUnderTruncation | D4, 6 seeds at 0.5 % | speed, 10.1 s | deep; representatives testRobustKeepsTheVarianceOfARedStreamOnTwoSeeds (new, fast: 2 seeds, 0.76 % = 4 SE from sd 0.27 %; sigma0^2 keeps 0.5 %; the defect read +2.1 %) and testDeficitMakesEveryLagConsistent |
+| test_fit/testDistributeDaysThroughFitEqualsFused | D3, the pooled path | speed, 15.4 s | deep; representatives test_parallel/testDistributeDaysEqualsFusedSerial (the same path and 1e-11) and testDistributeDaysOptionsReachTheFit (new, fast: the R7-29 routing) |
+| test_vcePolicy prior contracts (3) and testOnPassFiresEveryPassWithTheContext | F1 | speed, 17.0 s | fast on one day of the demo: the Helmert ratio 1.0001 (four days 1.0000, bound 15 % unchanged), the late prior pins x3 to 1.7e-9 |
+| test_fit/testWhitenerReachesADeclaredPsdLaw, testArmaAndPsdLawsAgreeNoWorseUnderIrls | F3, metamorphic | speed, 14.4 s | fast on one day (ratios of two fits) |
+| test_vcePolicy/testRobustPassInsideTheJointLoopRecoversTheLawUnderOutliers, testDemoNoisePolicyIsTheWorkedPolicyExample | F2, F4 | speed, 4.0 s | fast, unchanged |
+
+No tolerance was widened. The two new fast cases carry bounds derived for their size, and the
+deep points keep theirs. `ci_gate("speed")` is `ci_gate("deep")`; its list names each point's
+kind and its fast representatives, and audit check 35 holds the list (six fault injections).
+
+**Measured, fast tier on the owner's PC (`ci_gate`, LSQVCE_CI=1):** GREEN 858/858, 29/29 suites,
+7 points in the deep tier; 173.9 s in points (213.4 before), 190.9 s with start-up.
+
+**Findings.**
+- F1 (open, the owner's decision): testHuberKeepsTheCleanLevel's 1 % bound on the mean of 8
+  stream-seeds is not derived: the per-stream-seed sd is 2.1 % (16 seeds measured), so the
+  standard error of its 4-seed mean is 1.0 %. Over 16 seeds the mean is -1.34 % +- 0.52 %,
+  outside the bound; seeds 1..4 give -0.22 %. Either Huber's clean level carries a bias of
+  about -1.3 % or the claim needs more seeds. Nothing changed; the point is in the deep tier.
+- F2 (open, a toolbox defect, proposed as its own WP): `lsqvce.engine.mapreduce` calls
+  poolReady -- which opens a pool -- BEFORE it reads ParallelThreshold, so a request below
+  the threshold still starts a pool (10.7 s on the PC) and then runs serially. The new
+  routing point meets it and closes the pool it opened.
+- F3 (closed in this WP, the owner's approval of 2026-12-09): the audit selftest took about
+  2 min 10 s on A8 (82 cases, each copying the tree and running its check twice); a pull
+  request that changes dev/docs_src/ ran it, which put the whole job above 8 minutes. Now the
+  tree is copied once and restored after each case (byte-exact for all 82, verified; a failed
+  restore is a failure, fault-injected: 77 of 77 caught), a check's healthy run is made once
+  per check, and check 28 makes each surface's prose once instead of once per pattern (its
+  output identical). In the container 30.7 s -> 14.9 s. The stop is 8 minutes again.
+- F1 (the owner, 2026-12-09: investigate) and F2 (the owner: fix as its own WP) are WP-200 and
+  WP-201, each its own PR.
+
+**Gates.** Fast tier on A8 at bca1ebb: GREEN 858/858, 29/29 suites, 7 points in the deep tier;
+job 6 min 35 s with the audit selftest this PR runs (static 43 s, MATLAB 5 min 21 s; points
+about 288 s). Fast tier on the owner's PC (`ci_gate`, LSQVCE_CI=1): GREEN 858/858, 190.9 s.
+Deep tier on the owner's PC (`ci_gate("deep")`): GREEN 34/34 (test_speedBudget 15,
+test_speed 12, the 7 deep points), 166 s. Audit CLEAN; selftest 88 cases, every fault caught.
+A pull request that does not touch dev/docs_src/ is expected at about 6 minutes; the 5-minute
+aim is not reached (D-27 rule 3, reported): the suite's own points take about 288 s on A8, of
+them 13.6 s the routing point's pool (F2, WP-200).
+

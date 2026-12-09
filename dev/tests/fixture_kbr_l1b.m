@@ -1,7 +1,8 @@
-function [cfg, truth] = fixture_kbr_l1b(pool)
+function [cfg, truth] = fixture_kbr_l1b(pool, hours)
 %FIXTURE_KBR_L1B  One synthetic day of GRACE-FO Level-1B archives for KBR_VARIATIONAL.
 %
 %   [cfg, truth] = fixture_kbr_l1b(pool)
+%   [cfg, truth] = fixture_kbr_l1b(pool, hours)
 %
 %   Writes GNV1B (C, D), KBR1B (Y), ACT1B and SCA1B (C, D) for MJD 60000 in
 %   the GRACE-FO v04 ASCII layout of template/kbr_variational and packs them
@@ -18,6 +19,10 @@ function [cfg, truth] = fixture_kbr_l1b(pool)
 %   integration) in test_physOracle.
 %
 %   INPUT   pool     char  an existing, writable folder: the data pool
+%           hours    1x1   hours of the day written, from its start; a divisor
+%                          of 24 (default 24). With hours < 24 the cfg processes
+%                          the arcs those hours hold: arcsPerDay 24/(hours/2),
+%                          arcs [1 2] (two arcs of hours/2 each)
 %   OUTPUT  cfg      1x1 struct  the kbr_variational configuration
 %           truth    1x1 struct  .dc (the planted correction, commonParams
 %                    order), .accBias, .accScale (per satellite), .kit
@@ -29,6 +34,11 @@ function [cfg, truth] = fixture_kbr_l1b(pool)
 %   Updated 2026-12-01 (CET, UTC+01:00), WP-176: the day is packed into the
 %   pool's .tgz archives as downloaded (cfg.dataPool). With assistance from
 %   Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-199: HOURS writes the first hours
+%   of the day only, for the fast tier's closed loop (CI_GUIDE D-27). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
+    if nargin < 2 || isempty(hours), hours = 24; end
+    span = hours * 3600;                                  % seconds of the day written
     day = 60000;  N = 6;  h = 5;
     gf = struct('GM', 3.986004415e14, 'R', 6378136.3, 'C', zeros(N + 1), 'S', zeros(N + 1));
     gf.C(1, 1) = 1;  gf.C(3, 1) = -4.841694573e-4;
@@ -42,6 +52,9 @@ function [cfg, truth] = fixture_kbr_l1b(pool)
     cfg = struct('days', day, 'dataPool', pool, 'gravityField', gf, ...
                  'trf2crf', @(t) eye(3), 'degree', [2 N], 'arcsPerDay', 2, ...
                  'step', h, 'posSampling', 30);
+    if hours < 24
+        cfg.arcsPerDay = 48 / hours;  cfg.arcs = [1 2];   % two arcs of hours/2 each
+    end
     [~, kit] = kbr_variational(cfg);
     cfg.trf2crf = kit.eraRotation;
 
@@ -58,7 +71,7 @@ function [cfg, truth] = fixture_kbr_l1b(pool)
 
     % ---- the day: GPS seconds, a 5 s sample grid with one sample of margin
     t0 = (day - 51544.5) * 86400;
-    tS = (t0 - h:h:t0 + 86400).';
+    tS = (t0 - h:h:t0 + span).';
     sep = 220e3 / (gf.R + 490e3);
     dateStr = char(datetime(day, 'ConvertFrom', 'modifiedjuliandate', 'Format', 'yyyy-MM-dd'));
     stage = tempname;                                     % the archives' contents, then packed
@@ -72,18 +85,18 @@ function [cfg, truth] = fixture_kbr_l1b(pool)
         [Q, acc] = attitudeAndAcc(tS - t0, phase);
         quat = zeros(numel(tS), 4);
         for i = 1:numel(tS), quat(i, :) = rot2quat(Q(:, :, i)); end
-        accfun = kit.accModel(tS, acc, tS, quat, eye(3), 'srf2crf', [t0 t0 + 86400 - h], 10);
+        accfun = kit.accModel(tS, acc, tS, quat, eye(3), 'srf2crf', [t0 t0 + span - h], 10);
         y0 = leoState(gf, 0.4 - (k - 1) * sep);
         states{k} = kit.propagate(FT, kit.eraRotation, accfun, truth.accBias.(sat(k)), ...
-                                  truth.accScale.(sat(k)), t0, y0, h, 86400 / h - 1);
+                                  truth.accScale.(sat(k)), t0, y0, h, span / h - 1);
         writeAcc(fullfile(dirX, sprintf('ACT1B_%s_%s_04.txt', dateStr, sat(k))), tS, acc, sat(k));
         writeSca(fullfile(dirN, sprintf('SCA1B_%s_%s_04.txt', dateStr, sat(k))), tS, quat, sat(k));
         writeGnv(fullfile(dirN, sprintf('GNV1B_%s_%s_04.txt', dateStr, sat(k))), ...
-                 t0 + (0:86400 / h - 1).' * h, states{k}, kit.eraRotation, sat(k));
+                 t0 + (0:span / h - 1).' * h, states{k}, kit.eraRotation, sat(k));
     end
     dr = states{2}(:, 1:3) - states{1}(:, 1:3);  dv = states{2}(:, 4:6) - states{1}(:, 4:6);
     rr = sum(dr .* dv, 2) ./ sqrt(sum(dr.^2, 2));
-    writeKbr(fullfile(dirN, sprintf('KBR1B_%s_Y_04.txt', dateStr)), t0 + (0:86400 / h - 1).' * h, rr);
+    writeKbr(fullfile(dirN, sprintf('KBR1B_%s_Y_04.txt', dateStr)), t0 + (0:span / h - 1).' * h, rr);
     year = fullfile(pool, 'GRACEFO', 'L1B', 'RL04', dateStr(1:4));
     if ~isfolder(year), mkdir(year); end
     for kind = {'noLRI', 'ACX'}

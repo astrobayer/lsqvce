@@ -568,6 +568,34 @@ function testKbrClosedLoopThroughFit(tc)
 % positions through lsqvce.fit -- the field comes back. And the template's
 % own contract: a missing required field and a missing file are refused by name.
 % WP-176: the day is read from a pool's .tgz archives as downloaded.
+% WP-199 (CI_GUIDE D-27): the fast tier runs the first 6 h of the day as two 3 h
+% arcs (measured: relative error 6.1e-5 against the bound 1e-3, 6 s instead of
+% 32 s); the whole day, two 12 h arcs, is testKbrClosedLoopThroughFitOverADay in
+% the deep tier.
+    pool = tempname;  mkdir(pool);
+    tc.addTeardown(@() rmdir(pool, 's'));
+    [cfg, truth] = fixture_kbr_l1b(pool, 6);
+    [task, kit] = kbr_variational(cfg);  data = task.declaration();   % WP-162: the compiled struct
+    tc.verifyEqual(size(data.commonParams, 1), numel(truth.dc), 'degrees 2..6: 45 coefficients');
+    R = lsqvce.fit(task, Verbose=false);
+    dc = kit.unitCommon .* R.x(:);
+    % tol: 1e-3 of |dc| -- one linearization at the a-priori ACC calibration
+    % (mirror, one day, degree 8, the same planted errors: 3.5e-5)
+    tc.verifyLessThan(norm(dc - truth.dc) / norm(truth.dc), 1e-3, 'the planted field comes back');
+    tc.verifyError(@() kbr_variational(rmfield(cfg, 'trf2crf')), 'kbrvar:badConfig');
+    tc.verifyError(@() kit.readL1B(fullfile(pool, 'none.txt'), struct('fmt', '%f', 't', 1)), 'kbrvar:noFile');
+end
+
+function testKbrClosedLoopThroughFitOverADay(tc)
+% categories: metamorphic, contract
+% WP-199 (CI_GUIDE D-27): the deep-tier case of testKbrClosedLoopThroughFit, the
+% whole day (two 12 h arcs, measured 32 s); the fast tier runs its first 6 h.
+% The whole template on one synthetic day of GRACE-FO L1B files (the real
+% ASCII layouts, written by fixture_kbr_l1b): a planted correction of
+% degrees 2..6 and a 1-3 % ACC scale error, two 12 h arcs, KBR + both
+% positions through lsqvce.fit -- the field comes back. And the template's
+% own contract: a missing required field and a missing file are refused by name.
+% WP-176: the day is read from a pool's .tgz archives as downloaded.
     pool = tempname;  mkdir(pool);
     tc.addTeardown(@() rmdir(pool, 's'));
     [cfg, truth] = fixture_kbr_l1b(pool);

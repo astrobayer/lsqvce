@@ -20,6 +20,10 @@ model Claude Fable 5.1 -- R5 Level M0, WP-78.
 Updated 2026-10-17 (CEST, UTC+02:00), WP-146: the build mode of build_manual.py
 (BUILD_CASES, pandoc faked, one fault per case). With assistance from Claude
 (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-09 (CET, UTC+01:00), WP-199: one scratch copy per run, restored
+after each case, and a check's healthy run made once per check and reused by its
+cases (CI_GUIDE D-27, finding F3). With assistance
+from Claude (Anthropic), model Claude Opus 5.5.
 """
 import importlib.util
 import os
@@ -57,6 +61,45 @@ def scratch():
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy(src, dst)
     return d
+
+
+def snapshot(d):
+    """{relative path: (size, mtime_ns)} of every file in the scratch tree D."""
+    snap = {}
+    for root, _dirs, files in os.walk(d):
+        for fn in files:
+            p = os.path.join(root, fn)
+            st = os.stat(p)
+            snap[os.path.relpath(p, d)] = (st.st_size, st.st_mtime_ns)
+    return snap
+
+
+def restore(d, snap):
+    """Put the scratch tree D back to SNAP: a file a case changed or deleted is
+    copied again from the real tree with the time SNAP holds, a file it added
+    is removed, and so is a folder it added that is left empty. WP-199 (finding
+    F3): one copy of the tree per run instead of one per case."""
+    seen = set()
+    for root, dirs, files in os.walk(d, topdown=False):
+        for fn in files:
+            p = os.path.join(root, fn)
+            rel = os.path.relpath(p, d)
+            seen.add(rel)
+            if rel not in snap:
+                os.remove(p)
+                continue
+            st = os.stat(p)
+            if (st.st_size, st.st_mtime_ns) != snap[rel]:
+                shutil.copy2(os.path.join(ROOT, rel), p)
+                os.utime(p, ns=(snap[rel][1], snap[rel][1]))   # the time the snapshot holds
+        for dn in dirs:
+            q = os.path.join(root, dn)
+            if not os.listdir(q) and not any(r.startswith(os.path.relpath(q, d) + os.sep) for r in snap):
+                os.rmdir(q)
+    for rel in set(snap) - seen:
+        os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, rel), os.path.join(d, rel))
+        os.utime(os.path.join(d, rel), ns=(snap[rel][1], snap[rel][1]))
 
 
 def run(check):
@@ -551,6 +594,33 @@ import types
 OLD = 'OLD -- the committed state\n'
 
 
+def deep_edit(old, new):
+    def mutate(d):
+        edit(os.path.join(d, 'dev', 'tests', 'ci_gate.m'), old, new)
+    return mutate
+
+
+case('35 a deep point that does not exist fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_helpExamples/testEveryHelpExampleRuns', 'D2'",
+               "'test_helpExamples/testNoSuchPoint', 'D2'"))
+case('35 an unknown kind fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_helpExamples/testEveryHelpExampleRuns', 'D2'",
+               "'test_helpExamples/testEveryHelpExampleRuns', 'D9'"))
+case('35 a D4 row without a representative fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_vcePolicy/testRobustLevelOfARedStreamMatchesThePlainRun', 'D4', { ...\n"
+               "            'test_vcePolicy/testRobustLevelOfARedStreamOnFourSeeds'}",
+               "'test_vcePolicy/testRobustLevelOfARedStreamMatchesThePlainRun', 'D4', {}"))
+case('35 a representative that is itself deep fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_vcePolicy/testRobustLevelOfARedStreamOnFourSeeds'}",
+               "'test_vcePolicy/testHuberKeepsTheCleanLevel'}"))
+case('35 a representative that does not exist fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_vcePolicy/testRobustLevelOfARedStreamOnFourSeeds'}",
+               "'test_vcePolicy/testGone'}"))
+case('35 a D2 row without a representative is silent', audit.check_deep_list, 'deep',
+     deep_edit("'test_helpExamples/testEveryHelpExampleRuns', 'D2', {}",
+               "'test_helpExamples/testEveryHelpExampleRuns', 'D2', {}"), expect_fire=False)
+
+
 def outputs(d, name):
     stem = 'lsqvce_' + name
     b = os.path.join(d, 'dev', 'docs_src', 'manual', '_build')
@@ -719,23 +789,42 @@ def build_main():
 def main():
     failures = 0
     print('audit self-test: %d cases' % len(CASES))
-    for name, check, kind, mutate, expect_fire in CASES:
-        d = scratch()
-        try:
-            os.chdir(d)
-            healthy = [f for f in run(check) if f[0] == kind]
-            mutate(d)
-            fired = [f for f in run(check) if f[0] == kind]
-        finally:
-            os.chdir(ROOT)
-            shutil.rmtree(d, ignore_errors=True)
-        ok_healthy = not healthy
-        ok_fault = bool(fired) == expect_fire
-        status = 'ok' if (ok_healthy and ok_fault) else 'FAIL'
-        if status == 'FAIL':
-            failures += 1
-        print('  [%s] %-40s healthy:%d  after fault:%d  (expected fire=%s)'
-              % (status, name, len(healthy), len(fired), expect_fire))
+    # WP-199 (CI_GUIDE D-27, finding F3): the healthy run of a check is the same
+    # for every case of that check -- the same clean tree, a read-only check
+    # (audit_tree keeps no cache between calls) -- so it runs once per check
+    # object and is reused. A wrapped check (a lambda, on_windows_paths) is a
+    # new object per case and still runs its own. On A8 the 82 cases took about
+    # 2 min 10 s, two thirds of a docs pull request's static checks.
+    healthy_of = {}
+    d = scratch()
+    snap = snapshot(d)
+    try:
+        for name, check, kind, mutate, expect_fire in CASES:
+            try:
+                os.chdir(d)
+                key = (id(check), kind)
+                if key not in healthy_of:
+                    healthy_of[key] = [f for f in run(check) if f[0] == kind]
+                healthy = healthy_of[key]
+                mutate(d)
+                fired = [f for f in run(check) if f[0] == kind]
+            finally:
+                os.chdir(ROOT)
+                restore(d, snap)
+            if snapshot(d) != snap:
+                # a case's fault left in the tree would make the next case fire
+                # for the wrong reason, so a failed restore is a failure
+                failures += 1
+                print('  [FAIL] %s: the scratch tree was not restored' % name)
+            ok_healthy = not healthy
+            ok_fault = bool(fired) == expect_fire
+            status = 'ok' if (ok_healthy and ok_fault) else 'FAIL'
+            if status == 'FAIL':
+                failures += 1
+            print('  [%s] %-40s healthy:%d  after fault:%d  (expected fire=%s)'
+                  % (status, name, len(healthy), len(fired), expect_fire))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
     failures += build_main()                       # WP-146 (B5): the builder's build mode
     if failures:
         print('%d self-test case(s) FAILED' % failures)

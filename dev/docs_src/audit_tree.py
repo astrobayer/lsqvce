@@ -53,6 +53,11 @@ WHAT IT CHECKS
     34 every public unit states an ACCURACY block, or is one of the frozen
        exceptions in dev/docs_src/accuracy_baseline.csv (WP-138; HANDOVER
        6.2.1) -- none since WP-139, which wrote the 48 frozen units' blocks
+    35 the deep list of dev/tests/ci_gate.m (CI_GUIDE D-27 / A.8, WP-199):
+       every row names a test point that exists, a kind D1..D5, and fast
+       representatives that exist and are not themselves deep; a D3 or D4
+       row (the same claim at full size, or over many seeds) names at least
+       one representative
     THE AUTHORITATIVE LIST is the order of calls in main(); this summary is a
        reading aid and was already four checks behind when 26 was added.
     Self-test: dev/docs_src/audit_selftest.py injects one fault per new
@@ -1350,17 +1355,23 @@ def check_superseded_claims():
     for f in pglob(PKG_GLOB, recursive=True):
         messages.extend((f, ln, txt) for ln, txt in message_bodies(f))
     n = 0
+    # WP-199 (finding F3): each surface's lines and their prose are made once,
+    # not once per pattern (1.8 million _prose calls per run before); the
+    # matching itself is unchanged.
+    split = []
+    for f, text in surfaces:
+        lines = text.split('\n')
+        split.append((f, lines, [_prose(ln) for ln in lines]))
     for pattern, by, claim in rows:
         rx = re.compile(pattern)
-        for f, text in surfaces:
-            lines = text.split('\n')
+        for f, lines, prose in split:
             for i, ln in enumerate(lines, 1):
                 if rx.search(ln):
                     note('superseded', '%s:%d still makes a claim retired by %s (%s): %r'
                          % (f, i, by, claim, ln.strip()[:100]))
                     n += 1
                 elif i < len(lines) and not rx.search(lines[i]):
-                    joined = _prose(ln) + ' ' + _prose(lines[i])
+                    joined = prose[i - 1] + ' ' + prose[i]
                     if rx.search(joined):
                         note('superseded', '%s:%d still makes a claim retired by %s (%s), '
                              'wrapped onto the next line: %r' % (f, i, by, claim, joined[:100]))
@@ -1663,6 +1674,66 @@ def message_bodies(path):
     return out
 
 
+DEEP_ROW = re.compile(r"'(test_\w+)/(\w+)'\s*,\s*'([^']*)'\s*,\s*\{(.*?)\}", re.S)
+DEEP_REF = re.compile(r"'(test_\w+)/(\w+)'")
+
+
+def deep_list(path='dev/tests/ci_gate.m'):
+    """The rows of ci_gate.m's deep list: (suite, point, kind, [(suite, point)])."""
+    if not os.path.isfile(path):
+        return None
+    text = open(path, encoding='utf-8').read()
+    a = text.find('deepList = {')
+    b = text.find('deepPoints =', a)
+    if a < 0 or b < 0:
+        return None
+    block = re.sub(r'\.\.\.[^\n]*', ' ', text[a + len('deepList = {'):b])
+    return [(m.group(1), m.group(2), m.group(3), DEEP_REF.findall(m.group(4)))
+            for m in DEEP_ROW.finditer(block)]
+
+
+def check_deep_list():
+    print('\n35. the deep list: each row a real point, its kind, and fast representatives (WP-199)')
+    # WHY (WP-199, CI_GUIDE D-27, 2026-12-09): a point leaves the fast tier only
+    # when fast points keep its claim in every pull request. The list is the
+    # one place that says which; this check keeps it honest without MATLAB:
+    # names that exist, a known kind, representatives that are fast, and none
+    # missing where the kind needs them (D3 full size, D4 many seeds).
+    rows = deep_list()
+    if rows is None:
+        note('deep', 'dev/tests/ci_gate.m has no deepList ... deepPoints block')
+        return
+
+    def exists(suite, point):
+        f = os.path.join('dev', 'tests', suite + '.m')
+        if not os.path.isfile(f):
+            return False
+        return re.search(r'^\s*function\s+%s\s*\(' % re.escape(point),
+                         open(f, encoding='utf-8').read(), re.M) is not None
+    deep = {(r[0], r[1]) for r in rows}
+    seen = set()
+    for suite, point, kind, reps in rows:
+        name = '%s/%s' % (suite, point)
+        if (suite, point) in seen:
+            note('deep', '%s is listed twice' % name)
+        seen.add((suite, point))
+        if not exists(suite, point):
+            note('deep', '%s is not a test point' % name)
+        if kind not in ('D1', 'D2', 'D3', 'D4', 'D5'):
+            note('deep', '%s has kind %r (expected D1..D5)' % (name, kind))
+        if kind in ('D3', 'D4') and not reps:
+            note('deep', '%s (%s) names no fast representative' % (name, kind))
+        for rs, rp in reps:
+            rn = '%s/%s' % (rs, rp)
+            if not exists(rs, rp):
+                note('deep', '%s names representative %s, which is not a test point' % (name, rn))
+            elif (rs, rp) in deep:
+                note('deep', '%s names representative %s, which is itself deep' % (name, rn))
+    print('   %d deep point(s): %s' % (len(rows), ', '.join(
+        '%s %d' % (k, sum(r[2] == k for r in rows)) for k in ('D1', 'D2', 'D3', 'D4', 'D5')
+        if any(r[2] == k for r in rows))))
+
+
 def main():
     if not os.path.isdir('+lsqvce'):
         sys.exit('run from the toolbox root (the folder holding +lsqvce)')
@@ -1703,6 +1774,7 @@ def main():
     check_unit_references_resolve()
     check_length_ratchets()
     check_accuracy_ratchet()
+    check_deep_list()
     print('\n' + '=' * 60)
     if FINDINGS:
         print('%d finding(s).' % len(FINDINGS))

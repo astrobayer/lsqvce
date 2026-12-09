@@ -24,7 +24,7 @@ function results = run_all_lsqvce(root, skip)
 %                            decision); this argument is only the mechanism.
 %                            An entry 'suite/point' (WP-173) leaves ONE test
 %                            point of a suite that otherwise runs to the
-%                            speed tier. The count is recorded per suite
+%                            deep tier. The count is recorded per suite
 %                            (.tiered), an entry that names no point of the
 %                            suite is recorded too (.tierStale), and the
 %                            log's headline says how many points were left
@@ -47,7 +47,7 @@ function results = run_all_lsqvce(root, skip)
 %                                declared ~= total: a suite that runs fewer
 %                                points than it declares is hiding tests
 %                                (WP-47; NaN for a suite that failed to load).
-%              .tiered   1x1     test points left to the speed tier (the
+%              .tiered   1x1     test points left to the deep tier (the
 %                                'suite/point' entries of skip; WP-173).
 %                                GATEVERDICT compares declared with
 %                                total + tiered.
@@ -59,6 +59,10 @@ function results = run_all_lsqvce(root, skip)
 %                                lsqvce:internal:testProbe (WP-47; warnings
 %                                raised on parallel workers may not reach
 %                                the capture -- known limitation).
+%
+%   PER-POINT DURATIONS (WP-199): the log lists every test point's duration,
+%   slowest first, and the console prints the slowest ten -- the evidence the
+%   tier inventory of CI_GUIDE D-27 rests on.
 %
 %   `run_lsqvce('all')` delegates here, so it is the same run under a different
 %   name -- one gate, one implementation. Use RUN_LSQVCE for a single suite or a
@@ -74,8 +78,11 @@ function results = run_all_lsqvce(root, skip)
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-199: every test point's duration
+%   in the log, the slowest ten on the console (CI_GUIDE D-27). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-29 (CET, UTC+01:00), WP-173: 'suite/point' entries of
-%   skip leave single test points to the speed tier, counted (.tiered) and
+%   skip leave single test points to the deep tier, counted (.tiered) and
 %   checked for existence (.tierStale). With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: a log that cannot be
@@ -154,7 +161,7 @@ function results = run_all_lsqvce(root, skip)
         fullfile(root,'dev','tests','test_helpExamples.m') };      % WP-189
     % Note: test_speed.m is a benchmark, not a pass/fail suite; run it manually.
 
-    % WP-173: 'suite/point' entries leave single points to the speed tier.
+    % WP-173: 'suite/point' entries leave single points to the deep tier.
     isPoint = contains(skip, '/');
     skipPts = skip(isPoint);
     skip    = skip(~isPoint);
@@ -183,6 +190,11 @@ function results = run_all_lsqvce(root, skip)
     loadErrors = {};
     capture = {};
     skipped = {};
+    % WP-199 (CI_GUIDE D-27): every test point's duration, for the tier
+    % inventory -- which points cost the fast tier its time. Written to the
+    % log, slowest first; the console prints the slowest ten.
+    ptNames = {};
+    ptSecs  = zeros(1, 0);
     for i = 1:numel(suites)
         f = suites{i};
         [~, nm] = fileparts(f);
@@ -210,7 +222,7 @@ function results = run_all_lsqvce(root, skip)
             if isempty(myPts)
                 capt = evalc('r = runtests(f);');
             else
-                % WP-173: the suite without its speed-tier points
+                % WP-173: the suite without its deep-tier points
                 ts = testsuite(f);
                 stale = reshape(setdiff(myPts, {ts.Name}), 1, []);
                 drop = ismember({ts.Name}, myPts);
@@ -219,6 +231,8 @@ function results = run_all_lsqvce(root, skip)
                 capt = evalc('r = run(ts);');
             end
             secs = toc(tSuite);
+            ptNames = [ptNames, {r.Name}];                     %#ok<AGROW>
+            ptSecs  = [ptSecs, [r.Duration]];                  %#ok<AGROW>
             capture{end+1} = sprintf('\n===== %s =====\n%s', nm, capt); %#ok<AGROW>
             p = sum([r.Passed]); t = numel(r);
             fl = sum([r.Failed]); ic = sum([r.Incomplete]);
@@ -257,12 +271,12 @@ function results = run_all_lsqvce(root, skip)
         flag = '';
         if fl > 0 || ic > 0, flag = '   <-- CHECK'; end
         if tiered > 0
-            flag = sprintf('%s   (+%d in the speed tier)', flag, tiered);
+            flag = sprintf('%s   (+%d in the deep tier)', flag, tiered);
         end
         if dcl ~= t + tiered
             % WP-47 (2.6.4): a suite that EXECUTES fewer points than it
             % DECLARES is hiding tests -- flagged here, red in gateVerdict.
-            flag = sprintf('   <-- DECLARED %d, RAN %d, SPEED TIER %d', ...
+            flag = sprintf('   <-- DECLARED %d, RAN %d, DEEP TIER %d', ...
                            dcl, t, tiered);
         end
         if ~isempty(stale)
@@ -317,7 +331,16 @@ function results = run_all_lsqvce(root, skip)
     end
     nTiered = sum([results.tiered]);
     if nTiered > 0
-        fprintf('==== %d TEST POINT(S) LEFT TO THE SPEED TIER ====\n', nTiered);
+        fprintf('==== %d TEST POINT(S) LEFT TO THE DEEP TIER ====\n', nTiered);
+    end
+    [ptSecs, order] = sort(ptSecs, 'descend');
+    ptNames = ptNames(order);
+    if ~isempty(ptSecs)
+        fprintf('==== SLOWEST TEST POINTS (of %d, %.1f s in points) ====\n', ...
+                numel(ptSecs), sum(ptSecs));
+        for i = 1:min(10, numel(ptSecs))
+            fprintf('  %7.2f s  %s\n', ptSecs(i), ptNames{i});
+        end
     end
     if ~isempty(loadErrors)
         fprintf(['==== %d FILE(S) FAILED TO LOAD - THE TOTAL ABOVE IS ' ...
@@ -345,7 +368,7 @@ function results = run_all_lsqvce(root, skip)
                     numel(skipped), strjoin(skipped, ', '));
         end
         if nTiered > 0
-            fprintf(fid, 'result : %d TEST POINT(S) LEFT TO THE SPEED TIER: %s\n', ...
+            fprintf(fid, 'result : %d TEST POINT(S) LEFT TO THE DEEP TIER: %s\n', ...
                     nTiered, strjoin(skipPts, ', '));
         end
         if isempty(loadErrors)
@@ -366,10 +389,14 @@ function results = run_all_lsqvce(root, skip)
         end
         for i = 1:numel(results)
             fprintf(fid, ['  %-20s : %3d/%-3d pass, %d fail, %d incomplete' ...
-                    '  %6.1fs  declared %d, speed tier %d\n'], ...
+                    '  %6.1fs  declared %d, deep tier %d\n'], ...
                     results(i).name, results(i).passed, results(i).total, ...
                     results(i).failed, results(i).incomplete, ...
                     results(i).secs, results(i).declared, results(i).tiered);
+        end
+        fprintf(fid, '\nper-point durations (WP-199, CI_GUIDE D-27), slowest first:\n');
+        for i = 1:numel(ptSecs)
+            fprintf(fid, '  %8.3f s  %s\n', ptSecs(i), ptNames{i});
         end
         for i = 1:numel(capture)
             fprintf(fid, '%s', capture{i});
