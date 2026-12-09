@@ -1,5 +1,21 @@
 # lsqvce release notes
 
+## 8.0.3 — 2026-12-09 (WP-197: a rejected confirming step at the noise floor)
+
+### Fixed
+- Gauss-Newton with `GaussNewton.NoiseFloor`: when the step met the tolerance and the
+  undamped confirming step was rejected only because the objective's noise raised it, the
+  loop went on, evaluated that very point again (starting damping 0) and one damped step
+  more, and then stopped "converged" at the same estimate. It now stops at the rejected
+  confirming step, with the same estimate, `stopReason` "converged" and `R.noise.reason`
+  "noiseFloor; TolX met by the undamped step": two model evaluations fewer per run. Runs
+  without `NoiseFloor`, and runs whose objective resolves the step, are unchanged.
+
+### Documentation
+- `GaussNewton.Lambda0`: when to start undamped (0). The damping falls tenfold per accepted
+  step and is 0 only seven steps on; with weakly determined unknowns it holds the steps back
+  until then.
+
 ## 8.0.2 — 2026-12-04 (WP-196: the two leftovers of 8.0.1)
 
 ### Fixed

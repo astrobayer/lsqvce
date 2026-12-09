@@ -454,7 +454,9 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
                         floorSigma = stepSigmas(s0.x(:), s0, x);
                         converged = true;
                         reason = 'noiseFloor; TolX met by the undamped step';
-                        if opt.Verbose, lsqvce.util.log.msg('  %4s %16.8e   final step below the noise floor of F: converged\n', '', FF); end
+                        if opt.Verbose
+                            lsqvce.util.log.msg('  %4s %16.8e   final step below the noise floor: converged\n', '', FF);
+                        end
                         break
                     end
                 end

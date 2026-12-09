@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 8.0.2 — API Reference"
+title: "lsqvce 8.0.3 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -1883,7 +1883,12 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                  are the budget and the step tolerance (max |dx_j / sigma_j|):
                  TolF 1e-10        a stop candidate when the relative change of
                                    the objective F is below it
-                 Lambda0 1e-6      the starting damping (0 = start undamped)
+                 Lambda0 1e-6      the starting damping (0 = start undamped:
+                                   the damping falls tenfold per accepted
+                                   step, and with weakly determined
+                                   unknowns it holds the steps back until
+                                   it is 0, seven steps on; a rejected
+                                   step turns it on again either way)
                  NoiseFloor false  true stops at the measured floor of F,
                                    stopReason "noiseFloor"
                                    (lsqvce.engine.adjustNonlinear, WP-166)

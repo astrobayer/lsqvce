@@ -211,7 +211,12 @@ GROUPS (structs; set fields one at a time or give a whole struct)
                are the budget and the step tolerance (max |dx_j / sigma_j|):
                TolF 1e-10        a stop candidate when the relative change of
                                  the objective F is below it
-               Lambda0 1e-6      the starting damping (0 = start undamped)
+               Lambda0 1e-6      the starting damping (0 = start undamped:
+                                 the damping falls tenfold per accepted
+                                 step, and with weakly determined
+                                 unknowns it holds the steps back until
+                                 it is 0, seven steps on; a rejected
+                                 step turns it on again either way)
                NoiseFloor false  true stops at the measured floor of F,
                                  stopReason &quot;noiseFloor&quot;
                                  (lsqvce.engine.adjustNonlinear, WP-166)
@@ -254,7 +259,9 @@ See also LSQVCE.FIT, LSQVCE.RESULTS, the API reference, RELEASE_NOTES.md
 Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
 Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-009, A-010; 8.0.0).
-With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-09 (CET, UTC+01:00), WP-197 (a rejected confirming step at the noise floor; Lambda0&#x27;s help).
+With assistance from Claude (Anthropic), model Claude Fable 5.2.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>
