@@ -14570,4 +14570,47 @@ selftest (2 min 10 s, run because #254 changed `dev/docs_src/`); the suite 347 s
 test_vcePolicy 99 s, test_fit 51 s, test_examples 36 s, test_util 21 s, test_parallel
 20 s, test_precision 16 s, test_physOracle 14 s. The log held per-suite times only.
 
-**Step 1 (this commit).** `run_all_lsqvce` writes every point's duration to the log.
+**Step 1.** `run_all_lsqvce` writes every point's duration to the log, slowest first, and
+the slowest ten on the console. First A8 run with it (job 148498842191, #255): 849 points,
+317.8 s; the 69 points of 1 s or more 238.7 s; job 6 min 42 s (static 22 s, MATLAB 5 min 54 s).
+
+**Step 2, the inventory (times on the owner's PC, R2026a; A8 is about 1.5 times slower).**
+The fast tier held 213.4 s of points, WP-173's twelve speed-tier points 111.4 s. Every point
+of 1 s or more was classified by what it protects (CI_GUIDE A.8: F1 contract .. F6 static;
+D1 speed .. D5 release); the points under 1 s (about 780) stay fast. What changed:
+
+| point | protects | before | now |
+|---|---|---|---|
+| test_examples/testEveryExampleRuns | D2, a smoke run; the demos with numbers have their own guards | fast, 24.9 s | deep; representatives the seven demo guards |
+| test_helpExamples/testEveryHelpExampleRuns | D2 | fast, 6.2 s | deep |
+| test_util/testSetup* (3) | F1, the Save option and savepath | fast, 19.8 s (the real index build) | fast, 0.9 s: builddocsearchdb stubbed and its calls counted (new assertion: 2 per two installs) |
+| test_vcePolicy/testHuberKeepsTheCleanLevel | D4, many seeds | fast, 9.8 s | deep; representatives testWinsorDeficitMakesEveryLagConsistent, testHuberUnderNoiseIsRobust; finding F1 below |
+| test_physOracle/testKbrClosedLoopThroughFit | F4, the template end to end | speed, 32.3 s | fast on the first 6 h, two 3 h arcs: 5.7 s, relative error 6.1e-5 against the unchanged bound 1e-3 (`fixture_kbr_l1b(pool, hours)`) |
+| test_physOracle/testKbrClosedLoopThroughFitOverADay | D3, the whole day | (new) | deep; representative the 6 h point |
+| test_vcePolicy/testRobustLevelOfARedStreamMatchesThePlainRun | D4, 16 + 6 seeds at 0.5 % | speed, 18.1 s | deep; representative testRobustLevelOfARedStreamOnFourSeeds (new, fast: igg3, seeds 1..4, bound 1.6 % = 4 SE from a per-stream-seed sd of 1.16 % over 16 seeds; the defect it guards read +2.2 / +2.5 %) |
+| test_vcePolicy/testRobustKeepsTheVarianceOfARedStreamUnderTruncation | D4, 6 seeds at 0.5 % | speed, 10.1 s | deep; representatives testRobustKeepsTheVarianceOfARedStreamOnTwoSeeds (new, fast: 2 seeds, 0.76 % = 4 SE from sd 0.27 %; sigma0^2 keeps 0.5 %; the defect read +2.1 %) and testDeficitMakesEveryLagConsistent |
+| test_fit/testDistributeDaysThroughFitEqualsFused | D3, the pooled path | speed, 15.4 s | deep; representatives test_parallel/testDistributeDaysEqualsFusedSerial (the same path and 1e-11) and testDistributeDaysOptionsReachTheFit (new, fast: the R7-29 routing) |
+| test_vcePolicy prior contracts (3) and testOnPassFiresEveryPassWithTheContext | F1 | speed, 17.0 s | fast on one day of the demo: the Helmert ratio 1.0001 (four days 1.0000, bound 15 % unchanged), the late prior pins x3 to 1.7e-9 |
+| test_fit/testWhitenerReachesADeclaredPsdLaw, testArmaAndPsdLawsAgreeNoWorseUnderIrls | F3, metamorphic | speed, 14.4 s | fast on one day (ratios of two fits) |
+| test_vcePolicy/testRobustPassInsideTheJointLoopRecoversTheLawUnderOutliers, testDemoNoisePolicyIsTheWorkedPolicyExample | F2, F4 | speed, 4.0 s | fast, unchanged |
+
+No tolerance was widened. The two new fast cases carry bounds derived for their size, and the
+deep points keep theirs. `ci_gate("speed")` is `ci_gate("deep")`; its list names each point's
+kind and its fast representatives, and audit check 35 holds the list (six fault injections).
+
+**Measured, fast tier on the owner's PC (`ci_gate`, LSQVCE_CI=1):** GREEN 858/858, 29/29 suites,
+7 points in the deep tier; 173.9 s in points (213.4 before), 190.9 s with start-up.
+
+**Findings.**
+- F1 (open, the owner's decision): testHuberKeepsTheCleanLevel's 1 % bound on the mean of 8
+  stream-seeds is not derived: the per-stream-seed sd is 2.1 % (16 seeds measured), so the
+  standard error of its 4-seed mean is 1.0 %. Over 16 seeds the mean is -1.34 % +- 0.52 %,
+  outside the bound; seeds 1..4 give -0.22 %. Either Huber's clean level carries a bias of
+  about -1.3 % or the claim needs more seeds. Nothing changed; the point is in the deep tier.
+- F2 (open, a toolbox defect, proposed as its own WP): `lsqvce.engine.mapreduce` calls
+  poolReady -- which opens a pool -- BEFORE it reads ParallelThreshold, so a request below
+  the threshold still starts a pool (10.7 s on the PC) and then runs serially. The new
+  routing point meets it and closes the pool it opened.
+- F3 (open): the audit selftest takes about 2 min 10 s on A8 (82 cases, each copying the tree);
+  a pull request that changes dev/docs_src/ runs it, which puts the whole job above 8 minutes.
+  The stop stays 10 minutes, reported under D-27 rule 3.

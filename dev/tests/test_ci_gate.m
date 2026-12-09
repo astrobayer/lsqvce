@@ -17,6 +17,9 @@ function tests = test_ci_gate
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: rule 5 bound to the run's
 %   start, the probe of test_examples, and the lock on uncaught captures.
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-199: the speed tier is the deep
+%   tier (CI_GUIDE D-27). With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Updated 2026-11-29 (CET, UTC+01:00), WP-173: the speed tier (rules 6
 %   and 8, the runner's point entries, ci_gate's tier argument). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.

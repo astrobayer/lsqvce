@@ -82,6 +82,9 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %
 %   See also CI_GATE, RUN_ALL_LSQVCE, ECHOWARNINGS
 %
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-199: the speed tier is the deep
+%   tier (CI_GUIDE D-27). With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 %   Updated 2026-11-29 (CET, UTC+01:00), WP-173: rule 6 counts the points
 %   left to the deep tier, rule 8 refuses a stale deep list. With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.

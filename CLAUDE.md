@@ -37,16 +37,19 @@ box without pandoc the audit's honest baseline is **exactly one finding**
 Manual locally, use the Debian pandoc under WSL — CI is the authority.
 
 The **postflight** cited in every PR is `ci_gate` green — and that is now the
-whole of it. Since R6 WP-99 the examples are IN the gate: `test_examples.m`
-runs every script in `examples/` once, in isolation, and refuses to let one be
-added without a row in its call table. Before that the example run lived in a
-scratch directory and was rebuilt by hand every round, so the "examples N/N"
-in each PR had no authority in the tree.
+whole of it for a pull request. `test_examples.m` runs every script in
+`examples/` once, in isolation, and refuses to let one be added without a row
+in its call table; since WP-199 the run itself is a deep-tier point (the call
+table and the no-clear rule stay fast), and every demo with numerical claims
+keeps its own fast guarding test.
 
-Since WP-173 `ci_gate` is the FAST tier (5 min or less on A8): it leaves the
-benchmarks and the slow points of its own speed list to `ci_gate("speed")`,
-which runs only by hand (`ci.yml`, workflow_dispatch with tier=speed), like
-`measure.yml`. A point is moved, never dropped; the list lives in `ci_gate.m`.
+`ci_gate` is the FAST tier (CI_GUIDE D-27, WP-199: the whole A8 job aims at
+5 min, 8 the stop). It leaves the benchmarks and the points of its DEEP LIST to
+`ci_gate("deep")`, which runs only by hand (`ci.yml`, workflow_dispatch with
+tier=deep) and before every MINOR or MAJOR release. A point's tier follows from
+what it protects, not from its time: each deep row names its kind (D1..D5) and
+its fast representatives, and audit check 35 holds the list to that. A point
+is moved, never dropped; the list lives in `ci_gate.m`.
 
 Local ground-truth run: `matlab -batch "cd('dev/tests'); ci_gate"` — on the
 user's PC preferably through the MATLAB MCP bridge (official

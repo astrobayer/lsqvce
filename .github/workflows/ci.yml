@@ -19,15 +19,17 @@ on:
     inputs:
       tier:
         description: >-
-          fast = the gate every pull request runs; speed = the benchmarks
-          (test_speedBudget, test_speed) and the slow test points of
-          ci_gate's speed list, which the fast tier leaves out (WP-173,
-          plan of 2026-11-29: speed work runs only when started by hand);
+          fast = the gate every pull request runs; deep = the benchmarks
+          (test_speedBudget, test_speed) and the test points of ci_gate's
+          deep list, which the fast tier leaves out (WP-173, WP-199,
+          CI_GUIDE D-27: examples run, full-size and many-seed cases, each
+          represented in the fast tier; run before every MINOR or MAJOR
+          release);
           docs = the full audit on ubuntu-24.04, with audit check 23's
           byte-for-byte Manual rebuild (pandoc 3.1.3), which A8 cannot run
           (WP-198).
         type: choice
-        options: [fast, speed, docs]
+        options: [fast, deep, docs]
         default: fast
   pull_request:        # ONE run per dev push, on the MERGE PREVIEW commit.
                        # User decision 2026-08-19: the previous push-on-all-
@@ -50,11 +52,12 @@ jobs:
   # Manual rebuild is skipped (A8 has no pandoc 3.1.3; tier=docs runs it).
   # LSQVCE_CI=1 (headless figures) is set in the command, since the shared
   # workflow takes no environment. Check: "local / MATLAB local".
-  # WP-173: the fast tier takes 5 minutes or less on A8 (plan of 2026-11-29,
-  # D6); 10 minutes is the hard stop, not the budget (8 until WP-198: a pull request
-  # that changes dev/docs_src/ adds the selftest's ~2 min on A8).
+  # CI_GUIDE D-27 (WP-199): the WHOLE job aims at 5 minutes on A8; a point's
+  # tier follows from what it protects (ci_gate's deep list). The stop stays
+  # 10 minutes, an overrun REPORTED under D-27 rule 3 (HANDOVER 12.132): a pull
+  # request that changes dev/docs_src/ adds the audit selftest's ~2 min on A8.
   local:
-    if: ${{ inputs.tier != 'speed' && inputs.tier != 'docs' }}
+    if: ${{ inputs.tier != 'deep' && inputs.tier != 'docs' }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       script: |
@@ -78,17 +81,18 @@ jobs:
       artifact-name: run_all_log
       artifacts: dev/tests/last_run_all.txt
 
-  # The speed tier on a manual run with tier=speed only (owner, 2026-11-14;
-  # WP-173), on A8 where the budgets were measured: ci_gate("speed") runs
-  # the benchmarks and the speed list's points, and errors on a failure.
-  speed:
-    if: ${{ inputs.tier == 'speed' }}
+  # The deep tier on a manual run with tier=deep only (owner, 2026-11-14;
+  # WP-173; renamed from speed by WP-199), on A8 where the budgets were
+  # measured: ci_gate("deep") runs the benchmarks and the deep list's points,
+  # and errors on a failure.
+  deep:
+    if: ${{ inputs.tier == 'deep' }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       label: speed
       timeout-minutes: 45
-      artifact-name: speed
-      command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate('speed')
+      artifact-name: deep
+      command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate('deep')
 
   # The full audit, check 23 included, on a manual run with tier=docs only
   # (WP-198). Pinned, not ubuntu-latest: audit check 23 rebuilds the Manual

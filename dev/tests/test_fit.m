@@ -1566,7 +1566,14 @@ function testDistributeDaysOptionsReachTheFit(tc)
     % 1e-11); its routing claim is this one: ONE Parallel struct reaches the
     % accumulator with Mode, DistributeDays and Threshold as given (R7-29: a
     % second struct reset Mode to "serial"). A threshold above the day count
-    % keeps the run serial, so no pool is opened.
+    % keeps the run serial. It should open no pool, but mapreduce asks for one
+    % BEFORE it reads the threshold (found here, recorded in HANDOVER 12.132):
+    % until that is fixed, a pool this point opens is closed again (validation
+    % Part 10: a test does not change the machine it measures).
+    if exist('gcp', 'file') == 2 && license('test', 'Distrib_Computing_Toolbox') ...
+            && isempty(gcp('nocreate'))
+        tc.addTeardown(@() delete(gcp('nocreate')));
+    end
     muteWarn(tc, 'lsqvce:mapreduce:serialFallback');   % below the threshold on purpose
     [data, ~] = declaration();
     R1 = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Verbose=false));
