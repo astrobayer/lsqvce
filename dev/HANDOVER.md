@@ -14478,7 +14478,7 @@ ci_gate on CI.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 198 | `ci.yml` on `astrobayer/ci-actions` `matlab-local.yml@v2.0.1`: the hosted job `audit` becomes the local job's `script` (audit_tree, audit_selftest, v10review on A8 under Git Bash, numpy in a venv in `$RUNNER_TEMP`); `audit_tree.py` check 23 skips its byte-for-byte Manual rebuild when `LSQVCE_AUDIT_NO_PANDOC=1` and says so; the full audit with that rebuild is the new manual tier `docs` (ubuntu-24.04, pandoc 3.1.3). `speed` takes `label: speed`; `measure.yml` moves to v2.0.1. Required check: `local / MATLAB local` alone (ci-admin `repos.json`) | 173 | **DONE** (2026-12-09, PR #NNN; no version) |
+| 198 | `ci.yml` on `astrobayer/ci-actions` `matlab-local.yml@v2.0.1`: the hosted job `audit` becomes the local job's `script` (audit_tree, audit_selftest, v10review on A8 under Git Bash, numpy in a venv in `$RUNNER_TEMP`); `audit_tree.py` check 23 skips its byte-for-byte Manual rebuild when `LSQVCE_AUDIT_NO_PANDOC=1` and says so; the full audit with that rebuild is the new manual tier `docs` (ubuntu-24.04, pandoc 3.1.3). `speed` takes `label: speed`; `measure.yml` moves to v2.0.1. Required check: `local / MATLAB local` alone (ci-admin `repos.json`) | 173 | **DONE** (2026-12-09, PR #254; no version) |
 
 **Why.** The owner's decisions of 2026-12-09 (ci-admin CI_GUIDE): as few GitHub-hosted
 minutes as possible, one A8 job per push, heavy work only when started by hand. The hosted
