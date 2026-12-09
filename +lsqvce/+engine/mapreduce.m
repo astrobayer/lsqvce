@@ -31,7 +31,8 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %                 accumulator's option (LSQVCE.ENGINE.BLOCKACCUMULATOR).
 %     'ParallelThreshold'  minimum nTask for a parallel schedule (default 8).
 %                 Below it pool startup + serialisation exceed the saving;
-%                 falls back to serial. The accumulator's option of that name.
+%                 falls back to serial without opening a pool (since 8.0.4).
+%                 The accumulator's option of that name.
 %     'Reduce'    @(acc, taskResult) -> acc, applied IN TASK ORDER.
 %                 [] (default): out is the {nTask x 1} cell of raw results.
 %     'Init'      initial accumulator value for 'Reduce'
@@ -39,8 +40,9 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %                 worker reduces its own tasks with 'Reduce' in ascending task
 %                 order, then partials are combined across workers. Must be
 %                 associative.
-%     'AutoPool'  start a pool if none is open (default true). If starting
-%                 fails, falls back to serial with a warning.
+%     'AutoPool'  start a pool if none is open and nTask reaches the threshold
+%                 (default true). If starting fails, falls back to serial with
+%                 a warning.
 %     'Verbose'   default false
 %
 %   OUTPUT
@@ -88,6 +90,9 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-200: the threshold is read before a
+%   pool is asked for, so a request below it opens none (8.0.4). With assistance
+%   from Claude (Anthropic), model Claude Opus 5.5.
 
 arguments
     nTask
@@ -119,7 +124,15 @@ end
     % ---- gate the parallel request -----------------------------------------
     mode0 = mode;
     if ~strcmp(mode, 'serial')
-        [ok, why, nW] = poolReady(o.autoPool);
+        % WP-200: the threshold is read FIRST. poolReady opens a pool when none
+        % is open (AutoPool), and it used to run before the threshold test: a
+        % request below the threshold started a pool (about 10 s) and then ran
+        % serially anyway.
+        if nTask < o.threshold
+            ok = false;  why = '';  nW = 1;
+        else
+            [ok, why, nW] = poolReady(o.autoPool);
+        end
         if nTask < o.threshold
             mode = 'serial';
             info.fallback = sprintf('nTask = %d < ParallelThreshold = %d', nTask, o.threshold);
