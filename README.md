@@ -1,4 +1,4 @@
-# lsqvce v8.0.2 — least-squares adjustment with variance component estimation
+# lsqvce v8.0.3 — least-squares adjustment with variance component estimation
 
 Declare your problem as a `lsqvce.TaskDefinition`, `fit` it, and get a judged
 result: estimates with formal errors, per-observation diagnostics, and a
