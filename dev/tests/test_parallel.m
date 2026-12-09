@@ -68,11 +68,17 @@ end
 
 function testMapreduceThresholdFallsBackToSerial(tc)
 % categories: robustness
-% A parallel request below the threshold must run serially and say why.
+% A parallel request below the threshold must run serially and say why -- and,
+% since WP-200, open no pool: the threshold is read before a pool is asked for
+% (before, this call started a pool, about 10 s, and then ran serially).
+    noPoolBefore = hasPCT() && isempty(gcp('nocreate'));
     [out, info] = lsqvce.engine.mapreduce(3, @(j) j, 'Parallel','parfor', 'ParallelThreshold',100);
     tc.verifyEqual([out{:}], 1:3);
     tc.verifyEqual(info.mode, 'serial');
     tc.verifyTrue(contains(info.fallback, 'Threshold'));
+    if noPoolBefore
+        tc.verifyEmpty(gcp('nocreate'), 'a request below the threshold opens no pool');
+    end
 end
 
 function testMapreduceSpmdWithoutCombineFallsBack(tc)

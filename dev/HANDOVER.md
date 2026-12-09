@@ -14630,3 +14630,25 @@ A pull request that does not touch dev/docs_src/ is expected at about 6 minutes;
 aim is not reached (D-27 rule 3, reported): the suite's own points take about 288 s on A8, of
 them 13.6 s the routing point's pool (F2, WP-200).
 
+
+### 12.133 WP-200 — no pool below the parallel threshold (2026-12-09, model Claude Opus 5.5, tier A on the owner's PC through the MATLAB bridge; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 200 | Finding F2 of WP-199 (the owner, 2026-12-09: "F2 yes"): `lsqvce.engine.mapreduce` reads `ParallelThreshold` before it asks for a pool, so a parallel request below the threshold opens none; test_parallel's threshold point and test_fit's routing point assert that no pool was opened. Version 8.0.4 with RELEASE_NOTES | 199 | **DONE** (2026-12-09, PR #256; v8.0.4) |
+
+**The defect.** `mapreduce` called `poolReady` -- which opens a pool when none is open and
+AutoPool is true -- before its `nTask < ParallelThreshold` test. A request below the
+threshold therefore started a pool and then ran serially, as documented, with the same
+result. Measured: 13.6 s on A8 for WP-199's routing point, 7.5 s for test_parallel's
+threshold point (it opened the suite's pool).
+
+**The fix.** The threshold is read first; below it `poolReady` is not called. At or above the
+threshold nothing changes. The help says so for both options (`ParallelThreshold`,
+`AutoPool`).
+
+**Proof, on the owner's PC (R2026a, a fresh `matlab -batch`, no pool open).** With the fix:
+test_parallel/testMapreduceThresholdFallsBackToSerial passes in 0.26 s and
+test_fit/testDistributeDaysOptionsReachTheFit in 0.76 s. With the old mapreduce restored
+(fault injection): both FAIL on "opens no pool", in 14.6 s and 9.5 s. No new test point, so
+the count stays 892. Audit CLEAN; pages, Manual and API reference rebuilt (8.0.4).

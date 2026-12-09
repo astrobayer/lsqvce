@@ -71,7 +71,8 @@ taskFcn  @(j) -&gt; result of task j. Must be pure: no shared mutable
             accumulator&#x27;s option (LSQVCE.ENGINE.BLOCKACCUMULATOR).
 &#x27;ParallelThreshold&#x27;  minimum nTask for a parallel schedule (default 8).
             Below it pool startup + serialisation exceed the saving;
-            falls back to serial. The accumulator&#x27;s option of that name.
+            falls back to serial without opening a pool (since 8.0.4).
+            The accumulator&#x27;s option of that name.
 &#x27;Reduce&#x27;    @(acc, taskResult) -&gt; acc, applied IN TASK ORDER.
             [] (default): out is the {nTask x 1} cell of raw results.
 &#x27;Init&#x27;      initial accumulator value for &#x27;Reduce&#x27;
@@ -79,8 +80,9 @@ taskFcn  @(j) -&gt; result of task j. Must be pure: no shared mutable
             worker reduces its own tasks with &#x27;Reduce&#x27; in ascending task
             order, then partials are combined across workers. Must be
             associative.
-&#x27;AutoPool&#x27;  start a pool if none is open (default true). If starting
-            fails, falls back to serial with a warning.
+&#x27;AutoPool&#x27;  start a pool if none is open and nTask reaches the threshold
+            (default true). If starting fails, falls back to serial with
+            a warning.
 &#x27;Verbose&#x27;   default false</pre>
 <h3>Output</h3>
 <pre class="example">  out   cell array of task results, or the reduced value
@@ -123,7 +125,10 @@ WP-139.</pre>
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.REDUNDANCY, LSQVCE.ENGINE.VCE
 
 Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-009; 8.0.0).
-With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-09 (CET, UTC+01:00), WP-200: the threshold is read before a
+pool is asked for, so a request below it opens none (8.0.4). With assistance
+from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>
