@@ -14540,8 +14540,11 @@ selftest took about 2 min 10 s there (76 cases, each a new Python process under 
 the static part 2 min 50 s, and the job hit its 8-minute hard stop in the last seconds of
 the suite, every suite green up to it. A pull request therefore runs `audit_selftest.py`
 only when it touches `dev/docs_src/` (the checkout is the merge preview, `fetch-depth: 2`,
-so `HEAD^1` is the base); a manual run and `tier=docs` always run it. The hard stop stays
-8 minutes.
+so `HEAD^1` is the base); a manual run and `tier=docs` always run it. This PR itself
+changes `dev/docs_src/`, so its second A8 run (job 148420377447) ran the selftest as it
+should and was cancelled again, every suite green: static 2 min 22 s, the suite 5 min 9 s.
+The hard stop is therefore 10 minutes, as lgdToolbox's D651 and orbitintegration's D-104;
+the 5-minute budget stays, and the suite alone is at it.
 
 **What A8 cannot check.** Check 23's rebuild needs the pandoc the committed Manual was built
 with (3.1.3); A8 carries none. The check is not silently passed: it prints

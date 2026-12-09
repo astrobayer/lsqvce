@@ -51,7 +51,8 @@ jobs:
   # LSQVCE_CI=1 (headless figures) is set in the command, since the shared
   # workflow takes no environment. Check: "local / MATLAB local".
   # WP-173: the fast tier takes 5 minutes or less on A8 (plan of 2026-11-29,
-  # D6); 8 minutes is the hard stop, not the budget.
+  # D6); 10 minutes is the hard stop, not the budget (8 until WP-198: a pull request
+  # that changes dev/docs_src/ adds the selftest's ~2 min on A8).
   local:
     if: ${{ inputs.tier != 'speed' && inputs.tier != 'docs' }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
@@ -73,7 +74,7 @@ jobs:
         for f in dev/validation/v10review.py; do "$PY" "$f"; done
       fetch-depth: 2
       command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
-      timeout-minutes: 8
+      timeout-minutes: 10
       artifact-name: run_all_log
       artifacts: dev/tests/last_run_all.txt
 
