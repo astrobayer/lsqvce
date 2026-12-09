@@ -2026,6 +2026,62 @@ function testGaussNewtonStopsAtTheNoiseFloorOfF(tc)
     end
 end
 
+function testNoiseFloorJudgesARejectedConfirmingStepAtOnce(tc)
+% categories: robustness, speed, contract
+    % WP-197: a stop CANDIDATE (the step met TolX) whose undamped confirming
+    % step is rejected because F's noise raised it. That step is undamped and
+    % below TolX, so the floor test on it alone settles the run: converged by
+    % TolX at the noise floor, at the accepted x. Before, the loop iterated
+    % on: with lam == 0 it evaluated the confirming point a second time, then
+    % one damped step, both rejected, and reached the same verdict at the
+    % same x two evaluations later (orbitIntegration's day fit, an orbit
+    % integration each). Fixture: testGaussNewtonStopsAtTheNoiseFloorOfF's,
+    % noise 1e-6, Tolerance 1e-2, Lambda0 0 -- measured on the old code
+    % (2026-12-09, R2026a): 9 evaluations, 5 passes of which 2 rejected; new:
+    % 7 evaluations, 3 passes, none rejected; x bitwise the old one's.
+    t = linspace(0, 1, 2000).';  sig = 0.01;
+    rs = RandStream('mt19937ar', 'Seed', 1);
+    y = exp(-2*t) + sig*randn(rs, size(t));
+    n = containers.Map('KeyType', 'char', 'ValueType', 'double');  n('evals') = 0;
+    function [A, w, p] = countedBatch(x, epsf)
+        n('evals') = n('evals') + 1;
+        A = [exp(x(2)*t), x(1)*t.*exp(x(2)*t)] / sig;
+        w = (y - (x(1)*exp(x(2)*t) + epsf*sin(1e9*(x(1) + 3*x(2))))) / sig;
+        p = [];
+    end
+    function R = runCandidate(epsf, nf)
+        n('evals') = 0;
+        o = lsqvce.Options(MaxPasses=20, Tolerance=1e-2, Verbose=false);
+        o.GaussNewton = struct('NoiseFloor', nf, 'Lambda0', 0);
+        R = lsqvce.engine.fitDeclaration(struct('batchFcn', @(k, x) countedBatch(x, epsf), ...
+            'numBatches', 1, 'x0', [0.9; -1.8]), o);
+    end
+    R0 = runCandidate(0, true);                      % the smooth optimum, for the estimate's check
+    R = tc.verifyWarningFree(@() runCandidate(1e-6, true));
+    evals = n('evals');
+    tc.verifyEqual(R.stopReason, "converged");
+    tc.verifyTrue(R.converged);
+    tc.verifyEqual(string(R.noise.reason), "noiseFloor; TolX met by the undamped step", ...
+        'the confirming step was rejected and judged at the floor');
+    tc.verifyLessThan(R.noise.floorSigma, 1e-2, 'the step left meets TolX');
+    tc.verifyGreaterThan(R.noise.floorF, 0, 'the floor is reported');
+    tc.verifyTrue(all([R.history.accepted]), ...
+        'no pass after the rejected confirming step: the run stopped there');
+    % budget: 7 evaluations measured (start, 3 accepted steps, the confirming
+    % step, 2 replays at the returned x); the old loop took 9
+    tc.verifyLessThanOrEqual(evals, 7, 'two evaluations fewer than iterating on');
+    se = sqrt(diag(R0.sol.Cxx));
+    % tol: 0.05 formal sd -- as testGaussNewtonStopsAtTheNoiseFloorOfF: the
+    % noise moves the noisy F's own optimum by ~1e-3 sd, and up to floorSigma
+    % (2.1e-3 measured) of the step is left unresolved on top
+    tc.verifyLessThan(max(abs(R.x - R0.x) ./ se), 0.05, 'the estimate is the smooth optimum''s');
+    % metamorphic: without NoiseFloor the new branch is not entered -- a
+    % rejected confirming step iterates on as before (WP-186)
+    muteWarn(tc, 'lsqvce:adjustNonlinear:maxIter');
+    Rn = runCandidate(1e-6, false);
+    tc.verifyTrue(isnan(Rn.noise.floorF), 'NoiseFloor off: no floor judged');
+end
+
 function testDatumCovarianceIsTheMinimumConstraintOne(tc)
 % categories: precision, contract
     % R7 WP-114 (R7-05): a datum fixes x for ANY sigma, and now the covariance

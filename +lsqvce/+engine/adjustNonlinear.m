@@ -72,7 +72,13 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   step lies inside one formal sigma of the estimate (a wrong Jacobian
 %   leaves a larger one, and the run then reads unconverged). No evaluation
 %   is added: the prediction comes from the accumulation the step was
-%   solved on. Mirror (mirrors/wp113/gauss_newton.py): the
+%   solved on. A CONFIRMING step that is rejected is put to the same test at
+%   once (WP-197): it is undamped and meets TolX, so when F cannot resolve it
+%   the run stops there, "converged" with R.noise.reason as above, at the
+%   accepted x -- where iterating on evaluated that point again (lam == 0)
+%   and one damped step more before the same verdict (orbitIntegration's day
+%   fit, an orbit integration per evaluation: 7 -> 5 in its first solve).
+%   Mirror (mirrors/wp113/gauss_newton.py): the
 %   exponential fit from [10 -5] / [0.1 1] and Rosenbrock from five starts
 %   reach the optimum (|x - x*| <= 3e-9, 5e-16); the prior fixture lands on
 %   the declared optimum to 1e-7.
@@ -104,7 +110,14 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %     x0        u x 1 double        the STARTING point (not the prior's target)
 %   NAME-VALUE
 %     'MaxIter' 20; 'TolX' 1e-8; 'TolF' 1e-10; 'Lambda0' 1e-6 (0 = start
-%     undamped; a rejected step still turns the damping on); 'NoiseFloor'
+%     undamped; a rejected step still turns the damping on. The damping
+%     falls tenfold per accepted step and is 0 only after seven; on a
+%     problem with weakly determined directions -- priors on most unknowns,
+%     diag(J'PJ) far above the small eigenvalues -- even 1e-7 .. 1e-12
+%     holds the steps back until then: orbitIntegration's day fit took 12
+%     evaluations from 1e-6 and 7 from 0, to the same estimate (5e-6
+%     sigma). Start from 0 when the start is near and every evaluation is
+%     dear); 'NoiseFloor'
 %     false (true: stop at the measured noise floor of F, WP-166);
 %     'Backend' "qr" (default) | "normal"; 'Parallel' "serial" (default) |
 %     "parfor" | "spmd", 'DistributeDays' false, 'ParallelThreshold' 8;
@@ -171,6 +184,8 @@ function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M2, WP-81 round 2c'.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-197 (a rejected confirming step at the noise floor; Lambda0's help).
+%   With assistance from Claude (Anthropic), model Claude Fable 5.2.
 
 arguments
     u (1,1) double {mustBeInteger, mustBePositive}
@@ -422,6 +437,28 @@ function [x, F, hist, gn] = gaussNewton(L, days, x, state, opt, hist)
                 if isfinite(FF) && FF <= F * (1 + 1e-10)
                     x = xF;  F = FF;
                     converged = true;  reason = cand;  break
+                end
+                % WP-197: the rejected confirming step is judged by the floor test
+                % at once. It is the undamped step and meets TolX (that made the
+                % stop a candidate); when F cannot resolve it either -- its
+                % predicted gain below |observed - predicted|, WP-166's measure --
+                % the run is where WP-167 ends it: converged by TolX at the noise
+                % floor. Iterating on re-evaluated this very point when lam == 0
+                % and one damped step more, both rejected, before the same verdict
+                % at the same x (orbitIntegration's day fit: 3 of 7 integrations)
+                if opt.NoiseFloor && strcmp(cand, 'tolX') && isfinite(FF)
+                    gainP = predictedGain(acc, x, s0.x(:), opt);
+                    gainO = F - FF;
+                    if gainP > 0 && gainP < abs(gainO - gainP)
+                        floorF = abs(gainO - gainP);
+                        floorSigma = stepSigmas(s0.x(:), s0, x);
+                        converged = true;
+                        reason = 'noiseFloor; TolX met by the undamped step';
+                        if opt.Verbose
+                            lsqvce.util.log.msg('  %4s %16.8e   final step below the noise floor: converged\n', '', FF);
+                        end
+                        break
+                    end
                 end
                 if opt.Verbose, lsqvce.util.log.msg('  %4s %16.8e   final step rejected: iterating on\n', '', FF); end
             end

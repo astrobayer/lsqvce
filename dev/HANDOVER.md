@@ -14474,7 +14474,57 @@ NaN, Inf, `1+2i`, `[]` through addSystem and addSystems; old code accepted the f
 **Gates.** Audit CLEAN, selftest every fault caught; [readme] 29 files / 887 points.
 ci_gate on CI.
 
-### 12.130 WP-198 — the audit on A8, no GitHub-hosted job per pull request (2026-12-09, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+### 12.130 WP-197 — a rejected confirming step is judged at the noise floor; Lambda0's help (2026-12-09, model Claude Fable 5.2, tier A: `matlab -batch` in a clone of the branch on the owner's PC)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 197 | On the owner's word "Fix both issues" (the issue text of 2026-12-09, from orbitIntegration's day fit): with `GaussNewton.NoiseFloor`, a stop candidate by TolX whose undamped confirming step is rejected is put to WP-166's floor test at once and, when F cannot resolve the step, stops there -- converged, `R.noise.reason` "noiseFloor; TolX met by the undamped step", the accepted x. `Lambda0`'s help says when to start undamped. One test point. Version 8.0.3 with RELEASE_NOTES | 186 | **DONE** (2026-12-09, PR #253; v8.0.3) |
+
+**1. The rejected confirming step — fixed.** WP-186 made a stop a candidate: the undamped
+step left must meet TolX and must not raise F. Where F carries noise above 1e-10 relative
+(an orbit integration), a confirming step of 1e-5 sigma raises F by chance and is rejected.
+The loop then went on: with `lam == 0` the next trial point IS the confirming point (the
+same evaluation a second time, rejected), then one damped step (rejected), two floor hits,
+`noiseFloorCheck`, "converged" because the undamped step left meets TolX -- the verdict
+that was available at the first rejection. Measured on orbitIntegration's day fit
+(2020-01-02, 22 h, `Lambda0 = 0`): passes 1-3 accepted (steps 190, 190, 9.8e-6 sigma), 4-5
+rejected; 7 integrations of which the last 3 changed neither x nor the verdict (the
+repeated point is not cached there). Now: in the candidate branch, when `NoiseFloor` is on,
+the candidate is by TolX and FF is finite, the rejected step's predicted gain
+(`predictedGain(acc, x, s0.x)`) is compared with `|observed - predicted|`; below it the run
+stops: `converged` true, reason "noiseFloor; TolX met by the undamped step" (WP-167's),
+`floorF` that difference, `floorSigma` the step's own max|dx/sigma|. ONE hit suffices here,
+where WP-166 asks for two: the two guard a stop far from the optimum, and here the step
+size itself (below TolX, undamped) says where the run is. A candidate by TolF, a run
+without `NoiseFloor`, a non-finite FF and a step F does resolve all iterate on as before.
+
+**Measured** (tier A, R2026a, the fixture of `testGaussNewtonStopsAtTheNoiseFloorOfF` over
+noise 0 / 1e-7 / 1e-6 / 1e-5, Tolerance 1e-4 / 1e-3 / 1e-2, Lambda0 1e-6 / 0, 24 runs, old
+file against new in one session): x BITWISE equal in all 24, stopReason, `noise.reason` and
+floorSigma equal in all 24; evaluations equal in 23 and 9 -> 7 in the one that takes the
+branch (noise 1e-6, Tolerance 1e-2, Lambda0 0; passes 5 -> 3, the two rejected gone). The
+new point `test_fit/testNoiseFloorJudgesARejectedConfirmingStepAtOnce` is that run: old
+code fails it on `all([R.history.accepted])` and on the budget of 7.
+
+**2. Lambda0 — help only.** Same day fit: from the default 1e-6 the first solve took 12
+evaluations, from 0 it took 7, to the same estimate (5e-6 sigma; sigma, sigma0, edited
+epochs identical). The damping `sqrt(lam d_j)`, d = diag(J'PJ), is 0 only after seven
+accepted steps; with priors on most unknowns the small eigenvalues lie far below the
+diagonal, and 1e-7 .. 1e-12 still holds the steps (the joint fit: 1.3 to 4.1 sigma in
+passes 1-7, then 0.4 and 7e-5). The default stays (a far start wants it); `Options` and
+`adjustNonlinear` now say when a caller wants 0. orbitIntegration sets it (its own PR).
+
+**Not done, seen.** Two evaluations of every nonlinear run replay the returned x
+(`finalAcc`, the diagnostics): 8 evaluations for 6 points on the smooth fixture. A caller
+whose model is dear caches its last point; not this WP's.
+
+**Gates.** Audit CLEAN, selftest every fault caught; [readme] 29 files / 888 points.
+Tier A (`matlab -batch`, R2026a, a clone of the branch at `025cd9c` on the owner's PC):
+`ci_gate` GREEN, 849/849, 29/29 suites accounted for, warning inventory
+`lsqvce:internal:testProbe` only (219 s); `ci_gate("speed")` 39/39 (180 s): 888 points.
+CI on `025cd9c` (draft PR #253): audit, local / gate and local / MATLAB local green.
+
+### 12.131 WP-198 — the audit on A8, no GitHub-hosted job per pull request (2026-12-09, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|

@@ -169,7 +169,12 @@ classdef Options
 %                  are the budget and the step tolerance (max |dx_j / sigma_j|):
 %                  TolF 1e-10        a stop candidate when the relative change of
 %                                    the objective F is below it
-%                  Lambda0 1e-6      the starting damping (0 = start undamped)
+%                  Lambda0 1e-6      the starting damping (0 = start undamped:
+%                                    the damping falls tenfold per accepted
+%                                    step, and with weakly determined
+%                                    unknowns it holds the steps back until
+%                                    it is 0, seven steps on; a rejected
+%                                    step turns it on again either way)
 %                  NoiseFloor false  true stops at the measured floor of F,
 %                                    stopReason "noiseFloor"
 %                                    (lsqvce.engine.adjustNonlinear, WP-166)
@@ -216,6 +221,8 @@ classdef Options
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M5, WP-87 (v5 interface).
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-009, A-010; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-197 (a rejected confirming step at the noise floor; Lambda0's help).
+%   With assistance from Claude (Anthropic), model Claude Fable 5.2.
 
     properties
         Estimate   (1,1) string {mustBeMember(Estimate, ["none","noise"])} = "none"
