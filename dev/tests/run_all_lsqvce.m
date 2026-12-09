@@ -60,6 +60,10 @@ function results = run_all_lsqvce(root, skip)
 %                                raised on parallel workers may not reach
 %                                the capture -- known limitation).
 %
+%   PER-POINT DURATIONS (WP-199): the log lists every test point's duration,
+%   slowest first, and the console prints the slowest ten -- the evidence the
+%   tier inventory of CI_GUIDE D-27 rests on.
+%
 %   `run_lsqvce('all')` delegates here, so it is the same run under a different
 %   name -- one gate, one implementation. Use RUN_LSQVCE for a single suite or a
 %   name pattern while iterating.
@@ -74,6 +78,9 @@ function results = run_all_lsqvce(root, skip)
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-199: every test point's duration
+%   in the log, the slowest ten on the console (CI_GUIDE D-27). With
+%   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-11-29 (CET, UTC+01:00), WP-173: 'suite/point' entries of
 %   skip leave single test points to the speed tier, counted (.tiered) and
 %   checked for existence (.tierStale). With assistance from Claude
@@ -183,6 +190,11 @@ function results = run_all_lsqvce(root, skip)
     loadErrors = {};
     capture = {};
     skipped = {};
+    % WP-199 (CI_GUIDE D-27): every test point's duration, for the tier
+    % inventory -- which points cost the fast tier its time. Written to the
+    % log, slowest first; the console prints the slowest ten.
+    ptNames = {};
+    ptSecs  = zeros(1, 0);
     for i = 1:numel(suites)
         f = suites{i};
         [~, nm] = fileparts(f);
@@ -219,6 +231,8 @@ function results = run_all_lsqvce(root, skip)
                 capt = evalc('r = run(ts);');
             end
             secs = toc(tSuite);
+            ptNames = [ptNames, {r.Name}];                     %#ok<AGROW>
+            ptSecs  = [ptSecs, [r.Duration]];                  %#ok<AGROW>
             capture{end+1} = sprintf('\n===== %s =====\n%s', nm, capt); %#ok<AGROW>
             p = sum([r.Passed]); t = numel(r);
             fl = sum([r.Failed]); ic = sum([r.Incomplete]);
@@ -319,6 +333,15 @@ function results = run_all_lsqvce(root, skip)
     if nTiered > 0
         fprintf('==== %d TEST POINT(S) LEFT TO THE SPEED TIER ====\n', nTiered);
     end
+    [ptSecs, order] = sort(ptSecs, 'descend');
+    ptNames = ptNames(order);
+    if ~isempty(ptSecs)
+        fprintf('==== SLOWEST TEST POINTS (of %d, %.1f s in points) ====\n', ...
+                numel(ptSecs), sum(ptSecs));
+        for i = 1:min(10, numel(ptSecs))
+            fprintf('  %7.2f s  %s\n', ptSecs(i), ptNames{i});
+        end
+    end
     if ~isempty(loadErrors)
         fprintf(['==== %d FILE(S) FAILED TO LOAD - THE TOTAL ABOVE IS ' ...
                  'INCOMPLETE ====\n'], numel(loadErrors));
@@ -370,6 +393,10 @@ function results = run_all_lsqvce(root, skip)
                     results(i).name, results(i).passed, results(i).total, ...
                     results(i).failed, results(i).incomplete, ...
                     results(i).secs, results(i).declared, results(i).tiered);
+        end
+        fprintf(fid, '\nper-point durations (WP-199, CI_GUIDE D-27), slowest first:\n');
+        for i = 1:numel(ptSecs)
+            fprintf(fid, '  %8.3f s  %s\n', ptSecs(i), ptNames{i});
         end
         for i = 1:numel(capture)
             fprintf(fid, '%s', capture{i});

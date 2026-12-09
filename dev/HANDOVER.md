@@ -14551,3 +14551,23 @@ with (3.1.3); A8 carries none. The check is not silently passed: it prints
 `Manual rebuild comparison SKIPPED`, and the Options/API half of check 23 still runs. A
 change to `dev/docs_src/` or a help block that the Manual draws from is checked by a manual
 run of `ci.yml` with `tier=docs` before release.
+
+### 12.132 WP-199 — the fast and the speed tier by what a test protects (2026-12-09, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 199 | CI_GUIDE D-27 / A.8 in lsqvce: the log lists every test point's duration (slowest first; the slowest ten on the console); an inventory of the fast tier and of WP-173's speed list; every speed-list point names its fast representative or returns to the fast tier; the split checked mechanically; the hard stop back to 8 minutes | 173, 198 | IN PROGRESS |
+
+**Why.** The owner, 09-Dec-2026, approved as CI_GUIDE D-27 (ci-admin #36): quick tests
+for the development cycle, deep tests now and then; the limit is the whole job on A8
+(5 minutes aimed at, 8 the stop); "It is not helpful if precision is silently lost only
+since a test is slow". WP-173 chose its twelve speed-tier points by measured time alone;
+D-27 lets a correctness point leave the fast tier only when a fast point keeps its code
+path at the same tolerance.
+
+**Measured before (A8, job of PR #254, 2026-12-09).** The job 9 min 02 s with the audit
+selftest (2 min 10 s, run because #254 changed `dev/docs_src/`); the suite 347 s, of it
+test_vcePolicy 99 s, test_fit 51 s, test_examples 36 s, test_util 21 s, test_parallel
+20 s, test_precision 16 s, test_physOracle 14 s. The log held per-suite times only.
+
+**Step 1 (this commit).** `run_all_lsqvce` writes every point's duration to the log.
