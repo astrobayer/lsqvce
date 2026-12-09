@@ -14523,3 +14523,31 @@ Tier A (`matlab -batch`, R2026a, a clone of the branch at `025cd9c` on the owner
 `ci_gate` GREEN, 849/849, 29/29 suites accounted for, warning inventory
 `lsqvce:internal:testProbe` only (219 s); `ci_gate("speed")` 39/39 (180 s): 888 points.
 CI on `025cd9c` (draft PR #253): audit, local / gate and local / MATLAB local green.
+
+### 12.131 WP-198 — the audit on A8, no GitHub-hosted job per pull request (2026-12-09, model Claude Opus 5.5, no tier in the session: container, MATLAB on CI only)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 198 | `ci.yml` on `astrobayer/ci-actions` `matlab-local.yml@v2.1.2`: the hosted job `audit` becomes the local job's `script` (audit_tree, audit_selftest, v10review on A8 under Git Bash, numpy in a venv in `$RUNNER_TEMP`); `audit_tree.py` check 23 skips its byte-for-byte Manual rebuild when `LSQVCE_AUDIT_NO_PANDOC=1` and says so; the full audit with that rebuild is the new manual tier `docs` (ubuntu-24.04, pandoc 3.1.3). `speed` takes `label: speed`; `measure.yml` moves to v2.1.2. Required check: `local / MATLAB local` alone (ci-admin `repos.json`) | 173 | **DONE** (2026-12-09, PR #254; no version) |
+
+**Why.** The owner's decisions of 2026-12-09 (ci-admin CI_GUIDE): as few GitHub-hosted
+minutes as possible, one A8 job per push, heavy work only when started by hand. The hosted
+`audit` billed 1-12 minutes on every push (apt-get pandoc, numpy). On A8 the audit takes a
+few seconds and the selftest about 40 s (measured here: 4.5 s and 41 s).
+
+**Measured on A8, and corrected.** The first A8 run (job 148358193514) refuted the 40 s: the
+selftest took about 2 min 10 s there (76 cases, each a new Python process under Windows),
+the static part 2 min 50 s, and the job hit its 8-minute hard stop in the last seconds of
+the suite, every suite green up to it. A pull request therefore runs `audit_selftest.py`
+only when it touches `dev/docs_src/` (the checkout is the merge preview, `fetch-depth: 2`,
+so `HEAD^1` is the base); a manual run and `tier=docs` always run it. This PR itself
+changes `dev/docs_src/`, so its second A8 run (job 148420377447) ran the selftest as it
+should and was cancelled again, every suite green: static 2 min 22 s, the suite 5 min 9 s.
+The hard stop is therefore 10 minutes, as lgdToolbox's D651 and orbitintegration's D-104;
+the 5-minute budget stays, and the suite alone is at it.
+
+**What A8 cannot check.** Check 23's rebuild needs the pandoc the committed Manual was built
+with (3.1.3); A8 carries none. The check is not silently passed: it prints
+`Manual rebuild comparison SKIPPED`, and the Options/API half of check 23 still runs. A
+change to `dev/docs_src/` or a help block that the Manual draws from is checked by a manual
+run of `ci.yml` with `tier=docs` before release.

@@ -2053,11 +2053,19 @@ def check_manual_built_and_complete():
     import importlib.util as _il
     spec = _il.spec_from_file_location('bm', os.path.join('dev', 'docs_src', 'build_manual.py'))
     bm = _il.module_from_spec(spec)
-    try:
+    # LSQVCE_AUDIT_NO_PANDOC=1 (ci.yml's local job on A8, WP-198): the
+    # byte-for-byte rebuild needs the CI pandoc (3.1.3, ubuntu-24.04), which
+    # A8 does not carry. The comparison is then SAID to be skipped, never
+    # silently passed; ci.yml's `docs` tier runs it in full.
+    if os.environ.get('LSQVCE_AUDIT_NO_PANDOC') == '1':
+        print('   Manual rebuild comparison SKIPPED (LSQVCE_AUDIT_NO_PANDOC=1); '
+              'run ci.yml with tier=docs for it')
+    else:
+      try:
         spec.loader.exec_module(bm)
         for name in bm.main(check=True):
             note('manual', 'html/lsqvce_%s.html differs from a fresh build (run build_manual.py)' % name)
-    except Exception as e:  # pandoc missing etc.: report, do not hide
+      except Exception as e:  # pandoc missing etc.: report, do not hide
         note('manual', 'the Manual could not be rebuilt for comparison: %s' % e)
     src = open(os.path.join('dev', 'docs_src', 'api', '04_options.md'), encoding='utf-8').read()
     opt = open(os.path.join('+lsqvce', 'Options.m'), encoding='utf-8').read()
