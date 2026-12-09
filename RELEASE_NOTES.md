@@ -1,5 +1,15 @@
 # lsqvce release notes
 
+## 8.0.4 — 2026-12-09 (WP-200: no pool below the parallel threshold)
+
+### Fixed
+- `Parallel` "parfor" or "spmd" with fewer tasks than `Parallel.Threshold`: the run fell back
+  to serial, as documented, but `lsqvce.engine.mapreduce` asked for a pool BEFORE it read the
+  threshold, so with the Parallel Computing Toolbox and no pool open it started one (about 10 s
+  on the owner's PC, 13.6 s on the CI runner) and then ran serially anyway. The threshold is
+  read first now: below it no pool is opened. Results are unchanged; a run at or above the
+  threshold behaves as before.
+
 ## 8.0.3 — 2026-12-09 (WP-197: a rejected confirming step at the noise floor)
 
 ### Fixed
