@@ -14556,7 +14556,7 @@ run of `ci.yml` with `tier=docs` before release.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 199 | CI_GUIDE D-27 / A.8 in lsqvce: the log lists every test point's duration (slowest first; the slowest ten on the console); an inventory of the fast tier and of WP-173's speed list; every speed-list point names its fast representative or returns to the fast tier; the split checked mechanically; the hard stop back to 8 minutes | 173, 198 | IN PROGRESS |
+| 199 | CI_GUIDE D-27 / A.8 in lsqvce: the log lists every test point's duration (slowest first; the slowest ten on the console); an inventory of the fast tier and of WP-173's speed list; the speed tier is the deep tier, each deep point named with its kind and its fast representatives (audit check 35); four new fast points (two small-seed cases with derived bounds, the 6 h KBR loop, the DistributeDays routing); the audit selftest in half the time; the hard stop back to 8 minutes | 173, 198 | **DONE** (2026-12-09, PR #255; no version) |
 
 **Why.** The owner, 09-Dec-2026, approved as CI_GUIDE D-27 (ci-admin #36): quick tests
 for the development cycle, deep tests now and then; the limit is the whole job on A8
@@ -14620,3 +14620,13 @@ kind and its fast representatives, and audit check 35 holds the list (six fault 
   output identical). In the container 30.7 s -> 14.9 s. The stop is 8 minutes again.
 - F1 (the owner, 2026-12-09: investigate) and F2 (the owner: fix as its own WP) are WP-200 and
   WP-201, each its own PR.
+
+**Gates.** Fast tier on A8 at bca1ebb: GREEN 858/858, 29/29 suites, 7 points in the deep tier;
+job 6 min 35 s with the audit selftest this PR runs (static 43 s, MATLAB 5 min 21 s; points
+about 288 s). Fast tier on the owner's PC (`ci_gate`, LSQVCE_CI=1): GREEN 858/858, 190.9 s.
+Deep tier on the owner's PC (`ci_gate("deep")`): GREEN 34/34 (test_speedBudget 15,
+test_speed 12, the 7 deep points), 166 s. Audit CLEAN; selftest 88 cases, every fault caught.
+A pull request that does not touch dev/docs_src/ is expected at about 6 minutes; the 5-minute
+aim is not reached (D-27 rule 3, reported): the suite's own points take about 288 s on A8, of
+them 13.6 s the routing point's pool (F2, WP-200).
+
