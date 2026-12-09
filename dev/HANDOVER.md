@@ -14519,3 +14519,7 @@ passes 1-7, then 0.4 and 7e-5). The default stays (a far start wants it); `Optio
 whose model is dear caches its last point; not this WP's.
 
 **Gates.** Audit CLEAN, selftest every fault caught; [readme] 29 files / 888 points.
+Tier A (`matlab -batch`, R2026a, a clone of the branch at `025cd9c` on the owner's PC):
+`ci_gate` GREEN, 849/849, 29/29 suites accounted for, warning inventory
+`lsqvce:internal:testProbe` only (219 s); `ci_gate("speed")` 39/39 (180 s): 888 points.
+CI on `025cd9c` (draft PR #253): audit, local / gate and local / MATLAB local green.
