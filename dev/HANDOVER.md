@@ -14652,3 +14652,38 @@ test_parallel/testMapreduceThresholdFallsBackToSerial passes in 0.26 s and
 test_fit/testDistributeDaysOptionsReachTheFit in 0.76 s. With the old mapreduce restored
 (fault injection): both FAIL on "opens no pool", in 14.6 s and 9.5 s. No new test point, so
 the count stays 892. Audit CLEAN; pages, Manual and API reference rebuilt (8.0.4).
+
+### 12.134 WP-201 — finding F1 recorded: Huber's clean level of an estimated red law (2026-12-09, model Claude Opus 5.5, tier A on the owner's PC through the MATLAB bridge; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 201 | Finding F1 of WP-199, on the owner's word "Record only the finding and set the derived bound": the measurements are recorded here, and test_vcePolicy/testHuberKeepsTheCleanLevel (deep tier) runs 64 seeds with one bound per quantity, four standard errors of its mean from the measured per-seed scatter. It FAILS on the red stream and on sigma0^2 until F1's cause is known and fixed; no code changed | 199 | **DONE** (2026-12-09, PR #257; no version) |
+
+**The finding (F1, open).** With Robust "huber" under Estimate "noise", Pool "stream", on clean
+data (redFixture: stream a white, stream b AR(1) phi 0.9, both laws estimated, 3 days x 3 arcs
+x 256 epochs), against the plain run on the same data, paired per seed (the owner's PC,
+R2026a, seeds 1..64):
+
+| quantity | mean | per-seed sd | 4 SE (64 seeds) |
+|---|---|---|---|
+| level of the white stream a | +0.27 % | 2.17 % | 1.09 % |
+| level of the red stream b | **-1.94 %** | 3.51 % | 1.76 % |
+| sigma0^2 | **-0.0115 %** | 0.0122 % | 0.0061 % |
+
+The estimated law is a shape normalised to lag 0 = 1, so the level is the stream's variance.
+Located with 32 seeds each: the bias appears only when a RED stream's law is estimated (both
+streams white, law estimated: +0.10 / +0.25 %, none; the true law declared, only the level
+estimated: a 0.9 / b 0.98 +0.03 / +0.65 %, white +0.25 / +0.58 %); 60 passes give the same
+numbers as 30, so it is not convergence; Huber's estimated lag-1 correlation of the red stream
+is 0.8950 against the plain 0.8971 (-0.0021 +- 0.0006). The winsor deficit makes a GIVEN law's
+level consistent (kernel test and the declared-law case); estimating the law from the
+winsorised residuals leaves it less correlated and its variance about 2 % low. The cause --
+the deficit's off-diagonal H terms as they enter the estimated law, or the order in which the
+loop updates scale, law and clipping -- is not decided; a Python mirror (as WP-182's
+dev/validation/wp182_winsor_mirror.py) would decide it. The old 1 % bar on 4 seeds was about
+one standard error and passed on seeds 1..4 (-0.22 %) by chance.
+
+**What changed.** testHuberKeepsTheCleanLevel only: 64 seeds (about 150 s on the PC, deep
+tier), the three bounds above. It now fails on the red stream and on sigma0^2, so
+`ci_gate("deep")` is RED until F1 is fixed: a MINOR or MAJOR release, which needs a green deep
+run (CI_GUIDE A.8), waits for the fix or for the owner's decision. The fast tier is untouched.
