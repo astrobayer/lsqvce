@@ -427,7 +427,7 @@ function testOnPassFiresEveryPassWithTheContext(tc)
     % inspection. Options.OnPass fires at the end of every pass of the joint
     % estimator with the declaration, the processing options, the live
     % accumulator and the pass state; the hook may plot, save, or stop.
-    data = tc.TestData.data;
+    data = tc.TestData.data;  data.days = data.days(1);   % WP-199 (CI_GUIDE D-27): one day; a contract, not a size
     seen = containers.Map('KeyType', 'double', 'ValueType', 'any');
     hook = @(ctx) recordPass(seen, ctx);
     R = lsqvce.engine.fitDeclaration(data, lsqvce.Options(Estimate="noise", Pool="stream", ArcFactors=false, ...
@@ -500,7 +500,7 @@ function testPriorScaleReachesTheHelmertFixedPoint(tc)
     % at the fixed point the prior's weighted residual sum equals its
     % redundancy, Omega_k = r_k. Fixture: the demo declaration with a plain
     % damping prior on all common parameters, started at a WRONG sigma.
-    data = tc.TestData.data;
+    data = tc.TestData.data;  data.days = data.days(1);   % WP-199 (CI_GUIDE D-27): one day; a contract, not a size
     R0 = lsqvce.engine.fitDeclaration(data, Verbose=false);
     nc = numel(R0.x);
     data.priors = struct('L', eye(nc), 'x0', zeros(nc, 1), 'sigma', 0.01, 'name', 'damping', 'estimate', "scale");
@@ -513,7 +513,8 @@ function testPriorScaleReachesTheHelmertFixedPoint(tc)
     tc.verifyGreaterThanOrEqual(numel(recs), 2, 'the group was updated on the passes after the first');
     last = recs{end};
     % tol: 15 % -- the fixed-point ratio Omega/r after a handful of passes on a
-    % 3-day demo (each pass is one multiplicative step; measured 1.00-1.10)
+    % 3-day demo (each pass is one multiplicative step; measured 1.00-1.10);
+    % on the one day of WP-199 measured 1.0001 (four days: 1.0000)
     tc.verifyEqual(last.omega / last.r, 1, 'RelTol', 0.15, 'Helmert condition: Omega = r at the fixed point');
     tc.verifyTrue(last.updated);
     % estimate "none": the sigma stays where it was declared
@@ -589,7 +590,7 @@ function testPriorActivationAndGroupPattern(tc)
     % matched row per instance) OR by L (used as is); never both. `from`
     % activates the group at a pass; a single-pass run reports and skips a
     % from > 1 group.
-    data = tc.TestData.data;
+    data = tc.TestData.data;  data.days = data.days(1);   % WP-199 (CI_GUIDE D-27): one day; a contract, not a size
     R0 = lsqvce.engine.fitDeclaration(data, Verbose=false);  nc = numel(R0.x);
     names = data.commonParams(:, 2);
     tc.assumeTrue(all(cellfun(@(v) ischar(v) || isstring(v), names)), 'the fixture must carry names in column 2');
@@ -648,7 +649,7 @@ function testLatePriorBeyondTheLastPassIsReported(tc)
     % applies it.
     muteWarn(tc, 'lsqvce:adjustVCEjoint:notConverged');   % two passes on purpose (gate rule 7)
     muteWarn(tc, 'lsqvce:fit:priorNotActive');            % provoked on purpose; read from the inventory
-    data = tc.TestData.data;
+    data = tc.TestData.data;  data.days = data.days(1);   % WP-199 (CI_GUIDE D-27): one day; a contract, not a size
     nc = numel(lsqvce.engine.fitDeclaration(data, Verbose=false).x);
     e3 = double((1:nc) == 3);
     data.priors = struct('L', e3, 'x0', 0, 'sigma', 1e-6, 'name', 'pin', 'from', 3);
@@ -1565,6 +1566,56 @@ function testRobustKeepsTheVarianceOfARedStreamUnderTruncation(tc)
     tc.verifyEqual(mean(rb), 0, 'AbsTol', 0.005, sprintf(['the red stream''s variance under the robust ' ...
         'pass is the plain one (mean %+.3f %%; seeds %s %%)'], 100 * mean(rb), mat2str(100 * rb.', 2)));
     % tol: 0.5 % (the bar); sigma0^2 per seed scatters 0.09 %
+    tc.verifyEqual(mean(rs), 0, 'AbsTol', 0.005, sprintf('sigma0^2 is the plain one (mean %+.3f %%)', 100 * mean(rs)));
+end
+
+function testRobustLevelOfARedStreamOnFourSeeds(tc)
+% categories: reference, robustness
+    % WP-199 (CI_GUIDE D-27): the fast-tier case of
+    % testRobustLevelOfARedStreamMatchesThePlainRun, which runs 16 + 6 seeds in
+    % the deep tier at its 0.5 % bar. Here igg3 on seeds 1..4 (8 stream-seeds),
+    % with the bound derived for that size: per stream-seed sd 1.16 % (16 seeds
+    % measured on 2026-12-09, both streams), standard error 0.41 %, four of them
+    % 1.6 %. The defect the deep test was written against reads +2.2 % (phi 0.9)
+    % and +2.5 % (0.98), so this case still sees it.
+    base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 16, 'Verbose', false};
+    lv = @(R, st) (R.noise.model{find(strcmp(R.noise.stream, st), 1)}.sigma * R.sigma0)^2;
+    nSeed = 4;  r = nan(nSeed, 2);
+    for sd = 1:nSeed
+        data = levelFixture(struct('a', 0.9, 'b', 0.98), sd);
+        Rp = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}));
+        Rr = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'Robust', "igg3"));
+        r(sd, :) = [lv(Rr, 'x1|a') / lv(Rp, 'x1|a'), lv(Rr, 'x1|b') / lv(Rp, 'x1|b')] - 1;
+    end
+    % tol: 1.6 % -- four standard errors of the mean over 8 stream-seeds (above)
+    tc.verifyEqual(mean(r(:)), 0, 'AbsTol', 0.016, sprintf(['igg3: the robust level of a red stream ' ...
+        'is the plain one (mean %+.3f %%, phi 0.9 %+.3f %%, phi 0.98 %+.3f %%)'], 100 * mean(r(:)), ...
+        100 * mean(r(:, 1)), 100 * mean(r(:, 2))));
+end
+
+function testRobustKeepsTheVarianceOfARedStreamOnTwoSeeds(tc)
+% categories: reference, robustness
+    % WP-199 (CI_GUIDE D-27): the fast-tier case of
+    % testRobustKeepsTheVarianceOfARedStreamUnderTruncation (6 seeds, 0.5 % bar,
+    % deep tier). Seeds 1..2, bound derived for that size: per-seed sd of the red
+    % stream's variance ratio 0.27 % (16 seeds measured on 2026-12-09), standard
+    % error 0.19 %, four of them 0.76 %; the raw rule's defect read +2.1 % here.
+    % sigma0^2 keeps the bar: its per-seed scatter is 0.04 %.
+    base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 30, 'Verbose', false};
+    lv = @(R, st) (R.noise.model{find(strcmp(R.noise.stream, st), 1)}.sigma * R.sigma0)^2;
+    nSeed = 2;  rb = nan(nSeed, 1);  rs = rb;
+    for sd = 1:nSeed
+        data = redFixture(0.9, sd, [0 0]);
+        Rp = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}));
+        Rr = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'Robust', "igg3"));
+        tc.verifyTrue(Rr.converged, sprintf('seed %d: the robust loop converges', sd));
+        rb(sd) = lv(Rr, 'x1|b') / lv(Rp, 'x1|b') - 1;
+        rs(sd) = (Rr.sigma0 / Rp.sigma0)^2 - 1;
+    end
+    % tol: 0.76 % -- four standard errors of the mean over 2 seeds (above)
+    tc.verifyEqual(mean(rb), 0, 'AbsTol', 0.0076, sprintf(['the red stream''s variance under the robust ' ...
+        'pass is the plain one (mean %+.3f %%; seeds %s %%)'], 100 * mean(rb), mat2str(100 * rb.', 2)));
+    % tol: 0.5 % (the deep test's bar); sigma0^2 per seed scatters 0.04 %
     tc.verifyEqual(mean(rs), 0, 'AbsTol', 0.005, sprintf('sigma0^2 is the plain one (mean %+.3f %%)', 100 * mean(rs)));
 end
 

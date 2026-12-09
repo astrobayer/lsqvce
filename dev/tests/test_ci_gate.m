@@ -182,11 +182,11 @@ function testDeclaredMismatchIsRed(tc)
     tc.verifyTrue(any(contains(v.reasons, 'RAN 5')));
 end
 
-%% ------------------------------------------- WP-173: the speed tier
-function testSpeedTierPointsAreAccountedFor(tc)
+%% ------------------------------- WP-173, WP-199: the deep tier (speed before WP-199)
+function testDeepTierPointsAreAccountedFor(tc)
 % categories: contract | tags: diagnostics
-% WP-173: points left to the speed tier are not hidden tests -- a suite
-% that declares 12, runs 10 and leaves 2 to the speed tier is green.
+% WP-173: points left to the deep tier are not hidden tests -- a suite
+% that declares 12, runs 10 and leaves 2 to the deep tier is green.
     r = greenRun47();
     r(1).declared = 12;
     [r.tiered]    = deal(2, 0);
@@ -195,7 +195,7 @@ function testSpeedTierPointsAreAccountedFor(tc)
     tc.verifyTrue(v.ok, strjoin(v.reasons, ' | '));
 end
 
-function testSpeedTierDoesNotHideAMissingPoint(tc)
+function testDeepTierDoesNotHideAMissingPoint(tc)
 % categories: contract, robustness | tags: diagnostics
 % The tier counts only the points it took: declared 12, ran 10, tiered 1
 % is still one point short, and the reason names all three numbers.
@@ -206,12 +206,12 @@ function testSpeedTierDoesNotHideAMissingPoint(tc)
     v = gateVerdict(r, {}, {'test_a','test_b'}, {}, liveLog(tc));
     tc.verifyFalse(v.ok);
     tc.verifyTrue(any(contains(v.reasons, 'DECLARES 12')));
-    tc.verifyTrue(any(contains(v.reasons, 'speed tier 1')));
+    tc.verifyTrue(any(contains(v.reasons, 'deep tier 1')));
 end
 
-function testStaleSpeedListIsRed(tc)
+function testStaleDeepListIsRed(tc)
 % categories: contract, robustness | tags: diagnostics
-% WP-173 rule 8: a speed-list entry that names no point of its suite (a
+% WP-173 rule 8: a deep-list entry that names no point of its suite (a
 % renamed or deleted test) turns the gate red and is named.
     r = greenRun47();
     [r.tiered]    = deal(0, 0);
@@ -231,7 +231,7 @@ end
 
 function testCiGateRejectsAnUnknownTier(tc)
 % categories: contract
-% ci_gate takes "fast" or "speed" and nothing else; a typo must not fall
+% ci_gate takes "fast" or "deep" and nothing else; a typo must not fall
 % back to a run that reports green for the wrong tier.
     tc.verifyError(@() ci_gate('slow'), 'ci_gate:badTier');
 end

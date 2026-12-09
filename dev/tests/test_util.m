@@ -11,6 +11,9 @@ function tests = test_util
 %
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-09 (CET, UTC+01:00), WP-199: the setup tests stub
+%   builddocsearchdb and count its calls (CI_GUIDE D-27). With assistance from
+%   Claude (Anthropic), model Claude Opus 5.5.
     tests = functiontests(localfunctions);
 end
 
@@ -512,6 +515,7 @@ function testSetupSaveFalseNeverCallsSavepath(tc)
     echoWarnings(evalc('lsqvce_setup("install", Save=false)'));
     echoWarnings(evalc('lsqvce_setup("install", "Save", false)'));
     tc.verifyEqual(stubCalls(), 0, 'Save=false must not call savepath');
+    tc.verifyEqual(docsCalls(), 2, 'each install builds the Help browser index once');
     tc.verifyTrue(onPathNow(root) && onPathNow(fullfile(root, 'examples')));
     echoWarnings(evalc('lsqvce_setup("uninstall", Save=false)'));
     tc.verifyEqual(stubCalls(), 0, 'uninstall with Save=false must not call savepath');
@@ -553,7 +557,10 @@ end
 
 function st = setupSandbox(tc, status)
 % A stub savepath first on the path (returning STATUS), the path and the root's
-% helpsearch-v4* folders restored on teardown.
+% helpsearch-v4* folders restored on teardown. WP-199 (CI_GUIDE D-27): a stub
+% builddocsearchdb too, which counts its calls -- these tests are about the path
+% and savepath, and the real index build cost most of their 20 s; the stub's
+% count is asserted, so the call itself stays pinned.
     st.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
     before = path;
     tmp = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
@@ -567,7 +574,13 @@ function st = setupSandbox(tc, status)
         '    setappdata(0, ''lsqvceTestSavepath'', s);', ...
         '    status = s.status;', 'end');
     fclose(fid);
-    setappdata(0, 'lsqvceTestSavepath', struct('calls', 0, 'status', status));
+    fid = fopen(fullfile(stubDir, 'builddocsearchdb.m'), 'w');
+    fprintf(fid, '%s\n', 'function builddocsearchdb(varargin)', ...
+        '    s = getappdata(0, ''lsqvceTestSavepath'');', ...
+        '    s.docs = s.docs + 1;', ...
+        '    setappdata(0, ''lsqvceTestSavepath'', s);', 'end');
+    fclose(fid);
+    setappdata(0, 'lsqvceTestSavepath', struct('calls', 0, 'status', status, 'docs', 0));
     d = dir(fullfile(st.root, 'helpsearch-v4*'));
     moved = {d([d.isdir]).name};
     for k = 1:numel(moved)
@@ -581,6 +594,11 @@ function st = setupSandbox(tc, status)
     addpath(stubDir, '-begin');
     warning(w);
     tc.assertEqual(fileparts(which('savepath')), stubDir, 'the savepath stub must shadow MATLAB''s');
+    tc.assertEqual(fileparts(which('builddocsearchdb')), stubDir, 'the index stub must shadow MATLAB''s');
+end
+
+function n = docsCalls()
+    n = getappdata(0, 'lsqvceTestSavepath').docs;
 end
 
 function restoreIndex(root, asideDir, moved)

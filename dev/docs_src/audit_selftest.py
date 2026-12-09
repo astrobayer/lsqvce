@@ -551,6 +551,33 @@ import types
 OLD = 'OLD -- the committed state\n'
 
 
+def deep_edit(old, new):
+    def mutate(d):
+        edit(os.path.join(d, 'dev', 'tests', 'ci_gate.m'), old, new)
+    return mutate
+
+
+case('35 a deep point that does not exist fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_helpExamples/testEveryHelpExampleRuns', 'D2'",
+               "'test_helpExamples/testNoSuchPoint', 'D2'"))
+case('35 an unknown kind fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_helpExamples/testEveryHelpExampleRuns', 'D2'",
+               "'test_helpExamples/testEveryHelpExampleRuns', 'D9'"))
+case('35 a D4 row without a representative fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_vcePolicy/testRobustLevelOfARedStreamMatchesThePlainRun', 'D4', { ...\n"
+               "            'test_vcePolicy/testRobustLevelOfARedStreamOnFourSeeds'}",
+               "'test_vcePolicy/testRobustLevelOfARedStreamMatchesThePlainRun', 'D4', {}"))
+case('35 a representative that is itself deep fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_vcePolicy/testRobustLevelOfARedStreamOnFourSeeds'}",
+               "'test_vcePolicy/testHuberKeepsTheCleanLevel'}"))
+case('35 a representative that does not exist fires', audit.check_deep_list, 'deep',
+     deep_edit("'test_vcePolicy/testRobustLevelOfARedStreamOnFourSeeds'}",
+               "'test_vcePolicy/testGone'}"))
+case('35 a D2 row without a representative is silent', audit.check_deep_list, 'deep',
+     deep_edit("'test_helpExamples/testEveryHelpExampleRuns', 'D2', {}",
+               "'test_helpExamples/testEveryHelpExampleRuns', 'D2', {}"), expect_fire=False)
+
+
 def outputs(d, name):
     stem = 'lsqvce_' + name
     b = os.path.join(d, 'dev', 'docs_src', 'manual', '_build')
