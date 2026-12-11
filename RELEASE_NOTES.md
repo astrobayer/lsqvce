@@ -1,5 +1,33 @@
 # lsqvce release notes
 
+## 9.0.0 — 2026-12-11 (WP-202: one setup and one test entry point, named after the repository)
+
+The setup and test pattern of every astrobayer toolbox (ci-admin, the guide SETUP_TEST_DATA).
+Results of `lsqvce.fit` are unchanged; no function of the package changed.
+
+### Changed (breaking)
+- `lsqvce_setup` is `setup_lsqvce`. Actions and `Save` are unchanged. No alias.
+- The gate, `ci_gate` in dev/tests, is `runTest_lsqvce.m` in the repository root:
+  `runTest_lsqvce` instead of `cd('dev/tests'); ci_gate`. Its identifiers are
+  `runTest_lsqvce:red`, `runTest_lsqvce:badTier` and `runTest_lsqvce:staleDeepPoint`.
+- `runTest_lsqvce("deep")` runs the fast tier first and then the deep points and the
+  benchmarks (`ci_gate("deep")` ran those only).
+- `template/kbr_variational.m`: `cfg.dataPool` is required and must be an absolute path. The
+  environment variable `DATAPOOL` and the preference `astrobayer/dataPool` are no longer
+  read; a relative path raises `kbrvar:pathNotAbsolute`.
+
+### Added
+- `setup_lsqvce` checks the MATLAB release (R2024a) and the toolboxes it needs (none) before
+  it changes anything, and prints where the one product a template reads comes from, which
+  files, their format and their folder. `DataPool=<absolute folder>` adds whether it is
+  there; `Docs=false` installs without the Help browser index.
+- `runTest_lsqvce(tier, Exit=true)` ends a batch MATLAB with status 0 or 1. The entry point
+  calls the setup with `Save=false` and restores the path it found.
+
+### Documentation
+- `docs/DATA_POOL.md` sections 1 to 5 are the common text of 2026-12-11; section 6 lists what
+  changed. Manual: chapter Installation gains "Run the tests".
+
 ## 8.0.4 — 2026-12-09 (WP-200: no pool below the parallel threshold)
 
 ### Fixed

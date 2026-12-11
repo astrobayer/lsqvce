@@ -502,8 +502,8 @@ function testLabelledRowKeepsOverlongLabelWhole(tc)
 end
 
 
-%% ================================================= lsqvce_setup: the Save option (WP-171)
-% lsqvce_setup is at the root, outside +lsqvce. These tests never write the real
+%% ================================================= setup_lsqvce: the Save option (WP-171)
+% setup_lsqvce is at the root, outside +lsqvce. These tests never write the real
 % pathdef.m: savepath is shadowed by a stub in a temporary folder that counts its
 % calls and returns the status it is told to, the session path is restored, and the
 % Help browser index folders (helpsearch-v4*) that uninstall deletes are moved aside
@@ -512,12 +512,12 @@ function testSetupSaveFalseNeverCallsSavepath(tc)
 % categories: contract
     st = setupSandbox(tc, 0);
     root = st.root;
-    echoWarnings(evalc('lsqvce_setup("install", Save=false)'));
-    echoWarnings(evalc('lsqvce_setup("install", "Save", false)'));
+    echoWarnings(evalc('setup_lsqvce("install", Save=false)'));
+    echoWarnings(evalc('setup_lsqvce("install", "Save", false)'));
     tc.verifyEqual(stubCalls(), 0, 'Save=false must not call savepath');
     tc.verifyEqual(docsCalls(), 2, 'each install builds the Help browser index once');
     tc.verifyTrue(onPathNow(root) && onPathNow(fullfile(root, 'examples')));
-    echoWarnings(evalc('lsqvce_setup("uninstall", Save=false)'));
+    echoWarnings(evalc('setup_lsqvce("uninstall", Save=false)'));
     tc.verifyEqual(stubCalls(), 0, 'uninstall with Save=false must not call savepath');
     tc.verifyFalse(onPathNow(root) || onPathNow(fullfile(root, 'examples')));
 end
@@ -529,11 +529,11 @@ function testSetupSaveDefaultCallsSavepathAndWarnsOnFailure(tc)
 % evalc here: verifyWarning keeps the expected warning out of the gate's inventory,
 % a capture would carry it there (echoWarnings re-emits it; measured R2026a).
     st = setupSandbox(tc, 1);
-    tc.verifyWarning(@() lsqvce_setup("install"), 'lsqvce:setup:savepath');
+    tc.verifyWarning(@() setup_lsqvce("install"), 'lsqvce:setup:savepath');
     tc.verifyEqual(stubCalls(), 1);
-    tc.verifyWarning(@() lsqvce_setup("install", Save=true), 'lsqvce:setup:savepath');
+    tc.verifyWarning(@() setup_lsqvce("install", Save=true), 'lsqvce:setup:savepath');
     tc.verifyEqual(stubCalls(), 2);
-    tc.verifyWarning(@() lsqvce_setup("uninstall"), 'lsqvce:setup:savepath');
+    tc.verifyWarning(@() setup_lsqvce("uninstall"), 'lsqvce:setup:savepath');
     tc.verifyEqual(stubCalls(), 3);
     tc.verifyFalse(onPathNow(st.root));
 end
@@ -545,14 +545,69 @@ function testSetupActionIsNotReadAsTheSaveOption(tc)
 % is neither an action nor a prefix of Save is refused by name.
     setupSandbox(tc, 0);
     tc.verifyEqual(stubCalls(), 0);
-    out = evalc('lsqvce_setup("check", Save=false)');
+    out = evalc('setup_lsqvce("check", Save=false)');
     echoWarnings(out);
     tc.verifyTrue(contains(out, 'lsqvce.fit resolves'));
-    echoWarnings(evalc('lsqvce_setup("install", "Save", true)'));
+    echoWarnings(evalc('setup_lsqvce("install", "Save", true)'));
     tc.verifyEqual(stubCalls(), 1, '"install", "Save", true is the action plus the option');
-    tc.verifyError(@() lsqvce_setup("bogus", Save=false), 'lsqvce:setup:badAction');
-    tc.verifyError(@() lsqvce_setup("install", Save="maybe"), ...
+    tc.verifyError(@() setup_lsqvce("bogus", Save=false), 'lsqvce:setup:badAction');
+    tc.verifyError(@() setup_lsqvce("install", Save="maybe"), ...
         'MATLAB:validation:UnableToConvert');
+end
+
+function testSetupDocsFalseBuildsNoIndex(tc)
+% categories: contract
+% WP-202: Docs=false installs without the Help browser index (runTest_lsqvce
+% passes it); the default still builds it once.
+    st = setupSandbox(tc, 0);
+    out = evalc('setup_lsqvce("install", Save=false, Docs=false)');
+    echoWarnings(out);
+    tc.verifyEqual(docsCalls(), 0, 'Docs=false must not build the index');
+    tc.verifySubstring(out, 'Docs=false');
+    tc.verifyTrue(onPathNow(st.root) && onPathNow(fullfile(st.root, 'examples')));
+    echoWarnings(evalc('setup_lsqvce("install", Save=false)'));
+    tc.verifyEqual(docsCalls(), 1, 'the default builds the index');
+    tc.verifyEqual(stubCalls(), 0);
+end
+
+function testSetupPrintsTheDataInstructionsAndInspectsADataPool(tc)
+% categories: contract, robustness
+% WP-202 (docs/DATA_POOL.md section 5): the setup downloads nothing and stores no
+% data location. It prints, for the one product a template reads, source, files,
+% format and folder; with DataPool it says whether the product is there. The
+% folder is inspected only: a missing one is refused and not created, a relative
+% one is refused, and DATAPOOL is not read.
+    setupSandbox(tc, 0);
+    envBefore = getenv('DATAPOOL');
+    tc.addTeardown(@() setenv('DATAPOOL', envBefore));
+    pool = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+    setenv('DATAPOOL', pool);
+    out = evalc('setup_lsqvce("check")');
+    echoWarnings(out);
+    for want = {'[product]', 'isdc-data.gfz.de', 'gracefo_1B_<yyyy-mm-dd>_RL04.ascii', ...
+                'gzip-compressed tar archive', fullfile('<data folder>', 'GRACEFO', 'L1B', 'RL04', '<yyyy>'), ...
+                'cfg.dataPool'}
+        tc.verifySubstring(out, want{1});
+    end
+    tc.verifyFalse(contains(out, pool), 'DATAPOOL is not read: its folder is not reported');
+    out = evalc('setup_lsqvce("check", DataPool=pool)');
+    echoWarnings(out);
+    tc.verifySubstring(out, '[missing]');
+    tc.verifySubstring(out, fullfile(pool, 'GRACEFO', 'L1B', 'RL04', '<yyyy>'));
+    tc.verifyFalse(isfolder(fullfile(pool, 'GRACEFO')), 'the product folder is not created');
+    year = fullfile(pool, 'GRACEFO', 'L1B', 'RL04', '2023');
+    mkdir(year);
+    fclose(fopen(fullfile(year, 'gracefo_1B_2023-02-25_RL04.ascii.noLRI.tgz'), 'w'));
+    out = evalc('setup_lsqvce("install", Save=false, Docs=false, DataPool=pool)');
+    echoWarnings(out);
+    tc.verifySubstring(out, '[ok]');
+    none = fullfile(pool, 'none');
+    tc.verifyError(@() setup_lsqvce("check", DataPool=none), 'lsqvce:setup:poolNotFolder');
+    tc.verifyFalse(isfolder(none), 'a missing data folder is not created');
+    tc.verifyError(@() setup_lsqvce("check", DataPool="GRACEFO"), 'lsqvce:setup:pathNotAbsolute');
+    tc.verifyEqual(stubCalls(), 0, 'nothing was saved');
+    tc.verifyFalse(ispref('astrobayer', 'dataPool') && strcmp(getpref('astrobayer', 'dataPool'), pool), ...
+                   'no data location is stored');
 end
 
 function st = setupSandbox(tc, status)

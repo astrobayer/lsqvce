@@ -53,7 +53,7 @@ WHAT IT CHECKS
     34 every public unit states an ACCURACY block, or is one of the frozen
        exceptions in dev/docs_src/accuracy_baseline.csv (WP-138; HANDOVER
        6.2.1) -- none since WP-139, which wrote the 48 frozen units' blocks
-    35 the deep list of dev/tests/ci_gate.m (CI_GUIDE D-27 / A.8, WP-199):
+    35 the deep list of runTest_lsqvce.m (CI_GUIDE D-27 / A.8, WP-199):
        every row names a test point that exists, a kind D1..D5, and fast
        representatives that exist and are not themselves deep; a D3 or D4
        row (the same claim at full size, or over many seeds) names at least
@@ -578,7 +578,7 @@ def check_deprecated_words():
 
 def check_addpath_targets():
     print('\n12. every addpath target exists')
-    # lsqvce_setup.m added THREE folders that had been deleted -- tests/accum
+    # setup_lsqvce.m added THREE folders that had been deleted -- tests/accum
     # (removed by the test flattening, HANDOVER 1.7b) and examples/accum +
     # examples/gravity (removed by the examples consolidation, 1.3b), both on
     # 2026-07-18. Every user running setup got three
@@ -710,8 +710,8 @@ def check_h1_names():
 
 
 def gate_excluded_suites():
-    """The suites ci_gate runs but does not count (read from ci_gate.m)."""
-    path = os.path.join('dev', 'tests', 'ci_gate.m')
+    """The suites runTest_lsqvce runs but does not count (read from runTest_lsqvce.m)."""
+    path = 'runTest_lsqvce.m'
     if not os.path.isfile(path):
         return set()
     m = re.search(r"^\s*excluded\s*=\s*\{([^}]*)\}",
@@ -801,8 +801,8 @@ def check_test_categories():
     # R7-27 (2026-10-10): the matrix credits only what the GATE runs and
     # only CODE. It had credited comment mentions ("% lsqvce.engine.diagnose
     # is reached through ...") and the never-gated benchmark test_speed: 17
-    # cells were comment-only, 9 speed cells came from a suite ci_gate
-    # excludes. The excluded set is read from ci_gate.m itself (one
+    # cells were comment-only, 9 speed cells came from a suite runTest_lsqvce
+    # excludes. The excluded set is read from runTest_lsqvce.m itself (one
     # authority), and a %{ ... %} block declares nothing -- the same
     # definition as private/declaredPoints.m.
     excluded = gate_excluded_suites()
@@ -1678,8 +1678,8 @@ DEEP_ROW = re.compile(r"'(test_\w+)/(\w+)'\s*,\s*'([^']*)'\s*,\s*\{(.*?)\}", re.
 DEEP_REF = re.compile(r"'(test_\w+)/(\w+)'")
 
 
-def deep_list(path='dev/tests/ci_gate.m'):
-    """The rows of ci_gate.m's deep list: (suite, point, kind, [(suite, point)])."""
+def deep_list(path='runTest_lsqvce.m'):
+    """The rows of runTest_lsqvce.m's deep list: (suite, point, kind, [(suite, point)])."""
     if not os.path.isfile(path):
         return None
     text = open(path, encoding='utf-8').read()
@@ -1701,7 +1701,7 @@ def check_deep_list():
     # missing where the kind needs them (D3 full size, D4 many seeds).
     rows = deep_list()
     if rows is None:
-        note('deep', 'dev/tests/ci_gate.m has no deepList ... deepPoints block')
+        note('deep', 'runTest_lsqvce.m has no deepList ... deepPoints block')
         return
 
     def exists(suite, point):

@@ -6,7 +6,7 @@ function results = run_lsqvce(what, varargin)
 %   results = run_lsqvce(what, 'Name', pattern)
 %
 %   RUN_ALL_LSQVCE runs everything (the whole suite, several minutes) and
-%   CI_GATE judges it -- that is the gate before shipping; `run_lsqvce('all')`
+%   RUNTEST_LSQVCE judges it -- that is the gate before shipping; `run_lsqvce('all')`
 %   is the same run under this function's name.
 %   While iterating on one area that is cumbersome, so this runner takes a
 %   shortcut name (or a file path, or a name pattern) and runs only that,

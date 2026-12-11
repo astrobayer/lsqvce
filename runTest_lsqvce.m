@@ -1,12 +1,19 @@
-function ci_gate(tier)
-%CI_GATE  The ONE CI entry point: full suite + coverage + log, or error.
+function runTest_lsqvce(tier, opts)
+%RUNTEST_LSQVCE  The ONE test entry point: full suite + coverage + log, or error.
 %
-%   ci_gate()            the FAST tier: what every pull request runs
-%   ci_gate("deep")      the DEEP tier: what a manual dispatch runs
+%   runTest_lsqvce()            the FAST tier: what every pull request runs
+%   runTest_lsqvce("deep")      the DEEP tier: the fast tier, then the deep points
+%   runTest_lsqvce(tier, Exit=true)   batch: end MATLAB with status 0 (green) or 1
 %
-%   Called by the CI (`matlab-actions/run-command`: `cd('dev/tests'); ci_gate`
+%   The only test entry point of this repository, in its root and named after
+%   it as in every astrobayer toolbox (docs/DATA_POOL.md section 5; WP-202:
+%   it was dev/tests/ci_gate.m). Called by the CI (`runTest_lsqvce`
 %   on the self-hosted Windows runner, tier B) and interactively over the
-%   MATLAB MCP bridge / `matlab -batch` (tier A). It is
+%   MATLAB MCP bridge / `matlab -batch "runTest_lsqvce"` (tier A), from any
+%   folder once setup_lsqvce has run, else from the root. It calls
+%   setup_lsqvce("install", Save=false, Docs=false) itself, adds dev/tests and
+%   restores the path it found. It reads no data folder: the tests generate
+%   their fixtures, so there is no DataPool option. It is
 %   the gate the D8 loop protects `main` with - NEVER a bare `runtests`:
 %   a bare runtests reports failures but says nothing about coverage, and a
 %   suite that fails to LOAD would pass unseen (§0a-2, the 2026-07-19
@@ -42,7 +49,8 @@ function ci_gate(tier)
 %            TestTags); run_all prints and logs them, the verdict counts
 %            them against the declared points, and a listed name that no
 %            longer exists turns the gate red -- the list cannot go stale.
-%     deep   test_speedBudget, the benchmark test_speed, and the points of
+%     deep   the fast tier first (a red fast tier ends the run), then
+%            test_speedBudget, the benchmark test_speed, and the points of
 %            the deep list: examples run, full-size and many-seed cases,
 %            each with the fast points that represent it in every pull
 %            request (no oracle is dropped to save time). Started by the CI
@@ -55,6 +63,9 @@ function ci_gate(tier)
 %                            here, mechanism in RUN_ALL_LSQVCE: the set of
 %                            skips and the deep list are decided in THIS
 %                            file only (rule 3).
+%     Exit  1x1 logical      name-value, default false. true ends MATLAB when
+%                            the run is over: status 0 for a green run, 1 for a
+%                            red one or an error (for `matlab -batch`).
 %
 %   OUTPUT
 %     (none)      side effects: console summary, dev/tests/last_run_all.txt
@@ -62,7 +73,7 @@ function ci_gate(tier)
 %                 and an error on red.
 %
 %   ERRORS
-%     ci_gate:red   the run is not green: >0 failed, >0 incomplete, a suite
+%     runTest_lsqvce:red   the run is not green: >0 failed, >0 incomplete, a suite
 %                   failed to load, a test_*.m file on disk was neither run
 %                   nor skipped/excluded, a phantom suite ran, the log
 %                   was not written by this run, a new warning identifier
@@ -70,19 +81,23 @@ function ci_gate(tier)
 %                   the deep list names a point that does not exist.
 %                   The message lists every reason. In the deep tier: a
 %                   failed or incomplete point.
-%     ci_gate:badTier          tier is not "fast" or "deep".
-%     ci_gate:staleDeepPoint   (deep tier) the deep list names a point
+%     runTest_lsqvce:badTier          tier is not "fast" or "deep".
+%     runTest_lsqvce:staleDeepPoint   (deep tier) the deep list names a point
 %                              that its suite does not have.
 %
 %   EXAMPLE
 %     % local postflight, exactly what the CI runs:
-%     %   matlab -batch "cd('dev/tests'); ci_gate"
-%     ci_gate();
+%     %   matlab -batch "runTest_lsqvce"
+%     runTest_lsqvce();
 %     % the deep tier, what the manual CI run with tier=deep executes:
-%     %   matlab -batch "cd('dev/tests'); ci_gate('deep')"
+%     %   matlab -batch "runTest_lsqvce('deep', Exit=true)"
 %
-%   See also RUN_ALL_LSQVCE, GATEVERDICT, LSQVCE_SETUP
+%   See also RUN_ALL_LSQVCE, GATEVERDICT, SETUP_LSQVCE
 %
+%   Updated 2026-12-11 (CET, UTC+01:00), WP-202: moved from dev/tests to the
+%   root under the repository's name; the deep tier runs the fast tier first;
+%   Exit; the setup call (one test entry point per repository, 9.0.0). With
+%   assistance from Claude (Anthropic), model Claude Fable 5.2.
 %   Updated 2026-12-09 (CET, UTC+01:00), WP-199: the deep tier (renamed from
 %   speed) and its list by what a point protects, each row with its kind and
 %   its fast representatives (CI_GUIDE D-27 / A.8). With assistance from
@@ -104,20 +119,38 @@ function ci_gate(tier)
 %   Created 2026-08-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
 
-    if nargin < 1 || isempty(tier)
+arguments
+    tier = 'fast'
+    opts.Exit (1,1) logical = false
+end
+    if isempty(tier)
         tier = 'fast';
     end
     if ~((ischar(tier) && isrow(tier)) || (isstring(tier) && isscalar(tier))) ...
             || ~ismember(char(tier), {'fast', 'deep'})
-        error('ci_gate:badTier', 'tier must be "fast" or "deep".');
+        error('runTest_lsqvce:badTier', 'tier must be "fast" or "deep".');
     end
     tier = char(tier);
-    here = fileparts(mfilename('fullpath'));       % .../dev/tests (L8, WP-69)
-    root = fileparts(fileparts(here));             % toolbox root
-    % L8 (WP-69): temporary path, restored when the gate returns -- the CI
-    % invocation is `cd('dev/tests'); ci_gate`, no lsqvce_setup involved.
+    if opts.Exit
+        % The status is the run's: any error below, the red verdict included,
+        % ends MATLAB with 1 after its report is printed.
+        try
+            runTest_lsqvce(tier);
+        catch ME
+            fprintf(2, '%s\n', getReport(ME));
+            exit(1);
+        end
+        exit(0);
+    end
+    root = fileparts(mfilename('fullpath'));       % toolbox root (WP-202)
+    here = fullfile(root, 'dev', 'tests');         % the suites and the log
+    % The path this call found is the path it leaves (L8, WP-69). The setup
+    % adds root and examples for this session only and builds no Help index
+    % (WP-202); dev/tests is the gate's own.
     pathBefore  = path();
     restorePath = onCleanup(@() path(pathBefore)); %#ok<NASGU>
+    evalc('setup_lsqvce("install", Save=false, Docs=false)');
+    addpath(here);
 
     % --- CI policy (the ONE place it is decided) --------------------------
     % R6 WP-103: nothing is skipped and no pool is capped -- the self-hosted
@@ -128,7 +161,7 @@ function ci_gate(tier)
     % 2026-11-14 (owner): benchmarks run apart from the unit tests. The
     % ratio budgets of test_speedBudget are SKIPPED here -- visibly, run_all
     % prints and logs the skip -- and run by the deep tier (WP-173, WP-199:
-    % the CI workflow's manual run with tier=deep, ci_gate("deep")). The
+    % the CI workflow's manual run with tier=deep, runTest_lsqvce("deep")). The
     % suite stays registered, so the category matrix (audit check 16)
     % still counts its speed points.
     skip = {'test_speedBudget'};
@@ -167,11 +200,6 @@ function ci_gate(tier)
     if isCI
         set(groot, 'DefaultFigureVisible', 'off');  % -batch is display-less
     end
-    if strcmp(tier, 'deep')
-        runDeepTier(root, here, [skip, {'test_speed'}], deepPoints);
-        return
-    end
-
     % --- run --------------------------------------------------------------
     runStart = datenum(datetime('now'));           % WP-145 (A9): rule 5's reference
     results = run_all_lsqvce(root, [skip, deepPoints]);
@@ -185,10 +213,14 @@ function ci_gate(tier)
 
     % --- judge ------------------------------------------------------------
     v = gateVerdict(results, skip, onDisk, excluded, logFile, runStart);
-    fprintf('\nci_gate: %s\n', v.summary);
+    fprintf('\nrunTest_lsqvce: %s\n', v.summary);
     if ~v.ok
-        error('ci_gate:red', 'ci_gate RED:\n  %s', ...
+        error('runTest_lsqvce:red', 'runTest_lsqvce RED:\n  %s', ...
               strjoin(v.reasons, sprintf('\n  ')));
+    end
+    % --- the deep tier: after a green fast tier (WP-202) -------------------
+    if strcmp(tier, 'deep')
+        runDeepTier(root, here, [skip, {'test_speed'}], deepPoints);
     end
 end
 
@@ -209,18 +241,18 @@ function runDeepTier(root, here, suites, points)
         t = testsuite(fullfile(here, [s{1} '.m']));
         t = t(strcmp({t.Name}, points{k}));
         if isempty(t)
-            error('ci_gate:staleDeepPoint', ...
+            error('runTest_lsqvce:staleDeepPoint', ...
                 'deep list names %s, which is not a test point.', points{k});
         end
         deepSuite = [deepSuite, t]; %#ok<AGROW>
     end
     r = run(deepSuite);
     disp(table(r));
-    fprintf('\nci_gate deep: %d/%d passed, %d failed, %d incomplete (%.1f s)\n', ...
+    fprintf('\nrunTest_lsqvce deep: %d/%d passed, %d failed, %d incomplete (%.1f s)\n', ...
         sum([r.Passed]), numel(r), sum([r.Failed]), sum([r.Incomplete]), ...
         sum([r.Duration]));
     if any([r.Failed]) || any([r.Incomplete])
-        error('ci_gate:red', 'ci_gate deep RED: %s', ...
+        error('runTest_lsqvce:red', 'runTest_lsqvce deep RED: %s', ...
             strjoin({r([r.Failed] | [r.Incomplete]).Name}, ', '));
     end
 end

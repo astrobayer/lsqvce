@@ -708,6 +708,29 @@ function testKbrReadsTheDayFromThePoolArchives(tc)
                    'step 8: cfg.dataDir is refused'); %#ok<SFLD>
     tc.verifyError(@() kbr_variational(setfield(cfg, 'dataPool', fullfile(pool, 'none'))), 'kbrvar:noPool', ...
                    'step 8: a pool that is not a folder'); %#ok<SFLD>
+
+    % ---- WP-202: the pool is named by the caller. Nothing looks it up: with
+    % DATAPOOL set to the valid pool, a cfg without dataPool is still refused;
+    % and a relative path is refused although it exists below the current folder.
+    envBefore = getenv('DATAPOOL');
+    restoreEnv = onCleanup(@() setenv('DATAPOOL', envBefore));
+    setenv('DATAPOOL', pool);
+    tc.verifyError(@() kbr_variational(rmfield(cfg, 'dataPool')), 'kbrvar:noPool', ...
+                   'step 9: no cfg.dataPool is refused although DATAPOOL names a valid pool');
+    tc.verifyError(@() kbr_variational(setfield(cfg, 'dataPool', '')), 'kbrvar:noPool', ...
+                   'step 9: an empty cfg.dataPool is not resolved either'); %#ok<SFLD>
+    clear restoreEnv
+    [poolParent, poolName] = fileparts(pool);
+    cdBefore = cd(poolParent);
+    restoreCd = onCleanup(@() cd(cdBefore));
+    tc.assertTrue(isfolder(poolName), 'step 10: the relative name exists below the current folder');
+    tc.verifyError(@() kbr_variational(setfield(cfg, 'dataPool', poolName)), 'kbrvar:pathNotAbsolute', ...
+                   'step 10: a relative cfg.dataPool is refused, not resolved'); %#ok<SFLD>
+    clear restoreCd
+    code = regexprep(fileread(which('kbr_variational')), '^\s*%.*$', '', ...
+                     'lineanchors', 'dotexceptnewline');                  % comment lines apart
+    tc.verifyEmpty(regexp(code, 'getenv\s*\(|getpref\s*\(|ispref\s*\(', 'once'), ...
+                   'step 11: the template reads no environment variable and no preference');
 end
 
 function file = packArchive(year, day, kind, names, value)

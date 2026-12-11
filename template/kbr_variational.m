@@ -67,10 +67,12 @@ function [task, kit] = kbr_variational(cfg)
 %
 %   INPUT (cfg, 1x1 struct; [] = default)
 %     days          1xD  double  MJD of the days to process            REQUIRED
-%     dataPool      char         the data pool (docs/DATA_POOL.md, section 1):
-%                                  cfg.dataPool, else the environment variable
-%                                  DATAPOOL, else the preference
-%                                  astrobayer/dataPool                    (resolved)
+%     dataPool      char         the ABSOLUTE path of the data folder that holds
+%                                  GRACEFO/L1B/RL04/<yyyy>/ (docs/DATA_POOL.md,
+%                                  section 1). Nothing looks it up: no environment
+%                                  variable and no preference is read (9.0.0). To
+%                                  use the variable DATAPOOL, pass
+%                                  getenv('DATAPOOL') yourself          REQUIRED
 %     gravityField  char | struct  ICGEM .gfc file, or struct .GM .R .C .S
 %                                  ((N+1)x(N+1) fully normalized)     REQUIRED
 %     trf2crf       function_handle [R, Rdot] = f(tGps): r_crf = R r_trf,
@@ -142,7 +144,9 @@ function [task, kit] = kbr_variational(cfg)
 %   ERRORS
 %     kbrvar:badConfig       a REQUIRED cfg field is missing, or a field is malformed
 %                            (cfg.dataDir is retired since 7.5.0: give cfg.dataPool)
-%     kbrvar:noPool          no data pool is set, or it is not a folder
+%     kbrvar:noPool          cfg.dataPool is not given, or it is not a folder
+%     kbrvar:pathNotAbsolute cfg.dataPool is a relative path (refused, not
+%                            resolved against the current folder)
 %     kbrvar:noArchive       the pool holds no GRACE-FO L1B archive of a day (the
 %                            message names the expected archive)
 %     kbrvar:badArchive      an archive of the day cannot be opened (named)
@@ -298,8 +302,16 @@ function cfg = withDefaults(cfg)
         error('kbrvar:badConfig', ['cfg.dataDir is retired: give cfg.dataPool, the data pool that ' ...
               'holds GRACEFO/L1B/RL04/<yyyy>/ as downloaded (docs/DATA_POOL.md).']);
     end
-    if ~isfield(cfg, 'dataPool') || isempty(cfg.dataPool), cfg.dataPool = resolvePool(); end
+    if ~isfield(cfg, 'dataPool') || isempty(cfg.dataPool)
+        error('kbrvar:noPool', ['cfg.dataPool is required: the absolute path of the data folder that ' ...
+              'holds GRACEFO/L1B/RL04/<yyyy>/ as downloaded (docs/DATA_POOL.md, section 1). No ' ...
+              'environment variable and no preference is read; pass the value of DATAPOOL yourself to use it.']);
+    end
     cfg.dataPool = char(cfg.dataPool);
+    if isempty(regexp(cfg.dataPool, '^([A-Za-z]:[\\/]|[\\/])', 'once'))
+        error('kbrvar:pathNotAbsolute', ['cfg.dataPool must be an absolute path; "%s" is relative ' ...
+              'and is not resolved against the current folder.'], cfg.dataPool);
+    end
     if ~isfolder(cfg.dataPool)
         error('kbrvar:noPool', 'the data pool %s is not a folder.', cfg.dataPool);
     end
@@ -895,19 +907,6 @@ end
 % ==========================================================================
 %  THE DATA POOL (docs/DATA_POOL.md): the L1B archives as downloaded
 % ==========================================================================
-function pool = resolvePool()
-%RESOLVEPOOL  The data pool when cfg.dataPool is not given: the environment
-%   variable DATAPOOL, else the MATLAB preference astrobayer/dataPool.
-    pool = getenv('DATAPOOL');
-    if isempty(pool) && ispref('astrobayer', 'dataPool')
-        pool = getpref('astrobayer', 'dataPool');
-    end
-    if isempty(pool)
-        error('kbrvar:noPool', ['no data pool: give cfg.dataPool, or set the environment variable ' ...
-              'DATAPOOL (docs/DATA_POOL.md, section 1).']);
-    end
-end
-
 function f = dayFiles(day, po)
 %DAYFILES  The day's L1B files, found by name in the day's extracted archives.
 %   INPUT   day  1x1 double  the MJD of the day

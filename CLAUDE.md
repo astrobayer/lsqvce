@@ -19,9 +19,10 @@ file — a second copy would be a second authority.
 ## The three commands
 
 ```matlab
-lsqvce_setup                    % USER path (root + examples) + Help docs
-cd('dev/tests'); ci_gate        % THE gate: full suite + log, or error
-                                % (manages its path itself, restores it)
+setup_lsqvce                    % THE setup: USER path (root + examples) + Help docs
+runTest_lsqvce                  % THE gate, tier "fast": full suite + log, or error
+                                % (root; calls the setup with Save=false, restores the path)
+runTest_lsqvce("deep")          % the fast tier, then the deep list and the benchmarks
 ```
 
 ```bash
@@ -36,29 +37,29 @@ box without pandoc the audit's honest baseline is **exactly one finding**
 ("the Manual could not be rebuilt"); anything more is yours. To rebuild the
 Manual locally, use the Debian pandoc under WSL — CI is the authority.
 
-The **postflight** cited in every PR is `ci_gate` green — and that is now the
+The **postflight** cited in every PR is `runTest_lsqvce` green — and that is now the
 whole of it for a pull request. `test_examples.m` runs every script in
 `examples/` once, in isolation, and refuses to let one be added without a row
 in its call table; since WP-199 the run itself is a deep-tier point (the call
 table and the no-clear rule stay fast), and every demo with numerical claims
 keeps its own fast guarding test.
 
-`ci_gate` is the FAST tier (CI_GUIDE D-27, WP-199: the whole A8 job aims at
+`runTest_lsqvce` is the FAST tier (CI_GUIDE D-27, WP-199: the whole A8 job aims at
 5 min, 8 the stop). It leaves the benchmarks and the points of its DEEP LIST to
-`ci_gate("deep")`, which runs only by hand (`ci.yml`, workflow_dispatch with
+`runTest_lsqvce("deep")`, which runs only by hand (`ci.yml`, workflow_dispatch with
 tier=deep) and before every MINOR or MAJOR release. A point's tier follows from
 what it protects, not from its time: each deep row names its kind (D1..D5) and
 its fast representatives, and audit check 35 holds the list to that. A point
-is moved, never dropped; the list lives in `ci_gate.m`.
+is moved, never dropped; the list lives in `runTest_lsqvce.m`.
 
-Local ground-truth run: `matlab -batch "cd('dev/tests'); ci_gate"` — on the
+Local ground-truth run: `matlab -batch "runTest_lsqvce"` — on the
 user's PC preferably through the MATLAB MCP bridge (official
 matlab-mcp-server; ~4-min call window: detach long runs as
 `matlab -batch` jobs writing a result file, poll with `isfile`).
 
 ## Hard rules
 
-- The gate is `ci_gate`, NEVER bare `runtests` (coverage identity §0a-2).
+- The gate is `runTest_lsqvce`, NEVER bare `runtests` (coverage identity §0a-2).
 - No aliases; one name per thing; single point of access.
 - One WP = one branch (`claude/wp-NN`) = one PR. Open a DRAFT PR right
   after the FIRST push (user decision 2026-08-19): `ci.yml` triggers on
@@ -119,7 +120,7 @@ Everything development-related lives under `dev/`: `dev/HANDOVER.md` (SSOT),
 `dev/DEVELOPMENT.md` (the development chapters that used to sit in README).
 One dev-related file STAYS at the root: this CLAUDE.md (the session entry
 point by convention). `buildfile.m` was REMOVED in L9 (user decision
-2026-09-02: an mltbx is not foreseen; the gate is `cd('dev/tests'); ci_gate`
+2026-09-02: an mltbx is not foreseen; the gate is `runTest_lsqvce`
 and the audit is `python3 dev/docs_src/audit_tree.py` -- one way each). Tests manage their path
-THEMSELVES, temporarily (run_all_lsqvce / ci_gate capture and restore it);
-`lsqvce_setup.m` adds only root + examples.
+THEMSELVES, temporarily (run_all_lsqvce / runTest_lsqvce capture and restore it);
+`setup_lsqvce.m` adds only root + examples.

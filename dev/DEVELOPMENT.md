@@ -7,7 +7,7 @@ the module census, correctness history, design decisions, validation, and the
 measured chapters. `dev/HANDOVER.md` remains the single status-and-plans
 document; this file is the technical companion the README used to be.*
 
-> **Status (2026-09-01, v2.0 — see RELEASE_NOTES.md).** Green everywhere: **29 suite files, 892 test
+> **Status (2026-09-01, v2.0 — see RELEASE_NOTES.md).** Green everywhere: **29 suite files, 895 test
 > points, 0 fail** — verified locally in MATLAB R2026a (including the
 > pool suites with real `parfor`/`spmd` workers and the machine-local
 > speed budgets) and on every push by GitHub Actions CI (a static `audit`
@@ -655,7 +655,7 @@ QR sits at **7.8e-09**.
 ## Documentation
 
 ```matlab
-lsqvce_setup          % add to path, register the Help browser docs
+setup_lsqvce          % add to path, register the Help browser docs
 doc lsqvce            % landing page
 doc lsqvce.engine.verdict.diagnose   % any function
 demo_workflow          % build your OWN case, from scratch  <- start here

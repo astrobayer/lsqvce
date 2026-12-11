@@ -102,7 +102,7 @@ end
 
 %% ============================================================ R7-42: the speed gaps, gated
 % Until R7-27 the matrix credited these units' speed from test_speed, which
-% ci_gate never runs. Each relation below is the benchmark's own claim, now
+% runTest_lsqvce never runs. Each relation below is the benchmark's own claim, now
 % measured by timePair (both sides in one repeat, rotation, median of
 % per-repeat ratios) and asserted in the gate. A bound copied from test_speed
 % keeps that suite's provenance; a bound DERIVED from the algorithm says so.

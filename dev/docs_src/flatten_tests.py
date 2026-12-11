@@ -46,7 +46,7 @@ RENAME = {
     'test_recover': 'test_adjustBlock',   # 'recover' was removed 2026-07-18
 }
 
-TEXT_FILES = ['tests/run_all_lsqvce.m', 'tests/run_lsqvce.m', 'lsqvce_setup.m',
+TEXT_FILES = ['tests/run_all_lsqvce.m', 'tests/run_lsqvce.m', 'setup_lsqvce.m',
               'README.md', 'HANDOVER.md', 'html/index.html']
 
 

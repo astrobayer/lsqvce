@@ -508,15 +508,17 @@ These do not expire between chats. They are the same rules v1 was built under
   script, ported in WP-0). **The user's MATLAB run is the ground truth.**
 - **THE TWO TIERS (names fixed by the user, 2026-09-09): tier A = the MATLAB
   MCP bridge (interactive MATLAB R2026a on the user's PC, reachable from a
-  session); tier B = the self-hosted CI runner (the same PC, `ci_gate` under
-  `LSQVCE_CI=1`, every suite incl. test_parallel since WP-103). Both judge the
+  session); tier B = the self-hosted CI runner (the same PC, `runTest_lsqvce` under
+  `LSQVCE_CI=1` -- `ci_gate` until WP-202, 2026-12-11 --, every suite incl. test_parallel since WP-103). Both judge the
   same tree on the same machine; a session names the tier it ran on.**
 - Ship the ENTIRE tree as ONE zip per round via `present_files` — never a
   partial file set.
 - Run the full suite with the ONE runner `run_all_lsqvce`; from WP-30
   (branch pushed 2026-08-18) the CI/postflight entry is `tests/ci_gate.m`,
   which CALLS that same runner and adds the coverage-and-log verdict — one
-  implementation, one gate on top; read the log,
+  implementation, one gate on top *(amended 2026-12-11, WP-202: the entry is
+  `runTest_lsqvce.m` in the repository root, the setup `setup_lsqvce.m`;
+  §12.135)*; read the log,
   not just the pass count: check what LOADED, the warning inventory, and the
   per-suite seconds.
 
@@ -14687,3 +14689,84 @@ one standard error and passed on seeds 1..4 (-0.22 %) by chance.
 tier), the three bounds above. It now fails on the red stream and on sigma0^2, so
 `ci_gate("deep")` is RED until F1 is fixed: a MINOR or MAJOR release, which needs a green deep
 run (CI_GUIDE A.8), waits for the fix or for the owner's decision. The fast tier is untouched.
+
+### 12.135 WP-202 — one setup and one test entry point, named after the repository (2026-12-11, model Claude Fable 5.2, tier A on the owner's PC through the MATLAB bridge; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 202 | The setup and test pattern of every astrobayer toolbox (ci-admin `docs/SETUP_TEST_DATA.md`, CI_GUIDE D-28; the owner, 2026-12-11: "Continue with lsqvce"): `lsqvce_setup` is `setup_lsqvce`, with release and dependency check, `Docs`, `DataPool` and the data instructions; `dev/tests/ci_gate.m` is `runTest_lsqvce.m` in the root, its deep tier runs the fast tier first, `Exit`; `template/kbr_variational.m` requires an absolute `cfg.dataPool` and looks nothing up; `docs/DATA_POOL.md` sections 1 to 5 are the common text. Version 9.0.0 with RELEASE_NOTES | 199 | **DONE** (2026-12-11, PR #258; v9.0.0) |
+
+**What the inventory found.** One setup and one gate already; no download; the package
+reads no data and no environment variable or preference. Three differences from the
+pattern: the names; the gate lived in `dev/tests` and was started with a `cd`; and the
+template `kbr_variational` resolved its pool from `cfg.dataPool`, else `DATAPOOL`, else the
+preference `astrobayer/dataPool`. `LSQVCE_CI` stays: it is a switch for headless figures,
+not a data location.
+
+**What changed.**
+- `setup_lsqvce.m` (`git mv`). Install first checks the MATLAB release (R2024a, the Manual's
+  requirement and `info.xml`'s) and the toolboxes lsqvce needs -- none, so the table is empty
+  -- and stops before it changes anything when one fails (`lsqvce:setup:matlabTooOld`,
+  `lsqvce:setup:missingDependency`). `Docs=false` installs without the Help browser index.
+  Install and check print the data instructions for the one product a template reads;
+  `DataPool=<absolute folder>` adds `[ok]` or `[missing]`. The folder is inspected only: a
+  relative one is `lsqvce:setup:pathNotAbsolute`, a missing one `lsqvce:setup:poolNotFolder`
+  and is not created. The three actions stay.
+- `runTest_lsqvce.m` (`git mv` of `ci_gate.m`, to the root). It calls
+  `setup_lsqvce("install", Save=false, Docs=false)`, adds `dev/tests`, and restores the path
+  it found. `"deep"` runs the fast tier and, when that is green, the deep tier (the common
+  text: deep is the fast tier plus the rest). `Exit=true` ends MATLAB with 0 or 1. The
+  identifiers follow the file's name (`runTest_lsqvce:red`, `:badTier`, `:staleDeepPoint`).
+  `gateVerdict.m` moves from `dev/tests/private` to `dev/tests`: a file in the root cannot
+  call a private function of another folder. The suite that tests the verdict keeps its
+  name, `test_ci_gate`: it names what it tests, the gate, and is a probe suite of rule 7.
+- `template/kbr_variational.m`: `cfg.dataPool` is required and absolute (`kbrvar:noPool`,
+  `kbrvar:pathNotAbsolute`); `resolvePool` is gone.
+- The audit reads the deep list and the excluded suites from `runTest_lsqvce.m`; its
+  selftest edits that file.
+- `ci.yml`: `runTest_lsqvce` and `runTest_lsqvce('deep')`, no `cd`.
+
+**Not done, and why.** No `lsqvce.dataPool()` helper: the package has no function that would
+take its result. The dependency check's error path is not exercised here (the table is
+empty; odeSuite's `tests/tSetup.m` tests the same function on stub rows). The suites carry
+no tags, so the tiers stay the deep list by name.
+
+**Tests.** Three new points (892 -> 895): test_util/testSetupDocsFalseBuildsNoIndex,
+test_util/testSetupPrintsTheDataInstructionsAndInspectsADataPool,
+test_ci_gate/testTheTwoEntryPointsAreInTheRootAndNowhereElse; and steps 9 to 11 of
+test_physOracle/testKbrReadsTheDayFromThePoolArchives (with `DATAPOOL` set to a valid pool a
+cfg without `dataPool` is refused; a relative path that exists below the current folder is
+refused; the template's code reads no environment variable and no preference).
+
+**Gates.** Audit CLEAN (pandoc 3.1.3 in the container, check 23 included); pages, Manual and
+API reference rebuilt (9.0.0). MATLAB: see the verdicts below.
+
+**Count predicted before the run.** Fast tier 858 + 3 = **861** (895 declared points less
+test_speed 12, test_speedBudget 15 and the 7 deep points); the deep tier's own 34 points
+unchanged.
+
+**Tier A (the owner's PC, R2026a Update 4, a copy of the branch in a scratch folder beside an
+installed 8.0.4 on the saved path, a fresh `matlab -batch` each).** `runTest_lsqvce`:
+**861 / 861, GREEN**, 29/29 suites accounted for (1 skipped, 1 excluded), 189 s, as predicted;
+the path after the run was the path before it. `runTest_lsqvce("deep")`: the fast tier green,
+then the deep tier **RED on test_vcePolicy/testHuberKeepsTheCleanLevel alone** -- finding F1
+of WP-201, open and expected; every other deep point, test_speed and test_speedBudget passed;
+the path was restored after the error too. (A first launch whose console had been detached
+died in `fprintf` with "Error writing to output stream"; the launch, not the tree: the same
+tree ran green with its output captured.)
+
+**Tier B (CI on A8, run 48810941583 on 62fdd9f, R2026a).** Audit CLEAN, selftest every fault
+caught, `runTest_lsqvce` **861 / 861, GREEN**, the suite 310 s, the job 6:38 with the
+selftest (this pull request touches `dev/docs_src/`), inside the 8-minute stop. The first
+push (16f1a9b) was red in the selftest: its scratch tree did not copy the gate file from the
+root; fixed in 62fdd9f.
+
+**The release waits for the owner (WP-201's rule).** 9.0.0 is a MAJOR release and CI_GUIDE A.8
+asks for a green deep run before one; the deep tier is red on F1 by WP-201's own record. This
+package changes no numerical code, so the deep verdict is the one `main` has. Merging it as
+9.0.0 with F1 open is the owner's decision; the pull request stayed a draft until it was made.
+
+**Decided (the owner, 2026-12-11: "Release it as 09.0.0").** 9.0.0 is released with F1 open
+and the deep tier red on that one point. F1 stays as WP-201 recorded it: the next MINOR or
+MAJOR release meets the same rule.
+

@@ -21,7 +21,7 @@ function tests = test_helpExamples
 %   WHAT IT DOES NOT ASSERT. Nothing about the numbers an example prints;
 %   the unit's own tests hold those. This suite is a smoke test.
 %
-%   See also HELPEXAMPLES, TEST_EXAMPLES, ECHOWARNINGS, CI_GATE
+%   See also HELPEXAMPLES, TEST_EXAMPLES, ECHOWARNINGS, RUNTEST_LSQVCE
 %
 %   Created 2026-12-04 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-189 (readability review E-022).
@@ -116,7 +116,7 @@ function m = exemptions()
 %   a decision, so each carries its reason; testEveryExemptionNamesAnExample-
 %   AndAReason refuses a stale key or a missing reason.
     T = { ...
-      'lsqvce_setup.m#1', ['it changes the MATLAB path and, by default, saves it ' ...
+      'setup_lsqvce.m#1', ['it changes the MATLAB path and, by default, saves it ' ...
                            '(savepath): a test must not write pathdef.m']; ...
       '+lsqvce/+util/log.m#2', ['it shows the parfor-safe pattern: parfor cannot run in ' ...
                            'evalc''d text, and run for real it may start a parallel pool'] };

@@ -4,7 +4,7 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %   verdict = gateVerdict(results, skipped, onDisk, excluded, logFile)
 %   verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runStart)
 %
-%   The ONE place the CI verdict is decided (rule 3). CI_GATE gathers the
+%   The ONE place the CI verdict is decided (rule 3). RUNTEST_LSQVCE gathers the
 %   inputs (runs the suite, globs the disk) and this function judges them;
 %   keeping the judgment PURE makes it unit-testable without recursively
 %   re-running the suite (test_ci_gate.m feeds it synthetic runs).
@@ -60,7 +60,7 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %     logFile   1x1 char     absolute path of the run log
 %                            (dev/tests/last_run_all.txt).
 %     runStart  1x1 double   OPTIONAL: the datenum at which the run began
-%                            (CI_GATE takes it before it calls the runner).
+%                            (RUNTEST_LSQVCE takes it before it calls the runner).
 %                            Omitted or [], rule 5 checks presence only.
 %
 %   OUTPUT
@@ -80,7 +80,7 @@ function verdict = gateVerdict(results, skipped, onDisk, excluded, logFile, runS
 %     v = gateVerdict(r, {}, {'test_util','test_speed'}, {'test_speed'}, f);
 %     assert(v.ok)
 %
-%   See also CI_GATE, RUN_ALL_LSQVCE, ECHOWARNINGS
+%   See also RUNTEST_LSQVCE, RUN_ALL_LSQVCE, ECHOWARNINGS
 %
 %   Updated 2026-12-09 (CET, UTC+01:00), WP-199: the speed tier is the deep
 %   tier (CI_GUIDE D-27). With assistance from Claude (Anthropic), model

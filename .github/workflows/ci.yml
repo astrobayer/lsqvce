@@ -20,7 +20,7 @@ on:
       tier:
         description: >-
           fast = the gate every pull request runs; deep = the benchmarks
-          (test_speedBudget, test_speed) and the test points of ci_gate's
+          (test_speedBudget, test_speed) and the test points of runTest_lsqvce's
           deep list, which the fast tier leaves out (WP-173, WP-199,
           CI_GUIDE D-27: examples run, full-size and many-seed cases, each
           represented in the fast tier; run before every MINOR or MAJOR
@@ -53,7 +53,7 @@ jobs:
   # LSQVCE_CI=1 (headless figures) is set in the command, since the shared
   # workflow takes no environment. Check: "local / MATLAB local".
   # CI_GUIDE D-27 (WP-199): the WHOLE job aims at 5 minutes on A8 and stops at
-  # 8; a point's tier follows from what it protects (ci_gate's deep list). A
+  # 8; a point's tier follows from what it protects (runTest_lsqvce's deep list). A
   # pull request that changes dev/docs_src/ also runs the audit selftest.
   local:
     if: ${{ inputs.tier != 'deep' && inputs.tier != 'docs' }}
@@ -75,15 +75,15 @@ jobs:
         fi
         for f in dev/validation/v10review.py; do "$PY" "$f"; done
       fetch-depth: 2
-      command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate
+      command: setenv('LSQVCE_CI', '1'); runTest_lsqvce
       timeout-minutes: 8
       artifact-name: run_all_log
       artifacts: dev/tests/last_run_all.txt
 
   # The deep tier on a manual run with tier=deep only (owner, 2026-11-14;
   # WP-173; renamed from speed by WP-199), on A8 where the budgets were
-  # measured: ci_gate("deep") runs the benchmarks and the deep list's points,
-  # and errors on a failure.
+  # measured: runTest_lsqvce("deep") runs the fast tier and then the benchmarks
+  # and the deep list's points (WP-202), and errors on a failure.
   deep:
     if: ${{ inputs.tier == 'deep' }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
@@ -91,7 +91,7 @@ jobs:
       label: speed
       timeout-minutes: 45
       artifact-name: deep
-      command: setenv('LSQVCE_CI', '1'); cd('dev/tests'); ci_gate('deep')
+      command: setenv('LSQVCE_CI', '1'); runTest_lsqvce('deep')
 
   # The full audit, check 23 included, on a manual run with tier=docs only
   # (WP-198). Pinned, not ubuntu-latest: audit check 23 rebuilds the Manual

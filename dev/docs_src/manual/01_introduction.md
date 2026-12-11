@@ -34,7 +34,7 @@ well on a small problem: a levelling network, a calibration, or a curve fit.
 ## Three lines
 
 ```matlab
-lsqvce_setup                                   % once, to install
+setup_lsqvce                                   % once, to install
 R = lsqvce.fit(task, Estimate="noise");        % the one verb
 R.report                                       % the verdict
 ```

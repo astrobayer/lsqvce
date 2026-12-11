@@ -153,7 +153,7 @@ at claude.ai/code — handy from the phone, less scriptable.
 **4.1** Start a **new** Claude chat, paste the §9.0 preamble plus the
 WP-30 section from `HANDOVER.md`, attach the current zip. That round
 delivers `.github/workflows/ci.yml` (checks `audit` + `matlab`, MATLAB
-R2026a on GitHub's machines), `tests/ci_gate.m`, `CLAUDE.md`,
+R2026a on GitHub's machines), `runTest_lsqvce.m`, `CLAUDE.md`,
 `.gitignore`, `.gitattributes`, `references/README.md` (citations; the
 thesis texts stay OUT of the public repo — drop local copies into the
 gitignored `references/local/` for repo-based sessions) — and asks you
@@ -187,7 +187,7 @@ require the status checks `audit` and `matlab` before merging.
    check-runs itself at suite cadence, reads red logs, and fixes — you
    step in only where judgment is needed.
 4. **Postflight:** at the PC, in chat with the bridge active:
-   "check out branch wp-33 and run ci_gate through the MATLAB bridge."
+   "check out branch wp-33 and run runTest_lsqvce through the MATLAB bridge."
    Same gate, your Windows R2026a. If it disagrees with the CI, that
    disagreement is a finding — back to step 3.
 5. **PR:** both green → Claude opens the pull request, citing the
@@ -206,7 +206,7 @@ PC — a CI-green branch simply queues there.
 
 The pattern is four files plus two clicks, independent of MATLAB:
 
-1. A single **gate entry point** the CI calls (here `tests/ci_gate.m`;
+1. A single **gate entry point** the CI calls (here `runTest_lsqvce.m`;
    elsewhere maybe `make gate` or `pytest -x`): one command, green or
    fail, checks its own coverage.
 2. **`ci.yml`** — copy from this repo; swap the gate command and the

@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 8.0.4 — User Manual"
+title: "lsqvce 9.0.0 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -39,7 +39,7 @@ well on a small problem: a levelling network, a calibration, or a curve fit.
 ## Three lines
 
 ```matlab
-lsqvce_setup                                   % once, to install
+setup_lsqvce                                   % once, to install
 R = lsqvce.fit(task, Estimate="noise");        % the one verb
 R.report                                       % the verdict
 ```
@@ -109,24 +109,42 @@ MATLAB R2024a or later. The Parallel Computing Toolbox is optional (`Parallel.Mo
 
 ```matlab
 cd <toolbox root>          % the folder holding +lsqvce
-lsqvce_setup               % or lsqvce_setup('install')
+setup_lsqvce               % or setup_lsqvce('install')
 ```
 
-Run this once, from the folder that holds `+lsqvce`. It adds exactly two path entries —
-the root with the `lsqvce.*` packages, and `examples/` — builds the Help browser index so that `doc lsqvce` opens this Manual, saves
-the path, and prints a check report. `template/` is not added: you copy a template into
-your own project.
+Run this once, from the folder that holds `+lsqvce`. `setup_lsqvce` is the only setup. It
+checks the MATLAB release and the toolboxes lsqvce needs (none), adds exactly two path
+entries — the root with the `lsqvce.*` packages, and `examples/` — builds the Help browser
+index so that `doc lsqvce` opens this Manual, saves the path, and prints a check report.
+`template/` is not added: you copy a template into your own project.
+
+It downloads nothing and stores no data location. The package reads no data; for the one
+product a template reads (GRACE-FO Level-1B, `template/kbr_variational.m`) the report
+names the source, the files, their format and the folder below a data folder of your
+choice. `setup_lsqvce("check", DataPool="E:\DATAPOOL")` also says whether it is there.
 
 To change the path for this MATLAB session only, without writing `pathdef.m`:
 
 ```matlab
-lsqvce_setup("install", Save=false)    % also lsqvce_setup("uninstall", Save=false)
+setup_lsqvce("install", Save=false)    % also setup_lsqvce("uninstall", Save=false)
+setup_lsqvce("install", Docs=false)    % without the Help browser index
 ```
+
+## Run the tests
+
+```matlab
+runTest_lsqvce             % the fast tier: what every pull request runs (minutes)
+runTest_lsqvce("deep")     % the fast tier, then the benchmarks and the full-size cases
+```
+
+`runTest_lsqvce` is the only test entry point. It sets the path itself, restores the path
+it found, writes `dev/tests/last_run_all.txt` and errors when the run is not green. The
+tests generate their data: no data folder is read.
 
 ## Check
 
 ```matlab
-lsqvce_setup('check')      % version, path entries, doc index, whether lsqvce.fit resolves
+setup_lsqvce('check')      % version, path entries, doc index, whether lsqvce.fit resolves
 ```
 
 Then run one example end to end. It takes a few seconds and needs no data of yours:
@@ -141,7 +159,7 @@ If that prints the report, the installation works. The chapter *Tutorials*
 ## Uninstall
 
 ```matlab
-lsqvce_setup('uninstall')  % removes the two path entries and the Help browser index;
+setup_lsqvce('uninstall')  % removes the two path entries and the Help browser index;
                            % the folder itself is untouched
 ```
 
@@ -2119,7 +2137,7 @@ data bundle that is not shipped. All of them print their findings to the
 Command Window. A few of them also return their results so that you can
 inspect them afterwards.
 
-`lsqvce_setup` puts `examples/` on the path. It does not add `template/`:
+`setup_lsqvce` puts `examples/` on the path. It does not add `template/`:
 copy those files into your project. `demo_gravfire` adds `template/` to the
 path by itself.
 
@@ -2937,8 +2955,10 @@ cfg.fieldUpdate = dC;  task = kbr_variational(cfg);    % second linearisation
 **The data.** The template reads the Level-1B files from the data pool as
 downloaded (`docs/DATA_POOL.md`): the day's archives
 `GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz`.
-Nothing has to be unpacked or renamed. The pool is `cfg.dataPool`, else the
-environment variable `DATAPOOL`, else the preference `astrobayer/dataPool`. On first
+Nothing has to be unpacked or renamed. The pool is `cfg.dataPool`, the absolute path
+of your data folder; it is required, and nothing looks it up (to use the environment
+variable `DATAPOOL`, pass `getenv('DATAPOOL')` yourself; a relative path is refused
+with `kbrvar:pathNotAbsolute`). On first
 use the day's archives are extracted into
 `<pool>/cache/lsqvce/GRACEFO/L1B/RL04/<yyyy>/<archive>/` (below `tempdir` when the
 pool is not writable) and reused while an archive is unchanged; each file named by
@@ -3008,7 +3028,7 @@ integration is kept; `CacheDays` keeps the built rows. `kit.prepareDay` and
   5 s and degree 60.
 
 Errors carry `kbrvar:` identifiers, for example `kbrvar:badConfig`,
-`kbrvar:noPool`, `kbrvar:noArchive`, `kbrvar:badArchive`, `kbrvar:noFile`,
+`kbrvar:noPool`, `kbrvar:pathNotAbsolute`, `kbrvar:noArchive`, `kbrvar:badArchive`, `kbrvar:noFile`,
 `kbrvar:accGap` and `kbrvar:emptyArc`.
 
 ## `template/lsqvce_template.m`: the engine-tier starting point

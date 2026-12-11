@@ -45,6 +45,7 @@ spec.loader.exec_module(audit)
 # set, the doc sources and builders, README / DEVELOPMENT, template), so
 # every check -- not only the ten that had a case -- can be fault-injected.
 COPY = ['+lsqvce', 'html', 'helptoc.xml', 'dev/docs_src', 'dev/tests', 'template',
+        'runTest_lsqvce.m',     # WP-202: the gate, with the deep list, is in the root
         'examples', 'README.md', 'RELEASE_NOTES.md', 'dev/DEVELOPMENT.md', 'dev/HANDOVER.md',
         'dev/GRAVFIRE_INTERFACE.md', 'docs',
         'lsqvce_manual.pdf', 'lsqvce_api.pdf']
@@ -223,7 +224,7 @@ case('27 a property something reads is silent', audit.check_options_are_consumed
 # it needs. The two silent cases are not decoration: both forms cost a
 # refinement when the check was measured against the real tree, where a
 # backticked COMMAND ("python3 dev/docs_src/audit_tree.py") and a path written
-# relative to its own document (dev/SETUP_GUIDE.md saying `tests/ci_gate.m`)
+# relative to its own document (dev/SETUP_GUIDE.md saying `tests/run_all_lsqvce.m`)
 # were the only false positives it produced.
 case('26 dead markdown link fires', audit.check_md_pointers, 'md-pointer',
      lambda d: append(os.path.join(d, 'README.md'),
@@ -233,11 +234,11 @@ case('26 dead backticked path fires', audit.check_md_pointers, 'md-pointer',
                       '\nRun `dev/docs_src/zzzNoSuchScript.py` first.\n'))
 case('26 a command with a live path is silent', audit.check_md_pointers, 'md-pointer',
      lambda d: append(os.path.join(d, 'README.md'),
-                      '\nRun `matlab -batch dev/tests/ci_gate.m` to gate.\n'),
+                      '\nRun `matlab -batch runTest_lsqvce.m` to gate.\n'),
      expect_fire=False)
 case('26 a path relative to its document is silent', audit.check_md_pointers, 'md-pointer',
      lambda d: append(os.path.join(d, 'dev/DEVELOPMENT.md'),
-                      '\nThe gate is `tests/ci_gate.m`.\n'),
+                      '\nThe runner is `tests/run_all_lsqvce.m`.\n'),
      expect_fire=False)
 
 
@@ -596,7 +597,7 @@ OLD = 'OLD -- the committed state\n'
 
 def deep_edit(old, new):
     def mutate(d):
-        edit(os.path.join(d, 'dev', 'tests', 'ci_gate.m'), old, new)
+        edit(os.path.join(d, 'runTest_lsqvce.m'), old, new)
     return mutate
 
 
