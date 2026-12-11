@@ -14774,7 +14774,7 @@ MAJOR release meets the same rule.
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 203 | `docs/DATA_POOL.md` section 1 amended for every astrobayer toolbox (the owner, 2026-12-11: "A filename on the Matlab path shall be fine"; files only, folders stay absolute): a reader takes a file's absolute path or a bare file name `which` finds on the MATLAB path | 202 | **DONE** (2026-12-11, PR #PRNUM; v9.0.1) |
+| 203 | `docs/DATA_POOL.md` section 1 amended for every astrobayer toolbox (the owner, 2026-12-11: "A filename on the Matlab path shall be fine"; files only, folders stay absolute): a reader takes a file's absolute path or a bare file name `which` finds on the MATLAB path | 202 | **DONE** (2026-12-11, PR #259; v9.0.1) |
 
 **What changed.** Sections 1-5 of `docs/DATA_POOL.md` are the common text again, byte for
 byte the one in gracefoReading, referenceSystem, odeSuite, geoMap and shAnalysis; only the
