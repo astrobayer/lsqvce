@@ -14764,5 +14764,9 @@ root; fixed in 62fdd9f.
 **The release waits for the owner (WP-201's rule).** 9.0.0 is a MAJOR release and CI_GUIDE A.8
 asks for a green deep run before one; the deep tier is red on F1 by WP-201's own record. This
 package changes no numerical code, so the deep verdict is the one `main` has. Merging it as
-9.0.0 with F1 open is the owner's decision; the pull request stays a draft until then.
+9.0.0 with F1 open is the owner's decision; the pull request stayed a draft until it was made.
+
+**Decided (the owner, 2026-12-11: "Release it as 09.0.0").** 9.0.0 is released with F1 open
+and the deep tier red on that one point. F1 stays as WP-201 recorded it: the next MINOR or
+MAJOR release meets the same rule.
 
