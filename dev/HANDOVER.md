@@ -14770,3 +14770,18 @@ package changes no numerical code, so the deep verdict is the one `main` has. Me
 and the deep tier red on that one point. F1 stays as WP-201 recorded it: the next MINOR or
 MAJOR release meets the same rule.
 
+### 12.136 WP-203 — a file name on the MATLAB path, in the common text (2026-12-11, model Claude Opus 5.5, tier B; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 203 | `docs/DATA_POOL.md` section 1 amended for every astrobayer toolbox (the owner, 2026-12-11: "A filename on the Matlab path shall be fine"; files only, folders stay absolute): a reader takes a file's absolute path or a bare file name `which` finds on the MATLAB path | 202 | **DONE** (2026-12-11, PR #PRNUM; v9.0.1) |
+
+**What changed.** Sections 1-5 of `docs/DATA_POOL.md` are the common text again, byte for
+byte the one in gracefoReading, referenceSystem, odeSuite, geoMap and shAnalysis; only the
+first bullet of section 1 changed. lsqvce's package reads no file and the template's
+`cfg.dataPool` is a folder, which stays absolute, so no MATLAB file changed beyond the
+version line: a PATCH.
+
+**Verdicts.** Tier B: `audit_tree.py` CLEAN. No MATLAB run here: nothing executable changed.
+CI on A8: the pull request's run.
+
