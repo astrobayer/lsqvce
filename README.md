@@ -1,4 +1,4 @@
-# lsqvce v8.0.4 — least-squares adjustment with variance component estimation
+# lsqvce v9.0.0 — least-squares adjustment with variance component estimation
 
 Declare your problem as a `lsqvce.TaskDefinition`, `fit` it, and get a judged
 result: estimates with formal errors, per-observation diagnostics, and a
@@ -37,10 +37,10 @@ decisions, measurements) lives in `dev/DEVELOPMENT.md`.
 
 ```matlab
 cd <toolbox root>
-lsqvce_setup                        % adds the root (lsqvce.* packages) + examples/,
+setup_lsqvce                        % adds the root (lsqvce.* packages) + examples/,
                                     % registers the Help browser docs -> doc lsqvce,
                                     % and SAVES the path (savepath writes pathdef.m)
-lsqvce_setup("install", Save=false) % the same for this session only; pathdef.m untouched
+setup_lsqvce("install", Save=false) % the same for this session only; pathdef.m untouched
 ```
 
 The setup adds **only** the root and
@@ -48,8 +48,13 @@ The setup adds **only** the root and
 tests manage their path themselves, and the template is meant to be copied
 into your own project.
 
+**Tests.** `runTest_lsqvce` (fast tier) or `runTest_lsqvce("deep")`, from the root;
+it is the only test entry point, sets its path itself and restores it.
+
 **Data.** lsqvce reads and writes no data, so the setup downloads nothing; its
-test fixtures are generated. [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
+test fixtures are generated. The one template that reads GRACE-FO Level-1B takes
+the absolute path of your data folder as `cfg.dataPool`, and the setup prints
+where that product comes from. [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
 data-pool convention every astrobayer toolbox follows (one pool, one folder per
 product, one documenting toolbox per product, what a setup does), with lsqvce's
 own section 6.
@@ -226,7 +231,7 @@ edit(fullfile('template','lsqvce_template.m'))   % copy to start your own case
 
 Developers: the suite, the audit, the doc builders and the full development
 record live under `dev/` (`dev/DEVELOPMENT.md`). The gate is
-`cd('dev/tests'); ci_gate`, which manages its path temporarily and restores it on return.
+`runTest_lsqvce`, which manages its path temporarily and restores it on return.
 
 ## License
 

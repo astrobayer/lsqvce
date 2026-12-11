@@ -19,7 +19,7 @@ function tests = test_taskDefinition
 %   generated wrappers cost little next to the fit (a ratio budget).
 %
 %   Run: runtests('dev/tests/test_taskDefinition') with the toolbox root on
-%   the path, or through ci_gate.
+%   the path, or through runTest_lsqvce.
 %
 %   Created 2026-11-02 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- level v7, WP-160.

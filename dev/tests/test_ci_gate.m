@@ -2,15 +2,15 @@ function tests = test_ci_gate
 %TEST_CI_GATE  Contract tests for the CI verdict (tests/private/gateVerdict).
 %
 %   The verdict is PURE logic, so it is tested here with synthetic run
-%   records - the suite never re-runs itself recursively. CI_GATE itself is
+%   records - the suite never re-runs itself recursively. RUNTEST_LSQVCE itself is
 %   only the gatherer (run + glob + log path); its judgment is entirely this
 %   contract. §6.1 fail-on-old-code: on the pre-WP-30 tree neither
-%   gateVerdict nor ci_gate exists, so every test point here fails there.
+%   gateVerdict nor runTest_lsqvce exists, so every test point here fails there.
 %
 %   Run:
 %     results = runtests('tests/test_ci_gate');  disp(table(results))
 %
-%   See also CI_GATE, GATEVERDICT, RUN_ALL_LSQVCE, ECHOWARNINGS
+%   See also RUNTEST_LSQVCE, GATEVERDICT, RUN_ALL_LSQVCE, ECHOWARNINGS
 %
 %   Created 2026-08-18 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.
@@ -21,7 +21,7 @@ function tests = test_ci_gate
 %   tier (CI_GUIDE D-27). With assistance from Claude (Anthropic), model
 %   Claude Opus 5.5.
 %   Updated 2026-11-29 (CET, UTC+01:00), WP-173: the speed tier (rules 6
-%   and 8, the runner's point entries, ci_gate's tier argument). With
+%   and 8, the runner's point entries, runTest_lsqvce's tier argument). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
     tests = functiontests(localfunctions);
 end
@@ -234,9 +234,30 @@ end
 
 function testCiGateRejectsAnUnknownTier(tc)
 % categories: contract
-% ci_gate takes "fast" or "deep" and nothing else; a typo must not fall
+% runTest_lsqvce takes "fast" or "deep" and nothing else; a typo must not fall
 % back to a run that reports green for the wrong tier.
-    tc.verifyError(@() ci_gate('slow'), 'ci_gate:badTier');
+    tc.verifyError(@() runTest_lsqvce('slow'), 'runTest_lsqvce:badTier');
+end
+
+function testTheTwoEntryPointsAreInTheRootAndNowhereElse(tc)
+% categories: contract
+% WP-202 (docs/DATA_POOL.md section 5): one setup and one test entry point,
+% named after the repository, in its root. The files they replaced are gone,
+% so nothing can call a stale copy.
+    root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+    tc.verifyTrue(isfile(fullfile(root, 'setup_lsqvce.m')));
+    tc.verifyTrue(isfile(fullfile(root, 'runTest_lsqvce.m')));
+    tc.verifyEqual(numel(dir(fullfile(root, 'setup_*.m'))), 1);
+    tc.verifyEqual(numel(dir(fullfile(root, 'runTest_*.m'))), 1);
+    old = {['lsqvce_' 'setup.m'], ['ci_' 'gate.m']};
+    for k = 1:numel(old)
+        hits = [dir(fullfile(root, old{k})); dir(fullfile(root, 'dev', '**', old{k}))];
+        tc.verifyEmpty(hits, sprintf('%s is still in the tree', old{k}));
+    end
+    code = fileread(fullfile(root, 'runTest_lsqvce.m'));
+    tc.verifySubstring(code, 'setup_lsqvce("install", Save=false, Docs=false)', ...
+                       'the entry point sets the path through the one setup');
+    tc.verifySubstring(code, 'onCleanup(@() path(pathBefore))', 'and restores the path it found');
 end
 
 function testLegacyResultsWithoutNewFieldsStayJudgeable(tc)

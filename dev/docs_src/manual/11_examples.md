@@ -9,7 +9,7 @@ data bundle that is not shipped. All of them print their findings to the
 Command Window. A few of them also return their results so that you can
 inspect them afterwards.
 
-`lsqvce_setup` puts `examples/` on the path. It does not add `template/`:
+`setup_lsqvce` puts `examples/` on the path. It does not add `template/`:
 copy those files into your project. `demo_gravfire` adds `template/` to the
 path by itself.
 
@@ -827,8 +827,10 @@ cfg.fieldUpdate = dC;  task = kbr_variational(cfg);    % second linearisation
 **The data.** The template reads the Level-1B files from the data pool as
 downloaded (`docs/DATA_POOL.md`): the day's archives
 `GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz`.
-Nothing has to be unpacked or renamed. The pool is `cfg.dataPool`, else the
-environment variable `DATAPOOL`, else the preference `astrobayer/dataPool`. On first
+Nothing has to be unpacked or renamed. The pool is `cfg.dataPool`, the absolute path
+of your data folder; it is required, and nothing looks it up (to use the environment
+variable `DATAPOOL`, pass `getenv('DATAPOOL')` yourself; a relative path is refused
+with `kbrvar:pathNotAbsolute`). On first
 use the day's archives are extracted into
 `<pool>/cache/lsqvce/GRACEFO/L1B/RL04/<yyyy>/<archive>/` (below `tempdir` when the
 pool is not writable) and reused while an archive is unchanged; each file named by
@@ -898,7 +900,7 @@ integration is kept; `CacheDays` keeps the built rows. `kit.prepareDay` and
   5 s and degree 60.
 
 Errors carry `kbrvar:` identifiers, for example `kbrvar:badConfig`,
-`kbrvar:noPool`, `kbrvar:noArchive`, `kbrvar:badArchive`, `kbrvar:noFile`,
+`kbrvar:noPool`, `kbrvar:pathNotAbsolute`, `kbrvar:noArchive`, `kbrvar:badArchive`, `kbrvar:noFile`,
 `kbrvar:accGap` and `kbrvar:emptyArc`.
 
 ## `template/lsqvce_template.m`: the engine-tier starting point

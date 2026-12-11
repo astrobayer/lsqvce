@@ -3,7 +3,7 @@ function ex = helpExamples(root)
 %   ex = helpExamples(root)
 %
 %   Scans the public units -- every .m file under ROOT/+lsqvce outside a
-%   private/ folder, except Contents.m -- and lsqvce_setup.m, and returns one
+%   private/ folder, except Contents.m -- and setup_lsqvce.m, and returns one
 %   entry per EXAMPLE section of any help block (a class, a function, a
 %   method). The rule that finds a section is the house layout of HANDOVER
 %   6.2.1: a header line "%   EXAMPLE" (or EXAMPLES, or "EXAMPLE 2 -- title")
@@ -37,7 +37,7 @@ function ex = helpExamples(root)
 %   (Anthropic), model Claude Opus 5.5 -- WP-189 (readability review E-022).
     files = dir(fullfile(root, '+lsqvce', '**', '*.m'));
     files = files(~contains({files.folder}, [filesep 'private']) & ~strcmp({files.name}, 'Contents.m'));
-    setup = dir(fullfile(root, 'lsqvce_setup.m'));
+    setup = dir(fullfile(root, 'setup_lsqvce.m'));
     files = [setup; files];
     ex = struct('key', {}, 'file', {}, 'line', {}, 'title', {}, 'code', {});
     for f = 1:numel(files)

@@ -2,7 +2,7 @@ function v = toolboxVersion()
 %LSQVCE.UTIL.TOOLBOXVERSION  The toolbox version string, read from +lsqvce/Contents.m.
 %   v = lsqvce.util.toolboxVersion()
 %   The ONE place the version is read (runMeta writes it into every Results'
-%   provenance, lsqvce_setup prints it). The source is the "% Version X.Y.Z  date"
+%   provenance, setup_lsqvce prints it). The source is the "% Version X.Y.Z  date"
 %   line of +lsqvce/Contents.m.
 %   INPUT   none
 %   OUTPUT  v  char   e.g. '7.5.1' ('unknown' when the line is missing)

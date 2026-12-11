@@ -20,7 +20,7 @@ function results = run_all_lsqvce(root, skip)
 %                            printed in the summary AND recorded in the log
 %                            file, so a skip is always visible, never silent.
 %                            Default: {} (skip nothing). The POLICY of what
-%                            to skip and when lives in CI_GATE (one place per
+%                            to skip and when lives in RUNTEST_LSQVCE (one place per
 %                            decision); this argument is only the mechanism.
 %                            An entry 'suite/point' (WP-173) leaves ONE test
 %                            point of a suite that otherwise runs to the
@@ -74,7 +74,7 @@ function results = run_all_lsqvce(root, skip)
 %                                array of suite names, or a 'suite/point'
 %                                entry names a suite that is not registered.
 %
-%   See also RUN_LSQVCE, CI_GATE
+%   See also RUN_LSQVCE, RUNTEST_LSQVCE
 %
 %   Created 2026-07-16 (CEST, UTC+02:00) with assistance from Claude (Anthropic),
 %   model Claude Opus 4.8.
@@ -86,7 +86,7 @@ function results = run_all_lsqvce(root, skip)
 %   checked for existence (.tierStale). With assistance from Claude
 %   (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-10-16 (CEST, UTC+02:00), WP-145: a log that cannot be
-%   written is reported, not skipped in silence (CI_GATE reds on it). With
+%   written is reported, not skipped in silence (RUNTEST_LSQVCE reds on it). With
 %   assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-09-20 (CEST, UTC+02:00), R6 WP-109: a failing suite NAMES
 %   its points on the console and a warning is printed with its MESSAGE, not
@@ -123,7 +123,7 @@ function results = run_all_lsqvce(root, skip)
     end
     % L8 (WP-69): the path is TEMPORARY -- captured here, restored when this
     % function returns (also on error/Ctrl-C). Tests never rely on
-    % lsqvce_setup, and they leave the session's path exactly as found.
+    % setup_lsqvce, and they leave the session's path exactly as found.
     pathBefore   = path();
     restorePath  = onCleanup(@() path(pathBefore));            %#ok<NASGU>
     addpath(root);                                 % the +lsqvce package
@@ -404,7 +404,7 @@ function results = run_all_lsqvce(root, skip)
         fprintf('full log: %s\n', logFile);
     else
         % WP-145 (A9): said, not skipped in silence -- the log on disk is
-        % then an OLDER run's, and CI_GATE's rule 5 reds on its date
+        % then an OLDER run's, and RUNTEST_LSQVCE's rule 5 reds on its date
         fprintf(2, 'full log NOT written: cannot open %s (read-only or held open?)\n', logFile);
     end
 end

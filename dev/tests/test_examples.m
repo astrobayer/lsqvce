@@ -36,7 +36,7 @@ function tests = test_examples
 %   GATEVERDICT rule 7 judges them, and testExampleCaptureReachesTheGate is the
 %   probe that proves the path is open on every run.
 %
-%   See also RUN_ALL_LSQVCE, CI_GATE, TEST_PHYSORACLE, ECHOWARNINGS
+%   See also RUN_ALL_LSQVCE, RUNTEST_LSQVCE, TEST_PHYSORACLE, ECHOWARNINGS
 %
 %   Created 2026-09-08 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5 -- R6 WP-99: the example harness had lived
@@ -90,7 +90,7 @@ end
 function testNoExampleClearsTheSession(tc)
 % categories: contract
     % WP-174: four examples ran clc (two also clear, one close all). evalc
-    % captures text, not clc, so an interactive ci_gate wiped its own Command
+    % captures text, not clc, so an interactive runTest_lsqvce wiped its own Command
     % Window halfway, and a user who ran demo_workflow lost their workspace and
     % their figures. Under matlab -batch none of it shows, so CI never saw it.
     % An example leaves the caller's session alone: no statement of these.
