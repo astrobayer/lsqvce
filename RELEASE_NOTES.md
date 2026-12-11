@@ -1,5 +1,13 @@
 # lsqvce release notes
 
+## 9.0.1 — 2026-12-11 (WP-203: a file name on the MATLAB path, in the common text)
+
+`docs/DATA_POOL.md` section 1 is the amended common text of every astrobayer toolbox (the
+owner, 2026-12-11: "A filename on the Matlab path shall be fine"): a function that reads a
+file takes its absolute path or a bare file name that `which` finds on the MATLAB path;
+folders stay absolute. lsqvce's package reads no file, so no function changed; the template
+takes a folder, `cfg.dataPool`, which stays absolute.
+
 ## 9.0.0 — 2026-12-11 (WP-202: one setup and one test entry point, named after the repository)
 
 The setup and test pattern of every astrobayer toolbox (ci-admin, the guide SETUP_TEST_DATA).
