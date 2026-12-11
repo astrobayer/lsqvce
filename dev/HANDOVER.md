@@ -14694,7 +14694,7 @@ run (CI_GUIDE A.8), waits for the fix or for the owner's decision. The fast tier
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 202 | The setup and test pattern of every astrobayer toolbox (ci-admin `docs/SETUP_TEST_DATA.md`, CI_GUIDE D-28; the owner, 2026-12-11: "Continue with lsqvce"): `lsqvce_setup` is `setup_lsqvce`, with release and dependency check, `Docs`, `DataPool` and the data instructions; `dev/tests/ci_gate.m` is `runTest_lsqvce.m` in the root, its deep tier runs the fast tier first, `Exit`; `template/kbr_variational.m` requires an absolute `cfg.dataPool` and looks nothing up; `docs/DATA_POOL.md` sections 1 to 5 are the common text. Version 9.0.0 with RELEASE_NOTES | 199 | **DONE** (2026-12-11, PR #PRNUM; v9.0.0) |
+| 202 | The setup and test pattern of every astrobayer toolbox (ci-admin `docs/SETUP_TEST_DATA.md`, CI_GUIDE D-28; the owner, 2026-12-11: "Continue with lsqvce"): `lsqvce_setup` is `setup_lsqvce`, with release and dependency check, `Docs`, `DataPool` and the data instructions; `dev/tests/ci_gate.m` is `runTest_lsqvce.m` in the root, its deep tier runs the fast tier first, `Exit`; `template/kbr_variational.m` requires an absolute `cfg.dataPool` and looks nothing up; `docs/DATA_POOL.md` sections 1 to 5 are the common text. Version 9.0.0 with RELEASE_NOTES | 199 | **DONE** (2026-12-11, PR #258; v9.0.0) |
 
 **What the inventory found.** One setup and one gate already; no download; the package
 reads no data and no environment variable or preference. Three differences from the
@@ -14741,4 +14741,28 @@ refused; the template's code reads no environment variable and no preference).
 **Gates.** Audit CLEAN (pandoc 3.1.3 in the container, check 23 included); pages, Manual and
 API reference rebuilt (9.0.0). MATLAB: see the verdicts below.
 
-VERDICTS_PLACEHOLDER
+**Count predicted before the run.** Fast tier 858 + 3 = **861** (895 declared points less
+test_speed 12, test_speedBudget 15 and the 7 deep points); the deep tier's own 34 points
+unchanged.
+
+**Tier A (the owner's PC, R2026a Update 4, a copy of the branch in a scratch folder beside an
+installed 8.0.4 on the saved path, a fresh `matlab -batch` each).** `runTest_lsqvce`:
+**861 / 861, GREEN**, 29/29 suites accounted for (1 skipped, 1 excluded), 189 s, as predicted;
+the path after the run was the path before it. `runTest_lsqvce("deep")`: the fast tier green,
+then the deep tier **RED on test_vcePolicy/testHuberKeepsTheCleanLevel alone** -- finding F1
+of WP-201, open and expected; every other deep point, test_speed and test_speedBudget passed;
+the path was restored after the error too. (A first launch whose console had been detached
+died in `fprintf` with "Error writing to output stream"; the launch, not the tree: the same
+tree ran green with its output captured.)
+
+**Tier B (CI on A8, run 48810941583 on 62fdd9f, R2026a).** Audit CLEAN, selftest every fault
+caught, `runTest_lsqvce` **861 / 861, GREEN**, the suite 310 s, the job 6:38 with the
+selftest (this pull request touches `dev/docs_src/`), inside the 8-minute stop. The first
+push (16f1a9b) was red in the selftest: its scratch tree did not copy the gate file from the
+root; fixed in 62fdd9f.
+
+**The release waits for the owner (WP-201's rule).** 9.0.0 is a MAJOR release and CI_GUIDE A.8
+asks for a green deep run before one; the deep tier is red on F1 by WP-201's own record. This
+package changes no numerical code, so the deep verdict is the one `main` has. Merging it as
+9.0.0 with F1 open is the owner's decision; the pull request stays a draft until then.
+
