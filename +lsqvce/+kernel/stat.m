@@ -134,7 +134,7 @@ function x = chi2Inv(p, r)
     % whichever lands closer in log F. From WH's fallback seed the damped
     % iteration needed > 100 steps below p ~ 1e-40 (r = 1) and stopped
     % wherever it was: r = 1, p = 1e-60 came back 9e31 times too large
-    % (dev/validation/wp132_chi2inv_mirror.py).
+    % (tests/oracles/wp132_chi2inv_mirror.py).
     z  = lsqvce.kernel.stat.normInv(pa);
     x0 = ra .* (1 - 2 ./ (9 .* ra) + z .* sqrt(2 ./ (9 .* ra))).^3;
     y  = log(2) + (log(pa) + gammaln(a + 1)) ./ a;      % the small-x root
@@ -229,7 +229,7 @@ function t = tCrit(alpha, nu)
     %   N-009: 1.5e-2 relative at nu = 3e7 and 1e9). The expansion agrees with
     %   50-digit values to 3e-16 relative for nu >= 1e5 and alpha in
     %   [1e-30, 0.5], and to 3.3e-14 at nu = 1e4, alpha = 1e-30
-    %   (dev/validation/wp181_tcrit_mirror.py); the beta form holds the
+    %   (tests/oracles/wp181_tcrit_mirror.py); the beta form holds the
     %   claimed 1e-9 below.
     lsqvce.kernel.stat.mustBeProb(alpha, 'tCrit');
     if any(nu(:) <= 0)
@@ -288,7 +288,7 @@ function k = madCrit(alpha, r)
     %   a robust scale is all but independent of it and carries its own
     %   sampling noise, so the statistic has heavier tails than the normal.
     %   CALIBRATED (user decision 2026-10-13) on null fits,
-    %   dev/validation/wp128_mad_crit_mirror.py, alpha 1e-3 Bonferroni:
+    %   tests/oracles/wp128_mad_crit_mirror.py, alpha 1e-3 Bonferroni:
     %   family-wise false alarms at n = 30 / 50 / 200 --
     %       tau        0.063 / 0.031 / 0.0053   (the old value, 63x nominal)
     %       normal     0.023 / 0.013 / 0.0037
@@ -326,7 +326,7 @@ function d = delta0(alpha, beta, nu)
     %   time). The power is the integral over y = log(S^2) of the normal
     %   power, self-normalised (tPower), checked against
     %   Monte Carlo (2e6 draws) to 1.2 se for nu = 1 .. 1e6
-    %   (dev/validation/wp181_tcrit_mirror.py).
+    %   (tests/oracles/wp181_tcrit_mirror.py).
     %
     %   delta0(0.001, 0.20)            = 4.1321  (the textbook 4.13)
     %   delta0(1e-3/30, 0.20, 10)      = 8.4682

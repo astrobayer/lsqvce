@@ -91,9 +91,9 @@ specification; the runnable build-your-own-case guide is
 <code>examples/demo_tutorialStreaming.m</code> for a streaming case, or
 <code>examples/demo_tutorialMatrix.m</code> / <code>demo_tutorialBatch.m</code> for the in-memory and
 batched kinds (<code>fromMatrices</code>, <code>fromBatches</code>). Two other starting
-points exist for narrower jobs: <code>template/lsqvce_template.m</code> is the
+points exist for narrower jobs: <code>examples/template/lsqvce_template.m</code> is the
 ENGINE-tier Loader skeleton with one documented stub (<code>myBuildDay</code>),
-and <code>template/gravfire_data.m</code> maps a GRAVFIRE preprocessing bundle
+and <code>examples/template/gravfire_data.m</code> maps a GRAVFIRE preprocessing bundle
 onto a task. The GRACE-FO example
 (<code>examples/demo_grace_dataLoader.m</code>) is a worked case to read
 alongside any of them.</div>
@@ -114,7 +114,7 @@ R = lsqvce.fit(task, Estimate="noise", Seed=1);   % accumulate, solve, estimate 
 V = R.report();                                   % the five levels
 R.plot("psd");                                    % the estimated spectra</pre>
 <p>The Manual, chapter <i>Declaring your problem</i>, writes this declaration out in full;
-<code>template/kbr_variational.m</code> is a runnable builder of this shape for Level-1B data.</p>
+<code>examples/template/kbr_variational.m</code> is a runnable builder of this shape for Level-1B data.</p>
 
 <h2>The five levels of the report</h2>
 <p>The report is ordered so that a failure at one level invalidates the levels

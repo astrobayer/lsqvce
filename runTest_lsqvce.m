@@ -7,11 +7,11 @@ function runTest_lsqvce(tier, opts)
 %
 %   The only test entry point of this repository, in its root and named after
 %   it as in every astrobayer toolbox (docs/DATA_POOL.md section 5; WP-202:
-%   it was dev/tests/ci_gate.m). Called by the CI (`runTest_lsqvce`
+%   it was tests/ci_gate.m). Called by the CI (`runTest_lsqvce`
 %   on the self-hosted Windows runner, tier B) and interactively over the
 %   MATLAB MCP bridge / `matlab -batch "runTest_lsqvce"` (tier A), from any
 %   folder once setup_lsqvce has run, else from the root. It calls
-%   setup_lsqvce("install", Save=false, Docs=false) itself, adds dev/tests and
+%   setup_lsqvce("install", Save=false, Docs=false) itself, adds tests and
 %   restores the path it found. It reads no data folder: the tests generate
 %   their fixtures, so there is no DataPool option. It is
 %   the gate the D8 loop protects `main` with - NEVER a bare `runtests`:
@@ -34,7 +34,7 @@ function runTest_lsqvce(tier, opts)
 %          2026-11-14), and the test points of the deep list (WP-173,
 %          WP-199), which the deep tier executes (below). A skip is PRINTED by
 %          run_all and recorded in the log, never silent.
-%     3. Globs dev/tests/test_*.m and hands run + skip + disk + the
+%     3. Globs tests/test_*.m and hands run + skip + disk + the
 %        documented benchmark exclusion (test_speed) + the time the run
 %        started (WP-145: the log must be THIS run's) to GATEVERDICT.
 %     4. Prints the verdict; on red it ERRORS so the CI job (and any
@@ -68,7 +68,7 @@ function runTest_lsqvce(tier, opts)
 %                            red one or an error (for `matlab -batch`).
 %
 %   OUTPUT
-%     (none)      side effects: console summary, dev/tests/last_run_all.txt
+%     (none)      side effects: console summary, tests/last_run_all.txt
 %                 (written by RUN_ALL_LSQVCE, uploaded as the CI artifact),
 %                 and an error on red.
 %
@@ -94,7 +94,7 @@ function runTest_lsqvce(tier, opts)
 %
 %   See also RUN_ALL_LSQVCE, GATEVERDICT, SETUP_LSQVCE
 %
-%   Updated 2026-12-11 (CET, UTC+01:00), WP-202: moved from dev/tests to the
+%   Updated 2026-12-11 (CET, UTC+01:00), WP-202: moved from tests to the
 %   root under the repository's name; the deep tier runs the fast tier first;
 %   Exit; the setup call (one test entry point per repository, 9.0.0). With
 %   assistance from Claude (Anthropic), model Claude Fable 5.2.
@@ -143,10 +143,10 @@ end
         exit(0);
     end
     root = fileparts(mfilename('fullpath'));       % toolbox root (WP-202)
-    here = fullfile(root, 'dev', 'tests');         % the suites and the log
+    here = fullfile(root, 'tests');         % the suites and the log
     % The path this call found is the path it leaves (L8, WP-69). The setup
     % adds root and examples for this session only and builds no Help index
-    % (WP-202); dev/tests is the gate's own.
+    % (WP-202); tests is the gate's own.
     pathBefore  = path();
     restorePath = onCleanup(@() path(pathBefore)); %#ok<NASGU>
     evalc('setup_lsqvce("install", Save=false, Docs=false)');

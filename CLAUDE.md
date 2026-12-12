@@ -1,12 +1,12 @@
 # CLAUDE.md — pointer, not a status document
 
-`dev/HANDOVER.md` is the ONLY status-and-plans document
+`HANDOVER.md` is the ONLY status-and-plans document
 (SSOT). Binding for every session: **§0** (standing rules + the loop),
 **§1** (the work-package ledger — the only place a status lives),
 **§6** (test/doc guidelines), and **§12** (the current review and its round
 notes — §12.14 opened R6, the last subsection is the round in progress).
 §8–§11 are the closed reviews R2…R4: history, not instructions.
-`dev/HISTORY_v1.md` is frozen v1 history. Do not create a third document.
+`docs/dev/HISTORY_v1.md` is frozen v1 history. Do not create a third document.
 
 ## Where the project stands
 
@@ -26,8 +26,8 @@ runTest_lsqvce("deep")          % the fast tier, then the deep list and the benc
 ```
 
 ```bash
-python3 dev/docs_src/audit_tree.py     # static audit, exit 0 required
-python3 dev/docs_src/audit_selftest.py # the audit's own fault injection
+python3 tools/audit_tree.py     # static audit, exit 0 required
+python3 tools/audit_selftest.py # the audit's own fault injection
 ```
 
 The audit runs on any platform since WP-93 (`pglob`), with ONE exception:
@@ -105,22 +105,29 @@ cloud sessions use the OAuth grant and need no token.
 
 ## References
 
-Ellmer (2018) and Kvas (2019) are cited in `dev/references/README.md`
-(canonical open-access records; `dev/references/` since L8). Full texts are
+Ellmer (2018) and Kvas (2019) are cited in `docs/dev/references/README.md`
+(canonical open-access records; `docs/dev/references/` since L8). Full texts are
 NOT redistributed in this public repository; for local sessions place
-copies in `dev/references/local/` (gitignored). Equation numbers refer to Ellmer
-unless said otherwise. `dev/references/BEST_PRACTICE_v4-1.md` Appendices
+copies in `docs/dev/references/local/` (gitignored). Equation numbers refer to Ellmer
+unless said otherwise. `docs/dev/references/BEST_PRACTICE_v4-1.md` Appendices
 C/D are the operating runbook for container sessions.
 
-## Repository layout since L8 (2026-09-02)
+## Layout (since 9.0.2, the common layout of ci-admin docs/REPO_LAYOUT.md)
 
-Everything development-related lives under `dev/`: `dev/HANDOVER.md` (SSOT),
-`dev/tests/`, `dev/docs_src/` (audit + doc builders), `dev/references/`,
-`dev/validation/`, `dev/SETUP_GUIDE.md`, `dev/HISTORY_v1.md`,
-`dev/DEVELOPMENT.md` (the development chapters that used to sit in README).
-One dev-related file STAYS at the root: this CLAUDE.md (the session entry
-point by convention). `buildfile.m` was REMOVED in L9 (user decision
-2026-09-02: an mltbx is not foreseen; the gate is `runTest_lsqvce`
-and the audit is `python3 dev/docs_src/audit_tree.py` -- one way each). Tests manage their path
-THEMSELVES, temporarily (run_all_lsqvce / runTest_lsqvce capture and restore it);
-`setup_lsqvce.m` adds only root + examples.
+```
++lsqvce/            the code
+setup_lsqvce.m      runTest_lsqvce.m
+README.md  CHANGELOG.md  HANDOVER.md  CLAUDE.md  LICENSE  info.xml
+docs/               DATA_POOL.md, the PDFs, DEVELOPMENT.md, SETUP_GUIDE.md, GRAVFIRE_INTERFACE.md;
+                    src/ (Manual, API, theory sources); dev/ (references, reviews, HISTORY_v1.md)
+html/               Help pages and helptoc.xml (generated)
+tests/              suites; private/ helpers; oracles/ (Python mirrors, measurements)
+examples/           demos; template/ (copied into a user's project)
+tools/              audit_tree.py, audit_selftest.py, build_manual.py, build_missing_pages.py, baselines
+```
+
+`dev/` was dissolved in 9.0.2 (WP-204); records before it name the old paths.
+`buildfile.m` was REMOVED in L9 (user decision 2026-09-02: an mltbx is not foreseen; the
+gate is `runTest_lsqvce` and the audit is `python3 tools/audit_tree.py` -- one way each).
+Tests manage their path THEMSELVES, temporarily (run_all_lsqvce / runTest_lsqvce capture
+and restore it); `setup_lsqvce.m` adds only root + examples.

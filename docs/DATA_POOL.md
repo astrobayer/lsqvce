@@ -174,7 +174,7 @@ One template reads a product of the pool, as downloaded:
 
 | Reader | Product, folder below the pool | Files read | Owner |
 |---|---|---|---|
-| `template/kbr_variational.m` | GRACE-FO Level-1B, `GRACEFO/L1B/RL04/<yyyy>/` | from the day's `gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI\|LRI\|ACX>.tgz`: `GNV1B`, `ACT1B`, `SCA1B` (C, D) and `KBR1B` (Y), v04 | gracefoReading |
+| `examples/template/kbr_variational.m` | GRACE-FO Level-1B, `GRACEFO/L1B/RL04/<yyyy>/` | from the day's `gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI\|LRI\|ACX>.tgz`: `GNV1B`, `ACT1B`, `SCA1B` (C, D) and `KBR1B` (Y), v04 | gracefoReading |
 
 The template takes the data folder as `cfg.dataPool`, which is required and must be an
 absolute path: a missing one is `kbrvar:noPool`, a relative one
@@ -197,7 +197,7 @@ runs the fast tier and then those. The tiers are selected by name from the deep 
 in `runTest_lsqvce.m`, since the suites are function-based and carry no tags; there
 is no `realdata` tag and no `DataPool` option, because no test reads a data folder.
 
-The test fixtures are generated: `dev/tests/fixture_kbr_l1b.m` writes a synthetic day
+The test fixtures are generated: `tests/fixture_kbr_l1b.m` writes a synthetic day
 and packs it into a temporary pool as that day's `.tgz` archives, and the template's
 tests build their small archives the same way. No test reads the user's pool.
 
@@ -206,7 +206,7 @@ tests build their small archives the same way. No test reads the user's pool.
 | Before | Since 9.0.0 |
 |---|---|
 | `lsqvce_setup(...)` | `setup_lsqvce(...)`, same actions and `Save`; new options `Docs` and `DataPool`; it prints the data instructions |
-| `cd('dev/tests'); ci_gate` | `runTest_lsqvce` (repository root), from any folder once the setup has run |
+| `cd('tests'); ci_gate` | `runTest_lsqvce` (repository root), from any folder once the setup has run |
 | `ci_gate("deep")` ran the deep points only | `runTest_lsqvce("deep")` runs the fast tier first, then the deep points |
 | identifiers `ci_gate:red`, `ci_gate:badTier`, `ci_gate:staleDeepPoint` | `runTest_lsqvce:red`, `:badTier`, `:staleDeepPoint` |
 | `cfg.dataPool`, else `DATAPOOL`, else the preference `astrobayer/dataPool` | `cfg.dataPool` is required and absolute; nothing is looked up |

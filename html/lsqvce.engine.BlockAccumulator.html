@@ -109,7 +109,7 @@ CONSTRUCTOR
                  addSystems ceiling (= nSys) is useless. The QR backend
                  merges compressed triangular factors directly -- no
                  normal-form detour, the conditioning advantage survives
-                 (dev/validation/v5verify.py). addSystems disables it inside
+                 (tests/oracles/v5verify.py). addSystems disables it inside
                  its workers: system-level OR day-level, never nested.
   &#x27;UserOpt&#x27;      struct forwarded verbatim to every loader call
 
@@ -171,7 +171,7 @@ BATCH OVERLAP -- THE ONE THING TO GET RIGHT
 PARALLELISM -- WHERE IT PAYS AND WHERE IT DOES NOT
   The block-arrow structure makes the key quantities SUMS of independent
   per-arc / per-system contributions -- a clean reduction, no
-  approximation (proven in dev/validation/v4verify.py). Two places pay:
+  approximation (proven in tests/oracles/v4verify.py). Two places pay:
 
     * The redundancy / VCE data pass (LSQVCE.ENGINE.REDUNDANCY), parallel over
       arcs. This is where the hours go at global SH scale: ~4 h/iter at
@@ -184,7 +184,7 @@ PARALLELISM -- WHERE IT PAYS AND WHERE IT DOES NOT
       axis that actually scales for a 2-satellite mission over months.
       Day-partial grouping changes the summation order vs the fused
       loop: agreement to ~1e-13 relative, not bit-identical
-      (measured, dev/validation/v5verify.py tests 2 and 6).
+      (measured, tests/oracles/v5verify.py tests 2 and 6).
 
   Deliberately NOT parallelised:
     * batches within an arc: the filter overlap couples them; sequential

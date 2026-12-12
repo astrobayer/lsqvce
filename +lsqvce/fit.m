@@ -69,7 +69,7 @@ function R = fit(task, opts, nv)
 %   ERRORS
 %     lsqvce:fit:structDeclaration   a struct was passed: since 7.0.0 the
 %                                    declaration is a lsqvce.TaskDefinition
-%                                    (RELEASE_NOTES, "Migrating a declaration
+%                                    (CHANGELOG, "Migrating a declaration
 %                                    from v6 to v7"); the struct is the engine
 %                                    tier's, LSQVCE.ENGINE.FITDECLARATION
 %     MATLAB:validators:mustBeA      neither a struct nor a lsqvce.TaskDefinition
@@ -100,7 +100,7 @@ end
     if isstruct(task)
         error('lsqvce:fit:structDeclaration', ...
               ['lsqvce.fit takes a lsqvce.TaskDefinition since 7.0.0, not a data struct. ' ...
-               'Declare the task with lsqvce.TaskDefinition (RELEASE_NOTES.md, "Migrating a ' ...
+               'Declare the task with lsqvce.TaskDefinition (CHANGELOG.md, "Migrating a ' ...
                'declaration from v6 to v7"), or fit a compiled struct on the engine tier with ' ...
                'lsqvce.engine.fitDeclaration(data, ...).']);
     end

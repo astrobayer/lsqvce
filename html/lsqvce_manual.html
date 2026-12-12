@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 9.0.1 — User Manual</title>
+  <title>lsqvce 9.0.2 — User Manual</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 9.0.1 — User Manual</h1>
+<h1 class="title">lsqvce 9.0.2 — User Manual</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -429,21 +429,23 @@ class="toc-section-number">11.16</span> <code>demo_gravity</code>,
 <code>demo_gravity_design</code>: a physically structured gravity
 recovery</a></li>
 <li><a
-href="#demo_gravfire-and-templategravfire_data.m-a-gravfire-bundle"
-id="toc-demo_gravfire-and-templategravfire_data.m-a-gravfire-bundle"><span
+href="#demo_gravfire-and-examplestemplategravfire_data.m-a-gravfire-bundle"
+id="toc-demo_gravfire-and-examplestemplategravfire_data.m-a-gravfire-bundle"><span
 class="toc-section-number">11.17</span> <code>demo_gravfire</code> and
-<code>template/gravfire_data.m</code>: a GRAVFIRE bundle</a></li>
+<code>examples/template/gravfire_data.m</code>: a GRAVFIRE
+bundle</a></li>
 <li><a
-href="#templatekbr_variational.m-grace-fo-range-rates-by-the-variational-equations"
-id="toc-templatekbr_variational.m-grace-fo-range-rates-by-the-variational-equations"><span
+href="#examplestemplatekbr_variational.m-grace-fo-range-rates-by-the-variational-equations"
+id="toc-examplestemplatekbr_variational.m-grace-fo-range-rates-by-the-variational-equations"><span
 class="toc-section-number">11.18</span>
-<code>template/kbr_variational.m</code>: GRACE-FO range-rates by the
-variational equations</a></li>
-<li><a href="#templatelsqvce_template.m-the-engine-tier-starting-point"
-id="toc-templatelsqvce_template.m-the-engine-tier-starting-point"><span
+<code>examples/template/kbr_variational.m</code>: GRACE-FO range-rates
+by the variational equations</a></li>
+<li><a
+href="#examplestemplatelsqvce_template.m-the-engine-tier-starting-point"
+id="toc-examplestemplatelsqvce_template.m-the-engine-tier-starting-point"><span
 class="toc-section-number">11.19</span>
-<code>template/lsqvce_template.m</code>: the engine-tier starting
-point</a></li>
+<code>examples/template/lsqvce_template.m</code>: the engine-tier
+starting point</a></li>
 <li><a href="#demo_messaging-what-each-verbosity-level-prints"
 id="toc-demo_messaging-what-each-verbosity-level-prints"><span
 class="toc-section-number">11.20</span> <code>demo_messaging</code>:
@@ -650,7 +652,7 @@ class="header-section-number">1.4</span> The three documents</h2>
 <td><em>How do I use it?</em> Installation, concepts, a tutorial, the
 workflow, declaring your problem, the noise model, priors, reading the
 report, the examples</td>
-<td><code>doc lsqvce</code>, <code>lsqvce_manual.pdf</code></td>
+<td><code>doc lsqvce</code>, <code>docs/lsqvce_manual.pdf</code></td>
 </tr>
 <tr class="even">
 <td><strong>the API reference</strong></td>
@@ -658,12 +660,13 @@ report, the examples</td>
 task definition, <code>Prepare</code> and <code>Build</code>, the noise
 laws, <code>Options</code>, <code>Results</code>, every error
 identifier</td>
-<td><code>html/lsqvce_api.html</code>, <code>lsqvce_api.pdf</code></td>
+<td><code>html/lsqvce_api.html</code>,
+<code>docs/lsqvce_api.pdf</code></td>
 </tr>
 <tr class="odd">
 <td><strong>the theory</strong></td>
 <td><em>What is computed, and why?</em> The mathematical framework</td>
-<td><code>lsqvce_theory.pdf</code></td>
+<td><code>docs/lsqvce_theory.pdf</code></td>
 </tr>
 </tbody>
 </table>
@@ -715,10 +718,10 @@ check report. <code>template/</code> is not added: you copy a template
 into your own project.</p>
 <p>It downloads nothing and stores no data location. The package reads
 no data; for the one product a template reads (GRACE-FO Level-1B,
-<code>template/kbr_variational.m</code>) the report names the source,
-the files, their format and the folder below a data folder of your
-choice. <code>setup_lsqvce("check", DataPool="E:\DATAPOOL")</code> also
-says whether it is there.</p>
+<code>examples/template/kbr_variational.m</code>) the report names the
+source, the files, their format and the folder below a data folder of
+your choice. <code>setup_lsqvce("check", DataPool="E:\DATAPOOL")</code>
+also says whether it is there.</p>
 <p>To change the path for this MATLAB session only, without writing
 <code>pathdef.m</code>:</p>
 <div class="sourceCode" id="cb3"><pre
@@ -731,7 +734,7 @@ class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb4-1"><a hr
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="va">runTest_lsqvce</span>(<span class="st">&quot;deep&quot;</span>)     <span class="co">% the fast tier, then the benchmarks and the full-size cases</span></span></code></pre></div>
 <p><code>runTest_lsqvce</code> is the only test entry point. It sets the
 path itself, restores the path it found, writes
-<code>dev/tests/last_run_all.txt</code> and errors when the run is not
+<code>tests/last_run_all.txt</code> and errors when the run is not
 green. The tests generate their data: no data folder is read.</p>
 <h2 data-number="2.4" id="check"><span
 class="header-section-number">2.4</span> Check</h2>
@@ -786,12 +789,13 @@ three <code>demo_tutorial*</code></td>
 <td>this Manual, the API reference and one page per public unit</td>
 </tr>
 <tr class="odd">
-<td><code>lsqvce_manual.pdf</code>, <code>lsqvce_api.pdf</code>,
-<code>lsqvce_theory.pdf</code></td>
+<td><code>docs/lsqvce_manual.pdf</code>,
+<code>docs/lsqvce_api.pdf</code>,
+<code>docs/lsqvce_theory.pdf</code></td>
 <td>the three documents as PDF</td>
 </tr>
 <tr class="even">
-<td><code>RELEASE_NOTES.md</code></td>
+<td><code>CHANGELOG.md</code></td>
 <td>what changed in each version</td>
 </tr>
 <tr class="odd">
@@ -1894,7 +1898,7 @@ error attached as the cause.</li>
 </ul>
 <p>A system with one stream gains nothing from <code>Prepare</code>;
 leave it out. Tutorial 3 (chapter <em>Tutorials</em>) and
-<code>template/kbr_variational.m</code> use it.</p>
+<code>examples/template/kbr_variational.m</code> use it.</p>
 <h2 data-number="5.6"
 id="step-6-first-run-one-solve-under-the-declared-model"><span
 class="header-section-number">5.6</span> Step 6 — First run: one solve
@@ -2520,7 +2524,7 @@ class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb50-1"><a h
 <span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="va">out</span> <span class="op">=</span> <span class="va">buildPosD</span>(<span class="va">day</span><span class="op">,</span> <span class="va">ctx</span>)<span class="op">,</span> <span class="va">out</span> <span class="op">=</span> <span class="va">kinematicArcs</span>(<span class="va">ctx</span>.<span class="va">Prepared</span>.<span class="va">D</span><span class="op">,</span> <span class="st">&quot;D&quot;</span><span class="op">,</span> <span class="va">ctx</span>)<span class="op">;</span> <span class="kw">end</span></span>
 <span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="va">out</span> <span class="op">=</span> <span class="va">buildKbr</span>(<span class="va">day</span><span class="op">,</span> <span class="va">ctx</span>)<span class="op">,</span>  <span class="va">out</span> <span class="op">=</span> <span class="va">rangeRateArcs</span>(<span class="va">ctx</span>.<span class="va">Prepared</span>.<span class="va">C</span><span class="op">,</span> <span class="va">ctx</span>.<span class="va">Prepared</span>.<span class="va">D</span><span class="op">,</span> <span class="va">ctx</span>)<span class="op">;</span> <span class="kw">end</span></span></code></pre></div>
 <p>A runnable builder of this shape for real Level-1B data is
-<code>template/kbr_variational.m</code> (chapter <em>The
+<code>examples/template/kbr_variational.m</code> (chapter <em>The
 examples</em>).</p>
 <h2 data-number="6.9" id="checklist-before-the-first-run"><span
 class="header-section-number">6.9</span> Checklist before the first
@@ -4667,13 +4671,13 @@ gravity design?</td>
 <tr class="odd">
 <td>How do I map a GRAVFIRE preprocessing bundle onto a task?</td>
 <td><code>demo_gravfire</code> +
-<code>template/gravfire_data.m</code></td>
+<code>examples/template/gravfire_data.m</code></td>
 <td>streaming, real bundle</td>
 </tr>
 <tr class="even">
 <td>How do I build GRACE-FO range-rate observation equations from
 Level-1B files?</td>
-<td><code>template/kbr_variational.m</code></td>
+<td><code>examples/template/kbr_variational.m</code></td>
 <td>streaming, real data</td>
 </tr>
 <tr class="odd">
@@ -4794,11 +4798,11 @@ class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb67-1"><a h
 <span id="cb67-19"><a href="#cb67-19" aria-hidden="true" tabindex="-1"></a><span class="va">demo_tutorialStreaming</span>()</span>
 <span id="cb67-20"><a href="#cb67-20" aria-hidden="true" tabindex="-1"></a><span class="va">demo_workflow</span>                         <span class="co">% script</span></span></code></pre></div>
 <p><code>demo_gravfire</code> runs on a bundle the suite generates
-(<code>dev/tests/fixture_gravfire_bundle.m</code>, random numbers in the
-real structure), so <code>template/gravfire_data.m</code> runs with it.
-<code>demo_gravfire</code> with a path that does not exist prints what
-it would need and returns. <code>kbr_variational</code> needs Level-1B
-files and is not part of the run.</p>
+(<code>tests/fixture_gravfire_bundle.m</code>, random numbers in the
+real structure), so <code>examples/template/gravfire_data.m</code> runs
+with it. <code>demo_gravfire</code> with a path that does not exist
+prints what it would need and returns. <code>kbr_variational</code>
+needs Level-1B files and is not part of the run.</p>
 <hr />
 <h2 data-number="11.5"
 id="demo_tutorialmatrix-tutorial-1-a-levelling-network"><span
@@ -5550,9 +5554,10 @@ error degree variance to its formal value per degree.</li>
 </ol>
 <p>The help block records the numbers of one measured run.</p>
 <h2 data-number="11.17"
-id="demo_gravfire-and-templategravfire_data.m-a-gravfire-bundle"><span
+id="demo_gravfire-and-examplestemplategravfire_data.m-a-gravfire-bundle"><span
 class="header-section-number">11.17</span> <code>demo_gravfire</code>
-and <code>template/gravfire_data.m</code>: a GRAVFIRE bundle</h2>
+and <code>examples/template/gravfire_data.m</code>: a GRAVFIRE
+bundle</h2>
 <p><strong>Purpose.</strong> This example maps a GRAVFIRE preprocessing
 bundle (<code>commonData</code>, <code>myOptions</code>,
 <code>systemsData</code>) onto a task and runs it through
@@ -5616,7 +5621,7 @@ and <code>m × ctx.NumLocal</code> (every local column from
 <code>Scope="day"</code> and three streams. It declares no arc schedule:
 the pieces each <code>Build</code> adds are the arcs.</p>
 <p>The comments are numbered as steps (the steps of
-<code>dev/GRAVFIRE_INTERFACE.md</code>):</p>
+<code>docs/GRAVFIRE_INTERFACE.md</code>):</p>
 <ol type="1">
 <li>Name the common rows uniquely and add them with their 14 columns as
 <code>Info</code>.</li>
@@ -5660,7 +5665,7 @@ The rows of one label must share sigma and <code>fromPass</code>, and on
 local rows also the a-priori value (column 10): the <code>On</code> form
 expands its rows in the toolbox’s order, so one value per member cannot
 be written there. The test suite runs the whole template on a generated
-bundle (<code>dev/tests/fixture_gravfire_bundle.m</code>).</p>
+bundle (<code>tests/fixture_gravfire_bundle.m</code>).</p>
 <p>The function raises these errors:</p>
 <table>
 <colgroup>
@@ -5695,13 +5700,13 @@ sigma, <code>fromPass</code> or (local rows) the a-priori value</td>
 </tr>
 </tbody>
 </table>
-<p>The help also refers to <code>dev/GRAVFIRE_INTERFACE.md</code>, the
+<p>The help also refers to <code>docs/GRAVFIRE_INTERFACE.md</code>, the
 step-by-step guide.</p>
 <h2 data-number="11.18"
-id="templatekbr_variational.m-grace-fo-range-rates-by-the-variational-equations"><span
+id="examplestemplatekbr_variational.m-grace-fo-range-rates-by-the-variational-equations"><span
 class="header-section-number">11.18</span>
-<code>template/kbr_variational.m</code>: GRACE-FO range-rates by the
-variational equations</h2>
+<code>examples/template/kbr_variational.m</code>: GRACE-FO range-rates
+by the variational equations</h2>
 <p><strong>Purpose.</strong> This is a real-data template. It turns
 GRACE-FO Level-1B data into a <code>lsqvce.TaskDefinition</code> for a
 gravity field in fully normalised spherical harmonics:</p>
@@ -5890,10 +5895,10 @@ for KBR at 5 s and degree 60.</li>
 <code>kbrvar:badArchive</code>, <code>kbrvar:noFile</code>,
 <code>kbrvar:accGap</code> and <code>kbrvar:emptyArc</code>.</p>
 <h2 data-number="11.19"
-id="templatelsqvce_template.m-the-engine-tier-starting-point"><span
+id="examplestemplatelsqvce_template.m-the-engine-tier-starting-point"><span
 class="header-section-number">11.19</span>
-<code>template/lsqvce_template.m</code>: the engine-tier starting
-point</h2>
+<code>examples/template/lsqvce_template.m</code>: the engine-tier
+starting point</h2>
 <p><strong>Purpose.</strong> This template declares a
 <code>lsqvce.TaskDefinition</code> from a <code>procOpt</code>
 configuration struct and builds from it the cell array of
@@ -6153,7 +6158,7 @@ attached as the cause.</p>
 <td>a v6 <code>data</code> struct passed to <code>fit</code> or
 <code>R.toTable</code> (since 7.0.0 they take a task)</td>
 <td>declare a <code>lsqvce.TaskDefinition</code>: the migration table in
-<code>RELEASE_NOTES.md</code> maps every field to its call</td>
+<code>CHANGELOG.md</code> maps every field to its call</td>
 </tr>
 <tr class="odd">
 <td><code>lsqvce:TaskDefinition:duplicateName</code></td>

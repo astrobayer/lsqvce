@@ -520,7 +520,7 @@ function D = diagnose(sol, batchFcn, opt)
 %     1e-17 (HANDOVER 6.1.4, the "Baarda / Pope" and "scipy.stats" rows),
 %     at every redundancy since WP-181 (tCrit was 1.5e-2 off from r = 3e7);
 %     delta0 under Test 'mad' (Student t, nu = r/2) to 1e-7 absolute against
-%     a Monte Carlo-checked integral (dev/validation/wp181_tcrit_mirror.py).
+%     a Monte Carlo-checked integral (tests/oracles/wp181_tcrit_mirror.py).
 %     The contamination gauge's null band (fhatTol) keeps false alarms <=
 %     0.25 % for n = 20..2000 (the third review's mirrors row; the private
 %     contaminationOf). WP-138.
@@ -1340,7 +1340,7 @@ function S = systematic(D, opt)
 %     over-rejects with u/n (1.6 % at a nominal 1 % for u/n = 0.06, 0.6 % at
 %     0.003 -- the CAVEAT above); the pooled Ljung-Box is divided by the
 %     pooled pair counts (R7-38: 0.048 at a nominal 0.05 on 64 arcs of 30,
-%     it was 0.001; dev/reviews/R7_2026-10-09/mirrors/wp118/ljungbox_pooled.py).
+%     it was 0.001; docs/dev/reviews/R7_2026-10-09/mirrors/wp118/ljungbox_pooled.py).
 %     The tails are LSQVCE.KERNEL.STAT's (the "scipy.stats" row of HANDOVER
 %     6.1.4). WP-138.
 %

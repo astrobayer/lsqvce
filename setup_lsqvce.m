@@ -32,26 +32,27 @@ function setup_lsqvce(action, opts)
 %     * addpath(root)                 the lsqvce.* packages
 %     * addpath(root/examples)        the demos (demo_fit, demo_gravfire, ...)
 %     * builddocsearchdb(root)        the Help browser index: `doc lsqvce` opens the
-%                                     Manual (html/lsqvce_manual.html); info.xml and
-%                                     helptoc.xml live in the root; skipped with
+%                                     Manual (html/lsqvce_manual.html); info.xml at the
+%                                     root names html/, which holds helptoc.xml; skipped with
 %                                     Docs=false
 %     * savepath                      so the next MATLAB session has it (a warning, not
 %                                     an error, when pathdef.m is not writable);
 %                                     skipped with Save=false
 %     * the data instructions         the package reads no data. For the one product
 %                                     a template reads (GRACE-FO Level-1B, by
-%                                     template/kbr_variational.m) it prints where to
+%                                     examples/template/kbr_variational.m) it prints where to
 %                                     download it, which files, their format and the
 %                                     folder below a data folder of your choice;
 %                                     with DataPool also whether it is there
-%   Not on the path by design: dev/tests (the suites manage their path themselves),
-%   template/ (copied into your project, not walked), dev/ (development records).
+%   Not on the path by design: tests (the suites manage their path themselves),
+%   examples/template/ (copied into your project, not walked), docs/ and tools/
+%   (development records and tools).
 %
 %   WHAT UNINSTALL DOES
 %     rmpath of exactly the two entries install added; savepath (skipped with
 %     Save=false); deletes the helpsearch-v4_<locale> database folder
 %     builddocsearchdb created under the root. Your
-%     own copies of template/gravfire_data.m are yours and stay where they are.
+%     own copies of examples/template/gravfire_data.m are yours and stay where they are.
 %
 %   INPUT   action  char/string  'install' (default) | 'check' | 'uninstall'
 %   OPTIONS Save    (1,1) logical  true (default): install and uninstall call savepath,
@@ -129,7 +130,7 @@ end
                 fprintf('lsqvce: Help browser index not built (Docs=false).\n');
             elseif isfile(fullfile(root, 'info.xml'))
                 try
-                    builddocsearchdb(root);
+                    builddocsearchdb(fullfile(root, 'html'));
                     fprintf('lsqvce: Help browser search database built.\n');
                 catch ME
                     fprintf(['lsqvce: could not build the doc search DB (%s).\n' ...
@@ -155,13 +156,13 @@ end
             % package functions do not answer exist('pkg.fn','file'); which() does
             fprintf('  lsqvce.fit resolves                                       %s\n', tern(~isempty(which('lsqvce.fit')), 'ok', 'MISSING'));
             % builddocsearchdb names the folder helpsearch-v4_<locale>
-            fprintf('  Help browser index (helpsearch-v4*)                       %s\n', tern(~isempty(dir(fullfile(root, 'helpsearch-v4*'))), 'ok', 'not built'));
+            fprintf('  Help browser index (helpsearch-v4*)                       %s\n', tern(~isempty(dir(fullfile(root, 'html', 'helpsearch-v4*'))), 'ok', 'not built'));
             fprintf('  manual html/lsqvce_manual.html                            %s\n', tern(isfile(fullfile(root, 'html', 'lsqvce_manual.html')), 'ok', 'MISSING'));
             printData(pool);
             fprintf('\n  doc lsqvce                    the Manual (the single authority)\n');
             fprintf('  help lsqvce.fit               command-window help of the one verb\n');
             fprintf('  demo_workflow                 build your own case, step by step\n');
-            fprintf('  template/gravfire_data.m      copy into your project to start a GRACE case\n');
+            fprintf('  examples/template/gravfire_data.m      copy into your project to start a GRACE case\n');
             fprintf('  runTest_lsqvce                the tests: tier "fast", or "deep" for all\n');
             fprintf('  setup_lsqvce(''uninstall'')     remove it again\n\n');
         case "uninstall"
@@ -170,9 +171,9 @@ end
                     rmpath(entries{k});
                 end
             end
-            d = dir(fullfile(root, 'helpsearch-v4*'));          % helpsearch-v4_<locale>
+            d = dir(fullfile(root, 'html', 'helpsearch-v4*'));  % helpsearch-v4_<locale>
             for k = find([d.isdir])
-                try, rmdir(fullfile(root, d(k).name), 's'); catch, end
+                try, rmdir(fullfile(root, 'html', d(k).name), 's'); catch, end
             end
             if opts.Save && savepath() ~= 0
                 warning('lsqvce:setup:savepath', 'the path could not be saved; this session is clean.');
@@ -218,7 +219,7 @@ function printData(pool)
         end
     end
     fprintf('\n  data: the package (+lsqvce) reads and writes no data. One template does:\n');
-    fprintf('  %-9s GRACE-FO Level-1B, read by template/kbr_variational.m\n', mark);
+    fprintf('  %-9s GRACE-FO Level-1B, read by examples/template/kbr_variational.m\n', mark);
     fprintf('      from    https://isdc-data.gfz.de/grace-fo/Level-1B/JPL/INSTRUMENT/RL04/<yyyy>/\n');
     fprintf('              (or gracefoReading.downloadL1b, which you call yourself)\n');
     fprintf('      file    gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz\n');

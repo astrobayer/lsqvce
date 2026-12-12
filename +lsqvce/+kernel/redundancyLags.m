@@ -317,7 +317,7 @@ end
     %   Toeplitz T, but for any other T the ratio of a different component:
     %   unbiased, not efficient (per-row sigma 1..10 over 60 epochs: sd of the
     %   factor 0.62 against the BIQUE's 0.32;
-    %   dev/validation/wp132_arc_component_mirror.py).
+    %   tests/oracles/wp132_arc_component_mirror.py).
     hasNug = ~isempty(opt.Nugget) && any(opt.Nugget(:) > 0);
     if hasLocal, KL = opt.LocalBbar / opt.LocalLl.'; else, KL = zeros(N, 0); end
     if ~hasNug
@@ -385,7 +385,7 @@ function dS = sigmaInvSubdiagSums(W, nL)
         % WP-131: three columns cannot see a change of structure that misses
         % them (a per-row sigma after N/2, a down-weighted epoch, a gap): the
         % fast path then summed the inverse of toeplitz(c1), not of Sigma (+29 %
-        % trace; dev/validation/wp131_kernel_mirror.py). One deterministic
+        % trace; tests/oracles/wp131_kernel_mirror.py). One deterministic
         % probe, O(N^2) like the columns: Sigma y against the Toeplitz product.
         y  = sin(sqrt(2) * (1:N).'.^1.5);              % generic, no RNG state
         Sy = W.' * (W * y);

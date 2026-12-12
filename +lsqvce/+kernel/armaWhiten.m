@@ -85,7 +85,7 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
 %     (testWhitenerIsExactInverseSquareRoot,
 %     testWhitenerIsTheCholeskyFactorItself)). With an MA part, through
 %     LSQVCE.ENGINE.COVMODEL: F = chol(C,'lower')^-1 to 1e-9 relative, at most 3e-13
-%     in the mirror dev/validation/wp127_arma_whiten_mirror.py
+%     in the mirror tests/oracles/wp127_arma_whiten_mirror.py
 %     (testArmaWithMaWhitenerIsTheCholeskyFactor; HANDOVER 12.59). WP-139.
 %
 %   ERRORS
@@ -146,7 +146,7 @@ function [Aw, Bw, lw] = armaWhiten(a, b, s, r, A, B, l, isFirstBatch)
         % the ACV over the filter memory p + the decay of 1/B(z) -- are
         % whitened exactly, and the recursion continues from their EXACT
         % innovations u_k = L(k,k) w_k: beyond K the innovations-algorithm
-        % coefficients equal b to rounding. Mirror: dev/validation/
+        % coefficients equal b to rounding. Mirror: tests/oracles/
         % wp127_arma_whiten_mirror.py, |F - chol(C,'lower')^-1| / |.| <= 3e-13.
         K = min(numel(r), m);
         if K < min(p, m)

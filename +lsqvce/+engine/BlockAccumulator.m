@@ -67,7 +67,7 @@ classdef BlockAccumulator < handle
 %                    addSystems ceiling (= nSys) is useless. The QR backend
 %                    merges compressed triangular factors directly -- no
 %                    normal-form detour, the conditioning advantage survives
-%                    (dev/validation/v5verify.py). addSystems disables it inside
+%                    (tests/oracles/v5verify.py). addSystems disables it inside
 %                    its workers: system-level OR day-level, never nested.
 %     'UserOpt'      struct forwarded verbatim to every loader call
 %
@@ -131,7 +131,7 @@ classdef BlockAccumulator < handle
 %   PARALLELISM -- WHERE IT PAYS AND WHERE IT DOES NOT
 %     The block-arrow structure makes the key quantities SUMS of independent
 %     per-arc / per-system contributions -- a clean reduction, no
-%     approximation (proven in dev/validation/v4verify.py). Two places pay:
+%     approximation (proven in tests/oracles/v4verify.py). Two places pay:
 %
 %       * The redundancy / VCE data pass (LSQVCE.ENGINE.REDUNDANCY), parallel over
 %         arcs. This is where the hours go at global SH scale: ~4 h/iter at
@@ -144,7 +144,7 @@ classdef BlockAccumulator < handle
 %         axis that actually scales for a 2-satellite mission over months.
 %         Day-partial grouping changes the summation order vs the fused
 %         loop: agreement to ~1e-13 relative, not bit-identical
-%         (measured, dev/validation/v5verify.py tests 2 and 6).
+%         (measured, tests/oracles/v5verify.py tests 2 and 6).
 %
 %     Deliberately NOT parallelised:
 %       * batches within an arc: the filter overlap couples them; sequential
@@ -594,7 +594,7 @@ classdef BlockAccumulator < handle
             % "tikhonov" / "lm") takes tr(Q Lambda) out of the hat matrix's
             % trace -- the redundancy is m + nk - u + that defect, not m + nk - u
             % (the verdict's own sum(r) check read SUM_R ERROR and INVALID for
-            % every regularised solve; dev/validation/wp133_regularised_dof_mirror.py)
+            % every regularised solve; tests/oracles/wp133_regularised_dof_mirror.py)
             % The normal-form vPv of a ridge solve is the PENALISED objective
             % |v|^2 + y'Lambda y; the data's residual mass (the residual pass's,
             % the verdict's) leaves the penalty out -- else residuals() warned
@@ -1020,7 +1020,7 @@ classdef BlockAccumulator < handle
         %   free network: Kt Kr' = -sum y_i, nonzero unless the net is centred)
         %   failed for both halves and the covariance fell back to
         %   inv(N + K'K/sigma^2), growing with sigma (0.9 at sigma 1, 9e5 at
-        %   1e3; dev/validation/wp127_datum_split_mirror.py).
+        %   1e3; tests/oracles/wp127_datum_split_mirror.py).
         %   OUTPUT  isDatum  nk x 1 logical over obj.prior's rows (all false
         %                    without a prior); S, nS the data block and its norm
             isDatum = false(0, 1);  S = [];  nS = 0;
@@ -1040,7 +1040,7 @@ classdef BlockAccumulator < handle
                 % WP-130: against the product's OWN rounding bound |S||Kg'|, not
                 % the whole system's norm -- invariant to parameter units (a
                 % column 1e-7 of the typical one passed as blind: sd 0 instead
-                % of 1.9e5; dev/validation/wp130_datum_scale_mirror.py)
+                % of 1.9e5; tests/oracles/wp130_datum_scale_mirror.py)
                 blind(in) = norm(S * Kg.', 'fro') <= tolS * norm(abs(S) * abs(Kg.'), 'fro');
             end
             isDatum = false(size(grp));
@@ -1320,7 +1320,7 @@ classdef BlockAccumulator < handle
 
             if distrib
                 % -- day-distributed: one RAW partial system per day. Proven:
-                %    dev/validation/v5verify.py (merge == fused), v6verify.py
+                %    tests/oracles/v5verify.py (merge == fused), v6verify.py
                 %    test 8 (tree-grouping independence -> spmd is safe).
                 task = @(j) lsqvce.engine.BlockAccumulator.processDay(nc, backend, ...
                                 sysID, nl, dataFcn, dayList(j), uo);
@@ -1525,7 +1525,7 @@ classdef BlockAccumulator < handle
         %------------------------------------------------------------------
         function P = foldDayPart(P, Q)
         %FOLDDAYPART  Associative combine of two day partials (spmd reduce).
-        %   Grouping independence proven: dev/validation/v6verify.py test 8.
+        %   Grouping independence proven: tests/oracles/v6verify.py test 8.
             P.loc.mergeRaw(Q.loc);
             P.nArc = P.nArc + Q.nArc;
             P.window = max(lsqvce.util.getfielddef(P, 'window', 0), ...
@@ -2159,7 +2159,7 @@ classdef BlockAccumulator < handle
         %   dof = mObs - k. The pinv of the squared Nll at TruncTol * max cut
         %   the weak but determined direction of a t^2 local together with the
         %   null one, and counted dof = mObs - nl: x 23-30 formal sd off for one
-        %   duplicated local column (dev/validation/wp130_pinv_fallback_mirror.py).
+        %   duplicated local column (tests/oracles/wp130_pinv_fallback_mirror.py).
             % WP-151 (S1): the SVD of the column-equilibrated factor R11 Dc, so
             % the rank does not depend on the local columns' units; the kept
             % basis is Dc V1 (R11 = U S V' Dc^-1)

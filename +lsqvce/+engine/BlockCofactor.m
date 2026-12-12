@@ -186,7 +186,7 @@ classdef BlockCofactor
                     % factor: H = R11^-T, G = R11^-1 R12 (H'H = inv(Nll)). The
                     % squared Nll took the eigen branch from cond(B) ~ 7e7 and cut
                     % at 1e-10 max -- one redundancy unit lost per cut direction
-                    % (a t^2 term over 1e4 s; dev/validation/wp128_local_block_mirror.py)
+                    % (a t^2 term over 1e4 s; tests/oracles/wp128_local_block_mirror.py)
                     % Kept with POSITIVE pivots (R'R unchanged): downdate's
                     % cholupdate needs a Cholesky factor (WP-129).
                     % WP-133 (review 3 finding 3): FULL -- a sparse B leaves the QR
@@ -391,7 +391,7 @@ classdef BlockCofactor
         %   of Rll with sqrt(p) b); refactoring the squared Nll lost its weak
         %   direction from cond(B) ~ 7e7 -- after one rejection the leverage
         %   sum missed u by a whole unit (WP-129;
-        %   dev/validation/wp129_local_downdate_mirror.py).
+        %   tests/oracles/wp129_local_downdate_mirror.py).
         %   ok = false (Q unchanged) when the removal would make the system
         %   singular: d ~ 0 (the row is the only information on a local), the
         %   downdated local factor fails, or the downdated Rc collapses.

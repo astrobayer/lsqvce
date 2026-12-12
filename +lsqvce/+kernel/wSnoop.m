@@ -66,7 +66,7 @@ function [z, q, del] = wSnoop(P, E, X, excl, thr, scale)
 %     epochs are rejected at the Gaussian 0.27 % within four Poisson sd
 %     (testSnoopingFindsSmallBlundersOnARedStream); the statistic and the set
 %     are invariant to the level (testRobustKernelIsScaleEquivariant).
-%     The controlled study (dev/validation/wp156_selection_measure.m):
+%     The controlled study (tests/oracles/wp156_selection_measure.m):
 %     the level with tau within 0.15 % for phi <= 0.98. Every live epoch's
 %     statistic equals the dense oracle's (rows deleted from the system) to
 %     1e-9, with rows excluded on one axis and on all (WP-184,

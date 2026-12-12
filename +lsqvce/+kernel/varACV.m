@@ -15,7 +15,7 @@ function G = varACV(Avar, Sigma, maxLag)
 %     p <= 6 cases this exists for. Gamma(0..p-1) are read off Gx; higher
 %     lags follow the Yule-Walker recursion Gamma(j) = sum A_k Gamma(j-k).
 %
-%   VERIFIED (dev/validation/v6verify.py)
+%   VERIFIED (tests/oracles/v6verify.py)
 %     * Gamma(0) - sum A_k Gamma(k)' = Sigma and the recursion hold to 1e-11.
 %     * Matches the empirical ACV of a 4e5-sample simulation to a few percent.
 %
@@ -40,7 +40,7 @@ function G = varACV(Avar, Sigma, maxLag)
 %     sum A_k Gamma(j-k) to 1e-10 of norm(Gamma(0)) for a VAR(2), d = 3
 %     (test_parallel (testVarACVYuleWalker)); a VAR(0) returns Sigma and zero
 %     lags exactly (test_signalCore (testCovModelTakesAVar1)). The Python
-%     mirror dev/validation/v6verify.py holds both to 1e-11. WP-139.
+%     mirror tests/oracles/v6verify.py holds both to 1e-11. WP-139.
 %
 %   EXAMPLE
 %     A1 = [0.4 0.1; -0.2 0.5];  Sigma = [1 0.3; 0.3 0.73];   % VAR(1), d = 2

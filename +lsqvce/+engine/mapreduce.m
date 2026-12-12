@@ -13,7 +13,7 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 %   WHY THIS IS EXACT
 %     Every parallelised quantity in this toolbox is a plain SUM (or ordered
 %     collection) of independent per-task contributions -- proven in
-%     dev/validation/v4verify.py: partial sums over any partition reconstruct the
+%     tests/oracles/v4verify.py: partial sums over any partition reconstruct the
 %     serial result. Changing the schedule changes WHICH core computes a term,
 %     never the formula of a term (its last bits can still move -- see
 %     DETERMINISM).

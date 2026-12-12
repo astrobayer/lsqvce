@@ -1,0 +1,52 @@
+# Superseded claims (R6 WP-106, audit check 28) -- THE ratchet for stale documentation.
+# Every row is a sentence fragment that was TRUE on some live surface once and is FALSE
+# now; the check greps the live surfaces (help blocks up to 'See also', the Manual sources,
+# README, the GRAVFIRE guide, templates, examples) and fires on any hit. When a work package
+# retires a behaviour, it adds the phrase that used to describe it. Historical records
+# (CHANGELOG, HANDOVER, HISTORY, the theory PDF sources) are not scanned.
+# pattern (Python regex, case-sensitive), retired by, what it claimed
+Not combinable with .Estimate="noise",WP-105,Robust + Estimate noise was refused (runs since 6.1)
+run the robust pass with .Estimate="none".,WP-105,the old remedy for the refusal above
+Grid \(60 \| "auto"\),WP-101/104,Noise.Grid accepted "auto" (never implemented)
+neither "auto" nor an integer,WP-101/104,the badGrid description mentioned "auto" as accepted
+\.arcIdx\s*=,WP-102,a day returned row-index arcs (the cells are the arcs since v6)
+\.arcId\s*=,WP-102,a day named its arcs (cells since v6)
+\.arcs\s*=\s*'fromDay',WP-102,the string schedule form (retired v6)
+epochCovariance\s*=,WP-90,the per-epoch covariance hook (retired 5.3; the day returns Cep)
+localsPerArc\s*=,L11,the count-based local plan on the user surface (scoped tables since 4.0)
+MinPasses\s*=,WP-101,an inert option (retired 5.3)
+LogFile\s*=,WP-101,an inert option (retired 5.3)
+'separable'\),WP-90,the separable type listed among the live types (retired 5.3; arma + Cep)
+beyond the breakdown point,WP-110,the collapse guard was said to detect >50 % contamination; measured, nAlive tracks the clean count
+level it returns is UNBIASED,R7-12 (WP-115),the robust pass's level was called unbiased; disputed and open since R7
+No consistency correction is needed,R7-12 (WP-115),the Manual's conclusion from the disputed cancellation argument
+beyond the breakdown point of,R7-25 (WP-115),the joint loop's collapsed message repeated the claim WP-110 retired
+never fed back into the weighting,R7-13 (WP-116),per-arc factors were estimated but only the stream mean weighted the solve (they weight it since 6.1.6)
+only their \*\*stream mean\*\* reaches the weighting,R7-13 (WP-116),the Manual's statement of the same gap
+split one scale by a convention,R7-13 (WP-116),level and arc factor were said to split by gamma-bar; the factors are absolute since 6.1.6
+is refused by fit \(lsqvce:fit:notYet\),R7-34 (WP-118),Robust with Estimate noise was said to be refused (runs since 6.1)
+use the result of adjustVCE,R7-34 (WP-118),a remedy naming the deleted separable driver
+UNCONTROLLED and its w is not reported \(default 1e-6\),R7-35 (WP-118),diagnose's rMin default disagreed with Options.Diagnostics.RMin
+Noise\.MeanType = "robust",WP-118 part 2,Noise.MeanType was a live option (retired 6.1.8; user decision 2026-10-10)
+MeanType "robust"\|"plain",WP-118 part 2,the Options help listed the retired MeanType
+Q = m \(m\+2\) sum_k rho_k\^2 / \(m-k\),R7-38 (WP-118),the joint whiteness test divided by m - k for pooled arcs
+nothing of size `n`\s+is ever formed,R7-24 (WP-118),README said nothing of size n is formed; the diagnostics stage keeps n x u (WP-86 open)
+stage does not stream yet,WP-86 part 1,the diagnostics stage stored all n x u whitened rows (re-read on demand since 6.2.0)
+still rebuilds a\s+dense factor of the full parameter set,WP-86 part 2,the diagnostics built a dense u_full x u_full factor (kept as blocks since 6.3.0)
+the dense\s+u × u factor over the FULL parameter set remains,WP-86 part 2,DEVELOPMENT said the dense u x u diagnostics factor remains (blocks since 6.3.0)
+still re-accumulates all parameters as commons,WP-86 part 3,README said snoop's clean re-solve treats every parameter as a common one (block-arrow since 6.4.0)
+read the level a\s+robust pass returns as possibly biased,WP-115 part 3b,the Manual called the robust level an open question (measured and corrected in 6.6.0)
+folded into the\s+per-epoch error information of the next pass,WP-115 part 3b,the joint robust factors were folded into Cep (an additive nugget since 6.6.0)
+at least the longest arc,WP-111 part 3,Noise.Grid had to cover the longest arc for an exact law (the law is exact at every lag since 6.7.0)
+longest arc for an exact law,WP-111 part 3,the Options table's form of the same claim
+defaults 'C0',WP-111 part 3,the joint driver started from a non-white C0 because the white start was degenerate under the DCT weighting
+'ZeroFreqRule',WP-111 part 3,psdVCE's zero-frequency rule (retired with the DCT components in 6.7.0)
+a plain `data` struct,WP-161,the README told a user to declare the problem as a plain data struct (a lsqvce.TaskDefinition since v7)
+The user surface is six names,WP-161,the README's count of the user surface before TaskDefinition / Noise / DayContext / DayData
+tells the three kinds apart by the fields present,WP-161,fit was said to read the kind from the struct's fields on the user path (the TaskDefinition constructor decides it)
+reads the KIND from the shape of your,WP-161,the landing page's form of the same claim
+lsqvce\.fit\(data,WP-162,fit was called on a data struct (it takes a lsqvce.TaskDefinition since 7.0.0; the struct is lsqvce.engine.fitDeclaration's)
+lsqvce\.fit\(struct\(,WP-162,the in-memory struct handed to fit (TaskDefinition.fromMatrices / fromBatches since 7.0.0)
+lsqvce\.layout\(data,WP-162,the layout of a data struct on the user tier (lsqvce.engine.layoutDeclaration since 7.0.0)
+lsqvce\.layout\(task,WP-192,the alias lsqvce.layout(task) of task.layout() (removed in 8.0.0; readability review A-023)
+The struct stays accepted,WP-162,the transition note of WP-160/161 (the user tier refuses the struct since 7.0.0)
