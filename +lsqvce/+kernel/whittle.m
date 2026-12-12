@@ -7,7 +7,7 @@ function [A, Sigma, info] = whittle(G, p)
 %   cross-autocovariance sequence by the Whittle recursion -- the exact
 %   multichannel generalisation of LSQVCE.KERNEL.LEVINSONDURBIN. On the EXACT ACV of a
 %   VAR(p) it returns the generating coefficients to ~1e-9, and fitting a
-%   higher order makes the extra matrices vanish (dev/validation/v6verify.py
+%   higher order makes the extra matrices vanish (tests/oracles/v6verify.py
 %   tests 3-4) -- the same order-sufficiency signature as the scalar
 %   Levinson-Durbin recursion.
 %
@@ -35,7 +35,7 @@ function [A, Sigma, info] = whittle(G, p)
 %     d = 3 (LSQVCE.KERNEL.VARACV) the A_k come back to 1e-8 of norm(A_1) and
 %     Sigma to 1e-9 relative, and an order-4 fit leaves norm(A_3) + norm(A_4)
 %     below 1e-7 of norm(A_1) (test_parallel (testWhittleRecoversGenerator)).
-%     The Python mirror dev/validation/v6verify.py (tests 3-4) asserts 1e-9
+%     The Python mirror tests/oracles/v6verify.py (tests 3-4) asserts 1e-9
 %     on A, 1e-10 on Sigma and 1e-8 on the extra matrices. WP-139.
 %
 %   EXAMPLE

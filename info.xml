@@ -3,6 +3,6 @@
   <name>lsqvce</name>
   <type>toolbox</type>
   <icon>$toolbox/matlab/icons/matlabicon.gif</icon>
-  <help_location>./</help_location>
+  <help_location>html</help_location>
   <help_contents_icon>$toolbox/matlab/icons/book_mat.gif</help_contents_icon>
 </productinfo>

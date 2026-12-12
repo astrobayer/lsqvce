@@ -93,7 +93,7 @@ function [R, score] = demo_gravity(opt)
 %     potD lands 4.5 % high and kbr 1.6 %; potC, the strongly coloured stream
 %     (ar [1 -0.6 0.2]), comes back 17 % high -- the bias the shape/level
 %     split carries on a short record, the same magnitude the suite bounds at
-%     25 % (dev/tests/test_vcePolicy, testRecoversPlantedRelativeWeights).
+%     25 % (tests/test_vcePolicy, testRecoversPlantedRelativeWeights).
 %     mean z^2 about one sd BELOW 1 means the realised errors are SMALLER than the
 %     formal ones: the formal errors are mildly conservative, not
 %     over-optimistic, and within the scatter the value is consistent with 1.

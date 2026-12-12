@@ -43,19 +43,19 @@ function out = demo_fit(opt)
 %     within 3 formal sigma (formal errors ~0.3-0.4); the gross error of 25 sigma is caught by IRLS (its
 %     weight factor drops below 0.5) and the robust estimate returns to the
 %     clean one within its formal error; the nonlinear form recovers [a; b]
-%     to 5e-3 (dev/tests/test_fit.m pins both). The free network's datum is
+%     to 5e-3 (tests/test_fit.m pins both). The free network's datum is
 %     exact: with L spanning the null space, L*x = x0 holds to rounding for ANY
 %     prior sigma and the solution is the minimum-constraint one
-%     (dev/tests/test_fit.m testDatumIsADeclaredPrior pins both against the
+%     (tests/test_fit.m testDatumIsADeclaredPrior pins both against the
 %     pseudo-inverse). The gravity oracle's recovery quality is pinned in
 %     DEMO_GRAVITY's ACCURACY block; no figure of it is repeated here, because
 %     the levels that come back depend on which estimator runs. The counted
-%     reference for the planted stream weights is dev/tests/test_vcePolicy.m
+%     reference for the planted stream weights is tests/test_vcePolicy.m
 %     testRecoversPlantedRelativeWeights (planted 1 / 2 / 0.5, recovered to
 %     25 % relative in six passes of the joint estimator). This demo runs its
 %     "vce" loop with MaxPasses = 2, enough to show the trajectory, not to
 %     converge -- the report says so (NOT CONVERGED is a finding, not an error).
-%     dev/tests/test_fit.m testDemoFitRuns runs this function and checks the
+%     tests/test_fit.m testDemoFitRuns runs this function and checks the
 %     six Results of the three kinds of task.
 %
 %   ERRORS

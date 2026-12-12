@@ -840,7 +840,7 @@ function [sigma2, s2Applied, av, dispMap] = updateArcFactors(s2Map, keys, stream
     % estimator of ONE component over all its arcs -- not the mean of the
     % arcs' ratios, which weights a 30-epoch arc like a 3000-epoch one and,
     % with probe redundancies, is biased by E[1/t] > 1/E[t]. MEASURED
-    % (dev/validation/wp125_level_mirror.py, 20 arcs, 6 locals each): on
+    % (tests/oracles/wp125_level_mirror.py, 20 arcs, 6 locals each): on
     % mixed arcs (10 x 30, 10 x 2000) sd 0.047 -> 0.010; with 10 % probe
     % noise on t the bias +0.0105 -> +0.0011. Equal arcs: no change.
     fStream = containers.Map('KeyType', 'char', 'ValueType', 'double');
@@ -1997,7 +1997,7 @@ function arcSpreadGuard(spreadHist)
 %   direction was demonstrated against the pre-fix code and is on the record
 %   with numbers -- 3/3 at spreads 4670 / 5600 / 6109 with a degraded arc,
 %   silent 3/3 without one. Do not delete it because it is quiet: quiet is now
-%   the correct reading, and dev/tests pins that reading.
+%   the correct reading, and tests pins that reading.
 %
 %   THE RULE, and where its numbers come from: fire only when the spread BOTH
 %   grew at every one of the last three passes AND ended at least 4x its first

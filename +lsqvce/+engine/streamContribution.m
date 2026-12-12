@@ -265,7 +265,7 @@ end
     %   group by group to Level 1's t_g (off by tr(Sxx G' B_g'(A_g - B_g G)),
     %   zero only for a whole system): a group's Level-2 diagonal did not sum
     %   to its share, and could be negative
-    %   (dev/validation/wp131_level2_split_mirror.py).
+    %   (tests/oracles/wp131_level2_split_mirror.py).
     for k = 1:nSys
         st = stores{k};
         uo = st.uo;

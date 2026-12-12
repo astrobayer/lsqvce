@@ -54,7 +54,7 @@ jobs:
   # workflow takes no environment. Check: "local / MATLAB local".
   # CI_GUIDE D-27 (WP-199): the WHOLE job aims at 5 minutes on A8 and stops at
   # 8; a point's tier follows from what it protects (runTest_lsqvce's deep list). A
-  # pull request that changes dev/docs_src/ also runs the audit selftest.
+  # pull request that changes tools/ also runs the audit selftest.
   local:
     if: ${{ inputs.tier != 'deep' && inputs.tier != 'docs' }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
@@ -63,22 +63,22 @@ jobs:
         python3 -m venv "$RUNNER_TEMP/audit-venv"
         PY="$RUNNER_TEMP/audit-venv/Scripts/python"
         "$PY" -m pip install --quiet --disable-pip-version-check numpy
-        LSQVCE_AUDIT_NO_PANDOC=1 "$PY" dev/docs_src/audit_tree.py
+        LSQVCE_AUDIT_NO_PANDOC=1 "$PY" tools/audit_tree.py
         # R5 M0: every new check must fire on its fault. The selftest takes ~2 min on A8
         # (76 cases, each a new process), so a pull request runs it only when it touches
         # the audit's sources (HEAD^1 is the base: the checkout is the merge preview);
         # a manual run and tier=docs always run it.
-        if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ -n "$(git diff --name-only HEAD^1 HEAD -- dev/docs_src/)" ]; then
-          "$PY" dev/docs_src/audit_selftest.py
+        if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ -n "$(git diff --name-only HEAD^1 HEAD -- tools/)" ]; then
+          "$PY" tools/audit_selftest.py
         else
-          echo "audit_selftest: skipped, the pull request does not touch dev/docs_src/"
+          echo "audit_selftest: skipped, the pull request does not touch tools/"
         fi
-        for f in dev/validation/v10review.py; do "$PY" "$f"; done
+        for f in tests/oracles/v10review.py; do "$PY" "$f"; done
       fetch-depth: 2
       command: setenv('LSQVCE_CI', '1'); runTest_lsqvce
       timeout-minutes: 8
       artifact-name: run_all_log
-      artifacts: dev/tests/last_run_all.txt
+      artifacts: tests/last_run_all.txt
 
   # The deep tier on a manual run with tier=deep only (owner, 2026-11-14;
   # WP-173; renamed from speed by WP-199), on A8 where the budgets were
@@ -107,5 +107,5 @@ jobs:
         with: { python-version: '3.12' }
       - run: pip install numpy
       - run: sudo apt-get install -y -qq pandoc   # the Manual check (audit 23) rebuilds html/lsqvce_manual.html
-      - run: python dev/docs_src/audit_tree.py
-      - run: python dev/docs_src/audit_selftest.py
+      - run: python tools/audit_tree.py
+      - run: python tools/audit_selftest.py

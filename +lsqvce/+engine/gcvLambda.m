@@ -43,7 +43,7 @@ function [lam, gcv, grid] = gcvLambda(N, n, L, m, ltl)
 %     worst case ~cond(N) eps relative, measured 9e-13 at cond(N) = 1.5e7 and
 %     6e-10 at 1.5e10; the same grid point for L = I, a first difference and a
 %     subset. Authority: HANDOVER 6.1.4, the row of the third review's mirrors
-%     (dev/validation/wp135_gcv_mirror.py); the test pins 1e-9 at 1.5e7.
+%     (tests/oracles/wp135_gcv_mirror.py); the test pins 1e-9 at 1.5e7.
 %
 %   WHEN GCV FAILS
 %     GCV assumes the residuals are white. After only approximate whitening

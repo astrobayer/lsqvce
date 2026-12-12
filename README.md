@@ -1,4 +1,4 @@
-# lsqvce v9.0.1 — least-squares adjustment with variance component estimation
+# lsqvce v9.0.2 — least-squares adjustment with variance component estimation
 
 Declare your problem as a `lsqvce.TaskDefinition`, `fit` it, and get a judged
 result: estimates with formal errors, per-observation diagnostics, and a
@@ -30,10 +30,10 @@ O(nc²) because the commons dominate: about 1.7·10⁸ flops per row for the mai
 pass at that scale, ~4·10¹⁴ for 2.07 M rows (1.7× less than the dense factor). The VCE
 redundancy pass and `snoop`'s clean re-solve use the same blocks (6.4.0, WP-86 part 3).
 MIT licensed. Version and release notes:
-`RELEASE_NOTES.md`; the development record (status, correctness history, design
-decisions, measurements) lives in `dev/DEVELOPMENT.md`.
+`CHANGELOG.md`; the development record (status, correctness history, design
+decisions, measurements) lives in `docs/DEVELOPMENT.md`.
 
-## Installation
+## Install
 
 ```matlab
 cd <toolbox root>
@@ -44,20 +44,63 @@ setup_lsqvce("install", Save=false) % the same for this session only; pathdef.m 
 ```
 
 The setup adds **only** the root and
-`examples/` to the path; `dev/tests` and `template/` are not path entries —
+`examples/` to the path; `tests/` and `examples/template/` are not path entries —
 tests manage their path themselves, and the template is meant to be copied
 into your own project.
 
-**Tests.** `runTest_lsqvce` (fast tier) or `runTest_lsqvce("deep")`, from the root;
+## Tests
+
+`runTest_lsqvce` (fast tier) or `runTest_lsqvce("deep")`, from the root;
 it is the only test entry point, sets its path itself and restores it.
 
-**Data.** lsqvce reads and writes no data, so the setup downloads nothing; its
+## Data
+
+lsqvce reads and writes no data, so the setup downloads nothing; its
 test fixtures are generated. The one template that reads GRACE-FO Level-1B takes
 the absolute path of your data folder as `cfg.dataPool`, and the setup prints
 where that product comes from. [`docs/DATA_POOL.md`](docs/DATA_POOL.md) is the
 data-pool convention every astrobayer toolbox follows (one pool, one folder per
 product, one documenting toolbox per product, what a setup does), with lsqvce's
 own section 6.
+
+## Layout
+
+The common layout of every astrobayer toolbox (the layout guide REPO_LAYOUT.md of ci-admin):
+
+```
++lsqvce/            the code: the user tier, +engine/, +kernel/, +util/
+setup_lsqvce.m      the one setup
+runTest_lsqvce.m    the one test entry point
+README.md  CHANGELOG.md  HANDOVER.md  CLAUDE.md  LICENSE  info.xml
+docs/               DATA_POOL.md, the three PDFs, DEVELOPMENT.md, SETUP_GUIDE.md,
+                    GRAVFIRE_INTERFACE.md; src/ (Manual, API and theory sources);
+                    dev/ (references, reviews, the v1 history)
+html/               the Help-browser pages and helptoc.xml (generated)
+tests/              the suites and their helpers; oracles/ (Python mirrors, measurements)
+examples/           the demos; template/ (copy into your own project)
+tools/              audit_tree.py, audit_selftest.py, build_manual.py and the other builders
+```
+
+## Documentation
+
+
+```matlab
+doc lsqvce                    % landing page: Getting started, guides, API
+doc lsqvce.Options            % every knob
+open docs/lsqvce_manual.pdf        % the Manual
+open docs/lsqvce_api.pdf           % the API reference
+open docs/lsqvce_theory.pdf        % the mathematical framework
+edit(fullfile('examples','template','lsqvce_template.m'))   % copy to start your own case
+```
+
+Developers: the suite is in `tests/`, the audit and the doc builders in `tools/`, the
+document sources in `docs/src/` and the development record in `HANDOVER.md`,
+`docs/DEVELOPMENT.md` and `docs/dev/`. The gate is
+`runTest_lsqvce`, which manages its path temporarily and restores it on return.
+
+## License
+
+MIT — see `LICENSE`.
 
 ## Quick start
 
@@ -123,20 +166,20 @@ R = lsqvce.fit(lsqvce.TaskDefinition.fromBatches(@jacFcn, NumBatches=K, X0=x0));
 Every kind runs on the same accumulator and the same loop; `Robust` and `OnPass`
 (your inspection hook after every pass) work on all of them, and the nonlinear form
 (`X0`) on the batched kind — but not together with `Robust` (`lsqvce:fit:notYet`). The
-v6 → v7 migration table (`data` struct → `TaskDefinition`) is in `RELEASE_NOTES.md`.
+v6 → v7 migration table (`data` struct → `TaskDefinition`) is in `CHANGELOG.md`.
 
 **New here?** `doc lsqvce` opens the landing page (`html/index.html`). Three documents, each with one job:
 
-1. **The Manual** (`html/lsqvce_manual.html`, `lsqvce_manual.pdf`) — how to use the toolbox:
+1. **The Manual** (`html/lsqvce_manual.html`, `docs/lsqvce_manual.pdf`) — how to use the toolbox:
    installation, the key concepts, three tutorials you can run (`examples/demo_tutorialMatrix.m`,
    `demo_tutorialBatch.m`, `demo_tutorialStreaming.m` -- one per kind of task), the
    workflow step by step, declaring your problem (the task, its systems and streams, and
    where `Prepare` and `Build` go), choosing the stochastic model, priors, reading the report,
    every example explained, and troubleshooting.
-2. **The API reference** (`html/lsqvce_api.html`, `lsqvce_api.pdf`) — what every interface
+2. **The API reference** (`html/lsqvce_api.html`, `docs/lsqvce_api.pdf`) — what every interface
    accepts and returns: `TaskDefinition`, `Prepare` and `Build`, the `Noise` laws, `Options`,
    `Results`, every error identifier, and the compiled declaration the engines read.
-3. **The theory** (`lsqvce_theory.pdf`) — the mathematical framework.
+3. **The theory** (`docs/lsqvce_theory.pdf`) — the mathematical framework.
 
 Then run the tutorial of your kind of task and read the Manual's chapter *Tutorials* beside it;
 `examples/demo_workflow.m` walks the general path section by section. Copy the example
@@ -203,7 +246,7 @@ verdict:
 Level 3 is the one people skip and the one that decides whether the result can
 be trusted. A `sigma0` of `NaN` means the quadratic form cancelled in double
 precision — the toolbox reports that instead of clamping
-(`lsqvce_theory.pdf`, section 1.3).
+(`docs/lsqvce_theory.pdf`, section 1.3).
 
 **Combining several data sets.** Add one system per satellite / instrument with
 `task.addSystem`; common parameters are stated once, each system's arc-local
@@ -217,22 +260,3 @@ that carries its own redundancy (the Manual, chapter Priors and regularisation).
 redundancy pass, and systems parallelise; nothing inside an arc (filter state)
 or inside the dense solve (BLAS) does. Serial and distributed accumulation are
 pinned equal to 1e-11 by test.
-
-**Documentation map.**
-
-```matlab
-doc lsqvce                    % landing page: Getting started, guides, API
-doc lsqvce.Options            % every knob
-open lsqvce_manual.pdf        % the Manual
-open lsqvce_api.pdf           % the API reference
-open lsqvce_theory.pdf        % the mathematical framework
-edit(fullfile('template','lsqvce_template.m'))   % copy to start your own case
-```
-
-Developers: the suite, the audit, the doc builders and the full development
-record live under `dev/` (`dev/DEVELOPMENT.md`). The gate is
-`runTest_lsqvce`, which manages its path temporarily and restores it on return.
-
-## License
-
-MIT — see `LICENSE`.

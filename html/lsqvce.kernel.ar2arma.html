@@ -106,7 +106,7 @@ norm(b - bTrue)               % ~ 1e-14</pre>
 0.94) taken to its exact ACV and an AR(60) comes back as the true a and
 b to 1e-9 absolute, its ACV to 1e-9 relative, with no fallback
 (test_signalCore (testAr2armaRoundTrip)); the Python mirror
-dev/validation/wp126_ar2arma_mirror.py measures 8e-16 on a and 2e-14 on
+tests/oracles/wp126_ar2arma_mirror.py measures 8e-16 on a and 2e-14 on
 b and the ACV (HANDOVER 12.58). (2 aHi, 4 s2Hi) returns the same model
 bitwise (testAr2armaNormalisesTheLeadingCoefficient). WP-139.</pre>
 <h3>Errors</h3>

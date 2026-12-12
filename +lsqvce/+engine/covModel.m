@@ -590,7 +590,7 @@ function [A, B, l] = nuggetRows(Wc, Wlaw, Ct, q, d, mx, idx, A, B, l, varargin)
     % WP-133 (review 3 finding 14): G F is not causal -- a deleted epoch's
     % direction F e_j spreads over the rows j, j+1, ..., so a consumer that
     % takes row j as the excluded one missed part of sum(r) = m_live - u
-    % (0.05-0.17 at phi 0.5-0.9, dev/validation/wp133_nugget_rotation_mirror.py).
+    % (0.05-0.17 at phi 0.5-0.9, tests/oracles/wp133_nugget_rotation_mirror.py).
     % T maps the deleted directions onto their rows; T'T = I keeps the normals.
     dl = q(z) > 1e11;                                % tol: the deletions -- the loader's 1e-12 floor
     Vh = zeros(mE, 0);                               % is q ~ 1e12, adjustVCEjoint's line is 1e11

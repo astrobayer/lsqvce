@@ -148,10 +148,10 @@ classdef NormalEqSystem < handle
         %MERGERAW  Fold in another RAW system of the same dimension (v4.1).
         %
         %   The reduction behind day-distributed accumulation: partial sums of
-        %   N, n, l'l, m add exactly (dev/validation/v5verify.py test 6: the
+        %   N, n, l'l, m add exactly (tests/oracles/v5verify.py test 6: the
         %   summation-order gap vs the fused loop is ~1e-14 relative).
         %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
-        %   the validation path is dev/validation. With assistance from Claude
+        %   the validation path is tests/oracles. With assistance from Claude
         %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.NormalEqSystem') || other.dim ~= o.dim
                 error('lsqvce:NormalEqSystem:badMerge', ...

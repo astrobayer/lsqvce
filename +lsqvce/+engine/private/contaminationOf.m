@@ -34,7 +34,7 @@ function D = contaminationOf(D, fhat, nScored, madAvailable)
 %     The null law against Monte Carlo on clean data, n = 20..2000: the
 %     false-alarm rate of fhatTol 0.06-0.25 % (claimed 0.25 %), P(fhat = 0)
 %     within 0.01 at every n. Authority: HANDOVER 6.1.4, the row of the third
-%     review's mirrors (dev/validation/wp135_contamination_mirror.py, faithful
+%     review's mirrors (tests/oracles/wp135_contamination_mirror.py, faithful
 %     to this file since WP-137). The normal limit's quantile zHi is
 %     normInv(1 - aHi) to 16 digits (test_lsqvce_ext, RelTol 1e-12).
 %
@@ -56,7 +56,7 @@ function D = contaminationOf(D, fhat, nScored, madAvailable)
     % before this was corrected.
     %
     % WP-135 (review 3 finding 19; user decision: an n-dependent recalibration,
-    % measured -- dev/validation/wp135_contamination_mirror.py). The band was
+    % measured -- tests/oracles/wp135_contamination_mirror.py). The band was
     % calibrated at n ~ 300 (P + 4 * 1.30 * binomial sd) and failed at small n:
     % n = 30 clean data raised severe / refuse in 3.1 % (claimed 0.25 %), and
     % "fhat <= 0.005" -- the breakdown fingerprint -- is what HALF of all clean
@@ -121,7 +121,7 @@ end
 
 function law = contamLaw()
 %CONTAMLAW  The ONE statement of the contamination ladder's null law (WP-135,
-%   measured in dev/validation/wp135_contamination_mirror.py; WP-137: named --
+%   measured in tests/oracles/wp135_contamination_mirror.py; WP-137: named --
 %   its numbers were spelled out in four functions). On clean data the count
 %   K = n fhat is negative binomial, mean mu = n p (1 + bias / n), variance
 %   phi mu.

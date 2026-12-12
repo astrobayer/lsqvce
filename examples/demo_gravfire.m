@@ -7,7 +7,7 @@ function R = demo_gravfire(bundleFile, opt)
 %   (Stokes coefficients as the common parameters, per-day ICs / accelerometer
 %   parameters / empiricals as the locals, kinematic positions of both
 %   satellites and the K-band range-rate as three streams) goes through
-%   template/gravfire_data.m into a lsqvce.TaskDefinition and through
+%   examples/template/gravfire_data.m into a lsqvce.TaskDefinition and through
 %   lsqvce.fit. The design function is NOT part of the toolbox (the
 %   DesignFcn of the guide is yours); the template's 'DryRun' stands in for
 %   it with random design matrices, so this demo exercises the PIPELINE --
@@ -35,7 +35,7 @@ function R = demo_gravfire(bundleFile, opt)
 %           (help gravfire_data).
 %
 %   See also TEMPLATE/GRAVFIRE_DATA, LSQVCE.TASKDEFINITION, LSQVCE.FIT,
-%            dev/GRAVFIRE_INTERFACE.md
+%            docs/GRAVFIRE_INTERFACE.md
 %
 %   Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 %   (Anthropic), model Claude Fable 5.1 -- R5 Level M6, WP-88 (gracefoReading).
@@ -54,13 +54,13 @@ end
     if ~isfile(bundleFile)
         fprintf(['demo_gravfire: no bundle at %s.\n' ...
                  '  Point it at your GRAVFIRE testdata.mat (commonData, myOptions, systemsData).\n' ...
-                 '  It would: copy template/gravfire_data.m into your project, declare the\n' ...
+                 '  It would: copy examples/template/gravfire_data.m into your project, declare the\n' ...
                  '  task (DryRun = random design), and run lsqvce.fit with Estimate="%s".\n'], ...
                  bundleFile, opt.Estimate);
         R = [];
         return
     end
-    addpath(fullfile(root, 'template'));               % gravfire_data.m (copy it into your project)
+    addpath(fullfile(root, 'examples', 'template'));               % gravfire_data.m (copy it into your project)
     S = load(bundleFile);
     task = gravfire_data(S.commonData, S.myOptions, S.systemsData, 'DryRun', true);
     watch = @(ctx) fprintf('  pass %d: max|alpha2-1| = %.3g   levels = %s\n', ...

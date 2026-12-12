@@ -228,10 +228,10 @@ classdef QRSystem < handle
         %   Ra1'*Ra1 + Rb1'*Rb1 and preserves column norms, so N, n AND the
         %   l'*l bookkeeping merge exactly -- including each factor's residual
         %   row, which carries the mass that keeps sigma0 honest. Validated:
-        %   dev/validation/v5verify.py tests 2-4 (equality with the fused loop to
+        %   tests/oracles/v5verify.py tests 2-4 (equality with the fused loop to
         %   ~5e-13, order independence, and the sigma0 guard).
         %   Updated 2026-12-04 (CET, UTC+01:00), WP-187 (readability review, Low):
-        %   the validation path is dev/validation. With assistance from Claude
+        %   the validation path is tests/oracles. With assistance from Claude
         %   (Anthropic), model Claude Opus 5.5.
             if ~isa(other, 'lsqvce.engine.QRSystem') || other.dim ~= o.dim
                 error('lsqvce:QRSystem:badMerge', ...

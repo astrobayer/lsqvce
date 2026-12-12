@@ -22,7 +22,7 @@ function [D, du, dTrace] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %   are not -- R's neighbours correlate -0.5 at AR(1) phi 0.9 -- and a
 %   shift epoch by epoch on w left max |w| at 10 .. 22 c after six
 %   blunders, and the level of a red stream x 7.5 under 2 % of them (WP-182
-%   review round, dev/validation/wp182_winsor_mirror.py). Under a white law
+%   review round, tests/oracles/wp182_winsor_mirror.py). Under a white law
 %   C = I and z = R e: the two are the same.
 %
 %   THE DEFICIT. For Gaussian data the winsorised etilde = R (e + D) has
@@ -84,7 +84,7 @@ function [D, du, dTrace] = winsorDeficit(P, E, X, excl, c, scale, nL)
 %     expected Omega of 3000 AR(1) arcs (phi 0.9) and white arcs equals
 %     s - du within four Monte Carlo standard errors at lags 0..2
 %     (test_precision testWinsorDeficitMakesEveryLagConsistent; the
-%     mirror, dev/validation/wp182_winsor_mirror.py: within 1 se for white,
+%     mirror, tests/oracles/wp182_winsor_mirror.py: within 1 se for white,
 %     AR(1) phi 0.5 .. 0.98, an AR(2), and two axes with exclusions). h is
 %     interpolated to ~1e-6 absolute (pchip on 801 points, mirrored against
 %     direct quadrature). The projector is W = I - Q Q' from a column-

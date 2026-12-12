@@ -145,7 +145,7 @@ end
     % WP-131: the band z/sqrt(nE) is that of a CORRELATION; the verdict tested
     % the covariance R, so its false-alarm rate and power scaled with the
     % residuals' variance (white noise at sigma 2 failed every time, a real
-    % AR(1) leftover at sigma 0.5 was never seen; dev/validation/wp131_kernel_mirror.py).
+    % AR(1) leftover at sigma 0.5 was never seen; tests/oracles/wp131_kernel_mirror.py).
     % The verdict reads Rn = R(tau)_ij / sqrt(R0_ii R0_jj); c.R stays the covariance.
     sd = sqrt(max(diag(reshape(R(1,:,:), d, d)), realmin));
     Rn = R ./ reshape(sd * sd.', [1 d d]);

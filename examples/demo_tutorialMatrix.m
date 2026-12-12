@@ -56,7 +56,7 @@ function [R, s] = demo_tutorialMatrix(varargin)
 %                                free heights minus the prior's value, m)
 %
 %   ACCURACY
-%     Measured values are printed and pinned in dev/tests/test_fit.m
+%     Measured values are printed and pinned in tests/test_fit.m
 %     (testDemoTutorialMatrixIsTheManualsTutorial): the estimates within 3 formal
 %     sigma of the planted heights, sigma0 within the chi-square band of 9
 %     degrees of freedom, sum(r) = 9 to 1e-10, the planted blunder flagged by

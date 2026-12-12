@@ -64,7 +64,7 @@ function [R, s] = demo_tutorialStreaming(varargin)
 %   Created 2026-10-29 (CET, UTC+01:00) with assistance from Claude
 %   (Anthropic), model Claude Opus 5.5 -- WP-159: the Manual had no runnable
 %   first streaming case, and prepareDay no worked example outside
-%   template/kbr_variational.
+%   examples/template/kbr_variational.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-018, D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 

@@ -22,7 +22,7 @@ function maxCorr = whitenessCorr(series, maxLag)
 %     the statistic is a sampling quantity. White noise of n = 4000 stays
 %     below 3/sqrt(n), an AR(1) with phi = 0.8 lies above it, both inside
 %     [0, 1] (test_streamUtils (testMaxLagCorrWhiteVsCorrelated)), as in the
-%     Python mirror dev/validation/v9verify.py (HANDOVER 6.1.4, Python mirrors
+%     Python mirror tests/oracles/v9verify.py (HANDOVER 6.1.4, Python mirrors
 %     row). WP-139.
 %
 %   EXAMPLE

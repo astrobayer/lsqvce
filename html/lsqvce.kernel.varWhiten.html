@@ -62,7 +62,7 @@ EXACTNESS
   With the startup block, the operator equals the dense block-Cholesky
   inverse chol(C,&#x27;lower&#x27;)^-1 ROW FOR ROW (C the block-Toeplitz covariance):
   relative difference ~1e-10, and the GLS solution through it matches the
-  dense solve to 1e-9 (dev/validation/v6verify.py tests 5-6). Not an
+  dense solve to 1e-9 (tests/oracles/v6verify.py tests 5-6). Not an
   approximation.
 
 ROW ORDERING -- EPOCH-MAJOR, exactly as LSQVCE.KERNEL.SEPARABLEWHITEN
@@ -92,7 +92,7 @@ isFirstBatch 1x1 logical  true: the exact stationary startup for epochs 1..p</pr
 <pre class="example">Reference: the dense GLS on the block-Toeplitz C of LSQVCE.KERNEL.VARACV.
 x and l&#x27;C^-1 l agree to 1e-8 relative for a VAR(1), d = 2
 (test_signalCore (testVarWhitenMatchesDenseGLS)); the Python mirror
-dev/validation/v8verify.py measures 2e-16 (HANDOVER 6.1.4, Python mirrors row). For a
+tests/oracles/v8verify.py measures 2e-16 (HANDOVER 6.1.4, Python mirrors row). For a
 VAR(2), d = 3, through LSQVCE.ENGINE.COVMODEL against the dense factor
 of its own Cfcn: A&#x27;A and l&#x27;l to 1e-9, A&#x27;l to 1e-8 (test_parallel
 (testVarWhitenEqualsDenseDecorrelation)), two batches the whole arc to

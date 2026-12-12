@@ -116,7 +116,7 @@ function r = armaACV(a, b, n)
         % a sparse AR polynomial ([1 0 phi], a seasonal [1 0..0 -phi]) has an
         % h that is exactly 0 at most samples long before it has decayed: the
         % one-sample test stopped at 512 and r(0) of [1 0 0.998] came out 36 %
-        % low (dev/validation/wp131_kernel_mirror.py)
+        % low (tests/oracles/wp131_kernel_mirror.py)
         tail = sum(h(end-min(nh, K)+1:end).^2);
         if tail < eps^2 * sum(h.^2) || nh >= 2^20, break, end
         nh = 2*nh;

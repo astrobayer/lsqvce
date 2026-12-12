@@ -1,5 +1,5 @@
 # lsqvce measurements - tier A on the self-hosted runner, NOT a gate.
-# A measurement script under dev/validation/ runs once in MATLAB; its log and
+# A measurement script under tests/oracles/ runs once in MATLAB; its log and
 # its diary file are the record (an artifact, never committed: measurement
 # output stays out of the public repository). The numbers that matter are
 # copied into HANDOVER by hand, with this run's URL.
@@ -25,5 +25,5 @@ jobs:
     with:
       timeout-minutes: 60
       artifact-name: wp156_acceptance_measure
-      artifacts: dev/validation/wp156_acceptance_measure.txt
-      command: setenv('LSQVCE_CI', '1'); cd('dev/validation'); wp156_acceptance_measure('wp156_acceptance_measure.txt')
+      artifacts: tests/oracles/wp156_acceptance_measure.txt
+      command: setenv('LSQVCE_CI', '1'); cd('tests/oracles'); wp156_acceptance_measure('wp156_acceptance_measure.txt')

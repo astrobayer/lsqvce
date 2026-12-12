@@ -45,7 +45,7 @@ function [R, s] = demo_tutorialBatch(varargin)
 %       .nonlinear  1x1 struct   step 5: .truth .x0 .x .se .passes .stopReason
 %
 %   ACCURACY
-%     Measured values are printed and pinned in dev/tests/test_fit.m
+%     Measured values are printed and pinned in tests/test_fit.m
 %     (testDemoTutorialBatchIsTheManualsTutorial): step 4's estimates within
 %     4 of its formal sigma of the truth, the batched solve
 %     equal to the matrix kind to 1e-10 relative, step 4's sigma0 within 10 %
