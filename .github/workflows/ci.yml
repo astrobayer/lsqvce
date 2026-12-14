@@ -113,14 +113,19 @@ jobs:
   # with the Parallel Computing Toolbox for test_parallel. NOT run here:
   # tools/audit_tree.py and the oracle scripts of `local`'s script (the
   # shared hosted workflow has no script step); they run on A8 when the
-  # owner takes the commits onto a branch. 15 minutes is a bound not yet
-  # measured on a hosted machine; the first run replaces it.
+  # owner takes the commits onto a branch.
+  # 25 minutes, MEASURED on the first hosted run (49244871392, 2026-12-14,
+  # 861 of 861 passed on both): ubuntu-latest 6:30 in all (the suite
+  # 3:55); windows-latest 16:21 (MATLAB installed in 3:01, the suite 9:50,
+  # and 3:17 for storing the MATLAB cache, which only a run without a
+  # cache pays). That Windows job passed its suite and was then CANCELLED
+  # by the 15 minutes this bound first had.
   hosted:
     if: ${{ github.event_name == 'pull_request' || inputs.hosted }}
     uses: astrobayer/ci-actions/.github/workflows/matlab-hosted.yml@v3.0.1
     with:
       products: Parallel_Computing_Toolbox
-      timeout-minutes: 15
+      timeout-minutes: 25
       artifacts: tests/last_run_all.txt
       shards: |
         [{"name": "fast", "command": "setenv('LSQVCE_CI', '1'); runTest_lsqvce"}]
