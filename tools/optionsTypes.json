@@ -1,0 +1,19 @@
+{
+ "TaskDefinition_addSystem": {
+  "Settings": "data"
+ },
+ "contribution": {
+  "GroupBy": "data"
+ },
+ "makeLoader": {
+  "CommonPlan": "data",
+  "Priors": "data"
+ },
+ "outliers": {
+  "GroupBy": "data"
+ },
+ "vce": {
+  "GroupBy": "data",
+  "Groups": "data"
+ }
+}

@@ -196,7 +196,7 @@ classdef TaskDefinition < handle
                 varargin
             end
             [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
-                "TaskDefinition_addSystem", ["Prepare" "Settings" "Arcs" "Id"], varargin);
+                "TaskDefinition_addSystem", ["Prepare" "Settings" "Arcs"], varargin);
             data = dataArguments_TaskDefinition_addSystem(dataPairs{:});
             obj.requireKind("streaming", 'addSystem');
             have = string(cellfun(@(s) s.Name, obj.Systems, 'UniformOutput', false));
@@ -560,6 +560,5 @@ arguments
     data.Prepare = []
     data.Settings (1,1) struct = struct()
     data.Arcs = []
-    data.Id = []
 end
 end

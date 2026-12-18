@@ -14819,7 +14819,7 @@ toolbox's rules. The runner registers the two class-based carried suites, and
 `declaredPoints` counts the points of a class-based suite. (2) 53 functions and methods are
 converted by ci-admin's `convertToEngine.py` from their arguments blocks: names, defaults,
 classes, sizes and validators are those of 9.0.2; data given by name (a task, a noise law,
-a handle) stay in a local `dataArguments`, which check 31 does not count as an option.
+a handle, a group key that may be a function handle, a prior or plan struct, a free `Settings` bag) stay in a local `dataArguments`, which check 31 does not count as an option. A name its block declared without a class is typed by ci-admin's rule (standard, section 2, as amended 2026-12-18): validators, help, default, and `tools/optionsTypes.json` (7 decisions by hand), so `Verbose`, `SystemId`, `ObservationTypes`, `ArmaP`, `ArmaN` and the like are options. The retyping found a conversion defect and fixed it: `engine.adjustBlock` asked `isfield(opt, 'Provenance')` after `Provenance` had become data, so a fit's resolved options were never recorded; it reads `data.Provenance` now, and the generator rewrites such a test for every data name.
 (3) `lsqvce.Options` stays the one settings object of `fit` (it does work: the group
 merge, `engineArgs`, `validate`, `disp`), and its constructor takes the options through
 the engine: the target `Options`, written by hand, with the five groups as sub-options
@@ -14839,4 +14839,6 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
 
 **Verdicts.** Tier B: `tools/audit_tree.py` CLEAN with the Manual rebuilt by pandoc;
 `tools/audit_selftest.py` every fault caught, healthy copies silent. Tier A and CI: below.
+
+**Count predicted before the run.** Fast tier = `main`'s, measured the same day on the PC (861 / 861, 29 suites), + 44 carried (`tOptionsEngine` 38, `tOptionsConformance` 6) + 4 (`test_optionSet`) = **909**, 31 suites.
 

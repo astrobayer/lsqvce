@@ -340,9 +340,8 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "makeLoader", ...
-    ["ObservationTypes", "Covariance", "Arcs", "LocalsPerArc", "SystemId", "Priors", ...
-     "CommonParams", "LocalParams", "ProcessingOptions", "PrepareDay", ...
-     "CommonPlan"], varargin);
+    ["Covariance", "Arcs", "LocalsPerArc", "Priors", "CommonParams", "LocalParams", ...
+     "PrepareDay", "CommonPlan"], varargin);
 data = dataArguments(dataPairs{:});
     if ~isa(buildDay, 'function_handle')
         error('lsqvce:makeLoader:buildDay', 'buildDay must be a function handle.');
@@ -357,9 +356,9 @@ data = dataArguments(dataPairs{:});
     % NOTE: `opt` in THIS function is the Name-Value options; the RUNTIME struct
     % the engine hands to .closure / .batch is `runOpt` (help, THE RUNTIME runOpt).
     covSpec = data.Covariance;
-    prep = preparedSpec(data.PrepareDay, buildDay, data.ProcessingOptions);
+    prep = preparedSpec(data.PrepareDay, buildDay, opt.ProcessingOptions);
 
-    obsTypes = cellstr(data.ObservationTypes);
+    obsTypes = cellstr(opt.ObservationTypes);
     if isempty(obsTypes)
         error('lsqvce:makeLoader:noObsTypes', 'Provide ''observationTypes''.');
     end
@@ -474,7 +473,7 @@ data = dataArguments(dataPairs{:});
     % constrained local columns of that day). The
     % accumulator, the elimination, the sweeps and the redundancy count treat
     % them exactly as data (Koch: a prior is a group with a redundancy).
-    L.priors = validatePriors(data.Priors, plan, data.SystemId, data.LocalParams, opt.NameColumn);
+    L.priors = validatePriors(data.Priors, plan, opt.SystemId, data.LocalParams, opt.NameColumn);
     checkStreamNames(obsTypes, L.priors);
     for g = 1:numel(L.priors)
         ot = L.priors(g).obsType;
@@ -482,7 +481,7 @@ data = dataArguments(dataPairs{:});
         covSpec.(ot) = struct('type', 'diag', 'sigma', 1, 'estimate', L.priors(g).estimate, 'arcFactors', false);
     end
     L.isLoader = true;
-    L.sysID    = data.SystemId;
+    L.sysID    = opt.SystemId;
     L.nl       = nlFinal;
     L.obsTypes = obsTypes;
     L.cov      = covSpec;
@@ -492,7 +491,7 @@ data = dataArguments(dataPairs{:});
     % agree on it -- pass nc = L.nc to adjustBlock, or the explicit scalar).
     L.common   = data.CommonParams;
     L.local    = data.LocalParams;
-    L.procOpt  = data.ProcessingOptions;
+    L.procOpt  = opt.ProcessingOptions;
     if opt.Scoped && ~isempty(data.CommonPlan)
         % L11 WP-75 (v4): fit builds the COMMON plan over the GLOBAL day
         % calendar (it spans systems) and passes it in; nc is the plan's.
@@ -513,7 +512,7 @@ data = dataArguments(dataPairs{:});
     % without a declared schedule (R6 WP-102), and an anonymous function
     % cannot capture a struct field that does not exist yet.
     dayAccessor = @(day, obsType) cachedDay(buildDay, cache, arcCounts, capacity, day, obsType, ...
-                                            data.CommonParams, data.LocalParams, data.ProcessingOptions, ...
+                                            data.CommonParams, data.LocalParams, opt.ProcessingOptions, ...
                                             plan, data.CommonPlan, prep);
     disc = struct('dayFcn', dayAccessor, 'counts', arcCounts);   % the discovery instrument
     L.meta    = @(varargin) metaOf(obsTypes, data.Arcs, ...
@@ -1760,15 +1759,12 @@ end
 function data = dataArguments(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
-    data.ObservationTypes = {}
     data.Covariance (1,1) struct = struct()
     data.Arcs = []
     data.LocalsPerArc = []
-    data.SystemId = 1
     data.Priors = []
     data.CommonParams cell = {}
     data.LocalParams cell = {}
-    data.ProcessingOptions (1,1) struct = struct()
     data.PrepareDay = []
     data.CommonPlan = []
 end
