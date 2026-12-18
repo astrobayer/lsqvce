@@ -1,4 +1,4 @@
-function out = psdVCE(Q, T, Sprior, opt)
+function out = psdVCE(Q, T, Sprior, varargin)
 %LSQVCE.ENGINE.PSDVCE  Per-bin spectral amplitudes by variance component estimation.
 %
 %   out = LSQVCE.ENGINE.PSDVCE(Q, T, Sprior)
@@ -123,10 +123,11 @@ arguments
     Q (:,:) double
     T (:,:) double
     Sprior (:,1) double {mustBeNonnegative, mustBeFinite}
-    opt.Gamma (1,1) double {mustBePositive, mustBeLessThanOrEqual(opt.Gamma, 1)} = 1
-    opt.Smooth (1,1) double {mustBeInteger, mustBeNonnegative} = 0
-    opt.FreezeRedundancy (1,1) double {mustBeNonnegative} = 0
 end
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("psdVCE", string.empty, varargin);
     L = numel(Sprior);
     if size(Q, 1) ~= L || size(T, 1) ~= L
         error('lsqvce:psdVCE:shapeMismatch', ...

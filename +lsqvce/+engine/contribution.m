@@ -1,4 +1,4 @@
-function con = contribution(acc, sol, opt)
+function con = contribution(acc, sol, varargin)
 %LSQVCE.ENGINE.CONTRIBUTION  Per-group information share of the solution (contribution).
 %
 %   con = LSQVCE.ENGINE.CONTRIBUTION(acc, sol)
@@ -116,16 +116,12 @@ function con = contribution(acc, sol, opt)
 arguments
     acc
     sol
-    opt.GroupBy = 'system'
-    opt.Level (1,1) double {mustBeMember(opt.Level, [1 2])} = 1
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
-    opt.MinRedundancy (1,1) double {mustBePositive} = 50
-    opt.Verbose (1,1) logical = false
 end
-
-    % WP-39 stage (b): typed `arguments` signature (names already
-    % UpperCamelCase; NAME matching case-insensitive per MATLAB semantics).
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("contribution", ["GroupBy"], varargin);
+data = dataArguments(dataPairs{:});
     o = opt;
 
     % ---- Level 1: exact per-group common-trace share ----------------------
@@ -191,4 +187,11 @@ function s = ternaryStr(c, a, b)
 %TERNARYSTR  Inline string conditional: a if c else b.
 %   INPUT  c 1x1 logical; a,b char   OUTPUT s char
     if c, s = a; else, s = b; end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.GroupBy = 'system'
+end
 end

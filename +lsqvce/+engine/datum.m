@@ -1,4 +1,4 @@
-function [B, info] = datum(N, opt)
+function [B, info] = datum(N, varargin)
 %LSQVCE.ENGINE.DATUM  Detect a datum defect and construct the datum matrix B.
 %
 %   [B, info] = LSQVCE.ENGINE.DATUM(N) inspects a (possibly rank-deficient) normal
@@ -106,11 +106,11 @@ function [B, info] = datum(N, opt)
 % semantics; enum VALUES case-sensitive lowercase).
 arguments
     N
-    opt.DatumB double = []
-    opt.Tol (1,1) double {mustBePositive} = 1e-10
-    opt.Verbose (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("datum", string.empty, varargin);
 o = struct('datumB', opt.DatumB, 'tol', opt.Tol, 'verbose', opt.Verbose);
 
 u = size(N, 1);

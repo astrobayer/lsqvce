@@ -1,4 +1,4 @@
-function out = toeplitzCofactor(c, opt)
+function out = toeplitzCofactor(c, varargin)
 %LSQVCE.KERNEL.TOEPLITZCOFACTOR  Symmetric Toeplitz cofactor matrix from a lag vector.
 %
 %   Q     = LSQVCE.KERNEL.TOEPLITZCOFACTOR(c)                 (dense N x N)
@@ -82,10 +82,11 @@ function out = toeplitzCofactor(c, opt)
     % semantics; enum VALUES case-sensitive lowercase).
 arguments
     c
-    opt.Form (1,1) string {mustBeMember(opt.Form, ["dense","apply"])} = "dense"
-    opt.Check (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("toeplitzCofactor", string.empty, varargin);
     c = c(:);
     N = numel(c);
     if N < 1

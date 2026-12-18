@@ -1,4 +1,4 @@
-function [t, info] = traceEstimate(M, opt)
+function [t, info] = traceEstimate(M, varargin)
 %LSQVCE.ENGINE.TRACEESTIMATE  Stochastic (Hutchinson) trace estimator, Ellmer 2018 6.5.6.
 %
 %   t = LSQVCE.ENGINE.TRACEESTIMATE(M)
@@ -147,13 +147,11 @@ function [t, info] = traceEstimate(M, opt)
 
 arguments
     M
-    opt.ProbeBlock double = []
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.Size double {mustBeScalarOrEmpty} = []
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
-    opt.Distribution (1,1) string {mustBeMember(opt.Distribution, ["rademacher","gaussian"])} = "rademacher"
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("traceEstimate", string.empty, varargin);
     narginchk(1, inf);
 
     dist = lower(char(opt.Distribution));

@@ -247,15 +247,16 @@ classdef Options
     end
 
     methods
-        function obj = Options(nv)
-            % WP-191 (D-011): the same name matching as lsqvce.fit's nv.?lsqvce.Options
-            % (any case; an odd argument count is refused by MATLAB, not an index error).
-            arguments
-                nv.?lsqvce.Options
+        function obj = Options(varargin)
+            % The options standard: the values come through the common options
+            % engine (target "Options" of lsqvce.optionSet: pairs, a struct, or
+            % both; names exact); OnPass is data (a function handle).
+            [o, dataPairs] = lsqvce.internal.optionsEntry("Options", "OnPass", varargin);
+            for f = string(fieldnames(rmfield(o, "meta")))'
+                obj.(f) = lsqvce.Options.withoutMeta(o.(f));
             end
-            names = fieldnames(nv);
-            for k = 1:numel(names)
-                obj.(names{k}) = nv.(names{k});
+            for k = 1:2:numel(dataPairs)
+                obj.(dataPairs{k}) = dataPairs{k + 1};
             end
             obj.validate();
         end
@@ -394,15 +395,47 @@ classdef Options
     end
 
     methods (Static)
+        function obj = over(obj, args)
+        %OVER  The options a call CHOSE, laid over OBJ (lsqvce.fit's pairs over an object).
+        %   A group given in part overrides the fields it names and keeps OBJ's others
+        %   (WP-131). What the engine took from defaults (o.meta.assumed) is not chosen.
+            [o, dataPairs] = lsqvce.internal.optionsEntry("Options", "OnPass", args);
+            assumed = string(o.meta.assumed);
+            for f = string(fieldnames(rmfield(o, "meta")))'
+                if isstruct(o.(f))
+                    s = obj.(f);
+                    for g = string(fieldnames(lsqvce.Options.withoutMeta(o.(f))))'
+                        if ~any(assumed == f + "." + g) && ~any(assumed == f)
+                            s.(g) = o.(f).(g);
+                        end
+                    end
+                    obj.(f) = s;
+                elseif ~any(assumed == f)
+                    obj.(f) = o.(f);
+                end
+            end
+            for k = 1:2:numel(dataPairs)
+                obj.(dataPairs{k}) = dataPairs{k + 1};
+            end
+            obj.validate();
+        end
+        function s = withoutMeta(s)
+        %WITHOUTMETA  A group struct without the engine's stamp (the groups refuse unknown fields).
+            if isstruct(s) && isfield(s, "meta")
+                s = rmfield(s, "meta");
+            end
+        end
         function s = noiseEstimationDefaults()
-        %NOISEESTIMATIONDEFAULTS  The NoiseEstimation group's defaults, one authority (WP-192).
-            s = struct('Grid', 60, 'Whitener', "toeplitz", ...
-                       'Smooth', 1, 'FreezeRedundancy', 1, 'SkipThreshold', 0.2);   % WP-154: Smooth 1
+        %NOISEESTIMATIONDEFAULTS  The NoiseEstimation group's defaults: the schema's (one authority).
+            s = lsqvce.Options.groupFromSchema("NoiseEstimation");
         end
         function s = diagnosticsDefaults()
-            s = struct('Alpha', 1e-3, 'Bonferroni', true, 'Beta', 0.2, 'RMin', 0.01, ...
-                       'RWeak', 0.1, 'Test', "auto", 'RobustCheck', true, ...
-                       'Store', "all", 'NWorst', 1000);
+            s = lsqvce.Options.groupFromSchema("Diagnostics");
+        end
+        function s = groupFromSchema(name)
+        %GROUPFROMSCHEMA  One group's defaults, read from the target "Options" (the schema is the authority).
+            o = lsqvce.optionSet("Options");
+            s = lsqvce.Options.withoutMeta(o.(name));
         end
         function g = mergeGroup(d, s, name)
         %MERGEGROUP  Partial struct s onto defaults d; unknown fields refused.
@@ -421,15 +454,15 @@ classdef Options
         end
         function s = robustOptsDefaults()
         %ROBUSTOPTSDEFAULTS  The RobustOpts group's defaults, one authority (WP-191).
-            s = struct('Tuning', [], 'MaxPasses', 30, 'Tolerance', 1e-8, 'Stall', 1e-3);   % WP-192 (A-009)
+            s = lsqvce.Options.groupFromSchema("RobustOpts");
         end
         function s = parallelDefaults()
         %PARALLELDEFAULTS  The Parallel group's defaults, one authority (WP-191).
-            s = struct('Mode', "serial", 'DistributeDays', false, 'Threshold', 8);
+            s = lsqvce.Options.groupFromSchema("Parallel");
         end
         function d = gaussNewtonDefaults()
         %GAUSSNEWTONDEFAULTS  The GaussNewton group's defaults, one authority (WP-166).
-            d = struct('TolF', 1e-10, 'Lambda0', 1e-6, 'NoiseFloor', false);
+            d = lsqvce.Options.groupFromSchema("GaussNewton");
         end
         function d = groupDefaults()
             d = struct('NoiseEstimation', lsqvce.Options.noiseEstimationDefaults(), ...

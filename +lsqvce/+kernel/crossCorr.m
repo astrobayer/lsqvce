@@ -1,4 +1,4 @@
-function c = crossCorr(w, d, opt)
+function c = crossCorr(w, d, varargin)
 %LSQVCE.KERNEL.CROSSCORR  Cross-axis / temporal correlation of the whitened residuals.
 %
 %   c = LSQVCE.KERNEL.CROSSCORR(w, d, 'Name', value, ...)
@@ -107,11 +107,11 @@ function c = crossCorr(w, d, opt)
 arguments
     w
     d
-    opt.MaxLag (1,1) double {mustBeInteger, mustBePositive} = 20
-    opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha,1)} = 0.05
-    opt.Plot (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("crossCorr", string.empty, varargin);
     narginchk(2,inf);
 
     validateattributes(w, {'double'}, {'vector','finite','nonempty'}, mfilename, 'w', 1);

@@ -131,72 +131,73 @@ classdef SystemDefinition < handle
     end
 
     methods
-        function addLocal(obj, names, opts)
+        function addLocal(obj, names, varargin)
             arguments
                 obj (1,1) lsqvce.SystemDefinition
                 names {mustBeText, mustBeNonzeroLengthText}
-                opts.Scope (1,1) string {mustBeMember(opts.Scope, ["arc", "day", "system"])} = "arc"
-                opts.Valid double = []
-                opts.Info table = table()
             end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "SystemDefinition_addLocal", ["Info"], varargin);
+            data = dataArguments_SystemDefinition_addLocal(dataPairs{:});
             names = lsqvce.TaskDefinition.nameList(names);
             lsqvce.TaskDefinition.checkNew(names, obj.localNames(), 'local parameter');
             valid = lsqvce.TaskDefinition.checkValid(opts.Valid);
-            info = lsqvce.TaskDefinition.infoRows(opts.Info, numel(names));
+            info = lsqvce.TaskDefinition.infoRows(data.Info, numel(names));
             for k = 1:numel(names)
                 obj.Locals(end + 1) = struct('Name', names(k), 'Scope', opts.Scope, ...
                                              'Valid', valid, 'Info', info{k});
             end
         end
 
-        function addStream(obj, name, opts)
+        function addStream(obj, name, varargin)
             arguments
                 obj (1,1) lsqvce.SystemDefinition
                 name (1,1) string {mustBeNonzeroLengthText}
-                opts.Build = []
-                opts.Noise lsqvce.Noise {mustBeScalarOrEmpty} = lsqvce.Noise.empty
-                opts.Estimate string {mustBeScalarOrEmpty, ...
-                                      mustBeMember(opts.Estimate, ["law", "scale", "none"])} = string.empty
-                opts.ArcFactors logical {mustBeScalarOrEmpty} = logical.empty
-                opts.Axes (1,1) double {mustBeInteger, mustBePositive} = 1
-                opts.Arcs = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "SystemDefinition_addStream", ["Build" "Noise" "Arcs"], varargin);
+            data = dataArguments_SystemDefinition_addStream(dataPairs{:});
             if ~isvarname(name)
                 error('lsqvce:SystemDefinition:badName', ...
                       ['Stream name "%s" must be a valid MATLAB identifier (letters, digits, ' ...
                        'underscores, starting with a letter).'], name);
             end
             lsqvce.TaskDefinition.checkNew(name, string({obj.Streams.Name}), 'stream');
-            if isempty(opts.Build) || isempty(opts.Noise)
+            if isempty(data.Build) || isempty(data.Noise)
                 error('lsqvce:SystemDefinition:missingArgument', ...
                       'addStream("%s", ...) needs Build=@build and Noise=lsqvce.Noise.<law>(...).', name);
             end
-            lsqvce.TaskDefinition.checkHandle(opts.Build, 'Build');
+            lsqvce.TaskDefinition.checkHandle(data.Build, 'Build');
             % WP-191 (D-012): the schedule this stream will be read with, by fit's rule --
             % its own, or the system's when it has none (a system struct is the engine's
             % per-stream form and is left to fit)
-            if ~isempty(opts.Arcs)
-                lsqvce.SystemDefinition.checkArcs(opts.Arcs, sprintf('Stream "%s": Arcs', name));
+            if ~isempty(data.Arcs)
+                lsqvce.SystemDefinition.checkArcs(data.Arcs, sprintf('Stream "%s": Arcs', name));
             elseif ~isempty(obj.Arcs) && ~isstruct(obj.Arcs)
                 lsqvce.SystemDefinition.checkArcs(obj.Arcs, ...
                     sprintf('System "%s": Arcs (the schedule of stream "%s")', obj.Name, name));
             end
-            obj.Streams(end + 1) = struct('Name', name, 'Build', opts.Build, 'Noise', opts.Noise, ...
+            obj.Streams(end + 1) = struct('Name', name, 'Build', data.Build, 'Noise', data.Noise, ...
                                           'Estimate', opts.Estimate, 'ArcFactors', opts.ArcFactors, ...
-                                          'Axes', opts.Axes, 'Arcs', {opts.Arcs});
+                                          'Axes', opts.Axes, 'Arcs', {data.Arcs});
         end
 
-        function addPrior(obj, name, opts)
+        function addPrior(obj, name, varargin)
             arguments
                 obj (1,1) lsqvce.SystemDefinition
                 name (1,1) string {mustBeNonzeroLengthText}
-                opts.On (1,1) string = ""
-                opts.L double = []
-                opts.Value double = 0
-                opts.Sigma double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
-                opts.Estimate (1,1) string {mustBeMember(opts.Estimate, ["none", "scale"])} = "none"
-                opts.From (1,1) double {mustBeInteger, mustBePositive} = 1
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry( ...
+                "SystemDefinition_addPrior", string.empty, varargin);
             obj.Priors(end + 1) = lsqvce.TaskDefinition.priorEntry(name, opts, string({obj.Priors.Name}));
         end
     end
@@ -313,4 +314,20 @@ classdef SystemDefinition < handle
             end
         end
     end
+end
+
+function data = dataArguments_SystemDefinition_addLocal(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Info table = table()
+end
+end
+
+function data = dataArguments_SystemDefinition_addStream(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Build = []
+    data.Noise lsqvce.Noise {mustBeScalarOrEmpty} = lsqvce.Noise.empty
+    data.Arcs = []
+end
 end

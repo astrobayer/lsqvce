@@ -14804,3 +14804,39 @@ audit 26 resolves them.
 the 83 unit pages regenerated (13 had help that named `dev/`). No MATLAB here: CI on A8 runs
 the fast tier.
 
+
+### 12.138 WP-205 — every option through the common options engine (2026-12-18, model Claude Opus 5.5, tier A on the owner's PC through the MATLAB bridge; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 205 | The options standard of every astrobayer toolbox (ci-admin `docs/OPTIONS_STANDARD.md`, draft PR ci-admin #67; the owner, 2026-12-18: "I wanted one single scheme for all. It starts to become a confusing mix", "I want it applied to all repos", "Let's go for the three waves"): every name-value option through the common options engine; the front `lsqvce.optionSet`; `lsqvce.Options` built through it, its group defaults held by the schema. Version 10.0.0 | 204 | **DONE** (2026-12-18; v10.0.0) |
+
+**What changed.** (1) The carried files, word for word from ci-admin `options/` and pinned
+there: `+lsqvce/private/optionsEngine.m` (engine 1.2.0), `+lsqvce/+internal/optionsEntry.m`
+(1.1.0), `tests/tOptionsEngine.m`, `tests/tOptionsConformance.m`. `tools/audit_tree.py`
+leaves them out (`CARRIED`, in `pglob`): they follow the organisation's text, not this
+toolbox's rules. The runner registers the two class-based carried suites, and
+`declaredPoints` counts the points of a class-based suite. (2) 53 functions and methods are
+converted by ci-admin's `convertToEngine.py` from their arguments blocks: names, defaults,
+classes, sizes and validators are those of 9.0.2; data given by name (a task, a noise law,
+a handle) stay in a local `dataArguments`, which check 31 does not count as an option.
+(3) `lsqvce.Options` stays the one settings object of `fit` (it does work: the group
+merge, `engineArgs`, `validate`, `disp`), and its constructor takes the options through
+the engine: the target `Options`, written by hand, with the five groups as sub-options
+(`"NoiseEstimation.Grid", 16` addresses one field). The schema now holds the group
+defaults; `noiseEstimationDefaults` and the others read it (one authority), and checks 23
+and 27 read the group fields from there - check 27 had passed vacuously with 0 fields after
+the move, which the self-test caught (`add_dead_group_field` now injects into the schema).
+`lsqvce.fit` and `engine.fitDeclaration` take an optional `Options` object, then pairs or a
+struct; `Options.over` lays only what the call CHOSE over the object, a partial group field
+by field (WP-131 kept). `OnPass` is data. (4) **Breaking:** option names are exact (D-011's
+any-case matching ends); a wrong option is `lsqvce:options:<kind>`; the class keeps its own
+identifiers (`lsqvce:Options:badGrid`, `badVerbose`, `badWhitener`, `badGroupField`).
+(5) `tests/test_optionSet.m` (4 points, contract): the front, the schema as the authority
+of the defaults, the three call forms of `Options`, and `over`. `optionSet` is exempted
+from the other six categories with a reason; a row in `tools/tiers.csv`; its page,
+`index.html` and `helptoc.xml`. The length ceilings fell where the arguments blocks left.
+
+**Verdicts.** Tier B: `tools/audit_tree.py` CLEAN with the Manual rebuilt by pandoc;
+`tools/audit_selftest.py` every fault caught, healthy copies silent. Tier A and CI: below.
+

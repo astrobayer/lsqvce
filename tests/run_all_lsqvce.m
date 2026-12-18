@@ -158,7 +158,10 @@ function results = run_all_lsqvce(root, skip)
         fullfile(root, 'tests','test_speedBudget.m'), ...
         fullfile(root, 'tests','test_examples.m'), ...
         fullfile(root, 'tests','test_taskDefinition.m'), ...  % WP-160
-        fullfile(root, 'tests','test_helpExamples.m') };      % WP-189
+        fullfile(root, 'tests','test_helpExamples.m'), ...    % WP-189
+        fullfile(root, 'tests','test_optionSet.m'), ...       % the options standard
+        fullfile(root, 'tests','tOptionsEngine.m'), ...       % carried (options standard)
+        fullfile(root, 'tests','tOptionsConformance.m') };    % carried (options standard)
     % Note: test_speed.m is a benchmark, not a pass/fail suite; run it manually.
 
     % WP-173: 'suite/point' entries leave single points to the deep tier.

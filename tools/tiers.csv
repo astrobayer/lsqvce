@@ -6,6 +6,7 @@ DayContext,USER,"what Prepare and Build know about their day: names, Settings, P
 DayData,USER,"the arcs one Build returns: addArc with local partials by name or as B"
 fit,USER,"the one user verb: fit(task, opts) -> Results"
 Options,USER,the one settings object for fit (typed knobs with engine defaults)
+optionSet,USER,"the front of the options standard: complete, check and stamp a function's options"
 Results,USER,"rich result object: solution, diagnostics, provenance, report()"
 report,USER,verdict printer (levels 0-4); Results.report forwards here
 solveContributions,USER,"solve a weighted combination of a fit's days (a bootstrap over days) from R.contributions()"

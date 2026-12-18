@@ -267,3 +267,9 @@ DayContext,vectorisation,Local rows of several names against one row per name ar
 DayData,metamorphic,it places given numbers into the engines cells without arithmetic; the fit it feeds is pinned bitwise in test_taskDefinition
 DayData,speed,its per-build cost is the ratio budget test_taskDefinition testTaskOverheadIsSmall (named there through TaskDefinition)
 DayData,vectorisation,Local rows of several names against one row per name are pinned bitwise through fit in test_taskDefinition testLocalByNameEqualsLocalAsMatrix
+optionSet,metamorphic,the front of the options standard computes nothing: it completes a struct of choices; its contract is test_optionSet; and the engine has its own suite (tOptionsEngine)
+optionSet,precision,the front of the options standard computes nothing: it completes a struct of choices; its contract is test_optionSet; and the engine has its own suite (tOptionsEngine)
+optionSet,reference,the front of the options standard computes nothing: it completes a struct of choices; its contract is test_optionSet; and the engine has its own suite (tOptionsEngine)
+optionSet,robustness,the front of the options standard computes nothing: it completes a struct of choices; its contract is test_optionSet; and the engine has its own suite (tOptionsEngine)
+optionSet,speed,the front of the options standard computes nothing: it completes a struct of choices; its contract is test_optionSet; and the engine has its own suite (tOptionsEngine)
+optionSet,vectorisation,the front of the options standard computes nothing: it completes a struct of choices; its contract is test_optionSet; and the engine has its own suite (tOptionsEngine)

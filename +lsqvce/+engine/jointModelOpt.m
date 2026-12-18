@@ -1,4 +1,4 @@
-function uo = jointModelOpt(model, streams, opt)
+function uo = jointModelOpt(model, streams, varargin)
 %LSQVCE.ENGINE.JOINTMODELOPT  Turn a joint-mode model struct into loader UserOpt.
 %
 %   uo = LSQVCE.ENGINE.JOINTMODELOPT(model, streams)
@@ -130,12 +130,13 @@ function uo = jointModelOpt(model, streams, opt)
 arguments
     model
     streams
-    opt.PsdMode (1,1) string {mustBeMember(opt.PsdMode, ["toeplitz","ar","arma"])} = "toeplitz"
-    opt.Sigma (1,1) double {mustBePositive} = 1
-    opt.Base (1,1) struct = struct()
 end
-
-    o = struct('PsdMode', char(opt.PsdMode), 'Sigma', opt.Sigma, 'Base', opt.Base);
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("jointModelOpt", ["Base"], varargin);
+data = dataArguments(dataPairs{:});
+    o = struct('PsdMode', char(opt.PsdMode), 'Sigma', opt.Sigma, 'Base', data.Base);
 
     if ~isstruct(model) || ~isfield(model, 'S')
         error('lsqvce:jointModelOpt:badModel', ...
@@ -280,4 +281,11 @@ function spec = lawSpecs(S, base)
     spec.type  = 'psd';
     spec.fNorm = (0:L-1).' / (2*(L-1));
     spec.S     = 2 * S / r0;
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Base (1,1) struct = struct()
+end
 end

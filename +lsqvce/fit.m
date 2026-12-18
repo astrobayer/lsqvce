@@ -1,4 +1,4 @@
-function R = fit(task, opts, nv)
+function R = fit(task, varargin)
 %LSQVCE.FIT  Fit a least-squares adjustment (optionally with VCE) to a declared task.
 %
 %   R = lsqvce.fit(task)                        every default (one GLS solve)
@@ -94,8 +94,9 @@ function R = fit(task, opts, nv)
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     task (1,1) {mustBeA(task, ["struct", "lsqvce.TaskDefinition"])}
-    opts (1,1) lsqvce.Options = lsqvce.Options()
-    nv.?lsqvce.Options
+end
+arguments (Repeating)
+    varargin
 end
     if isstruct(task)
         error('lsqvce:fit:structDeclaration', ...
@@ -104,6 +105,7 @@ end
                'declaration from v6 to v7"), or fit a compiled struct on the engine tier with ' ...
                'lsqvce.engine.fitDeclaration(data, ...).']);
     end
-    args = namedargs2cell(nv);
-    R = lsqvce.engine.fitDeclaration(task.declaration(), opts, args{:});
+    % The options standard: a lsqvce.Options object, then pairs or a struct of the
+    % target "Options" (lsqvce.optionSet); fitDeclaration completes and checks them.
+    R = lsqvce.engine.fitDeclaration(task.declaration(), varargin{:});
 end

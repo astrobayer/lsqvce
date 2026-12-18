@@ -1,4 +1,4 @@
-function out = outliers(acc, sol, opt)
+function out = outliers(acc, sol, varargin)
 %LSQVCE.ENGINE.OUTLIERS  Data snooping (Baarda) using exact partial redundancy.
 %
 %   out = LSQVCE.ENGINE.OUTLIERS(acc, sol, 'Name', value, ...)
@@ -108,12 +108,12 @@ function out = outliers(acc, sol, opt)
 arguments
     acc
     sol
-    opt.Threshold (1,1) double {mustBePositive} = 4.0
-    opt.GroupBy = 'arc'
-    opt.RMin (1,1) double {mustBeNonnegative} = 0.05
-    opt.Verbose (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("outliers", ["GroupBy"], varargin);
+data = dataArguments(dataPairs{:});
     narginchk(2,inf);
 
     % WP-131: outliers NEEDS the per-observation series; an accumulator in
@@ -122,7 +122,7 @@ end
     % parfor here (the same per-arc work, the series shipped back).
     pm = '';
     if strcmpi(lsqvce.util.getfielddef(acc.opt, 'Parallel', 'serial'), 'spmd'), pm = 'parfor'; end
-    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
+    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', data.GroupBy, ...
                          'Collect', true, 'Verbose', false, 'Parallel', pm);
 
     F = struct([]);
@@ -182,4 +182,11 @@ function m = maskOf(masks, s, ot, d, a)
     m = [];
     key = lsqvce.util.rowWeightKey(s, ot, d, a);
     if isKey(masks, key), m = masks(key); end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.GroupBy = 'arc'
+end
 end

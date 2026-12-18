@@ -1,4 +1,4 @@
-function out = redundancyLags(Abar, cholSigma, UiZ, ebar, nLag, opt)
+function out = redundancyLags(Abar, cholSigma, UiZ, ebar, nLag, varargin)
 %LSQVCE.KERNEL.REDUNDANCYLAGS  Per-lag redundancies s_n and residual sums Omega_n.
 %
 %   out = LSQVCE.KERNEL.REDUNDANCYLAGS(Abar, cholSigma, UiZ, ebar, nLag)
@@ -190,13 +190,11 @@ arguments
     UiZ (:,:) double
     ebar double
     nLag (1,1) double {mustBeInteger, mustBePositive}
-    opt.WantRbar (1,1) logical = false
-    opt.LocalBbar double = []
-    opt.LocalLl double = []
-    opt.Nugget double = []
-    opt.LawW double = []
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("redundancyLags", string.empty, varargin);
     [N, P] = size(Abar);
     if size(cholSigma,1) ~= N || size(cholSigma,2) ~= N
         error('lsqvce:redundancyLags:badW', ...
@@ -478,4 +476,3 @@ function z = toeplitzTimes(c, y)
     z = ifft(fft(e) .* fft([y(:); zeros(N, 1)]), 'symmetric');
     z = z(1:N);
 end
-

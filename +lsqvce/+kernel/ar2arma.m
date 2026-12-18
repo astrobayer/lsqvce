@@ -1,4 +1,4 @@
-function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
+function [a, b, s2] = ar2arma(aHi, s2Hi, q, varargin)
 %LSQVCE.KERNEL.AR2ARMA  Reduce a high-order AR to a compact ARMA(p,q) (Durbin's method).
 %
 %   [a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q)
@@ -94,10 +94,12 @@ arguments
     aHi
     s2Hi
     q
-    opt.ArmaP = 10
-    opt.ArmaN = 4096
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("ar2arma", ["ArmaP" "ArmaN"], varargin);
+data = dataArguments(dataPairs{:});
     aHi = aHi(:).';
     validateattributes(aHi,  {'double'}, {'row','finite','nonempty'}, mfilename, 'aHi', 1);
     validateattributes(s2Hi, {'double'}, {'scalar','finite','positive'}, mfilename, 's2Hi', 2);
@@ -107,8 +109,8 @@ end
     end
     s2Hi = s2Hi / aHi(1)^2;  aHi = aHi / aHi(1);   % WP-134: the same process, normalised
 
-    p = opt.ArmaP;
-    n = opt.ArmaN;
+    p = data.ArmaP;
+    n = data.ArmaN;
 
     validateattributes(p, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'ArmaP');
     validateattributes(n, {'numeric'}, {'scalar','integer','positive'}, mfilename, 'ArmaN');
@@ -177,4 +179,12 @@ end
              'just use the pure AR.'], max(abs(rtb)), numel(aHi)-1);
         a = aHi;  b = 1;  s2 = s2Hi;
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.ArmaP = 10
+    data.ArmaN = 4096
+end
 end

@@ -287,7 +287,7 @@ classdef Results < handle
             end
         end
 
-        function fh = plot(obj, kind, opt)
+        function fh = plot(obj, kind, varargin)
         %PLOT  One figure per question, from the Results alone (R5 M5 5c).
         %   fh = R.plot("residuals")     whitened residual per stream vs time
         %   fh = R.plot("contribution")  information share per stream
@@ -318,9 +318,11 @@ classdef Results < handle
         arguments
             obj
             kind (1,1) string
-            opt.Stream (1,1) string = ""
-            opt.Visible (1,1) logical = true
         end
+        arguments (Repeating)
+            varargin
+        end
+        opt = lsqvce.internal.optionsEntry("Results_plot", string.empty, varargin);
             switch lower(char(kind))
                 case 'residuals'
                     res = obj.residuals('Verbose', false);
@@ -506,7 +508,7 @@ classdef Results < handle
             T = obj.taskTable(task);
         end
 
-        function F = compare(obj, Rred, opt)
+        function F = compare(obj, Rred, varargin)
         %COMPARE  Is the extra parameter earning its place? (nested-model F test)
         %   F = R.compare(Rred)            R = the FULL model, Rred = the REDUCED (nested) one
         %   F = R.compare(Rred, Alpha=0.01, Verbose=false)
@@ -534,9 +536,11 @@ classdef Results < handle
         arguments
             obj
             Rred (1,1) lsqvce.Results
-            opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha, 1)} = 0.05
-            opt.Verbose (1,1) logical = false
         end
+        arguments (Repeating)
+            varargin
+        end
+        opt = lsqvce.internal.optionsEntry("Results_compare", string.empty, varargin);
             for Rk = {obj, Rred}
                 how = estimatedWeights(Rk{1});
                 if ~isempty(how)
@@ -720,7 +724,7 @@ classdef Results < handle
         % why they live here and not on the builder: a finished Results must be
         % readable without the object that produced it.
 
-        function [T, varargout] = convergence(obj, opt)
+        function [T, varargout] = convergence(obj, varargin)
         %CONVERGENCE  Tabulate (and optionally plot) why the loop stopped.
         %   T = R.convergence() returns a per-iteration table of the
         %   variance-factor and stochastic-model trajectory recorded in
@@ -800,9 +804,11 @@ classdef Results < handle
             % WP-39 c2: typed `arguments` signature (canonical Plot/Stream).
         arguments
             obj
-            opt.Plot (1,1) logical = false
-            opt.Stream (1,1) string = ""
         end
+        arguments (Repeating)
+            varargin
+        end
+        opt = lsqvce.internal.optionsEntry("Results_convergence", string.empty, varargin);
             o = struct('plot', opt.Plot, 'stream', char(opt.Stream));
 
             h = obj.requireHistory('convergence');
@@ -907,7 +913,7 @@ classdef Results < handle
                 'VariableNames', {'stream','sigma','arOrder','white','pValue'});
         end
 
-        function T = coefficients(obj, opt)
+        function T = coefficients(obj, varargin)
         %COEFFICIENTS  Estimates with formal errors and confidence bounds, as a table.
         %   T = R.coefficients()            95 % bounds
         %   T = R.coefficients(Alpha=0.01)  99 % bounds
@@ -940,8 +946,11 @@ classdef Results < handle
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
         arguments
             obj
-            opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha, 1)} = 0.05
         end
+        arguments (Repeating)
+            varargin
+        end
+        opt = lsqvce.internal.optionsEntry("Results_coefficients", string.empty, varargin);
             if ~isstruct(obj.sol) || ~isfield(obj.sol, 'Cxx') || isempty(obj.sol.Cxx)
                 error('lsqvce:Results:noCovariance', ...
                     'This Results carries no covariance (sol.Cxx); coefficients() needs one.');

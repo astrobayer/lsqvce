@@ -1,4 +1,4 @@
-function [out, info] = mapreduce(nTask, taskFcn, opt)
+function [out, info] = mapreduce(nTask, taskFcn, varargin)
 %LSQVCE.ENGINE.MAPREDUCE  Execution-strategy layer: serial | parfor | spmd.
 %
 %   [out, info] = LSQVCE.ENGINE.MAPREDUCE(nTask, taskFcn, 'Name', value, ...)
@@ -97,15 +97,12 @@ function [out, info] = mapreduce(nTask, taskFcn, opt)
 arguments
     nTask
     taskFcn
-    opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
-    opt.ParallelThreshold (1,1) double {mustBeNonnegative} = 8
-    opt.Reduce = []
-    opt.Init = []
-    opt.Combine = []
-    opt.AutoPool (1,1) logical = true
-    opt.Verbose (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("mapreduce", ["Reduce" "Init" "Combine"], varargin);
+data = dataArguments(dataPairs{:});
     narginchk(2, inf);
     validateattributes(nTask, {'numeric'}, {'scalar','integer','nonnegative'}, ...
                        mfilename, 'nTask', 1);
@@ -116,7 +113,7 @@ end
     % WP-39 stage (c) c1: typed `arguments` signature (canonical
     % UpperCamelCase; legacy casings keep matching -- MATLAB NV
     % semantics; enum VALUES case-sensitive lowercase).
-    o = struct('mode', char(opt.Parallel), 'threshold', opt.ParallelThreshold, 'reduce', opt.Reduce, 'init', opt.Init, 'combine', opt.Combine, 'autoPool', opt.AutoPool, 'verbose', opt.Verbose);
+    o = struct('mode', char(opt.Parallel), 'threshold', opt.ParallelThreshold, 'reduce', data.Reduce, 'init', data.Init, 'combine', data.Combine, 'autoPool', opt.AutoPool, 'verbose', opt.Verbose);
 
     mode = lower(o.mode);
     info = struct('mode', mode, 'fallback', '', 'nWorkers', 1);
@@ -269,3 +266,11 @@ function [out, ids] = workerTask(taskFcn, j, q)
     if onW, ids = lsqvce.util.log.inventory(); end
 end
 
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Reduce = []
+    data.Init = []
+    data.Combine = []
+end
+end

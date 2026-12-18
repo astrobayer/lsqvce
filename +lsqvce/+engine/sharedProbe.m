@@ -1,4 +1,4 @@
-function out = sharedProbe(U, opt)
+function out = sharedProbe(U, varargin)
 %LSQVCE.ENGINE.SHAREDPROBE  The once-per-iteration shared probe block UiZ = U^-1*Zbar.
 %
 %   out = LSQVCE.ENGINE.SHAREDPROBE(U)
@@ -90,15 +90,11 @@ function out = sharedProbe(U, opt)
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     U (:,:) double
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
-    opt.ProbeBlock double = []
-    opt.Distribution (1,1) string {mustBeMember(opt.Distribution, ["rademacher","gaussian"])} = "rademacher"
 end
-
-    % WP-39 stage (b): typed `arguments` signature (canonical UpperCamel:
-    % NumProbes, TraceSeed, ProbeBlock, Distribution -- legacy lowercase keeps
-    % matching, MATLAB NV semantics; enum VALUES case-sensitive lowercase).
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("sharedProbe", string.empty, varargin);
     o = struct('numProbes', opt.NumProbes, 'seed', opt.TraceSeed, ...
                'probeBlock', opt.ProbeBlock, 'distribution', char(opt.Distribution));
 
@@ -128,4 +124,3 @@ end
 
     out = struct('UiZ', UiZ, 'Zbar', Zbar, 'numProbes', Z, 'P', P);
 end
-

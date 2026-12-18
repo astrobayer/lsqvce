@@ -81,14 +81,24 @@ import zlib
 import xml.etree.ElementTree as ET
 
 
+# THE CARRIED FILES OF THE OPTIONS STANDARD (ci-admin docs/OPTIONS_STANDARD.md):
+# copied word for word from ci-admin options/ and pinned there, so they follow the
+# organisation's text, not this toolbox's rules; tOptionsConformance checks they are
+# the pinned ones. No check of this audit reads them.
+CARRIED = {'optionsEngine.m', 'optionsEntry.m', 'tOptionsEngine.m',
+           'tOptionsConformance.m'}
+
+
 def pglob(pattern, **kw):
     """glob.glob with POSIX separators on every platform (R6 WP-93, E-12).
     Every check derives unit names, tiers and index keys by string work on
     '/'-separated paths; on Windows glob returns backslashes, which turned
     check 16 into ~590 false gaps and check 21 into stale-row findings. One
     helper, one convention: the audit reads the same tree the same way
-    everywhere. Forward slashes open files on Windows too."""
-    return [p.replace('\\', '/') for p in glob.glob(pattern, **kw)]
+    everywhere. Forward slashes open files on Windows too. The carried files
+    of the options standard are left out (CARRIED)."""
+    paths = [p.replace('\\', '/') for p in glob.glob(pattern, **kw)]
+    return [p for p in paths if p.rsplit('/', 1)[-1] not in CARRIED]
 
 FINDINGS = []
 
@@ -1242,15 +1252,20 @@ DEAD_GROUP_DEBT = set()   # emptied by WP-116 (R7-22): both fields wired
 
 
 def option_groups(src):
-    """{group: [field, ...]} from Options.m's group defaults."""
+    """{group: [field, ...]} from the group schemas of the target "Options" in
+    +lsqvce/private/optionsSchemas.m, which hold the group defaults since 10.0.0 (the
+    options standard; Options.m reads them from there). SRC is unused and kept for the
+    callers. An empty group is a finding, not a pass: a parser that finds nothing must
+    not report every field as checked."""
+    schema = open('+lsqvce/private/optionsSchemas.m', encoding='utf-8',
+                  errors='replace').read()
     groups = {}
-    # WP-191 (C-009): every group's defaults live in one static function.
-    for g, fn in (('NoiseEstimation', 'noiseEstimationDefaults'), ('Diagnostics', 'diagnosticsDefaults'),
-                  ('RobustOpts', 'robustOptsDefaults'), ('Parallel', 'parallelDefaults'),
-                  ('GaussNewton', 'gaussNewtonDefaults')):
-        m = re.search(r'function \w+ = %s\(\)\s*\n(.*?)\n        end' % fn, src, re.S)
+    for g in ('NoiseEstimation', 'Diagnostics', 'RobustOpts', 'Parallel', 'GaussNewton'):
+        m = re.search(r'function S = i%s\(\)\s*\n(.*?)\nend' % g, schema, re.S)
         if m:
-            groups[g] = re.findall(r"'([A-Z]\w*)'\s*,", m.group(1))
+            groups[g] = re.findall(r'^\s*"([A-Z]\w*)"\s*,', m.group(1), re.M)
+            if not groups[g]:
+                note('options', 'the schema of group %s lists no field' % g)
     return groups
 
 
@@ -1463,11 +1478,15 @@ def nv_options(path):
     """[(lineno, name, function line)] for every opt.<Name> declared in an
     arguments block of the file (functions and class methods alike)."""
     lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
-    out, fn, inargs = [], None, False
+    out, fn, inargs, local = [], None, False, False
     for i, ln in enumerate(lines, 1):
         st = strip_matlab(ln).strip()
         if re.match(r'function\b', st):
             fn = i
+            # the local helpers of the options standard check the data and the
+            # optional positionals of the function above them, whose help names them
+            local = bool(re.match(r'function\s+(\[[^]]*\]|\w+)?\s*=?\s*'
+                                  r'(dataArguments|leadingArguments)\w*\s*\(', st))
         if re.match(r'arguments\b', st) and not re.match(r'arguments\s*\(\s*Output', st, re.I):
             inargs = True
             continue
@@ -1476,7 +1495,7 @@ def nv_options(path):
                 inargs = False
                 continue
             m = re.match(r'(\w+)\.(\w+)\b', st)
-            if m and m.group(1) != 'obj':
+            if m and m.group(1) != 'obj' and not local:
                 out.append((i, m.group(2), fn))
     return out
 
@@ -2143,8 +2162,8 @@ def check_manual_built_and_complete():
     opt = open(os.path.join('+lsqvce', 'Options.m'), encoding='utf-8').read()
     i = opt.index('    properties'); j = opt.index('    end', i)
     props = re.findall(r'^\s{8}([A-Z]\w*)\s', opt[i:j], re.M)
-    tail = opt[opt.index('methods (Static)'):opt.index('methods (Static, Access = private)')]
-    fields = set(re.findall(r"'([A-Z][A-Za-z0-9]*)', ", tail))
+    # since 10.0.0 the group fields live in the schema of the target "Options"
+    fields = {f for fl in option_groups(opt).values() for f in fl}
     for p in props:
         if not re.search(r'`%s`' % p, src):
             note('manual', 'Options.%s is not described in the API reference (api/04_options.md)' % p)

@@ -1,4 +1,4 @@
-function res = residuals(acc, sol, opt)
+function res = residuals(acc, sol, varargin)
 %LSQVCE.ENGINE.RESIDUALS  Second pass over the data to compute residuals.
 %
 %   res = LSQVCE.ENGINE.RESIDUALS(acc, sol, 'Name', value, ...)
@@ -139,11 +139,11 @@ function res = residuals(acc, sol, opt)
 arguments
     acc
     sol
-    opt.Whitened (1,1) logical = true
-    opt.Collect (1,1) logical = true
-    opt.Verbose (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
     narginchk(2,inf);
 
     if ~isstruct(sol) || ~isfield(sol,'x')

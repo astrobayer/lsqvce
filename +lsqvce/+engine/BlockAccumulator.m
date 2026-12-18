@@ -295,7 +295,7 @@ classdef BlockAccumulator < handle
 
     methods
         %------------------------------------------------------------------
-        function obj = BlockAccumulator(nc, opt)
+        function obj = BlockAccumulator(nc, varargin)
         %BLOCKACCUMULATOR  Construct a streaming block-arrow accumulator over nc
         %   common parameters. See the classdef header for the full option list
         %   ('Backend','KeepLocal','Verbose',...). INPUT nc 1x1 common count;
@@ -307,32 +307,22 @@ classdef BlockAccumulator < handle
             % logical-or-level contract (untyped here, resolved below).
         arguments
             nc (1,1) double {mustBeInteger, mustBePositive}
-            opt.Backend (1,1) string {mustBeMember(opt.Backend, ["normal","qr"])} = "qr"
-            opt.BatchSize (1,1) double {mustBePositive} = 20000
-            opt.BatchOverlap double {mustBeScalarOrEmpty} = []
-            opt.Reg (1,1) string {mustBeMember(opt.Reg, ["none","tikhonov","tsvd","lm","auto"])} = "none"
-            opt.RegLambda (1,1) double {mustBeNonnegative} = 0
-            opt.RegMatrix double = []
-            opt.TruncTol (1,1) double {mustBePositive, mustBeLessThan(opt.TruncTol,1)} = 1e-10
-            opt.CondWarn (1,1) double {mustBePositive} = 1e8
-            opt.CondAbort (1,1) double {mustBePositive} = 1e14
-            opt.LocalBlockSize double {mustBeScalarOrEmpty} = []
-            opt.KeepLocal (1,1) logical = true
-            opt.Verbose = true
-            opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
-            opt.ParallelThreshold (1,1) double {mustBeNonnegative} = 8
-            opt.DistributeDays (1,1) logical = false
-            opt.UserOpt (1,1) struct = struct()
         end
+        arguments (Repeating)
+            varargin
+        end
+        [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+            "BlockAccumulator", ["Verbose" "UserOpt"], varargin);
+        data = dataArguments_BlockAccumulator(dataPairs{:});
             r = struct('nc', nc, 'Backend', char(opt.Backend), ...
                        'BatchSize', opt.BatchSize, 'BatchOverlap', opt.BatchOverlap, ...
                        'Reg', char(opt.Reg), 'RegLambda', opt.RegLambda, ...
                        'RegMatrix', opt.RegMatrix, 'TruncTol', opt.TruncTol, ...
                        'CondWarn', opt.CondWarn, 'CondAbort', opt.CondAbort, ...
                        'LocalBlockSize', opt.LocalBlockSize, 'KeepLocal', opt.KeepLocal, ...
-                       'Verbose', opt.Verbose, 'Parallel', char(opt.Parallel), ...
+                       'Verbose', data.Verbose, 'Parallel', char(opt.Parallel), ...
                        'ParallelThreshold', opt.ParallelThreshold, ...
-                       'DistributeDays', opt.DistributeDays, 'UserOpt', opt.UserOpt);
+                       'DistributeDays', opt.DistributeDays, 'UserOpt', data.UserOpt);
             if r.CondWarn > r.CondAbort
                 error('lsqvce:BlockAccumulator:badThresholds', ...
                       'CondWarn (%.1e) must not exceed CondAbort (%.1e).', ...
@@ -2192,4 +2182,12 @@ classdef BlockAccumulator < handle
                  strjoin(compose('%+.3f', dg.nullDir(:).'), ' '));
         end
     end
+end
+
+function data = dataArguments_BlockAccumulator(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Verbose = true
+    data.UserOpt (1,1) struct = struct()
+end
 end

@@ -92,56 +92,73 @@ classdef Noise
     end
 
     methods (Static)
-        function n = white(sigma, opts)
+        function n = white(sigma, varargin)
             arguments
                 sigma (:,1) double {mustBeNonempty, mustBePositive, mustBeFinite}
-                opts.MaxDenseArc double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry("Noise_white", string.empty, varargin);
             n = lsqvce.Noise("white", struct('sigma', sigma), opts.MaxDenseArc);
         end
 
-        function n = arma(ar, sigma, opts)
+        function n = arma(ar, sigma, varargin)
             arguments
                 ar (1,:) double {mustBeNonempty, mustBeFinite}
                 sigma (1,1) double {mustBePositive, mustBeFinite}
-                opts.MA (1,:) double {mustBeNonempty, mustBeFinite} = 1
-                opts.MaxDenseArc double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry("Noise_arma", string.empty, varargin);
             n = lsqvce.Noise("arma", struct('ar', ar, 'ma', opts.MA, 'sigma', sigma), opts.MaxDenseArc);
         end
 
-        function n = psd(f, S, opts)
+        function n = psd(f, S, varargin)
             arguments
                 f (:,1) double {mustBeNonempty, mustBeNonnegative, mustBeFinite}
                 S (:,1) double {mustBeNonempty, mustBeNonnegative, mustBeFinite}
-                opts.MaxDenseArc double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry("Noise_psd", string.empty, varargin);
             n = lsqvce.Noise("psd", struct('f', f, 'S', S), opts.MaxDenseArc);
         end
 
-        function n = acf(rho, sigma, opts)
+        function n = acf(rho, sigma, varargin)
             arguments
                 rho (1,1) function_handle
                 sigma (1,1) double {mustBePositive, mustBeFinite}
-                opts.MaxDenseArc double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry("Noise_acf", string.empty, varargin);
             n = lsqvce.Noise("acf", struct('acf', rho, 'sigma', sigma), opts.MaxDenseArc);
         end
 
-        function n = var(ar, Sigma, opts)
+        function n = var(ar, Sigma, varargin)
             arguments
                 ar (:,:,:) double {mustBeNonempty, mustBeFinite}
                 Sigma (:,:) double {mustBeNonempty, mustBeFinite}
-                opts.MaxDenseArc double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry("Noise_var", string.empty, varargin);
             n = lsqvce.Noise("var", struct('ar', ar, 'sigma', Sigma), opts.MaxDenseArc);
         end
 
-        function n = custom(covFcn, opts)
+        function n = custom(covFcn, varargin)
             arguments
                 covFcn (1,1) function_handle
-                opts.MaxDenseArc double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            opts = lsqvce.internal.optionsEntry("Noise_custom", string.empty, varargin);
             n = lsqvce.Noise("custom", struct('fcn', covFcn), opts.MaxDenseArc);
         end
     end
