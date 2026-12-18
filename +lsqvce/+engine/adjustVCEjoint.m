@@ -400,8 +400,8 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustVCEjoint", ["Estimate" "ArcFactors" "OnPass" "OnPassContext" "PriorDev"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     o = opt;
     % R7-37: an unseeded run PINS one probe seed up front (the package-private

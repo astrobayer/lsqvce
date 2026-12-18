@@ -108,6 +108,9 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("report", ["Provenance" "Iteration"], varargin);
 data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
+end
 verbose = opt.Verbose;
 W = opt.Width;
 

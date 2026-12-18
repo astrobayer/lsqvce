@@ -120,8 +120,8 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustRobust", ["Prior" "Diagnostics" "OnPass" "OnPassContext" "Provenance"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     [specs, ~] = normalizeSystems(systems, days);       % engine-private, shared with adjustBlock
     nc = lsqvce.engine.resolveNc(systems);

@@ -1354,8 +1354,8 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_systematic", ["Covariates"], varargin);
 data = dataArguments_verdict_systematic(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
 if ~isfield(D, 'w')
     error('lsqvce:systematic:noResiduals', ...
@@ -1546,8 +1546,8 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_ftest", ["CheckD"], varargin);
 data = dataArguments_verdict_ftest(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
 checkFtestInput(solFull, 'solFull');
 checkFtestInput(solRed, 'solRed');
@@ -2738,9 +2738,9 @@ function nv = rediagnoseNV(D, opt)
 %   (R7-35: rMin / rWeak / beta; WP-135: store / nWorst / robustCheck).
 %   WP-138: read from D, which diagnose always fills -- the fallbacks here
 %   restated diagnose's defaults, a second authority for six values.
-    nv = {'alpha', opt.Alpha, 'bonferroni', opt.Bonferroni, 'test', opt.Test, ...
-          'rMin', D.rMin, 'rWeak', D.rWeak, 'beta', D.beta, 'store', D.store, ...
-          'nWorst', D.nWorst, 'robustCheck', D.robustCheck};
+    nv = {'Alpha', opt.Alpha, 'Bonferroni', opt.Bonferroni, 'Test', opt.Test, ...
+          'RMin', D.rMin, 'RWeak', D.rWeak, 'Beta', D.beta, 'Store', D.store, ...
+          'NWorst', D.nWorst, 'RobustCheck', D.robustCheck};
 end
 
 function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batchFcn, nB, sizes, opt)

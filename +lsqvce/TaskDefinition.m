@@ -198,8 +198,8 @@ classdef TaskDefinition < handle
             [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
                 "TaskDefinition_addSystem", ["Prepare" "Settings" "Arcs"], varargin);
             data = dataArguments_TaskDefinition_addSystem(dataPairs{:});
-            for name = string(fieldnames(data))'
-                opts.(name) = data.(name);
+            for dataName = string(fieldnames(data))'
+                opts.(dataName) = data.(dataName);
             end
             obj.requireKind("streaming", 'addSystem');
             have = string(cellfun(@(s) s.Name, obj.Systems, 'UniformOutput', false));

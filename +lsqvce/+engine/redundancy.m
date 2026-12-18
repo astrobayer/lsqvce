@@ -170,8 +170,8 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("redundancy", ["GroupBy"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     narginchk(2,inf);
 

@@ -154,8 +154,8 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustBlock", ["Prior" "Diagnostics" "Provenance"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     narginchk(2, inf);
     % WP-39 stage (a): typed `arguments` signature; names UpperCamelCase

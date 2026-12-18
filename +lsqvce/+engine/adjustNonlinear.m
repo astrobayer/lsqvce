@@ -199,8 +199,8 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustNonlinear", ["Prior" "Diagnostics" "OnPass" "OnPassContext" "Provenance"], varargin);
 data = dataArguments(dataPairs{:});
-for name = string(fieldnames(data))'
-    opt.(name) = data.(name);
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     x0 = x0(:);
     if numel(x0) ~= u
