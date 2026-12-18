@@ -87,8 +87,12 @@ function testConstructorMatchesNamesLikeFit(tc)
     % the block fit uses.
     % 10.0.0 (WP-205): names are exact, as in every astrobayer toolbox; a name in
     % another case is refused with the exact name as the hint (D-011's any-case match ends)
-    ex = tc.verifyError(@() lsqvce.Options(estimate="noise"), 'lsqvce:options:unknownName');
-    tc.verifySubstring(ex.message, 'Estimate');
+    tc.verifyError(@() lsqvce.Options(estimate="noise"), 'lsqvce:options:unknownName');
+    try
+        lsqvce.Options(estimate="noise");
+    catch ex
+        tc.verifySubstring(ex.message, 'Estimate', 'the hint names the exact name');
+    end
     o = lsqvce.Options(Estimate="noise", MaxPasses=3, NoiseEstimation=struct('Grid', 16));
     tc.verifyEqual(o.Estimate, "noise");
     tc.verifyEqual(o.MaxPasses, 3);
@@ -132,6 +136,10 @@ function testGroupMergeOntoDefaults(tc)
     tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('MeanType', "plain")), 'lsqvce:options:unknownName', ...
         'the retired MeanType is refused by name, not silently ignored');
     tc.verifyFalse(isfield(lsqvce.Options().NoiseEstimation, 'MeanType'));
+    % 10.0.0: through the constructor an unknown group field is the engine's
+    % unknownName; assigned to an existing object the class's setter still refuses it
+    o = lsqvce.Options();
+    tc.verifyError(@() setGroup(o, 'NoiseEstimation', struct('Lags', 5)), 'lsqvce:Options:badGroupField');
     tc.verifyError(@() lsqvce.Options(Diagnostics=42), 'lsqvce:options:badType', 'a non-struct is refused by the type');
 end
 
@@ -204,4 +212,9 @@ function testDisplayMarksDefaults(tc)
     tc.verifyTrue(contains(txt, '     MaxPasses'), 'a changed value is listed');
     tc.verifyFalse(contains(txt, '   * MaxPasses'), 'a changed value must NOT carry the star');
     tc.verifyTrue(contains(txt, '   * Backend'), 'a default carries the star');
+end
+
+function o = setGroup(o, group, value)
+% Assign a group of an Options object (a handle-free value class: returned).
+    o.(group) = value;
 end
