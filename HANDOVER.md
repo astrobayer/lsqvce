@@ -14812,7 +14812,7 @@ the fast tier.
 | 205 | The options standard of every astrobayer toolbox (ci-admin `docs/OPTIONS_STANDARD.md`, draft PR ci-admin #67; the owner, 2026-12-18: "I wanted one single scheme for all. It starts to become a confusing mix", "I want it applied to all repos", "Let's go for the three waves"): every name-value option through the common options engine; the front `lsqvce.optionSet`; `lsqvce.Options` built through it, its group defaults held by the schema. Version 10.0.0 | 204 | **DONE** (2026-12-18; v10.0.0) |
 
 **What changed.** (1) The carried files, word for word from ci-admin `options/` and pinned
-there: `+lsqvce/private/optionsEngine.m` (engine 1.3.0), `+lsqvce/+internal/optionsEntry.m`
+there: `+lsqvce/private/optionsEngine.m` (engine 1.3.1), `+lsqvce/+internal/optionsEntry.m`
 (1.1.0), `tests/tOptionsEngine.m`, `tests/tOptionsConformance.m`. `tools/audit_tree.py`
 leaves them out (`CARRIED`, in `pglob`): they follow the organisation's text, not this
 toolbox's rules. The runner registers the two class-based carried suites, and
@@ -14840,5 +14840,5 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
 **Verdicts.** Tier B: `tools/audit_tree.py` CLEAN with the Manual rebuilt by pandoc;
 `tools/audit_selftest.py` every fault caught, healthy copies silent. Tier A and CI: below.
 
-**Count predicted before the run.** Fast tier = `main`'s, measured the same day on the PC (861 / 861, 29 suites), + 45 carried (`tOptionsEngine` 39, `tOptionsConformance` 6) + 4 (`test_optionSet`) = **910**, 31 suites.
+**Count predicted before the run.** Fast tier = `main`'s, measured the same day on the PC (861 / 861, 29 suites), + 46 carried (`tOptionsEngine` 40, `tOptionsConformance` 6) + 4 (`test_optionSet`) = **911**, 31 suites.
 
