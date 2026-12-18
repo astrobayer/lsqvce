@@ -776,7 +776,7 @@ function testSnoopReSolveKeepsTheSolvesRegularisation(tc)
     end
     acc = regAcc(repmat({ones(mB, 1)}, nB, 1));
     [D, dsol, bf] = lsqvce.engine.verdict.fromAccumulator(acc, acc.solve());
-    [solS, ~, REJ] = lsqvce.engine.verdict.snoop(dsol, D, bf, 'verbose', false);
+    [solS, ~, REJ] = lsqvce.engine.verdict.snoop(dsol, D, bf, 'Verbose', false);
     tc.assertTrue(ismember(mB + 17, REJ.idx), 'the fixture: the blunder is rejected');
     p = repmat({ones(mB, 1)}, nB, 1);
     for i = REJ.idx(:).'

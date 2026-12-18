@@ -170,6 +170,9 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("redundancy", ["GroupBy"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     narginchk(2,inf);
 
     % collect: opt.Collect, forced false below on 'spmd' (which ships no per-observation series)
@@ -205,7 +208,7 @@ data = dataArguments(dataPairs{:});
         collect = false;
     end
 
-    keyFcn = makeKeyFcn(data.GroupBy);
+    keyFcn = makeKeyFcn(opt.GroupBy);
 
     x   = sol.x(:);
     ids = acc.systemIDs();

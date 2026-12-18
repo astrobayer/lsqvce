@@ -311,7 +311,8 @@ classdef BlockAccumulator < handle
         arguments (Repeating)
             varargin
         end
-        opt = lsqvce.internal.optionsEntry("BlockAccumulator", string.empty, varargin);
+        [opt, dataPairs] = lsqvce.internal.optionsEntry("BlockAccumulator", ["UserOpt"], varargin);
+        data = dataArguments_BlockAccumulator(dataPairs{:});
             r = struct('nc', nc, 'Backend', char(opt.Backend), ...
                        'BatchSize', opt.BatchSize, 'BatchOverlap', opt.BatchOverlap, ...
                        'Reg', char(opt.Reg), 'RegLambda', opt.RegLambda, ...
@@ -320,7 +321,7 @@ classdef BlockAccumulator < handle
                        'LocalBlockSize', opt.LocalBlockSize, 'KeepLocal', opt.KeepLocal, ...
                        'Verbose', opt.Verbose, 'Parallel', char(opt.Parallel), ...
                        'ParallelThreshold', opt.ParallelThreshold, ...
-                       'DistributeDays', opt.DistributeDays, 'UserOpt', opt.UserOpt);
+                       'DistributeDays', opt.DistributeDays, 'UserOpt', data.UserOpt);
             if r.CondWarn > r.CondAbort
                 error('lsqvce:BlockAccumulator:badThresholds', ...
                       'CondWarn (%.1e) must not exceed CondAbort (%.1e).', ...
@@ -2180,4 +2181,11 @@ classdef BlockAccumulator < handle
                  strjoin(compose('%+.3f', dg.nullDir(:).'), ' '));
         end
     end
+end
+
+function data = dataArguments_BlockAccumulator(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.UserOpt (1,1) struct = struct()
+end
 end

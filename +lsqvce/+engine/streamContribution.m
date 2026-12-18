@@ -197,6 +197,9 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "streamContribution", ["GroupBy" "Groups"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     o = opt;
     wantDiag = logical(o.WantDiag);
 

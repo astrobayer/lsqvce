@@ -96,10 +96,10 @@ function [D, diagSol, batchFcn, nBatch] = fromAccumulator(acc, sol, varargin)
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
 %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     [diagSol, batchFcn, nBatch] = lsqvce.engine.verdict.source(acc, sol);
-    D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'nBatch', nBatch, varargin{:});
+    D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'NBatch', nBatch, varargin{:});
     if ~isfinite(diagSol.s0sq) && D.s0Fallback && isfinite(D.s0sq) && D.s0sq > 0
         diagSol.s0sq = D.s0sq;                       % WP-150 (F6): the pass's own s0^2
-        D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'nBatch', nBatch, varargin{:});
+        D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'NBatch', nBatch, varargin{:});
     end
 end
 
@@ -1354,6 +1354,9 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_systematic", ["Covariates"], varargin);
 data = dataArguments_verdict_systematic(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
 if ~isfield(D, 'w')
     error('lsqvce:systematic:noResiduals', ...
         ['The diagnostics struct has no residual vector. Re-run ' ...
@@ -1543,6 +1546,9 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_ftest", ["CheckD"], varargin);
 data = dataArguments_verdict_ftest(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
 checkFtestInput(solFull, 'solFull');
 checkFtestInput(solRed, 'solRed');
 
@@ -2754,7 +2760,7 @@ function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batc
     edges = [0; cumsum(sizes(:))];
     nvR = rediagnoseNV(D, opt);
     D = lsqvce.engine.verdict.diagnose(sol, @(k) maskedBatch(batchFcn, k, rejected, edges), ...
-                           'nBatch', nB, nvR{:});
+                           'NBatch', nB, nvR{:});
     D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = rejIdx;   % in rejection order, as REJ.idx
 end
 
@@ -3070,7 +3076,7 @@ function [sol, D] = resolveSurvivors(sol, D, REJ, Q, batchFcn, nB, rejected, siz
     % WP-135: and with its Store / NWorst / RobustCheck (Store "flagged" came
     % back "all": five n-sized vectors at the scale it was chosen to avoid)
     nvR = rediagnoseNV(D, opt);
-    D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'nBatch', nBd, nvR{:});
+    D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'NBatch', nBd, nvR{:});
     D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = REJ.idx;   % WP-128: the original indices
     % the returned sol keeps the caller's fields and carries the clean solve
     sol.x = dsol.x(:);  sol.s0sq = solB.s0sq;  sol.sigma0 = solB.sigma0;   % commons + locals

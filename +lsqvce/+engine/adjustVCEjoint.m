@@ -400,6 +400,9 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustVCEjoint", ["Estimate" "ArcFactors" "OnPass" "OnPassContext" "PriorDev"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     o = opt;
     % R7-37: an unseeded run PINS one probe seed up front (the package-private
     % probe stream; the global RNG is untouched), as LSQVCE.ENGINE.VCE does. Every
@@ -629,7 +632,7 @@ data = dataArguments(dataPairs{:});
                      'binRatio', pv.binRatio, 'xStep', hist.xStep(it), ...   % WP-147
                      'skips', {skips}, 'acc', acc, ...
                      'factor', fac, 'keys', {rkeys}, 'scale', rscale);   % R6 WP-105 ([] when Influence "none")
-        userStop = ~lsqvce.util.onPass(data.OnPass, data.OnPassContext, ctx);
+        userStop = ~lsqvce.util.onPass(opt.OnPass, opt.OnPassContext, ctx);
 
         % ---- step 10: converged? -----------------------------------------
         if pv.binRatio <= 1 && levelDev <= o.Tol && priorDev <= o.Tol && ~priorPending

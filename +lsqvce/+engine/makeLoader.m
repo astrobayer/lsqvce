@@ -341,7 +341,7 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "makeLoader", ...
     ["Covariance", "Arcs", "LocalsPerArc", "Priors", "CommonParams", "LocalParams", ...
-     "PrepareDay", "CommonPlan"], varargin);
+     "ProcessingOptions", "PrepareDay", "CommonPlan"], varargin);
 data = dataArguments(dataPairs{:});
     if ~isa(buildDay, 'function_handle')
         error('lsqvce:makeLoader:buildDay', 'buildDay must be a function handle.');
@@ -356,7 +356,7 @@ data = dataArguments(dataPairs{:});
     % NOTE: `opt` in THIS function is the Name-Value options; the RUNTIME struct
     % the engine hands to .closure / .batch is `runOpt` (help, THE RUNTIME runOpt).
     covSpec = data.Covariance;
-    prep = preparedSpec(data.PrepareDay, buildDay, opt.ProcessingOptions);
+    prep = preparedSpec(data.PrepareDay, buildDay, data.ProcessingOptions);
 
     obsTypes = cellstr(opt.ObservationTypes);
     if isempty(obsTypes)
@@ -491,7 +491,7 @@ data = dataArguments(dataPairs{:});
     % agree on it -- pass nc = L.nc to adjustBlock, or the explicit scalar).
     L.common   = data.CommonParams;
     L.local    = data.LocalParams;
-    L.procOpt  = opt.ProcessingOptions;
+    L.procOpt  = data.ProcessingOptions;
     if opt.Scoped && ~isempty(data.CommonPlan)
         % L11 WP-75 (v4): fit builds the COMMON plan over the GLOBAL day
         % calendar (it spans systems) and passes it in; nc is the plan's.
@@ -512,7 +512,7 @@ data = dataArguments(dataPairs{:});
     % without a declared schedule (R6 WP-102), and an anonymous function
     % cannot capture a struct field that does not exist yet.
     dayAccessor = @(day, obsType) cachedDay(buildDay, cache, arcCounts, capacity, day, obsType, ...
-                                            data.CommonParams, data.LocalParams, opt.ProcessingOptions, ...
+                                            data.CommonParams, data.LocalParams, data.ProcessingOptions, ...
                                             plan, data.CommonPlan, prep);
     disc = struct('dayFcn', dayAccessor, 'counts', arcCounts);   % the discovery instrument
     L.meta    = @(varargin) metaOf(obsTypes, data.Arcs, ...
@@ -1765,6 +1765,7 @@ arguments
     data.Priors = []
     data.CommonParams cell = {}
     data.LocalParams cell = {}
+    data.ProcessingOptions (1,1) struct = struct()
     data.PrepareDay = []
     data.CommonPlan = []
 end

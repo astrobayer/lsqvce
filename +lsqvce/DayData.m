@@ -131,8 +131,7 @@ classdef DayData < handle
             arguments (Repeating)
                 varargin
             end
-            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
-                "DayData_addArc", ["Local"], varargin);
+            [opts, dataPairs] = lsqvce.internal.optionsEntry("DayData_addArc", ["Local"], varargin);
             data = dataArguments_DayData_addArc(dataPairs{:});
             if ~isempty(data.Local) && ~isempty(opts.B)
                 error('lsqvce:DayData:localAndB', ...

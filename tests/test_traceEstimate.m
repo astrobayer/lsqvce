@@ -305,7 +305,7 @@ function testDefaultSeedLeavesGlobalRNGUntouched(tc)
     seedFor(tc, 424242);   % R7-45: restored after the test
     before = rng;
     U = chol(spd(12, 3) + 12*eye(12));
-    lsqvce.engine.sharedProbe(U, 'numProbes', 8);
+    lsqvce.engine.sharedProbe(U, 'NumProbes', 8);
     lsqvce.engine.traceEstimate(spd(12, 4), 'NumProbes', 8);
     lsqvce.engine.traceEstimate(spd(12, 4), 'NumProbes', 8, 'Distribution', 'gaussian');
     after = rng;
@@ -322,8 +322,8 @@ function testSameSeedIdenticalProbesAcrossCallers(tc)
     % traceEstimate fed that raw block via 'ProbeBlock' must equal its own
     % seeded default path exactly.
     n = 20;  Zn = 16;  sd = 77;
-    sp1 = lsqvce.engine.sharedProbe(eye(n), 'numProbes', Zn, 'TraceSeed', sd);
-    sp2 = lsqvce.engine.sharedProbe(eye(n), 'numProbes', Zn, 'TraceSeed', sd);
+    sp1 = lsqvce.engine.sharedProbe(eye(n), 'NumProbes', Zn, 'TraceSeed', sd);
+    sp2 = lsqvce.engine.sharedProbe(eye(n), 'NumProbes', Zn, 'TraceSeed', sd);
     verifyEqual(tc, sp1.Zbar, sp2.Zbar);          % reproducible, bitwise
     raw = sp1.Zbar * sqrt(Zn);
     verifyEqual(tc, unique(abs(raw(:))), 1, ...

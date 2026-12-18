@@ -120,6 +120,9 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustRobust", ["Prior" "Diagnostics" "OnPass" "OnPassContext" "Provenance"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     [specs, ~] = normalizeSystems(systems, days);       % engine-private, shared with adjustBlock
     nc = lsqvce.engine.resolveNc(systems);
 
@@ -136,7 +139,7 @@ data = dataArguments(dataPairs{:});
 
     for it = 1:opt.MaxIter
         acc = newAcc(nc, specs, opt, W);
-        acc.setPrior(data.Prior);
+        acc.setPrior(opt.Prior);
         sol = acc.solve();
         res = lsqvce.engine.residuals(acc, sol, 'Whitened', true, 'Collect', true, 'Verbose', false);
 
@@ -195,7 +198,7 @@ data = dataArguments(dataPairs{:});
         ctx = struct('driver', 'adjustRobust', 'pass', it, 'x', x, 'Cxx', sol.Cxx, ...
                      'sigma0', sol.sigma0, 's0sq', sol.s0sq, 'factor', fac, 'keys', {keys}, 'scale', s, ...
                      'dx', dx, 'acc', acc);
-        userStop = ~lsqvce.util.onPass(data.OnPass, data.OnPassContext, ctx);
+        userStop = ~lsqvce.util.onPass(opt.OnPass, opt.OnPassContext, ctx);
         % in units of each parameter's formal sigma: the same fit in other
         % units stops on the same pass (R7-17), and no parameter can hide
         % behind another's scale (WP-150, F2)
@@ -247,8 +250,8 @@ data = dataArguments(dataPairs{:});
     end
 
     % final diagnostics on the reweighted problem (the factors are in Wfcn)
-    [D, dsol, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, sol, data.Diagnostics{:});
-    prov = data.Provenance;
+    [D, dsol, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, sol, opt.Diagnostics{:});
+    prov = opt.Provenance;
     if isempty(fieldnames(prov)), prov = rmfield(rmfield(rmfield(rmfield(rmfield(opt, 'Provenance'), 'Prior'), 'Diagnostics'), 'OnPass'), 'OnPassContext'); end
     R = lsqvce.Results(sol, D, acc, dsol, batchFcn, nB, specs, ...
                        lsqvce.engine.runMeta(struct(), prov));

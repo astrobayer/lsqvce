@@ -154,6 +154,9 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustBlock", ["Prior" "Diagnostics" "Provenance"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     narginchk(2, inf);
     % WP-39 stage (a): typed `arguments` signature; names UpperCamelCase
     % (was backend/reg/regLambda/regMatrix/parallel/verbose/showSeconds/
@@ -183,17 +186,17 @@ data = dataArguments(dataPairs{:});
               'RegMatrix',o.regMatrix, 'Parallel',o.parallel, ...
               'DistributeDays',o.distributeDays, ...
               'ParallelThreshold',o.parallelThreshold, 'UserOpt', psdUserOpt(opt.PsdMode));
-    acc.setPrior(data.Prior);
+    acc.setPrior(opt.Prior);
     acc.addSystems(specs);
     sol = acc.solve();
 
-    [D, dsol, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, sol, data.Diagnostics{:});
+    [D, dsol, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, sol, opt.Diagnostics{:});
 
     % WP-44: run provenance through the ONE composer -- adjustBlock resolves
     % no RNG seed (empty struct), and o IS its resolved option struct.
     prov = o;                                   % engine-tier call: its own options
-    if isfield(opt, 'Provenance') && ~isempty(fieldnames(data.Provenance))
-        prov = data.Provenance;                  % fit: the user's resolved Options
+    if isfield(opt, 'Provenance') && ~isempty(fieldnames(opt.Provenance))
+        prov = opt.Provenance;                  % fit: the user's resolved Options
     end
     R = lsqvce.Results(sol, D, acc, dsol, batchFcn, nB, specs, ...
                        lsqvce.engine.runMeta(struct(), prov));

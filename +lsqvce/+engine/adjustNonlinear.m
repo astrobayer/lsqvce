@@ -199,6 +199,9 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "adjustNonlinear", ["Prior" "Diagnostics" "OnPass" "OnPassContext" "Provenance"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     x0 = x0(:);
     if numel(x0) ~= u
         error('lsqvce:adjustNonlinear:badX0', 'x0 must have %d entries; it has %d.', u, numel(x0));
@@ -228,7 +231,7 @@ data = dataArguments(dataPairs{:});
         reason = [reason '; group factors unsettled'];
     end
 
-    prov = data.Provenance;
+    prov = opt.Provenance;
     if isempty(fieldnames(prov)), prov = rmfield(rmfield(rmfield(rmfield(rmfield(opt, 'Provenance'), 'Prior'), 'Diagnostics'), 'OnPass'), 'OnPassContext'); end
     % R7-14 / WP-127: a converged run takes the final undamped step when it
     % does not raise F; an UNconverged one returns the best ACCEPTED point x.
@@ -246,7 +249,7 @@ data = dataArguments(dataPairs{:});
     sol  = atZeroStep(dsol, xR, FR);
     sol.xLin = xR;   % WP-133 (review 3 finding 4): acc's rows are increments about xR
     [D, dsol2, batchFcn, nB] = lsqvce.engine.verdict.fromAccumulator(acc, ...
-        atZeroStep(dsol, zeros(size(dsol.x)), FR), data.Diagnostics{:});
+        atZeroStep(dsol, zeros(size(dsol.x)), FR), opt.Diagnostics{:});
     D.x(1:u) = xR;                            % the estimate, not the (zero) increment
     R = lsqvce.Results(sol, D, acc, dsol2, batchFcn, nB, [], lsqvce.engine.runMeta(struct(), prov));
     sr = "";

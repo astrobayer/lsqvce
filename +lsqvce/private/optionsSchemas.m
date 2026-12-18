@@ -37,7 +37,7 @@ function registry = optionsSchemas()
 %
 %   See also lsqvce.optionSet.
 %
-%   Generated 2026-12-18 21:44 UTC by Claude Opus 5.5 (Anthropic); convertToEngine.py.
+%   Generated 2026-12-18 22:50 UTC by Claude Opus 5.5 (Anthropic); convertToEngine.py.
 registry = struct();
     registry.Options = @iTarget_Options;
     registry.BlockAccumulator = @iTarget_BlockAccumulator;
@@ -147,9 +147,6 @@ S.fields = {
     "DistributeDays", false, "logical", [1 1], ...
         "see the help of lsqvce.engine.BlockAccumulator", ...
         {}
-    "UserOpt", [], "struct", [1 1], ...
-        "see the help of lsqvce.engine.BlockAccumulator", ...
-        {"Derive", @(o) struct()}
     };
 S.rules = cell(0, 3);
 end
@@ -491,9 +488,6 @@ S.fields = {
     "CacheDays", 1, "double", [1 1], ...
         "R5 M4 4d: built days kept resident;", ...
         {"Min", 0, "MinExclusive", true}
-    "ProcessingOptions", [], "struct", [1 1], ...
-        "see the help of lsqvce.engine.makeLoader", ...
-        {"Derive", @(o) struct()}
     "Scoped", false, "logical", [1 1], ...
         "see the help of lsqvce.engine.makeLoader", ...
         {}
@@ -1372,7 +1366,6 @@ S.fields = {
 S.rules = cell(0, 3);
 end
 
-
 % ------------------------------------------------------------------------------------------------
 function S = iTarget_Options()
 % The options of lsqvce.Options and lsqvce.fit (written by hand from the class's properties
@@ -1474,6 +1467,7 @@ S.fields = {
     };
 S.rules = cell(0, 3);
 end
+
 % ---------------------------------------------------------------------------------------------
 function why = iRunValidators(v, checks)
 % The MATLAB validators the engine does not state itself, run in order: "" or the first

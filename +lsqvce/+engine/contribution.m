@@ -122,6 +122,9 @@ arguments (Repeating)
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry("contribution", ["GroupBy"], varargin);
 data = dataArguments(dataPairs{:});
+for name = string(fieldnames(data))'
+    opt.(name) = data.(name);
+end
     o = opt;
 
     % ---- Level 1: exact per-group common-trace share ----------------------

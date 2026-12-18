@@ -671,8 +671,8 @@ function out = tinyBuild(~, ctx, mode, scheduled)
         case "badReturn",       out = 42;
         case "localAndB",       out.addArc(A, l, t, Local=good, B=sparse(m, ctx.NumLocal));
         case "localOneColumn",  out.addArc(A, l, t, Local={"b"});
-        case "localWrongSize",  out.addArc(A, l, t, Local={"b", ones(m, 2)});
-        case "localTwice",      out.addArc(A, l, t, Local={"b", ones(m, 1); "b", ones(m, 1)});
+        case "localWrongSize",  out.addArc(A, l, t, Local={"B", ones(m, 2)});
+        case "localTwice",      out.addArc(A, l, t, Local={"B", ones(m, 1); "B", ones(m, 1)});
         case "localNotText",    out.addArc(A, l, t, Local={3, ones(m, 1)});
         case "arcUnscheduled",  out.addArc(A, l, t, Local=good, Arc=4);
         case "arcTwice"

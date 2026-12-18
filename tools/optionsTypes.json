@@ -1,4 +1,7 @@
 {
+ "BlockAccumulator": {
+  "UserOpt": "data"
+ },
  "TaskDefinition_addSystem": {
   "Settings": "data"
  },
@@ -7,7 +10,8 @@
  },
  "makeLoader": {
   "CommonPlan": "data",
-  "Priors": "data"
+  "Priors": "data",
+  "ProcessingOptions": "data"
  },
  "outliers": {
   "GroupBy": "data"

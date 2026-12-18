@@ -917,7 +917,7 @@ function testResidualPassSupersedesPoisonedSigma0(tc)
     tc.verifyTrue(isnan(solN.sigma0), ...
         'the block sol must carry the refused NaN, not a wrong number');
 
-    res = verifyWarning(tc, @() accN.residuals(solN, 'verbose', false), ...
+    res = verifyWarning(tc, @() accN.residuals(solN, 'Verbose', false), ...
                         'lsqvce:residuals:supersedesSol');
     tc.verifyTrue(res.supersedesSol);
     tc.verifyTrue(isfinite(res.sigma0) && res.sigma0 > 0);
@@ -966,7 +966,7 @@ function testSchurCancellationIsGuarded(tc)
     accN.addSystem(1, 2, L.closure, 1);
     solN = tc.verifyWarning(@() accN.solve(), 'lsqvce:NormalEqSystem:cancellation');
     tc.verifyTrue(isnan(solN.vPv), 'refused, not 7.8 % off');
-    res = tc.verifyWarning(@() accN.residuals(solN, 'verbose', false), 'lsqvce:residuals:supersedesSol');
+    res = tc.verifyWarning(@() accN.residuals(solN, 'Verbose', false), 'lsqvce:residuals:supersedesSol');
     % tol: 1e-6 relative -- the residual pass sums the residuals themselves
     % (measured 1.8e-11)
     tc.verifyEqual(res.vPv, vPvTrue, 'RelTol', 1e-6, 'the superseding v''Pv is the true one');
@@ -1139,7 +1139,7 @@ function testQrMergeFoldKeepsTheResidualMass(tc)
     % the residual pass recomputes l - A x - B y at a 1e9 dynamic range and may
     % differ from the square root past its 1e-6 consistency bar
     muteWarn(tc, 'lsqvce:residuals:sigma0Mismatch');
-    res = accQ.residuals(solQ, 'verbose', false);
+    res = accQ.residuals(solQ, 'Verbose', false);
     % tol: 1e-3 relative, below sigma0's sampling scatter 1/sqrt(2*dof) ~ 1.4e-2
     tc.verifyEqual(res.sigma0, solQ.sigma0, 'RelTol', 1e-3);
 end
@@ -1157,7 +1157,7 @@ function testQrHealthyPathUnchangedByTheGuards(tc)
     end
     solQ = tc.verifyWarningFree(@() accQ.solve());
     tc.verifyTrue(isfinite(solQ.sigma0) && solQ.sigma0 > 0);
-    res = accQ.residuals(solQ, 'verbose', false);
+    res = accQ.residuals(solQ, 'Verbose', false);
     tc.verifyFalse(res.supersedesSol);
     % tol: the established healthy-route agreement (regression-locked)
     tc.verifyEqual(res.sigma0, solQ.sigma0, 'RelTol', 1e-10);
@@ -1662,7 +1662,7 @@ function testLagSumsOfTheInverseLawByFftAtEveryLag(tc)
     rs = RandStream('mt19937ar', 'Seed', 23);
     A = randn(rs, N, 3);  Abar = W.' \ A;
     U = chol(Abar.' * Abar);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 40, 'TraceSeed', 3);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', 40, 'TraceSeed', 3);
     r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], N, 'WantRbar', true);
     d = arrayfun(@(n) sum(diag(r.Rbar, -n)), (0:N-1).');
     d = [d(1); 2 * d(2:end)];

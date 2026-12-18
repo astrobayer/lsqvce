@@ -415,11 +415,11 @@ function testDiagnoseReadsTheDataOnce(tc)
     sol = acc.solve();
     [dsol, bf, nB] = lsqvce.engine.verdict.source(acc, sol);
     cnt = containers.Map({'n'}, {0});
-    D1 = lsqvce.engine.verdict.diagnose(dsol, @(k) countedBatch(bf, k, cnt), 'nBatch', nB);
+    D1 = lsqvce.engine.verdict.diagnose(dsol, @(k) countedBatch(bf, k, cnt), 'NBatch', nB);
     tc.verifyEqual(cnt('n'), nB, 'one read per batch');
     tc.assertTrue(D1.madAvailable, 'the robust check ran');
     cnt('n') = 0;
-    D2 = lsqvce.engine.verdict.diagnose(dsol, @(k) countedBatch(bf, k, cnt), 'nBatch', nB, 'Test', "mad");
+    D2 = lsqvce.engine.verdict.diagnose(dsol, @(k) countedBatch(bf, k, cnt), 'NBatch', nB, 'Test', "mad");
     tc.verifyEqual(cnt('n'), 2 * nB, '''mad'' needs its scale first: two reads');
     % bitwise: the same raw scores, the same median
     tc.verifyEqual(D1.robustScale, D2.robustScale, 'the fused scale is the swept one');
@@ -437,7 +437,7 @@ function testSnoopBlockDowndateMatchesCleanResolve(tc)
     acc = buildVceAcc(cfg, 1:2, [1 2.5]);
     sol = acc.solve();
     [dsol, bf, nB] = lsqvce.engine.verdict.source(acc, sol);
-    D = lsqvce.engine.verdict.diagnose(dsol, bf, 'nBatch', nB);
+    D = lsqvce.engine.verdict.diagnose(dsol, bf, 'NBatch', nB);
     args = {'Verbose', false, 'Alpha', 0.05, 'Bonferroni', false, 'MaxReject', 3};
     [solD, ~, R1] = lsqvce.engine.verdict.snoop(dsol, D, bf, args{:}, 'Reaccumulate', false);
     [solR, ~, R2] = lsqvce.engine.verdict.snoop(dsol, D, bf, args{:}, 'Reaccumulate', true);
