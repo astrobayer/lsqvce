@@ -434,8 +434,15 @@ classdef Options
         end
         function s = groupFromSchema(name)
         %GROUPFROMSCHEMA  One group's defaults, read from the target "Options" (the schema is the authority).
-            o = lsqvce.optionSet("Options");
-            s = lsqvce.Options.withoutMeta(o.(name));
+        %   The completed defaults are kept for the session: every Options object and every
+        %   *Defaults call read them, and running the engine each time cost most of the fast
+        %   tier (6215 engine runs in test_lsqvce alone). "clear functions" or "clear classes"
+        %   empties the store.
+            persistent defaults
+            if isempty(defaults)
+                defaults = lsqvce.optionSet("Options");
+            end
+            s = lsqvce.Options.withoutMeta(defaults.(name));
         end
         function g = mergeGroup(d, s, name)
         %MERGEGROUP  Partial struct s onto defaults d; unknown fields refused.

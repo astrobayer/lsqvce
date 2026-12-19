@@ -1213,8 +1213,7 @@ function S = iTarget_TaskDefinition_fromMatrices()
 % generated from its arguments block by convertToEngine.py.
 S.name = "TaskDefinition_fromMatrices";
 S.version = 1;
-S.fields = {
-    };
+S.fields = cell(0, 6);   % no choices left: Weights is data (it grows with the data)
 S.rules = cell(0, 3);
 end
 
