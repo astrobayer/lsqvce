@@ -14858,3 +14858,4 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
 - Fifth run (`0fb5314`): **912 / 912 passed**; red only on coverage rule 4 (the carried suites had
   no `test_*.m` file on disk) - `runTest_lsqvce` counts `tOptions*.m` as on disk since `1fbc9a3`.
   The sixth run, at that commit or later, is the postflight this PR cites.
+- Sixth run (`c585897`, engine 1.3.3, one more carried point): **913 / 913 passed, 32 / 32 suites accounted for, GREEN** - the postflight this PR cites. Since then only `tests/tOptionsConformance.m` 1.2.0 (a classdef file at the repository root is a unit; lsqvce has none).
