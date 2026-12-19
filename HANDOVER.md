@@ -14924,3 +14924,30 @@ Tier A and the CI time are recorded below when they are run.
   unchanged: GREEN, 913 / 913, 32 / 32 suites accounted for, 216.3 s** (237.1 s at `68a8582`
   before the memo; 195.2 s of the same suites on `main` before WP-205). The prediction (913) met.
 
+
+### 12.140 WP-207 — reproducible PDFs (2026-12-19, model Claude Opus 5.5, tier B in the container; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 207 | The three PDFs reproducible (the owner, 2026-12-19: "Do 1 to 5", item 5 of the suggestions after the 1.3.0 round): the same sources with the same pandoc and TeX give the same bytes | 206 | **DONE** (2026-12-19; v10.0.2) |
+
+**Why.** Two builds of `docs/lsqvce_manual.pdf` in a row differed (measured in the
+container): xelatex wrote the clock into `/CreationDate` and `/ModDate`, and xdvipdfmx
+derived the file identifier `/ID` from the date and the output's full path, which is a
+temporary folder of a new name on every pandoc run. So every rebuild showed a changed PDF
+and nothing could compare one byte for byte. The theory PDF (pdflatex) had the dates.
+
+**What changed.** `tools/build_manual.py` runs the PDF build with `SOURCE_DATE_EPOCH` set to
+the date of `+lsqvce/Contents.m` (UTC midnight; a caller's value wins) and
+`FORCE_SOURCE_DATE=1`, and then writes `/ID` as the MD5 of the PDF's own bytes taken with
+the identifier zeroed, in place and at the same length (no cross-reference offset moves).
+`docs/src/theory/build.sh` exports the same date to pdflatex, whose identifier then follows
+from the date and the job name. HTML untouched: audit check 23 compares it as before; the
+PDFs are not compared by CI, because A8 has no pandoc or TeX and the `docs` tier's
+ubuntu-24.04 has no TeX installed (installing one to compare would also pin its version).
+
+**Verification.** Tier B: each of the three PDFs built twice, byte-identical
+(`cmp`); `qpdf --check` of the manual finds no syntax or stream error; `tools/audit_tree.py`
+and `tools/audit_selftest.py` clean. The build self-test gains B8 (two builds under the
+faked pandoc, whose PDF now carries an identifier that differs on every call, give the same
+bytes); fault-injected: with the identifier left as built, B8 fails. No MATLAB code changed; the test count is unchanged (913).

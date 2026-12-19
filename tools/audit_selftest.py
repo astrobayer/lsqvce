@@ -666,6 +666,9 @@ class FakePandoc:
                                          stderr='xelatex: the fault injected for %s\n' % doc)
         with open(out, 'w', encoding='utf-8') as fh:
             fh.write('NEW %s built by the fake pandoc\n' % os.path.basename(out))
+            if out.endswith('.pdf'):                # a trailer as xdvipdfmx writes it, with an
+                ident = os.urandom(16).hex()        # identifier that differs on every build (WP-207)
+                fh.write('trailer << /ID [<%s><%s>] >>\n' % (ident, ident))
         return types.SimpleNamespace(returncode=0, stdout='', stderr='')
 
 
@@ -760,6 +763,17 @@ def _(d):
     want = (['manual', 'api'], None, ['old'] * 4, ['old'] * 4)
     got = (res, err, state(d, 'manual'), state(d, 'api'))
     return got == want, got
+
+
+@build_case('B8 two builds of the same sources give the same PDF bytes (WP-207)')
+def _(d):
+    copies = []
+    for _ in range(2):
+        r, err = run_build(d, FakePandoc())
+        with open(os.path.join(d, 'docs', 'lsqvce_manual.pdf'), 'rb') as fh:
+            copies.append(fh.read())
+    ok = r is True and err is None and copies[0] == copies[1] and b'/ID' in copies[0]
+    return ok, (r, err, copies[0] == copies[1])
 
 
 @build_case('B6 every captured pandoc call decodes its output as UTF-8, errors replaced')
