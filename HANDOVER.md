@@ -14916,3 +14916,11 @@ target with a derived default, a former name and a failed call are never memoise
 carried files equal ci-admin's (`pinOptions.py --check`). The test count is unchanged (913).
 Tier A and the CI time are recorded below when they are run.
 
+- CI at `7486fe7` (the first 1.3.0, before its fix): 913 / 913, 354.7 s of points, job 7 min 03 s.
+- CI at `88fbb9c` (1.3.0 as merged in ci-admin #69: an empty string array no longer breaks the
+  memo's key, found by odeSuite's CI): **913 / 913, 352.1 s of points, job 6 min 59 s**
+  (7 min 59 s at `f0d26a5` before the memo).
+- **Postflight, matthiaspc, scratch clone at `88fbb9c`, setup `Save=false`, `pathdef.m`
+  unchanged: GREEN, 913 / 913, 32 / 32 suites accounted for, 216.3 s** (237.1 s at `68a8582`
+  before the memo; 195.2 s of the same suites on `main` before WP-205). The prediction (913) met.
+
