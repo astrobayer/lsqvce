@@ -1,4 +1,4 @@
-function out = arcVarianceFactors(Q, T, sigma2, opt)
+function out = arcVarianceFactors(Q, T, sigma2, varargin)
 %LSQVCE.ENGINE.ARCVARIANCEFACTORS  Relative per-arc variance factors within a group.
 %
 %   out = LSQVCE.ENGINE.ARCVARIANCEFACTORS(Q, T, sigma2)
@@ -148,11 +148,11 @@ arguments
     Q
     T
     sigma2
-    opt.MeanType (1,1) string {mustBeMember(opt.MeanType, ["robust","plain"])} = "robust"
-    opt.TrimFrac (1,1) double {mustBeGreaterThanOrEqual(opt.TrimFrac,0), mustBeLessThan(opt.TrimFrac,0.5)} = 0.25
-    opt.ClampEps (1,1) double {mustBePositive} = 1e-8
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("arcVarianceFactors", string.empty, varargin);
     o = struct('MeanType', char(opt.MeanType), 'TrimFrac', opt.TrimFrac, 'ClampEps', opt.ClampEps);
 
     sigma2 = sigma2(:);

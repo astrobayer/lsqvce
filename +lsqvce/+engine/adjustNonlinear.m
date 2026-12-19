@@ -1,4 +1,4 @@
-function R = adjustNonlinear(u, batchFcn, nBatch, x0, opt)
+function R = adjustNonlinear(u, batchFcn, nBatch, x0, varargin)
 %LSQVCE.ENGINE.ADJUSTNONLINEAR  Gauss-Newton with Levenberg damping on the block path.
 %   R = LSQVCE.ENGINE.ADJUSTNONLINEAR(u, batchFcn, nBatch, x0, 'Name', value, ...)
 %
@@ -192,25 +192,15 @@ arguments
     batchFcn
     nBatch (1,1) double {mustBeInteger, mustBePositive}
     x0 double
-    opt.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 20
-    opt.TolX (1,1) double {mustBePositive} = 1e-8
-    opt.TolF (1,1) double {mustBePositive} = 1e-10
-    opt.Lambda0 (1,1) double {mustBeNonnegative} = 1e-6
-    opt.NoiseFloor (1,1) logical = false   % WP-166: stop at the measured floor of F
-    opt.Backend (1,1) string {mustBeMember(opt.Backend, ["normal","qr"])} = "qr"
-    opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
-    opt.DistributeDays (1,1) logical = false
-    opt.ParallelThreshold (1,1) double {mustBeInteger, mustBeNonnegative} = 8
-    opt.Verbose (1,1) logical = false
-    opt.Prior = []                       % R5 M5 5b: CommonPrior on the common block, or []
-    opt.Diagnostics cell = {}          % R5 M5 5b': Name-Value pairs for lsqvce.engine.verdict.diagnose
-    opt.OnPass = []                    % R5 M5 5c': per-pass inspection hook (lsqvce.util.onPass)
-    opt.OnPassContext struct = struct()
-    opt.Provenance struct = struct()
-    opt.Groups (1,:) string = strings(1, 0)   % WP-170: observation-group names; batchFcn -> [J, w, p, g]
-    opt.EstimateGroups (1,1) logical = false  % WP-170: estimate one variance factor per group
-    opt.GroupMaxIter (1,1) double {mustBeInteger, mustBePositive} = 10
-    opt.GroupTol (1,1) double {mustBePositive} = 1e-2
+end
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "adjustNonlinear", ["Prior" "Diagnostics" "OnPass" "OnPassContext" "Provenance"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     x0 = x0(:);
     if numel(x0) ~= u
@@ -615,4 +605,15 @@ function P = stepPrior(pri, x, lam, d)
     end
     P = [];
     if ~isempty(K), P = lsqvce.engine.CommonPrior(K, t, s, g); end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Prior = []
+    data.Diagnostics cell = {}
+    data.OnPass = []
+    data.OnPassContext struct = struct()
+    data.Provenance struct = struct()
+end
 end

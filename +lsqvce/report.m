@@ -1,4 +1,4 @@
-function V = report(D, opt)
+function V = report(D, varargin)
 %LSQVCE.REPORT  Judge a least-squares adjustment and say so in words.
 %
 %   V = LSQVCE.REPORT(D) takes the struct from lsqvce.engine.verdict.diagnose and prints a
@@ -98,16 +98,19 @@ function V = report(D, opt)
 % legacy casings keep matching -- MATLAB NV semantics).
 arguments
     D
-    opt.Verbose (1,1) logical = true
-    opt.Width (1,1) double {mustBeGreaterThanOrEqual(opt.Width, 40)} = 78
-    opt.Provenance (1,1) struct = struct()   % WP-44: Results.meta, prints one
                                              % level-0 line when non-empty
-    opt.Iteration (1,1) struct = struct()    % R6 WP-99: .converged .stopReason
                                              % .nIter of an iterative run; one
                                              % level-1 line when non-empty and
                                              % the run was not a single solve
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("report", ["Provenance" "Iteration"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
+end
 verbose = opt.Verbose;
 W = opt.Width;
 
@@ -1052,4 +1055,12 @@ function f = appendFinding(f, sev, code, fmt, varargin)
 %APPENDFINDING  Append one {severity, code, message} row to a findings list --
 %   report's push, for a local function (WP-138: named; it was addF).
     f{end+1} = {sev, code, sprintf(fmt, varargin{:})};
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Provenance (1,1) struct = struct()
+    data.Iteration (1,1) struct = struct()
+end
 end

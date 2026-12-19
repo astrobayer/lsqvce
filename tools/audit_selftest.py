@@ -448,8 +448,11 @@ case('23 a group field missing from the API reference fires', manual_knobs_only,
 
 # ---- 27 groups (R7-22) and 30 (R7-28): the new instruments ---------------
 def add_dead_group_field(d):
-    edit(os.path.join(d, '+lsqvce/Options.m'),
-         "'SkipThreshold', 0.2);", "'SkipThreshold', 0.2, 'ZzzDead', 1);")
+    # since 10.0.0 the group defaults live in the schema of the target "Options"
+    edit(os.path.join(d, '+lsqvce/private/optionsSchemas.m'),
+         '    "SkipThreshold", 0.2, "double", [NaN NaN], see, {"AllowNaN", true}\n',
+         '    "SkipThreshold", 0.2, "double", [NaN NaN], see, {"AllowNaN", true}\n'
+         '    "ZzzDead", 1, "double", [NaN NaN], see, {"AllowNaN", true}\n')
 
 
 case('27 a group field nothing reads fires', audit.check_options_are_consumed, 'options',

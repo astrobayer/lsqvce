@@ -70,13 +70,13 @@ end
 
 function testTypedRefusalsAtAssignment(tc)
 % categories: contract, robustness
-    tc.verifyError(@() lsqvce.Options(Estimate="vce"),   'MATLAB:validators:mustBeMember');
-    tc.verifyError(@() lsqvce.Options(Robust="irls"),    'MATLAB:validators:mustBeMember');
-    tc.verifyError(@() lsqvce.Options(MaxPasses=2.5),    'MATLAB:validators:mustBeInteger');
-    tc.verifyError(@() lsqvce.Options(Tolerance=0),      'MATLAB:validators:mustBePositive');
-    tc.verifyError(@() lsqvce.Options(Backend="lu"),     'MATLAB:validators:mustBeMember');
+    tc.verifyError(@() lsqvce.Options(Estimate="vce"),   'lsqvce:options:notAllowed');
+    tc.verifyError(@() lsqvce.Options(Robust="irls"),    'lsqvce:options:notAllowed');
+    tc.verifyError(@() lsqvce.Options(MaxPasses=2.5),    'lsqvce:options:badRange');
+    tc.verifyError(@() lsqvce.Options(Tolerance=0),      'lsqvce:options:badRange');
+    tc.verifyError(@() lsqvce.Options(Backend="lu"),     'lsqvce:options:notAllowed');
     tc.verifyError(@() lsqvce.Options(Verbose=7),        'lsqvce:Options:badVerbose');
-    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', "lots")), 'lsqvce:Options:badGrid');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', "lots")), 'lsqvce:options:badType');
 end
 
 function testConstructorMatchesNamesLikeFit(tc)
@@ -85,8 +85,16 @@ function testConstructorMatchesNamesLikeFit(tc)
     % its name lookup was case-sensitive, unlike fit(..., Name=Value), and an odd
     % argument count died on an index error. It now declares nv.?lsqvce.Options,
     % the block fit uses.
-    o = lsqvce.Options(estimate="noise", maxpasses=3, noise=struct('Grid', 16));
-    tc.verifyEqual(o.Estimate, "noise", 'a name in another case matches, as on fit');
+    % 10.0.0 (WP-205): names are exact, as in every astrobayer toolbox; a name in
+    % another case is refused with the exact name as the hint (D-011's any-case match ends)
+    tc.verifyError(@() lsqvce.Options(estimate="noise"), 'lsqvce:options:unknownName');
+    try
+        lsqvce.Options(estimate="noise");
+    catch ex
+        tc.verifySubstring(ex.message, 'Estimate', 'the hint names the exact name');
+    end
+    o = lsqvce.Options(Estimate="noise", MaxPasses=3, NoiseEstimation=struct('Grid', 16));
+    tc.verifyEqual(o.Estimate, "noise");
     tc.verifyEqual(o.MaxPasses, 3);
     tc.verifyEqual(o.NoiseEstimation.Grid, 16, 'the group setter still merges onto the defaults');
     tc.verifyEqual(o.NoiseEstimation.Whitener, "toeplitz");
@@ -107,7 +115,7 @@ function testWhitenerIsValidatedInAnyCase(tc)
     % worked under Estimate "none" and died mid-run under "noise"
     % (jointModelOpt's mustBeMember), "foo" ran until an engine refused it.
     tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', "foo")), 'lsqvce:Options:badWhitener');
-    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', 3)), 'lsqvce:Options:badWhitener');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', 3)), 'lsqvce:options:badType');
     o = lsqvce.Options(NoiseEstimation=struct('Whitener', "AR"));
     a = o.engineArgs('adjustBlock');
     tc.verifyEqual(a.nv{find(strcmp(a.nv(1:2:end), 'PsdMode')) * 2}, "ar");
@@ -122,13 +130,19 @@ function testGroupMergeOntoDefaults(tc)
     o.Parallel.Mode = "parfor";                       % field assignment
     tc.verifyEqual(o.Parallel.Mode, "parfor");
     tc.verifyEqual(o.Parallel.Threshold, 8);
-    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Lags', 5)), 'lsqvce:Options:badGroupField');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Lags', 5)), 'lsqvce:options:unknownName');
     % WP-118 part 2 (user decision 2026-10-10): NoiseEstimation.MeanType is retired -- the
     % arc factors are absolute since 6.1.6, gamma-bar no longer scales them
-    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('MeanType', "plain")), 'lsqvce:Options:badGroupField', ...
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('MeanType', "plain")), 'lsqvce:options:unknownName', ...
         'the retired MeanType is refused by name, not silently ignored');
     tc.verifyFalse(isfield(lsqvce.Options().NoiseEstimation, 'MeanType'));
-    tc.verifyError(@() lsqvce.Options(Diagnostics=42), 'MATLAB:validation:UnableToConvert', 'a non-struct is refused by the type');
+    % 10.0.0: through the constructor an unknown group field is the engine's
+    % unknownName; assigned to an existing object the class's setter still refuses it
+    o = lsqvce.Options();
+    tc.verifyError(@() setGroup(o, 'NoiseEstimation', struct('Lags', 5)), 'lsqvce:Options:badGroupField');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', 1.5)), 'lsqvce:Options:badGrid', ...
+        'a number of the right class but no integer >= 2 is the class''s own refusal');
+    tc.verifyError(@() lsqvce.Options(Diagnostics=42), 'lsqvce:options:badType', 'a non-struct is refused by the type');
 end
 
 function testValueSemanticsAndNameOrderInvariance(tc)
@@ -200,4 +214,9 @@ function testDisplayMarksDefaults(tc)
     tc.verifyTrue(contains(txt, '     MaxPasses'), 'a changed value is listed');
     tc.verifyFalse(contains(txt, '   * MaxPasses'), 'a changed value must NOT carry the star');
     tc.verifyTrue(contains(txt, '   * Backend'), 'a default carries the star');
+end
+
+function o = setGroup(o, group, value)
+% Assign a group of an Options object (a handle-free value class: returned).
+    o.(group) = value;
 end

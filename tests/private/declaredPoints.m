@@ -1,5 +1,5 @@
 function n = declaredPoints(file)
-%DECLAREDPOINTS  Count the test points DECLARED in a function-based suite file.
+%DECLAREDPOINTS  Count the test points DECLARED in a suite file.
 %   n = declaredPoints(file)
 %
 %   Counts lines matching the test-point signature
@@ -23,13 +23,18 @@ function n = declaredPoints(file)
 %     File access:
 %       lsqvce:declaredPoints:noFile   file does not exist or is unreadable
 %
+%   In a class-based suite (the carried tests of the options standard) the points
+%   are the t<Name>(tc) methods of its methods (Test) blocks.
+%
 %   EXAMPLE
 %     n = declaredPoints(fullfile(root, 'tests', 'test_util.m'));
 %
 %   See also RUN_ALL_LSQVCE, GATEVERDICT
 %
 %   Created 2026-08-20 (CEST, UTC+02:00) with assistance from Claude
-%   (Anthropic), model Claude Fable 5.
+%   (Anthropic), model Claude Fable 5. Updated 2026-12-18 (CET, UTC+01:00): class-based
+%   suites, for the options standard. With assistance from Claude (Anthropic), model
+%   Claude Opus 5.5.
 
     narginchk(1, 1);
     file = char(file);
@@ -41,6 +46,10 @@ function n = declaredPoints(file)
 
     n = 0;
     inBlock = false;
+    % A class-based suite (the carried tests of the options standard, tOptions*.m):
+    % its points are the t<Name>(tc) methods of its methods (Test) blocks.
+    isClass = ~isempty(regexp(txt, '^\s*classdef\>', 'once', 'lineanchors'));
+    inTest = false;
     for k = 1:numel(lines)
         s = strtrim(lines{k});
         % Block comments: a %{ / %} line must be ALONE on its line to open/
@@ -49,6 +58,15 @@ function n = declaredPoints(file)
         if strcmp(s, '%{'), inBlock = true;  continue; end
         if strcmp(s, '%}'), inBlock = false; continue; end
         if inBlock, continue; end
+        if isClass
+            if ~isempty(regexp(s, '^methods\>', 'once'))
+                inTest = ~isempty(regexp(s, '^methods\s*\(\s*Test\>', 'once'));
+            end
+            if inTest && ~isempty(regexp(s, '^function\s+t\w*\s*\(\s*tc', 'once'))
+                n = n + 1;
+            end
+            continue
+        end
         if ~isempty(regexp(s, '^function\s+tests\s*=', 'once'))
             continue                                   % the suite entry point
         end

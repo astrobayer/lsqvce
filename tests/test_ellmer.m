@@ -215,7 +215,7 @@ function test_sharedProbe_shapes_and_solve(tc)
     P = 5;  Z = 30;
     M = randn(P); Nm = M.'*M + P*eye(P);      % SPD
     U = chol(Nm);                             % upper: Nm = U'*U
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 7);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', Z, 'TraceSeed', 7);
     verifySize(tc, sp.UiZ , [P Z]);
     verifySize(tc, sp.Zbar, [P Z]);
     verifyEqual(tc, sp.numProbes, Z);
@@ -229,7 +229,7 @@ function test_sharedProbe_rademacher_normalisation(tc)
     % Zbar = raw/sqrt(Z) with raw entries +-1, so every entry is +-1/sqrt(Z).
     P = 4;  Z = 16;
     U = eye(P);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 3);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', Z, 'TraceSeed', 3);
     % tol: probe construction identity (sign/sqrt bookkeeping, one triangular solve); eps-level, house bounds give headroom
     verifyEqual(tc, abs(sp.Zbar), ones(P,Z)/sqrt(Z), 'AbsTol', 1e-12);
 end
@@ -237,8 +237,8 @@ end
 function test_sharedProbe_seed_reproducible(tc)
 % categories: precision | tags: provenance
     U = chol(eye(6)*2);
-    a = lsqvce.engine.sharedProbe(U, 'numProbes', 20, 'TraceSeed', 11);
-    b = lsqvce.engine.sharedProbe(U, 'numProbes', 20, 'TraceSeed', 11);
+    a = lsqvce.engine.sharedProbe(U, 'NumProbes', 20, 'TraceSeed', 11);
+    b = lsqvce.engine.sharedProbe(U, 'NumProbes', 20, 'TraceSeed', 11);
     % tol: 0 -- an EXACT identity claim (same stored value, no arithmetic)
     verifyEqual(tc, a.UiZ, b.UiZ, 'AbsTol', 0, 'a fixed seed must reproduce');
 end
@@ -301,7 +301,7 @@ function test_redundancyLags_Rbar_converges_to_exact(tc)
     Abar = W.' \ A;                                   % W^-T A
     Nm   = Abar.'*Abar;
     U    = chol(Nm);
-    sp   = lsqvce.engine.sharedProbe(U, 'numProbes', 20000, 'TraceSeed', 5);
+    sp   = lsqvce.engine.sharedProbe(U, 'NumProbes', 20000, 'TraceSeed', 5);
     r    = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], 3, 'WantRbar', true);
     Sinv    = Sig \ eye(N);
     Rexact  = Sinv - Sinv*A*(Nm\(A.'*Sinv));
@@ -347,7 +347,7 @@ function test_redundancyLags_nugget_matches_the_general_path(tc)
     c  = zeros(N, 1);  c([5 17 18 40 77]) = [0.3 2 1e12 0.7 1e12];
     W  = chol(T + diag(c));
     Abar = W.' \ randn(rs, N, P);
-    sp   = lsqvce.engine.sharedProbe(chol(Abar.'*Abar), 'numProbes', 40, 'TraceSeed', 9);
+    sp   = lsqvce.engine.sharedProbe(chol(Abar.'*Abar), 'NumProbes', 40, 'TraceSeed', 9);
     ebar = W.' \ randn(rs, N, 1);
     rN = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, ebar, nLag, 'Nugget', c, 'LawW', WT);
     rG = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, ebar, nLag);
@@ -1217,7 +1217,7 @@ function test_redundancyLags_local_block_matches_joint_inverse(tc)
     AtilBar = Aw - Bw*G;                      % = W^-T (A - B G), whitened G
     Nred = AtilBar.'*AtilBar;                 % the reduced common normal
     U    = chol((Nred+Nred.')/2);
-    sp   = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 5);
+    sp   = lsqvce.engine.sharedProbe(U, 'NumProbes', Z, 'TraceSeed', 5);
     Ll   = chol((Nll+Nll.')/2, 'lower');
     r = lsqvce.kernel.redundancyLags(AtilBar, W, sp.UiZ, [], 3, ...
             'LocalBbar', Bw, 'LocalLl', Ll, 'WantRbar', true);
@@ -1273,7 +1273,7 @@ function test_joint_alpha2_unity_at_truth_with_locals(tc)
     G  = Nll \ Nlc;
     Ll = chol((Nll+Nll.')/2, 'lower');
     U  = chol((Nred+Nred.')/2);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 800, 'TraceSeed', 7);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', 800, 'TraceSeed', 7);
     W  = eye(m);                              % white noise
     om0 = 0;  s0 = 0;  om0Old = 0;  s0Old = 0;
     for k = 1:nArc
@@ -1342,14 +1342,14 @@ function test_stageB_signatures_psd_and_lags(tc)
     try
         lsqvce.engine.psdVCE(ones(4,2), ones(4,2), ones(4,1), 'Gamma', 1.5);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'psdVCE Gamma > 1 must fail the typed constraint');
     ok = false;
     try
         lsqvce.kernel.redundancyLags(ones(6,2), eye(6), ones(2,3), [], 0);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'redundancyLags nMaxLag = 0 must fail the signature');
 end
@@ -1366,21 +1366,21 @@ function test_joint_signature_types_and_enum_values(tc)
     try
         lsqvce.engine.adjustVCEjoint(dummy, 'StepSchedule', 'Decay');
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'StepSchedule ''Decay'' must be rejected (value casing)');
     ok = false;
     try
         lsqvce.engine.adjustVCEjoint(dummy, 'MaxIter', 'three');
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'non-numeric MaxIter must be rejected by the signature');
     ok = false;
     try
         lsqvce.engine.adjustVCEjoint(dummy, 'NoSuchOption', 1);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'an unknown option name must be rejected');
 end
@@ -1398,7 +1398,7 @@ function test_lags_structured_sums_match_dense_toeplitz(tc)
     Aw = W.'\A;  Bw = W.'\B;
     Nll = Bw.'*Bw;  G = Nll\(Bw.'*Aw);  At = Aw - Bw*G;
     U  = chol((At.'*At + (At.'*At).')/2);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 40, 'TraceSeed', 9);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', 40, 'TraceSeed', 9);
     Ll = chol((Nll+Nll.')/2, 'lower');
     r  = lsqvce.kernel.redundancyLags(At, W, sp.UiZ, [], 6, ...
              'LocalBbar', Bw, 'LocalLl', Ll);
@@ -1431,7 +1431,7 @@ function test_lags_structured_sums_match_dense_general(tc)
     W = chol((Sig+Sig.')/2);
     A = randn(N, P);
     U = chol(A.'*(Sig\A));
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 30, 'TraceSeed', 11);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', 30, 'TraceSeed', 11);
     Abar = W.'\A;
     r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], 5);
     X  = W \ eye(N);
@@ -1462,7 +1462,7 @@ function test_lags_per_row_sigma_is_not_toeplitz(tc)
     W = chol(Sig);
     A = randn(N, P);
     U = chol(A.'*(Sig\A));
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 30, 'TraceSeed', 11);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', 30, 'TraceSeed', 11);
     Abar = W.'\A;
     r = lsqvce.kernel.redundancyLags(Abar, W, sp.UiZ, [], 5);
     X  = W \ eye(N);
@@ -1542,7 +1542,7 @@ function test_lags_long_arc_speed_no_cubic_term(tc)
     W = chol(Sig);
     A = randn(RandStream('twister','Seed',7), N, 2);
     U = chol(A.'*A);
-    sp = lsqvce.engine.sharedProbe(U, 'numProbes', 8, 'TraceSeed', 3);
+    sp = lsqvce.engine.sharedProbe(U, 'NumProbes', 8, 'TraceSeed', 3);
     tStart = tic;
     r = lsqvce.kernel.redundancyLags(W.'\A, W, sp.UiZ, [], 4);
     tElapsed = toc(tStart);
@@ -1918,7 +1918,7 @@ function [Abar, W, sp, ebar, N] = lagFixture(tc, N, P, Z) %#ok<INUSL>
     A      = randn(N, P);
     Abar   = W.' \ A;                                 % W^-T A
     U      = chol(Abar.'*Abar);
-    sp     = lsqvce.engine.sharedProbe(U, 'numProbes', Z, 'TraceSeed', 9);
+    sp     = lsqvce.engine.sharedProbe(U, 'NumProbes', Z, 'TraceSeed', 9);
     ebar   = W.' \ randn(N,1);                        % W^-T ehat
 end
 

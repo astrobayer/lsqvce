@@ -56,8 +56,8 @@ function testSystemWithoutLocalUnknownsIsValid(tc)
     buildZero = @(d, ot) setfield(buildDayImpl(cfg1, d, ot), 'B', ...
                     repmat({zeros(cfg1.mArc, 0)}, 1, cfg1.arcsPerDay));   %#ok<SFLD>  same A, l; v6 cells
     L0 = lsqvce.engine.makeLoader(buildZero, ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg1.cov, 'arcs',cfg1.arcsPerDay, ...
-            'systemId',1, 'numLocal',0, 'numCommon',cfg1.nc, 'days',1:3);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg1.cov, 'Arcs',cfg1.arcsPerDay, ...
+            'SystemId',1, 'NumLocal',0, 'NumCommon',cfg1.nc, 'Days',1:3);
     R0 = lsqvce.engine.adjustBlock({L0}, []);
     tc.verifyClass(R0, 'lsqvce.Results');
     tc.verifyEqual(numel(R0.x), cfg1.nc);
@@ -74,8 +74,8 @@ function testSystemWithoutLocalUnknownsIsValid(tc)
     tc.verifyTrue(~isempty(V));
 
     L1 = lsqvce.engine.makeLoader(buildOne, ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg1.cov, 'arcs',cfg1.arcsPerDay, ...
-            'systemId',1, 'numLocal',1, 'numCommon',cfg1.nc, 'days',1:3);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg1.cov, 'Arcs',cfg1.arcsPerDay, ...
+            'SystemId',1, 'NumLocal',1, 'NumCommon',cfg1.nc, 'Days',1:3);
     R1 = lsqvce.engine.adjustBlock({L1}, []);
     % tol: 3 sigma -- same data; the estimates differ by the dummy column's
     % projection, whose size is the formal error of x (Cxx), not a rounding
@@ -175,8 +175,8 @@ function testRecoverMakeLoaderCell(tc)
 % categories: precision
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, 'arcs',cfg.arcsPerDay, ...
-            'systemId',1, 'numLocal',cfg.nl, 'numCommon',cfg.nc, 'days',1:3);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, 'Arcs',cfg.arcsPerDay, ...
+            'SystemId',1, 'NumLocal',cfg.nl, 'NumCommon',cfg.nc, 'Days',1:3);
     R = lsqvce.engine.adjustBlock({L}, []);                % days come from the loader
     tc.verifyLessThan(max(abs(R.x - cfg.x_c)), 0.15);
     tc.verifyLessThan(abs(R.sigma0 - 1), 0.15);
@@ -186,12 +186,12 @@ function testResultsAccessors(tc)
 % categories: robustness | tags: diagnostics
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, 'arcs',cfg.arcsPerDay, ...
-            'systemId',1, 'numLocal',cfg.nl, 'numCommon',cfg.nc);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, 'Arcs',cfg.arcsPerDay, ...
+            'SystemId',1, 'NumLocal',cfg.nl, 'NumCommon',cfg.nc);
     R = lsqvce.engine.adjustBlock({L}, 1:2);
     tc.verifyEqual(numel(R.x), cfg.nc);
     tc.verifyGreaterThan(R.redundancy(), 0);
-    V = R.report('verbose', false);                     % silent; returns the verdict
+    V = R.report('Verbose', false);                     % silent; returns the verdict
     tc.verifyNotEmpty(V);
     tc.verifyTrue(isfield(V, 'verdict'));               % the level-0..4 struct
     res = R.residuals('Verbose', false);                % re-reads via acc
@@ -203,7 +203,7 @@ function testMakeLoaderMeta(tc)
 % categories: contract | tags: provenance
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, 'arcs',2, 'numLocal',4, 'numCommon',6);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, 'Arcs',2, 'NumLocal',4, 'NumCommon',6);
     m = L.meta();
     tc.verifyEqual(m.obsTypes, {'pos','kbr'});
     tc.verifyEqual(m.arcs{1}, 1:2);
@@ -219,11 +219,11 @@ function testMakeLoaderValidation(tc)
     seedFor(tc, 188);   % R7-45: drew from the global stream unseeded (suite-order dependent)
     cfg = buildCfg();
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-        'covariance',cfg.cov, 'arcs',2), 'lsqvce:makeLoader:noObsTypes');
+        'Covariance',cfg.cov, 'Arcs',2), 'lsqvce:makeLoader:noObsTypes');
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-        'observationTypes',{'nope'}, 'covariance',cfg.cov), 'lsqvce:makeLoader:noCov');
+        'ObservationTypes',{'nope'}, 'Covariance',cfg.cov), 'lsqvce:makeLoader:noCov');
     bad = @(d,ot) struct('A',randn(10,6));              % missing B,l,t
-    Lb = lsqvce.engine.makeLoader(bad, 'observationTypes',{'pos'}, 'covariance',cfg.cov, 'numLocal',4, 'numCommon',6);
+    Lb = lsqvce.engine.makeLoader(bad, 'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'NumLocal',4, 'NumCommon',6);
     tc.verifyError(@() Lb.closure(1,'pos',1,struct()), 'lsqvce:makeLoader:badDay');
 end
 
@@ -235,8 +235,8 @@ function testMakeLoaderCanonicalNames(tc)
     lastwarn('', '');   % R7-30: no blanket warning('off','all') -- it blinded gate rule 7 here;
                         % the claim "warns about nothing" is now ASSERTED below
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos'}, 'covariance',cfg.cov, ...
-            'systemId',3, 'numLocal',4, 'numCommon',6);
+            'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, ...
+            'SystemId',3, 'NumLocal',4, 'NumCommon',6);
     tc.verifyEqual(L.sysID, 3);          % carried onto the internal field
     tc.verifyEqual(L.nl, 4);
     tc.verifyEqual(L.nc, 6);
@@ -257,9 +257,9 @@ function testMakeLoaderShortAliasesRemoved(tc)
     % terse alias must ERROR, never silently no-op) is unchanged and
     % release-noted with the b1-r3 rule.
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos'}, 'covariance',cfg.cov, ...
-            'sysID',3, 'numLocal',4, 'numCommon',6), ...
-        'MATLAB:TooManyInputs');
+            'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, ...
+            'sysID',3, 'NumLocal',4, 'NumCommon',6), ...
+        'lsqvce:options:unknownName');   % 10.0.0: the options engine names it
 end
 
 %% ============================================================ recover errors
@@ -305,8 +305,8 @@ function testParamBackCompatTwoArg(tc)
     % are supplied to makeLoader (callBuildDay passes only what it declares).
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos'}, 'covariance',cfg.cov, 'arcs',2, ...
-            'commonParams', paramRows(6), 'localParams', paramRows(4));
+            'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'Arcs',2, ...
+            'CommonParams', paramRows(6), 'LocalParams', paramRows(4));
     b = L.closure(1, 'pos', 1, struct());
     tc.verifyEqual(size(b.A,1), cfg.mArc);        % builds fine, ignores extras
 end
@@ -319,8 +319,8 @@ function testParamPipedToFiveArgBuilder(tc)
     po = struct('flag', 42);
     seen = containers.Map('KeyType','char','ValueType','any');   % v6: a day carries
     grab = @(d,ot,c,l,p) captureBuild(cfg,d,ot,c,l,p,seen);      % no extra fields
-    L = lsqvce.engine.makeLoader(grab, 'observationTypes',{'pos'}, 'covariance',cfg.cov, 'arcs',2, ...
-            'commonParams', common, 'localParams', local, 'processingOptions', po);
+    L = lsqvce.engine.makeLoader(grab, 'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'Arcs',2, ...
+            'CommonParams', common, 'LocalParams', local, 'ProcessingOptions', po);
     L.day(1, 'pos');
     tc.verifyEqual(seen('common'), common);
     tc.verifyEqual(seen('local'),  local);
@@ -332,8 +332,8 @@ function testParamDerivesNcNl(tc)
     % nc = rows(common), nl = rows(local), carried on L.
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos'}, 'covariance',cfg.cov, ...
-            'commonParams', paramRows(6), 'localParams', paramRows(4));
+            'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, ...
+            'CommonParams', paramRows(6), 'LocalParams', paramRows(4));
     tc.verifyEqual(L.nc, 6);
     tc.verifyEqual(L.nl, 4);
 end
@@ -343,7 +343,7 @@ function testParamNlConflictErrors(tc)
     % Passing both 'nl' and 'local' with disagreeing counts must error.
     cfg = buildCfg();
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-        'observationTypes',{'pos'}, 'covariance',cfg.cov, 'numLocal',5, 'localParams', paramRows(4)), ...
+        'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'NumLocal',5, 'LocalParams', paramRows(4)), ...
         'lsqvce:makeLoader:nlConflict');
 end
 
@@ -354,13 +354,13 @@ function testParamColumnCountValidated(tc)
     % still rejected with paramType. Both halves of the relaxation pinned.
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-        'observationTypes',{'pos'}, 'covariance',cfg.cov, 'commonParams', cell(6,10));
+        'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'CommonParams', cell(6,10));
     tc.verifyEqual(L.nc, 6, 'nc must be the row count, whatever C is');
     % a non-cell is stopped by the SIGNATURE (MATLAB validation id, b1-r3);
     % the body's paramType guards what the signature cannot: a cell that is
     % not a 2-D matrix.
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-        'observationTypes',{'pos'}, 'covariance',cfg.cov, 'commonParams', cell(2,2,2)), ...
+        'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'CommonParams', cell(2,2,2)), ...
         'lsqvce:makeLoader:paramType');
 end
 
@@ -373,7 +373,7 @@ function testScopePlanOffsetsAreGapSafe(tc)
     cfg = buildCfg();
     tbl = [{'arc','ic1'}; {'arc','ic2'}; {'day','bias'}; {'system','scale'}];
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg, d, ot), ...
-        'observationTypes', {'pos'}, 'covariance', cfg.cov, ...
+        'ObservationTypes', {'pos'}, 'Covariance', cfg.cov, ...
         'LocalParams', tbl, 'Scoped', true, ...
         'Arcs', @(day, obsType) scheduleOf(day), 'Days', 1:3);
     p = L.plan;
@@ -389,7 +389,7 @@ function testScopePlanOffsetsAreGapSafe(tc)
     tc.verifyEqual(p.dayCount(3), 0, 'a day without arcs gets no day block');
     tc.verifyEqual(p.sysOffset, 8);       tc.verifyEqual(p.sysCount, 1);
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg, d, ot), ...
-        'observationTypes', {'pos'}, 'covariance', cfg.cov, ...
+        'ObservationTypes', {'pos'}, 'Covariance', cfg.cov, ...
         'LocalParams', [{'weekly','x'}], 'Scoped', true, 'Days', 1:3), ...
         'lsqvce:makeLoader:badScope');
 end
@@ -528,7 +528,7 @@ function test_block_signature_types_and_enum_values(tc)
     try
         lsqvce.engine.adjustBlock({}, [], 'Backend', 'QR');   % enum VALUE casing
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, ...
         'Backend value ''QR'' must be rejected (case-sensitive mustBeMember)');
@@ -536,14 +536,14 @@ function test_block_signature_types_and_enum_values(tc)
     try
         lsqvce.engine.adjustBlock({}, [], 'RegLambda', -1);   % typed constraint
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'negative RegLambda must be rejected by the signature');
     ok = false;
     try
         lsqvce.engine.adjustBlock({}, [], 'Backend', 'qr', 'nosuchopt', 1);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'an unknown option name must be rejected');
 end
@@ -578,9 +578,9 @@ function testResultsMetaContract(tc)
 % throughout (the WP-43 r1 lesson -- never the verifyError output form).
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, ...
-            'arcs',cfg.arcsPerDay, 'systemId',1, ...
-            'numLocal',cfg.nl, 'numCommon',cfg.nc);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, ...
+            'Arcs',cfg.arcsPerDay, 'SystemId',1, ...
+            'NumLocal',cfg.nl, 'NumCommon',cfg.nc);
     R = lsqvce.engine.adjustBlock({L}, 1:2);
 
     m = R.meta;
@@ -626,9 +626,9 @@ function testResultsMetaDeterminismAndBareCtor(tc)
     cfg = buildCfg();
     mk = @() lsqvce.engine.adjustBlock({lsqvce.engine.makeLoader( ...
             @(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, ...
-            'arcs',cfg.arcsPerDay, 'systemId',1, ...
-            'numLocal',cfg.nl, 'numCommon',cfg.nc)}, 1:2);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, ...
+            'Arcs',cfg.arcsPerDay, 'SystemId',1, ...
+            'NumLocal',cfg.nl, 'NumCommon',cfg.nc)}, 1:2);
     m1 = mk().meta;   m2 = mk().meta;
     m1c = rmfield(m1, 'createdUTC');   m2c = rmfield(m2, 'createdUTC');
     tc.verifyEqual(m1c, m2c, ...
@@ -651,9 +651,9 @@ function testReportPrintsTheProvenanceLine(tc)
 % a bare lsqvce.report(D) prints none of it.
     cfg = buildCfg();
     L = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, ...
-            'arcs',cfg.arcsPerDay, 'systemId',1, ...
-            'numLocal',cfg.nl, 'numCommon',cfg.nc);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, ...
+            'Arcs',cfg.arcsPerDay, 'SystemId',1, ...
+            'NumLocal',cfg.nl, 'NumCommon',cfg.nc);
     R = lsqvce.engine.adjustBlock({L}, 1:2);
 
     out = evalc('V = R.report();');
@@ -721,9 +721,9 @@ function testEmptyCellIsADataGapNotAnError(tc)
 
     % three arcs scheduled, two cells returned: refused by name
     Lc = lsqvce.engine.makeLoader(@(d, ot) simpleDay(d, ot), ...
-        'observationTypes', {'pot'}, ...
-        'covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
-        'arcs', 3, 'days', 1:2, 'numCommon', 4, 'numLocal', 1);
+        'ObservationTypes', {'pot'}, ...
+        'Covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
+        'Arcs', 3, 'Days', 1:2, 'NumCommon', 4, 'NumLocal', 1);
     tc.verifyError(@() Lc.closure(1, 'pot', 1, struct()), 'lsqvce:makeLoader:arcCount');
 end
 
@@ -735,10 +735,10 @@ function testCellsAreTheScheduleWhenNoneIsDeclared(tc)
 % declaration states nothing the data does not already state.
     cfg = buildCfg();
     Ld = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, 'numLocal',4, 'numCommon',6);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, 'NumLocal',4, 'NumCommon',6);
     Ls = lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos','kbr'}, 'covariance',cfg.cov, 'arcs',cfg.arcsPerDay, ...
-            'numLocal',4, 'numCommon',6);
+            'ObservationTypes',{'pos','kbr'}, 'Covariance',cfg.cov, 'Arcs',cfg.arcsPerDay, ...
+            'NumLocal',4, 'NumCommon',6);
     m = Ld.closure('meta', 1, [], struct());
     tc.verifyEqual(m.arcs, {1:cfg.arcsPerDay, 1:cfg.arcsPerDay}, 'discovered from the cells');
     for a = 1:cfg.arcsPerDay
@@ -751,8 +751,8 @@ function testCellsAreTheScheduleWhenNoneIsDeclared(tc)
     tc.verifyEqual(Rd.sigma0, Rs.sigma0);
     % the string form is gone: refused at the door, by name
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
-            'observationTypes',{'pos'}, 'covariance',cfg.cov, 'arcs','fromDay', ...
-            'numLocal',4, 'numCommon',6), 'lsqvce:makeLoader:badArcs');
+            'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, 'Arcs','fromDay', ...
+            'NumLocal',4, 'NumCommon',6), 'lsqvce:makeLoader:badArcs');
 end
 
 function testDayContractRefusesTheV5Shape(tc)
@@ -762,8 +762,8 @@ function testDayContractRefusesTheV5Shape(tc)
 % stray field are refused BY NAME, at the day, with day and stream in the
 % message; Cep must be a matching cell.
     cov = struct('pot', struct('type','diag','sigma',1));
-    mk  = @(bd) lsqvce.engine.makeLoader(bd, 'observationTypes', {'pot'}, 'covariance', cov, ...
-                                         'numCommon', 2, 'numLocal', 0);
+    mk  = @(bd) lsqvce.engine.makeLoader(bd, 'ObservationTypes', {'pot'}, 'Covariance', cov, ...
+                                         'NumCommon', 2, 'NumLocal', 0);
     m = 10;  A = ones(m, 2);  B = zeros(m, 0);  l = ones(m, 1);  t = (1:m).';
     ok = struct('A', {{A}}, 'B', {{B}}, 'l', {{l}}, 't', {{t}});
     L = mk(@(d, ot) ok);
@@ -835,9 +835,9 @@ function testLocalsPerArcRejectsUnknowableSchedules(tc)
     caught = MException.empty;
     try
         lsqvce.engine.makeLoader(@(d, ot) simpleDay(d, ot), ...
-            'observationTypes', {'pot'}, ...
-            'covariance', struct('pot', struct('type','diag','sigma',1)), ...
-            'arcs', 2, 'numCommon', 2, 'localsPerArc', 2);   % no 'days'
+            'ObservationTypes', {'pot'}, ...
+            'Covariance', struct('pot', struct('type','diag','sigma',1)), ...
+            'Arcs', 2, 'NumCommon', 2, 'LocalsPerArc', 2);   % no 'days'
     catch e
         caught = e;
     end
@@ -847,9 +847,9 @@ function testLocalsPerArcRejectsUnknowableSchedules(tc)
     caught = MException.empty;
     try
         lsqvce.engine.makeLoader(@(d, ot) simpleDay(d, ot), ...
-            'observationTypes', {'pot'}, ...
-            'covariance', struct('pot', struct('type','diag','sigma',1)), ...
-            'days', 1:2, 'numCommon', 2, 'localsPerArc', 2);   % no 'arcs': would have to READ
+            'ObservationTypes', {'pot'}, ...
+            'Covariance', struct('pot', struct('type','diag','sigma',1)), ...
+            'Days', 1:2, 'NumCommon', 2, 'LocalsPerArc', 2);   % no 'arcs': would have to READ
     catch e
         caught = e;
     end
@@ -880,7 +880,7 @@ function testRaggedScheduleSolvesAndSecondPassAgrees(tc)
     % scatter ~ 2e-2; band 0.15 is ~7 sd
     tc.verifyEqual(R.sigma0, 1, 'AbsTol', 0.15, ...
         'a correct ragged model must give sigma0 ~ 1');
-    res = R.acc.residuals(R.sol, 'verbose', false);
+    res = R.acc.residuals(R.sol, 'Verbose', false);
     tc.verifyFalse(res.supersedesSol, ...
         'the two passes must enumerate the ragged schedule identically');
 end
@@ -899,14 +899,14 @@ function L = raggedLoader(tc, arcPlan, localsPerArc, seen)   %#ok<INUSD>
         arcsSpec = arcPlan;
         days = 1:3;
     end
-    args = {'observationTypes', {'pot'}, ...
-            'covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
-            'arcs', arcsSpec, 'days', days, 'numCommon', nc, 'systemId', 1};
+    args = {'ObservationTypes', {'pot'}, ...
+            'Covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
+            'Arcs', arcsSpec, 'Days', days, 'NumCommon', nc, 'SystemId', 1};
     if isempty(localsPerArc)
-        args = [args, {'numLocal', 1}];
+        args = [args, {'NumLocal', 1}];
         builder = @(d, ot) raggedDay(d, ot, arcPlan, nc, [], seen);
     else
-        args = [args, {'localsPerArc', localsPerArc}];
+        args = [args, {'LocalsPerArc', localsPerArc}];
         builder = @(d, ot, cm, lo, po, ai) raggedDay(d, ot, arcPlan, nc, ai, seen);
     end
     L = lsqvce.engine.makeLoader(builder, args{:});
@@ -917,18 +917,18 @@ function L = gapLoader(tc)   %#ok<INUSD>
 %   returns an EMPTY cell for arc 2 (the v6 data gap).
     plan = {[1 2 3], [1 3], [1 2 3]};
     L = lsqvce.engine.makeLoader(@(d, ot) raggedDay(d, ot, plan, 4, [], [], [1 2 3]), ...
-        'observationTypes', {'pot'}, ...
-        'covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
-        'arcs', [1 2 3], 'days', 1:3, 'numCommon', 4, 'numLocal', 1);
+        'ObservationTypes', {'pot'}, ...
+        'Covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
+        'Arcs', [1 2 3], 'Days', 1:3, 'NumCommon', 4, 'NumLocal', 1);
 end
 
 function L = staticPositionalLoader(tc)   %#ok<INUSD>
 %STATICPOSITIONALLOADER  A plain STATIC loader: two arcs a day, addressed by
 %   the declared count (the pre-WP-52 behaviour and its guard).
     L = lsqvce.engine.makeLoader(@(d, ot) simpleDay(d, ot), ...
-        'observationTypes', {'pot'}, ...
-        'covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
-        'arcs', 2, 'days', 1:2, 'numCommon', 4, 'numLocal', 1);
+        'ObservationTypes', {'pot'}, ...
+        'Covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
+        'Arcs', 2, 'Days', 1:2, 'NumCommon', 4, 'NumLocal', 1);
 end
 
 function D = raggedDay(day, obsType, arcPlan, nc, arcInfo, seen, schedule)   %#ok<INUSL>

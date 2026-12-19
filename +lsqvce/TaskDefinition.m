@@ -156,43 +156,50 @@ classdef TaskDefinition < handle
     end
 
     methods
-        function obj = TaskDefinition(opts)
-            arguments
-                opts.Days double {mustBeInteger, mustBeFinite} = []
-                opts.Name (1,1) string = ""
+        function obj = TaskDefinition(varargin)
+            arguments (Repeating)
+                varargin
             end
+            opts = lsqvce.internal.optionsEntry("TaskDefinition", string.empty, varargin);
             if ~isempty(opts.Days), obj.Days = reshape(opts.Days, 1, []); end
             obj.Name = opts.Name;
         end
 
-        function addCommon(obj, names, opts)
+        function addCommon(obj, names, varargin)
             arguments
                 obj (1,1) lsqvce.TaskDefinition
                 names {mustBeText, mustBeNonzeroLengthText}
-                opts.Scope (1,1) string {mustBeMember(opts.Scope, ["common", "day"])} = "common"
-                opts.Valid double = []
-                opts.Info table = table()
             end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_addCommon", "Info", varargin);
+            data = dataArguments_TaskDefinition_addCommon(dataPairs{:});
             obj.requireKind("streaming", 'addCommon');
             names = lsqvce.TaskDefinition.nameList(names);
             lsqvce.TaskDefinition.checkNew(names, string({obj.Commons.Name}), 'common parameter');
             valid = lsqvce.TaskDefinition.checkValid(opts.Valid);
-            info = lsqvce.TaskDefinition.infoRows(opts.Info, numel(names));
+            info = lsqvce.TaskDefinition.infoRows(data.Info, numel(names));
             for k = 1:numel(names)
                 obj.Commons(end + 1) = struct('Name', names(k), 'Scope', opts.Scope, ...
                                               'Valid', valid, 'Info', info{k});
             end
         end
 
-        function sys = addSystem(obj, name, opts)
+        function sys = addSystem(obj, name, varargin)
             arguments
                 obj (1,1) lsqvce.TaskDefinition
                 name (1,1) string {mustBeNonzeroLengthText}
-                opts.Prepare = []
-                opts.Settings (1,1) struct = struct()
-                opts.Days double {mustBeInteger, mustBeFinite} = []
-                opts.Arcs = []
-                opts.Id = []
+            end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_addSystem", ["Prepare" "Settings" "Arcs" "Id"], varargin);
+            data = dataArguments_TaskDefinition_addSystem(dataPairs{:});
+            for dataName = string(fieldnames(data))'
+                opts.(dataName) = data.(dataName);
             end
             obj.requireKind("streaming", 'addSystem');
             have = string(cellfun(@(s) s.Name, obj.Systems, 'UniformOutput', false));
@@ -204,17 +211,19 @@ classdef TaskDefinition < handle
             obj.Systems{end + 1} = sys;
         end
 
-        function addPrior(obj, name, opts)
+        function addPrior(obj, name, varargin)
             arguments
                 obj (1,1) lsqvce.TaskDefinition
                 name (1,1) string {mustBeNonzeroLengthText}
-                opts.On (1,1) string = ""
-                opts.L double = []
-                opts.Value double = 0
-                opts.Sigma double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []
-                opts.Estimate (1,1) string {mustBeMember(opts.Estimate, ["none", "scale"])} = "none"
-                opts.From (1,1) double {mustBeInteger, mustBePositive} = 1
             end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_addPrior", ["L" "Value"], varargin);
+            data = dataArguments_TaskDefinition_addPrior(dataPairs{:});
+            opts.L = data.L;   % data beside the choices (never stamped)
+            opts.Value = data.Value;   % data beside the choices (never stamped)
             if opts.On ~= "" && obj.Kind ~= "streaming"
                 error('lsqvce:TaskDefinition:wrongKind', ...
                       ['addPrior(..., On=...) matches parameter names; an in-memory task has ' ...
@@ -327,26 +336,35 @@ classdef TaskDefinition < handle
     end
 
     methods (Static)
-        function task = fromMatrices(A, l, opts)
+        function task = fromMatrices(A, l, varargin)
             arguments
                 A (:,:) {mustBeNumeric}
                 l (:,1) {mustBeNumeric}
-                opts.Weights (:,1) double = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_fromMatrices", ["Weights"], varargin);
+            data = dataArguments_TaskDefinition_fromMatrices(dataPairs{:});
+            opts.Weights = data.Weights;   % data beside the choices (never stamped)
             task = lsqvce.TaskDefinition();
             task.Kind = "matrices";
             task.InMemory = struct('A', A, 'l', l);
             if ~isempty(opts.Weights), task.InMemory.p = opts.Weights; end
         end
 
-        function task = fromBatches(batchFcn, opts)
+        function task = fromBatches(batchFcn, varargin)
             arguments
                 batchFcn (1,1) function_handle
-                opts.NumBatches double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
-                opts.NumUnknowns double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
-                opts.X0 (:,1) double = []
-                opts.Groups (1,:) string = strings(1, 0)
             end
+            arguments (Repeating)
+                varargin
+            end
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_fromBatches", ["X0"], varargin);
+            data = dataArguments_TaskDefinition_fromBatches(dataPairs{:});
+            opts.X0 = data.X0;   % data beside the choices (never stamped)
             if isempty(opts.NumBatches)
                 error('lsqvce:TaskDefinition:missingArgument', ...
                       'fromBatches needs NumBatches=K, the number of batches batchFcn serves.');
@@ -538,4 +556,46 @@ classdef TaskDefinition < handle
             if kind == "matrices", w = 'Matrices'; else, w = 'Batches'; end
         end
     end
+end
+
+function data = dataArguments_TaskDefinition_addCommon(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Info table = table()
+end
+end
+
+function data = dataArguments_TaskDefinition_addSystem(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Prepare = []
+    data.Settings (1,1) struct = struct()
+    data.Arcs = []
+    data.Id = []
+end
+end
+
+function data = dataArguments_TaskDefinition_addPrior(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.L double = []
+    data.Value double = 0
+end
+end
+
+function data = dataArguments_TaskDefinition_fromBatches(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.X0 (:,1) double = []
+end
+end
+
+function data = dataArguments_TaskDefinition_fromMatrices(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.Weights (:,1) double = []
+end
 end

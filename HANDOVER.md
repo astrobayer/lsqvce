@@ -14804,3 +14804,88 @@ audit 26 resolves them.
 the 83 unit pages regenerated (13 had help that named `dev/`). No MATLAB here: CI on A8 runs
 the fast tier.
 
+
+### 12.138 WP-205 — every option through the common options engine (2026-12-18, model Claude Opus 5.5, tier A on the owner's PC through the MATLAB bridge; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 205 | The options standard of every astrobayer toolbox (ci-admin `docs/OPTIONS_STANDARD.md`, draft PR ci-admin #67; the owner, 2026-12-18: "I wanted one single scheme for all. It starts to become a confusing mix", "I want it applied to all repos", "Let's go for the three waves"): every name-value option through the common options engine; the front `lsqvce.optionSet`; `lsqvce.Options` built through it, its group defaults held by the schema. Version 10.0.0 | 204 | **DONE** (2026-12-18; v10.0.0) |
+
+**What changed.** (1) The carried files, word for word from ci-admin `options/` and pinned
+there: `+lsqvce/private/optionsEngine.m` (engine 1.3.2), `+lsqvce/+internal/optionsEntry.m`
+(1.1.0), `tests/tOptionsEngine.m`, `tests/tOptionsConformance.m`. `tools/audit_tree.py`
+leaves them out (`CARRIED`, in `pglob`): they follow the organisation's text, not this
+toolbox's rules. The runner registers the two class-based carried suites, and
+`declaredPoints` counts the points of a class-based suite. (2) 53 functions and methods are
+converted by ci-admin's `convertToEngine.py` from their arguments blocks: names, defaults,
+classes, sizes and validators are those of 9.0.2; data given by name (a task, a noise law,
+a handle, a group key that may be a function handle, a prior or plan struct, a free `Settings` bag) stay in a local `dataArguments`, which check 31 does not count as an option. A name its block declared without a class is typed by ci-admin's rule (standard, section 2, as amended 2026-12-18): validators, help, default, and `tools/optionsTypes.json` (7 decisions by hand), so `Verbose`, `SystemId`, `ObservationTypes`, `ArmaP`, `ArmaN` and the like are options. The retyping found a conversion defect and fixed it: `engine.adjustBlock` asked `isfield(opt, 'Provenance')` after `Provenance` had become data, so a fit's resolved options were never recorded; it reads `data.Provenance` now, and the generator rewrites such a test for every data name.
+(3) `lsqvce.Options` stays the one settings object of `fit` (it does work: the group
+merge, `engineArgs`, `validate`, `disp`), and its constructor takes the options through
+the engine: the target `Options`, written by hand, with the five groups as sub-options
+(`"NoiseEstimation.Grid", 16` addresses one field). The schema now holds the group
+defaults; `noiseEstimationDefaults` and the others read it (one authority), and checks 23
+and 27 read the group fields from there - check 27 had passed vacuously with 0 fields after
+the move, which the self-test caught (`add_dead_group_field` now injects into the schema).
+`lsqvce.fit` and `engine.fitDeclaration` take an optional `Options` object, then pairs or a
+struct; `Options.over` lays only what the call CHOSE over the object, a partial group field
+by field (WP-131 kept). `OnPass` is data. (4) **Breaking:** option names are exact (D-011's
+any-case matching ends); a wrong option is `lsqvce:options:<kind>`; the class keeps its own
+identifiers (`lsqvce:Options:badGrid`, `badVerbose`, `badWhitener`, `badGroupField`).
+(5) `tests/test_optionSet.m` (4 points, contract): the front, the schema as the authority
+of the defaults, the three call forms of `Options`, and `over`. `optionSet` is exempted
+from the other six categories with a reason; a row in `tools/tiers.csv`; its page,
+`index.html` and `helptoc.xml`. The length ceilings fell where the arguments blocks left.
+
+**Verdicts.** Tier B: `tools/audit_tree.py` CLEAN with the Manual rebuilt by pandoc;
+`tools/audit_selftest.py` every fault caught, healthy copies silent. Tier A and CI: below.
+
+**Count predicted before the run.** Fast tier = `main`'s, measured the same day on the PC (861 / 861, 29 suites), + 47 carried (`tOptionsEngine` 41, `tOptionsConformance` 6) + 4 (`test_optionSet`) = **912**, 31 suites.
+
+
+**The runs on matthiaspc (scratch clone, `matlab -batch "runTest_lsqvce"`, setup `Save=false`; `pathdef.m` unchanged at 17-Dez-2026 06:41:41).**
+- First to third run (18-Dec): 514, 708 and 886 of 912 passed. What failed was the conversion,
+  not the numerics: tests that pinned MATLAB's validator identifiers or lower-case names (D-011's
+  any-case matching ended with the engine), a forwarder handing on the stamp, the merge loop's
+  variable clobbering a system called `Arcs` (generator fixed: `dataName`).
+- Fourth run (`8ac7ef9`, 19-Dec): 900 / 912. Fixed after it: `SystemId` is data in `makeLoader`
+  and `batchSystem` (a number or one character, `'i'` included - typed `double` it refused the
+  character ids of WP-135); `log.set` on the engine (it had an `inputParser`, R1); the
+  signature tests accept the engine's identifiers; `declaredPoints` used `\b`, which MATLAB's
+  `regexp` does not know (it is a backspace there), so the carried class suites declared 0;
+  `tOptionsConformance` 1.1.0 (a classdef file's local data functions are no public method; a
+  method's own help counts for its options).
+- Fifth run (`0fb5314`): **912 / 912 passed**; red only on coverage rule 4 (the carried suites had
+  no `test_*.m` file on disk) - `runTest_lsqvce` counts `tOptions*.m` as on disk since `1fbc9a3`.
+  The sixth run, at that commit or later, is the postflight this PR cites.
+- CI on A8 at `aad4c1e` (run 50440295313, attempt 2): stopped by the job's 8-minute limit in
+  the MATLAB step, every suite green up to it, test_fit 201.5 s (51 s before WP-205). The
+  sixth PC run (913 / 913) took 646 s against 213 s of fast points before (WP-199). Profiled on
+  the PC (`test_vcePolicy/testConvergenceTableShape`, 4.5 s on `main`, 26 s here): 22.6 s of the
+  39.7 s in the engine's canonical form for the stamp's hash, from 1015 calls, most of them
+  `kernel.redundancyLags` (480), which took its arc's matrices (`LocalBbar`, `LocalLl`,
+  `Nugget`, `LawW`) as options and so hashed them on every call. **Arrays that grow with the
+  data are data** (the hand-review item of ci-admin `docs/OPTIONS_STANDARD.md`, the same
+  finding as in NonGravForces 5.0.0): those four, `RegMatrix` (`engine.BlockAccumulator`,
+  `engine.adjustBlock`), `DatumB` (`engine.datum`), `ProbeBlock` (`engine.sharedProbe`,
+  `engine.traceEstimate`), the prior's `L` and `Value` (`SystemDefinition.addPrior`,
+  `TaskDefinition.addPrior`), `X0` (`fromBatches`) and `Weights` (`fromMatrices`) leave the
+  schema for the functions' `dataArguments` (class `double`, the same size rule; the
+  functions' own checks unchanged). Names, defaults and results unchanged; the test count
+  unchanged (913).
+- CI at `03ff7a8`: test_fit 4 errors (`lsqvce:options:badSchema`: `fromMatrices` was left with an
+  empty field list `{}`, which the engine refuses; now `cell(0, 6)`) and the 8 minutes again.
+  The second cost, profiled in test_lsqvce on the PC: `Options.groupFromSchema` ran the engine
+  on the target `Options` for every group default it read, 6215 runs in that suite. The
+  completed defaults are now kept for the session (no default of `Options` is derived).
+  PC, `68a8582`: test_lsqvce 38.4 -> 12.1 s (`main` 7.1), test_fit 118.9 -> 50.5 s (34.8),
+  test_lsqvce_ext 35.5 -> 8.2 s (4.6).
+- CI at `68a8582` (job 155697296382): the suite ran in the 8 minutes, **912 / 913**:
+  `test_taskDefinition/testTaskOverheadIsSmall` (WP-160, the generated build against the
+  struct, ratio below 2.0) failed on A8. `DayData.addArc` and `DayContext.cols` run once per
+  arc and build; through the engine an `Arc` given cost 0.57 ms a call (PC), and the ratio
+  rose from 1.43-1.63 (WP-160) to 1.69 on the PC, past 2.0 on the slower A8. Both are
+  **per-arc kernels and keep their arguments blocks** (the owner's ruling on kernels,
+  2026-12-18: "Exempt kernels"), with rows in `tests/optionsExempt.txt`; their targets left
+  the schema. The tolerance is unchanged. The test count is unchanged (913).
+- Sixth run (`c585897`, engine 1.3.3, one more carried point): **913 / 913 passed, 32 / 32 suites accounted for, GREEN** - the postflight this PR cites. Since then only `tests/tOptionsConformance.m` 1.2.0 (a classdef file at the repository root is a unit; lsqvce has none).

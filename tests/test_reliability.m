@@ -272,9 +272,9 @@ function testAccumulatorRejectsBadConstruction(tc)
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(0),  'MATLAB:validators:mustBePositive');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(-3), 'MATLAB:validators:mustBePositive');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'Backend','bogus'), ...
-                   'MATLAB:validators:mustBeMember');
+                   'lsqvce:options:notAllowed');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'Reg','bogus'), ...
-                   'MATLAB:validators:mustBeMember');
+                   'lsqvce:options:notAllowed');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'CondWarn',1e15, 'CondAbort',1e10), ...
                    'lsqvce:BlockAccumulator:badThresholds');
 end
@@ -776,7 +776,7 @@ function testSnoopReSolveKeepsTheSolvesRegularisation(tc)
     end
     acc = regAcc(repmat({ones(mB, 1)}, nB, 1));
     [D, dsol, bf] = lsqvce.engine.verdict.fromAccumulator(acc, acc.solve());
-    [solS, ~, REJ] = lsqvce.engine.verdict.snoop(dsol, D, bf, 'verbose', false);
+    [solS, ~, REJ] = lsqvce.engine.verdict.snoop(dsol, D, bf, 'Verbose', false);
     tc.assertTrue(ismember(mB + 17, REJ.idx), 'the fixture: the blunder is rejected');
     p = repmat({ones(mB, 1)}, nB, 1);
     for i = REJ.idx(:).'

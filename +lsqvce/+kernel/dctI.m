@@ -1,4 +1,4 @@
-function [y, X] = dctI(x, opt)
+function [y, X] = dctI(x, varargin)
 %LSQVCE.KERNEL.DCTI  Type-I discrete cosine transform (covariance <-> PSD pairing).
 %
 %   y      = LSQVCE.KERNEL.DCTI(x)
@@ -93,10 +93,11 @@ function [y, X] = dctI(x, opt)
     % semantics; enum VALUES case-sensitive lowercase).
 arguments
     x
-    opt.Norm (1,1) string {mustBeMember(opt.Norm, ["ortho","ellmer"])} = "ortho"
-    opt.Inverse (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("dctI", string.empty, varargin);
     doInverse = logical(opt.Inverse);
 
     wasRow = isrow(x);

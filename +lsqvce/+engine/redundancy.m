@@ -1,4 +1,4 @@
-function red = redundancy(acc, sol, opt)
+function red = redundancy(acc, sol, varargin)
 %LSQVCE.ENGINE.REDUNDANCY  Per-group and per-observation redundancy, exactly.
 %
 %   red = LSQVCE.ENGINE.REDUNDANCY(acc, sol, 'Name', value, ...)
@@ -164,16 +164,15 @@ function red = redundancy(acc, sol, opt)
 arguments
     acc
     sol
-    opt.GroupBy = 'arc'
-    opt.MinRedundancy (1,1) double {mustBePositive} = 50
-    opt.Collect (1,1) logical = true
-    opt.Verbose (1,1) logical = true
-    opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["","serial","parfor","spmd"])} = ""
-    opt.TraceMethod (1,1) string {mustBeMember(opt.TraceMethod, ["exact","hutchinson"])} = "exact"
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("redundancy", "GroupBy", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
+end
     narginchk(2,inf);
 
     % collect: opt.Collect, forced false below on 'spmd' (which ships no per-observation series)
@@ -535,4 +534,11 @@ function [h, v, hc] = arcLeverageAndResidual(arc, x, y, uo, Q, s)
         hc(rows) = hcb(keep);
         v(rows) = vb(keep);
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.GroupBy = 'arc'
+end
 end

@@ -96,10 +96,10 @@ function [D, diagSol, batchFcn, nBatch] = fromAccumulator(acc, sol, varargin)
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-189 (readability review E-022): the EXAMPLE runs as
 %   written (a gate test runs it). With assistance from Claude (Anthropic), model Claude Opus 5.5.
     [diagSol, batchFcn, nBatch] = lsqvce.engine.verdict.source(acc, sol);
-    D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'nBatch', nBatch, varargin{:});
+    D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'NBatch', nBatch, varargin{:});
     if ~isfinite(diagSol.s0sq) && D.s0Fallback && isfinite(D.s0sq) && D.s0sq > 0
         diagSol.s0sq = D.s0sq;                       % WP-150 (F6): the pass's own s0^2
-        D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'nBatch', nBatch, varargin{:});
+        D = lsqvce.engine.verdict.diagnose(diagSol, batchFcn, 'NBatch', nBatch, varargin{:});
     end
 end
 
@@ -389,7 +389,7 @@ function [diagSol, batchFcn, nBatch] = source(acc, sol)
     batchFcn = @(k) batchOf(src, k);
 end
 
-function D = diagnose(sol, batchFcn, opt)
+function D = diagnose(sol, batchFcn, varargin)
 %LSQVCE.ENGINE.VERDICT.DIAGNOSE  Second-pass per-observation diagnostics for a batch LSQ.
 %
 %   D = LSQVCE.ENGINE.VERDICT.DIAGNOSE(sol, batchFcn) sweeps the observations a second time
@@ -548,19 +548,11 @@ function D = diagnose(sol, batchFcn, opt)
 arguments
     sol
     batchFcn
-    opt.NBatch double {mustBeScalarOrEmpty} = []
-    opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha,1)} = 1e-3
-    opt.Bonferroni (1,1) logical = true
-    opt.Beta (1,1) double {mustBePositive, mustBeLessThan(opt.Beta,1)} = 0.20
-    opt.RMin (1,1) double {mustBeNonnegative} = 0.01   % R7-35: Options.Diagnostics.RMin's value
-    opt.RWeak (1,1) double {mustBeNonnegative, mustBeLessThanOrEqual(opt.RWeak,1)} = 0.10
-    opt.Test (1,1) string {mustBeMember(opt.Test, ["auto","pope","baarda","mad"])} = "auto"
-    opt.RobustCheck (1,1) logical = true
-    opt.Store (1,1) string {mustBeMember(opt.Store, ["all","flagged","none"])} = "all"
-    opt.NWorst (1,1) double {mustBeNonnegative} = 1000
-    opt.Progress (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("verdict_diagnose", string.empty, varargin);
 nB = opt.NBatch;
 if isempty(nB)
     if isfield(sol, 'nBatch') && sol.nBatch > 0
@@ -813,7 +805,7 @@ D = assembleDiagnostics(state, setup, sol, opt, robustScale, madAvailable, fhat,
 
 end
 
-function [sol, D, REJ] = snoop(sol, D, batchFcn, opt)
+function [sol, D, REJ] = snoop(sol, D, batchFcn, varargin)
 %LSQVCE.ENGINE.VERDICT.SNOOP  Iterative data snooping: reject outliers one at a time.
 %
 %   [sol, D, REJ] = LSQVCE.ENGINE.VERDICT.SNOOP(sol, D, batchFcn) repeatedly removes the
@@ -995,18 +987,11 @@ arguments
     sol
     D
     batchFcn
-    opt.MaxReject double {mustBeScalarOrEmpty} = []
-    opt.RMinReject (1,1) double {mustBeNonnegative, mustBeLessThanOrEqual(opt.RMinReject,1)} = 0.10
-    opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha,1)} = 1e-3
-    opt.Bonferroni (1,1) logical = true
-    opt.Reaccumulate (1,1) logical = true
-    opt.Verbose (1,1) logical = true
-    opt.NBatch double {mustBeScalarOrEmpty} = []
-    opt.Test (1,1) string {mustBeMember(opt.Test, ["pope","mad"])} = "pope"
-    opt.Force (1,1) logical = false
-    opt.MaxRejectFrac (1,1) double {mustBePositive, mustBeLessThanOrEqual(opt.MaxRejectFrac,1)} = 0.25
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("verdict_snoop", string.empty, varargin);
 nB = opt.NBatch;
 if isempty(nB), nB = D.nBatch; end
 
@@ -1232,7 +1217,7 @@ if lsqvce.util.verbosity.progress(opt.Verbose)
 end
 end
 
-function S = systematic(D, opt)
+function S = systematic(D, varargin)
 %LSQVCE.ENGINE.VERDICT.SYSTEMATIC  Detect unmodelled systematic errors in the residuals.
 %
 %   S = LSQVCE.ENGINE.VERDICT.SYSTEMATIC(D) runs three complementary tests on the signed
@@ -1363,13 +1348,15 @@ function S = systematic(D, opt)
 % semantics; enum VALUES case-sensitive lowercase).
 arguments
     D
-    opt.Covariates (1,1) struct = struct()
-    opt.NBins (1,1) double {mustBeGreaterThanOrEqual(opt.NBins,2)} = 10
-    opt.Lags (1,1) double {mustBeGreaterThanOrEqual(opt.Lags,1)} = 10
-    opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha,1)} = 0.01
-    opt.Verbose (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_systematic", "Covariates", varargin);
+data = dataArguments_verdict_systematic(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
+end
 if ~isfield(D, 'w')
     error('lsqvce:systematic:noResiduals', ...
         ['The diagnostics struct has no residual vector. Re-run ' ...
@@ -1447,7 +1434,7 @@ if ~opt.Verbose, return; end
 logSystematic(S, bins, opt);
 end
 
-function F = ftest(solFull, solRed, opt)
+function F = ftest(solFull, solRed, varargin)
 %LSQVCE.ENGINE.VERDICT.FTEST  Is the extra parameter earning its place?
 %
 %   F = LSQVCE.ENGINE.VERDICT.FTEST(solFull, solRed) tests whether the additional parameters
@@ -1553,13 +1540,15 @@ function F = ftest(solFull, solRed, opt)
 arguments
     solFull
     solRed
-    opt.Alpha (1,1) double {mustBePositive, mustBeLessThan(opt.Alpha,1)} = 0.05
-    opt.Verbose (1,1) logical = true
-    opt.CheckD = []
 end
-
-% WP-194: a malformed solution is refused by name -- a struct without .rank
-% (an accumulator's R.sol) stopped with MATLAB:nonExistentField
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_ftest", "CheckD", varargin);
+data = dataArguments_verdict_ftest(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
+end
 checkFtestInput(solFull, 'solFull');
 checkFtestInput(solRed, 'solRed');
 
@@ -1658,7 +1647,7 @@ if lsqvce.util.verbosity.progress(opt.Verbose)
 end
 end
 
-function E = ellipse(D, pair, opt)
+function E = ellipse(D, pair, varargin)
 %LSQVCE.ENGINE.VERDICT.ELLIPSE  Confidence ellipse for a pair of correlated parameters.
 %
 %   E = LSQVCE.ENGINE.VERDICT.ELLIPSE(D, [i j]) returns the confidence ellipse of parameters
@@ -1746,11 +1735,11 @@ function E = ellipse(D, pair, opt)
 arguments
     D
     pair
-    opt.Conf (1,1) double {mustBePositive, mustBeLessThan(opt.Conf,1)} = 0.95
-    opt.Scale (1,1) string {mustBeMember(opt.Scale, ["apriori","aposteriori"])} = "aposteriori"
-    opt.NPts (1,1) double {mustBeGreaterThanOrEqual(opt.NPts,8)} = 200
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("verdict_ellipse", string.empty, varargin);
 if numel(pair) ~= 2 || any(pair < 1) || any(pair > D.u) || any(pair ~= fix(pair))
     error('lsqvce:ellipse:badPair', ...
           'pair must be two integer parameter indices in 1..%d.', D.u);
@@ -2749,9 +2738,9 @@ function nv = rediagnoseNV(D, opt)
 %   (R7-35: rMin / rWeak / beta; WP-135: store / nWorst / robustCheck).
 %   WP-138: read from D, which diagnose always fills -- the fallbacks here
 %   restated diagnose's defaults, a second authority for six values.
-    nv = {'alpha', opt.Alpha, 'bonferroni', opt.Bonferroni, 'test', opt.Test, ...
-          'rMin', D.rMin, 'rWeak', D.rWeak, 'beta', D.beta, 'store', D.store, ...
-          'nWorst', D.nWorst, 'robustCheck', D.robustCheck};
+    nv = {'Alpha', opt.Alpha, 'Bonferroni', opt.Bonferroni, 'Test', opt.Test, ...
+          'RMin', D.rMin, 'RWeak', D.rWeak, 'Beta', D.beta, 'Store', D.store, ...
+          'NWorst', D.nWorst, 'RobustCheck', D.robustCheck};
 end
 
 function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batchFcn, nB, sizes, opt)
@@ -2771,7 +2760,7 @@ function [sol, D] = afterRejection(sol, D, rejIdx, rejected, vPvCur, dRows, batc
     edges = [0; cumsum(sizes(:))];
     nvR = rediagnoseNV(D, opt);
     D = lsqvce.engine.verdict.diagnose(sol, @(k) maskedBatch(batchFcn, k, rejected, edges), ...
-                           'nBatch', nB, nvR{:});
+                           'NBatch', nB, nvR{:});
     D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = rejIdx;   % in rejection order, as REJ.idx
 end
 
@@ -3087,7 +3076,7 @@ function [sol, D] = resolveSurvivors(sol, D, REJ, Q, batchFcn, nB, rejected, siz
     % WP-135: and with its Store / NWorst / RobustCheck (Store "flagged" came
     % back "all": five n-sized vectors at the scale it was chosen to avoid)
     nvR = rediagnoseNV(D, opt);
-    D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'nBatch', nBd, nvR{:});
+    D   = lsqvce.engine.verdict.diagnose(dsol, bf, 'NBatch', nBd, nvR{:});
     D = toOriginalIndex(D, obsIdx);  D.rejectedIdx = REJ.idx;   % WP-128: the original indices
     % the returned sol keeps the caller's fields and carries the clean solve
     sol.x = dsol.x(:);  sol.s0sq = solB.s0sq;  sol.sigma0 = solB.sigma0;   % commons + locals
@@ -3361,4 +3350,18 @@ function s = mark(p, a)
 %   INPUT   p 1x1 double  a test p-value;  a 1x1 double  the significance level
 %   OUTPUT  s 1xk char     the marker string ('' if not significant)
     if p < a, s = '   <<< REJECT'; else, s = ''; end
+end
+
+function data = dataArguments_verdict_systematic(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Covariates (1,1) struct = struct()
+end
+end
+
+function data = dataArguments_verdict_ftest(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.CheckD = []
+end
 end

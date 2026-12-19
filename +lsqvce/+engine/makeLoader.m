@@ -1,4 +1,4 @@
-function L = makeLoader(buildDay, opt)
+function L = makeLoader(buildDay, varargin)
 %LSQVCE.ENGINE.MAKELOADER  Turn a day-builder into an accumulator-ready Loader.
 %   L = lsqvce.engine.makeLoader(buildDay, Name, Value, ...)
 %
@@ -324,40 +324,25 @@ function L = makeLoader(buildDay, opt)
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     buildDay
-    opt.ObservationTypes = {}
-    opt.Covariance (1,1) struct = struct()
-    opt.Arcs = []
-    opt.LocalsPerArc = []
-    opt.SystemId = 1
-    opt.NumLocal double {mustBeScalarOrEmpty} = []
-    opt.NumCommon double {mustBeScalarOrEmpty} = []
-    opt.Days double = []
-    opt.Name (1,1) string = ""
-    opt.Cache (1,1) logical = true
-    opt.ValidityColumns double = []   % R5-D8 round 3: [cStart cEnd] columns of localParams holding the
                                       % validity ([MJD sec] pairs or fractional MJD; [] = always): a
                                       % 'day'/'arc' row is instantiated only on days its validity overlaps
-    opt.Priors = []               % R5-D8 round 5/6: struct array, the priors on this system's LOCAL
                                   % parameters: per GROUP either .group (a regexp matched against the
                                   % NAME column of localParams -> L built by the loader, one row per
                                   % matched template row per instance) or .L (q x nl in the columns
                                   % of B, used as is); .x0, .sigma, .from, .name, .estimate; each
                                   % group rides as its own observation type 'prior_<name>'
-    opt.NameColumn (1,1) double {mustBeInteger, mustBePositive} = 2   % the name column of localParams
-    opt.CacheDays (1,1) double {mustBePositive} = 1   % R5 M4 4d: built days kept resident;
                                                      % Inf = every day of the run (the
                                                      % user's memory decision, see fit)
-    opt.CommonParams cell = {}
-    opt.LocalParams cell = {}
-    opt.ProcessingOptions (1,1) struct = struct()
-    opt.PrepareDay = []           % WP-141: @(day, common, local, procOpt, info) -> P, once per build
                                   % of a day; every buildDay of that day gets procOpt.prepared = P
-    opt.Scoped (1,1) logical = false
-    opt.CommonPlan = []
 end
-
-    % (WP-141: narginchk(1, inf) retired -- buildDay is a required positional
-    % argument of the arguments block, which refuses a call without it)
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "makeLoader", ...
+    ["Covariance", "Arcs", "LocalsPerArc", "Priors", "CommonParams", "LocalParams", ...
+     "ProcessingOptions", "PrepareDay", "CommonPlan", "SystemId"], varargin);
+data = dataArguments(dataPairs{:});
     if ~isa(buildDay, 'function_handle')
         error('lsqvce:makeLoader:buildDay', 'buildDay must be a function handle.');
     end
@@ -370,8 +355,8 @@ end
     % stream -- so they are the one local copy, covSpec.
     % NOTE: `opt` in THIS function is the Name-Value options; the RUNTIME struct
     % the engine hands to .closure / .batch is `runOpt` (help, THE RUNTIME runOpt).
-    covSpec = opt.Covariance;
-    prep = preparedSpec(opt.PrepareDay, buildDay, opt.ProcessingOptions);
+    covSpec = data.Covariance;
+    prep = preparedSpec(data.PrepareDay, buildDay, data.ProcessingOptions);
 
     obsTypes = cellstr(opt.ObservationTypes);
     if isempty(obsTypes)
@@ -386,11 +371,11 @@ end
     % R6 WP-102 (v6): the schedule is OPTIONAL -- omitted, the cells a day
     % returns ARE its arcs (that is what the v5 string form 'fromDay' meant,
     % so the string form is retired under the no-aliases rule).
-    if ischar(opt.Arcs) || isstring(opt.Arcs)
+    if ischar(data.Arcs) || isstring(data.Arcs)
         error('lsqvce:makeLoader:badArcs', ...
               ['''Arcs'' = ''%s'': the string form is retired (v6). Omit ''Arcs'' -- the ' ...
                'cells buildDay returns are the arcs of the day -- or declare a count, an ' ...
-               'id vector, a per-stream struct or a resolver @(day,obsType).'], char(opt.Arcs));
+               'id vector, a per-stream struct or a resolver @(day,obsType).'], char(data.Arcs));
     end
 
     % ---- parametrisation arrays: validate, derive nc/nl -------------------
@@ -399,16 +384,16 @@ end
     % meaning is the caller's; makeLoader only checks shape and pipes the arrays
     % through to buildDay). Empty ({}) means "not used" -- the builder then
     % defines the design itself and nc / nl come from 'NumCommon' / 'NumLocal'.
-    checkParamArray(opt.CommonParams, 'common');
-    checkParamArray(opt.LocalParams,  'local');
+    checkParamArray(data.CommonParams, 'common');
+    checkParamArray(data.LocalParams,  'local');
 
     % nc DERIVED from common rows (the common field is SHARED across systems, so
     % every loader must pass the SAME 'common'); nl DERIVED from local rows.
-    ncDerived = size(opt.CommonParams, 1);        % 0 if common == {}
-    nlDerived = size(opt.LocalParams,  1);        % 0 if local  == {}
+    ncDerived = size(data.CommonParams, 1);        % 0 if common == {}
+    nlDerived = size(data.LocalParams,  1);        % 0 if local  == {}
 
     ncFinal = opt.NumCommon;
-    if ~isempty(opt.CommonParams) && ~(opt.Scoped && ~isempty(opt.CommonPlan))
+    if ~isempty(data.CommonParams) && ~(opt.Scoped && ~isempty(data.CommonPlan))
         % commonParams given -> it SETS nc (v3). Under a SCOPED common plan
         % (v4) the rows are TEMPLATES: nc comes from the plan, below.
         if ~isempty(opt.NumCommon) && opt.NumCommon ~= ncDerived
@@ -422,7 +407,7 @@ end
     end
 
     nlFinal = opt.NumLocal;
-    if ~isempty(opt.LocalParams) && ~opt.Scoped
+    if ~isempty(data.LocalParams) && ~opt.Scoped
         % local given -> it SETS nl (v3). Under 'Scoped' the rows are
         % TEMPLATES: nl comes from the scope plan, below.
         if ~isempty(opt.NumLocal) && opt.NumLocal ~= nlDerived
@@ -441,23 +426,23 @@ end
     % argument. nl can then never disagree with the schedule, because it is no
     % longer stated twice.
     plan = [];
-    if opt.Scoped && ~isempty(opt.LocalParams)
+    if opt.Scoped && ~isempty(data.LocalParams)
         % L11 WP-75 (v4): the SCOPED local table -- column 1 is the scope
         % token ('arc' | 'day' | 'system'), rows are templates expanded over
         % the calendar. Generalizes the WP-52 per-arc plan; nl is DERIVED.
-        if ~isempty(opt.LocalsPerArc)
+        if ~isempty(data.LocalsPerArc)
             error('lsqvce:makeLoader:localPlan', ...
                 '''Scoped'' local tables and ''localsPerArc'' are one mechanism twice: declare the ''arc'' rows in the table.');
         end
-        plan = buildScopePlan(opt.LocalParams, opt.Arcs, obsTypes, opt.Days, opt.ValidityColumns);
+        plan = buildScopePlan(data.LocalParams, data.Arcs, obsTypes, opt.Days, opt.ValidityColumns);
         if ~isempty(nlFinal) && nlFinal ~= plan.nl
             error('lsqvce:makeLoader:nlConflict', ...
                 '''numLocal'' = %d but the scoped plan derives %d. Omit ''numLocal''.', nlFinal, plan.nl);
         end
         nlFinal = plan.nl;
     end
-    if ~isempty(opt.LocalsPerArc)
-        plan = buildLocalPlan(opt.LocalsPerArc, opt.Arcs, obsTypes, opt.Days);
+    if ~isempty(data.LocalsPerArc)
+        plan = buildLocalPlan(data.LocalsPerArc, data.Arcs, obsTypes, opt.Days);
         if ~isempty(nlFinal) && nlFinal ~= plan.nl
             error('lsqvce:makeLoader:nlConflict', ...
                 ['''numLocal'' = %d but the ''localsPerArc'' plan needs %d ' ...
@@ -488,7 +473,7 @@ end
     % constrained local columns of that day). The
     % accumulator, the elimination, the sweeps and the redundancy count treat
     % them exactly as data (Koch: a prior is a group with a redundancy).
-    L.priors = validatePriors(opt.Priors, plan, opt.SystemId, opt.LocalParams, opt.NameColumn);
+    L.priors = validatePriors(data.Priors, plan, data.SystemId, data.LocalParams, opt.NameColumn);
     checkStreamNames(obsTypes, L.priors);
     for g = 1:numel(L.priors)
         ot = L.priors(g).obsType;
@@ -496,7 +481,7 @@ end
         covSpec.(ot) = struct('type', 'diag', 'sigma', 1, 'estimate', L.priors(g).estimate, 'arcFactors', false);
     end
     L.isLoader = true;
-    L.sysID    = opt.SystemId;
+    L.sysID    = data.SystemId;
     L.nl       = nlFinal;
     L.obsTypes = obsTypes;
     L.cov      = covSpec;
@@ -504,21 +489,21 @@ end
     % Parametrisation piped to buildDay + the DERIVED counts (nc is 0 when
     % 'common' is not used; it is the SHARED common count and every loader must
     % agree on it -- pass nc = L.nc to adjustBlock, or the explicit scalar).
-    L.common   = opt.CommonParams;
-    L.local    = opt.LocalParams;
-    L.procOpt  = opt.ProcessingOptions;
-    if opt.Scoped && ~isempty(opt.CommonPlan)
+    L.common   = data.CommonParams;
+    L.local    = data.LocalParams;
+    L.procOpt  = data.ProcessingOptions;
+    if opt.Scoped && ~isempty(data.CommonPlan)
         % L11 WP-75 (v4): fit builds the COMMON plan over the GLOBAL day
         % calendar (it spans systems) and passes it in; nc is the plan's.
-        if ~isempty(ncFinal) && ncFinal ~= opt.CommonPlan.nc
+        if ~isempty(ncFinal) && ncFinal ~= data.CommonPlan.nc
             error('lsqvce:makeLoader:ncConflict', ...
-                '''numCommon'' = %d but the common plan derives %d. Omit ''numCommon''.', ncFinal, opt.CommonPlan.nc);
+                '''numCommon'' = %d but the common plan derives %d. Omit ''numCommon''.', ncFinal, data.CommonPlan.nc);
         end
-        ncFinal = opt.CommonPlan.nc;
+        ncFinal = data.CommonPlan.nc;
     end
     L.nc       = ncFinal;
     L.plan     = plan;                                 % R5-D8 round 2: priorArc reads the layout
-    L.commonPlan = opt.CommonPlan;                     % R6 WP-102: the emptyDay rule reads it
+    L.commonPlan = data.CommonPlan;                     % R6 WP-102: the emptyDay rule reads it
     if ~isempty(opt.Days), L.days = opt.Days; end
 
     % WP-52: L.meta() answers for a DAY. Called without one it uses the first
@@ -527,15 +512,15 @@ end
     % without a declared schedule (R6 WP-102), and an anonymous function
     % cannot capture a struct field that does not exist yet.
     dayAccessor = @(day, obsType) cachedDay(buildDay, cache, arcCounts, capacity, day, obsType, ...
-                                            opt.CommonParams, opt.LocalParams, opt.ProcessingOptions, ...
-                                            plan, opt.CommonPlan, prep);
+                                            data.CommonParams, data.LocalParams, data.ProcessingOptions, ...
+                                            plan, data.CommonPlan, prep);
     disc = struct('dayFcn', dayAccessor, 'counts', arcCounts);   % the discovery instrument
-    L.meta    = @(varargin) metaOf(obsTypes, opt.Arcs, ...
+    L.meta    = @(varargin) metaOf(obsTypes, data.Arcs, ...
                                    metaDay(varargin, opt.Days), disc, L);
     L.day     = dayAccessor;
     L.discover = disc;
-    L.batch   = @(day, obsType, arcID, runOpt) batchOf(L.day, opt.Arcs, covSpec, day, obsType, arcID, runOpt);
-    L.closure = @(day, obsType, arcID, runOpt) dispatch(L, opt.Arcs, day, obsType, arcID, runOpt);
+    L.batch   = @(day, obsType, arcID, runOpt) batchOf(L.day, data.Arcs, covSpec, day, obsType, arcID, runOpt);
+    L.closure = @(day, obsType, arcID, runOpt) dispatch(L, data.Arcs, day, obsType, arcID, runOpt);
 end
 
 %==========================================================================
@@ -1771,3 +1756,18 @@ function checkStreamNames(obsTypes, priors)
     end
 end
 
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Covariance (1,1) struct = struct()
+    data.Arcs = []
+    data.LocalsPerArc = []
+    data.Priors = []
+    data.CommonParams cell = {}
+    data.LocalParams cell = {}
+    data.ProcessingOptions (1,1) struct = struct()
+    data.PrepareDay = []
+    data.CommonPlan = []
+    data.SystemId = 1      % numeric, or one character ('C'); carried on L as given
+end
+end

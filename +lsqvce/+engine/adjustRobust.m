@@ -1,4 +1,4 @@
-function R = adjustRobust(systems, days, opt)
+function R = adjustRobust(systems, days, varargin)
 %LSQVCE.ENGINE.ADJUSTROBUST  IRLS (Huber / IGG3 / bisquare) on the block path.
 %   R = LSQVCE.ENGINE.ADJUSTROBUST(systems, days, 'Name', value, ...)
 %
@@ -113,22 +113,15 @@ function R = adjustRobust(systems, days, opt)
 arguments
     systems
     days (1,:) double
-    opt.Backend  (1,1) string {mustBeMember(opt.Backend, ["normal","qr"])} = "qr"
-    opt.PsdMode  (1,1) string {mustBeMember(opt.PsdMode, ["","toeplitz","ar","arma"])} = ""
-    opt.Influence (1,1) string {mustBeMember(opt.Influence, ["huber","igg3","bisquare"])} = "huber"
-    opt.Tuning double = []
-    opt.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 30
-    opt.Tol (1,1) double {mustBePositive} = 1e-8
-    opt.Stall (1,1) double {mustBeNonnegative, mustBeFinite} = 1e-3
-    opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
-    opt.DistributeDays (1,1) logical = false
-    opt.ParallelThreshold (1,1) double {mustBeInteger, mustBeNonnegative} = 8
-    opt.Verbose (1,1) logical = false
-    opt.Prior = []                       % R5 M5 5b: CommonPrior on the common block, or []
-    opt.Diagnostics cell = {}          % R5 M5 5b': Name-Value pairs for lsqvce.engine.verdict.diagnose
-    opt.OnPass = []                    % R5 M5 5c': per-pass inspection hook (lsqvce.util.onPass)
-    opt.OnPassContext struct = struct()
-    opt.Provenance struct = struct()
+end
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "adjustRobust", ["Prior" "Diagnostics" "OnPass" "OnPassContext" "Provenance"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     [specs, ~] = normalizeSystems(systems, days);       % engine-private, shared with adjustBlock
     nc = lsqvce.engine.resolveNc(systems);
@@ -329,4 +322,15 @@ function uo = withPsd(uo, md)
 %WITHPSD  Add the psd whitening route to the loader UserOpt (WP-125); an
 %   empty md leaves the covariance model's own default.
     if strlength(md) > 0, uo.psdMode = char(md); end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Prior = []
+    data.Diagnostics cell = {}
+    data.OnPass = []
+    data.OnPassContext struct = struct()
+    data.Provenance struct = struct()
+end
 end

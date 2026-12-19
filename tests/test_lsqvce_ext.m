@@ -58,7 +58,7 @@ function test_systematic_detects_drift(tc)
 
     B = chop(A, l, p, 8);
     [~, D] = flatAdjust(u, srcOf(B), 8, 'verbose', false);
-    S = lsqvce.engine.verdict.systematic(D, 'covariates', struct('t', t), 'verbose', false);
+    S = lsqvce.engine.verdict.systematic(D, 'Covariates', struct('t', t), 'Verbose', false);
 
     verifyTrue(tc, S.detected, ...
         'a strong sinusoidal systematic was NOT detected');
@@ -79,8 +79,8 @@ function test_systematic_quiet_on_clean_data(tc)
         t = (1:n).';
         B = chop(A, l, p, 5);
         [~, D] = flatAdjust(u, srcOf(B), 5, 'verbose', false);
-        S = lsqvce.engine.verdict.systematic(D, 'covariates', struct('t', t), ...
-                               'verbose', false);
+        S = lsqvce.engine.verdict.systematic(D, 'Covariates', struct('t', t), ...
+                               'Verbose', false);
         nFalse = nFalse + double(S.detected);
     end
     % alpha = 0.001 per test, a handful of tests -> expect ~0
@@ -100,7 +100,7 @@ function test_systematic_runs_test_is_calibrated(tc)
         l = A*xt + randn(rs, n, 1);
         B = chop(A, l, ones(n,1), 4);
         [~, D] = flatAdjust(u, srcOf(B), 4, 'verbose', false);
-        S = lsqvce.engine.verdict.systematic(D, 'verbose', false);
+        S = lsqvce.engine.verdict.systematic(D, 'Verbose', false);
         zs(m) = S.runs.z;
     end
     zs = zs(isfinite(zs));
@@ -544,9 +544,9 @@ function test_breakdown_detected_by_backstop(tc)
     verifyEqual(tc, D.contamLevel, 'breakdown');
     % WP-137: the level's consequence -- snoop refuses (it had no test: the
     % review's "riskiest" trigger), and 'force' proceeds with a warning
-    verifyError(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false), ...
+    verifyError(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false), ...
                 'lsqvce:snoop:breakdown');
-    verifyWarning(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false, 'force', true), ...
+    verifyWarning(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false, 'Force', true), ...
                   'lsqvce:snoop:forcedBreakdown');
     verifyTrue(tc, D.collapseDetectable);
     verifyLessThan(tc, D.fhat, 0.02, ...
@@ -614,7 +614,7 @@ function test_indeterminate_when_collapse_cannot_be_judged(tc)
     verifyFalse(tc, any(ismember({'SNOOP_BREAKDOWN', 'SNOOP_BACKSTOP'}, codes)));
     % WP-137 (user decision: warn and proceed): snoop names the ambiguity -- it
     % ran on in silence, with no case for the level -- and runs, no refusal
-    [~, ~, REJ] = verifyWarning(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false), ...
+    [~, ~, REJ] = verifyWarning(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false), ...
                                 'lsqvce:snoop:indeterminate');
     verifyEmpty(tc, REJ.idx);
 end
@@ -633,11 +633,11 @@ function test_snoop_tests_what_diagnose_tests(tc)
     l(102) = l(102) + 20;
     src = srcOf(chop(A, l, ones(103, 1), 2));
     [sol, D] = flatAdjust(2, src, 2, 'verbose', false);
-    [~, ~, REJ] = lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false);
+    [~, ~, REJ] = lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false);
     verifyTrue(tc, ismember(102, REJ.idx), 'controlled (r = 2/3 > 0.01): the blunder is rejected');
     [sol, D] = flatAdjust(2, src, 2, 'verbose', false, 'rMin', 0.7);
     verifyFalse(tc, ismember(102, D.flagIdx), 'diagnose leaves r = 2/3 <= 0.7 untested');
-    [~, ~, REJ] = lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false);
+    [~, ~, REJ] = lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false);
     verifyFalse(tc, ismember(102, REJ.idx), 'and snoop leaves it alone');
 end
 
@@ -669,8 +669,8 @@ function test_mad_replay_mismatch_is_named(tc)
     B = chop(A, l, ones(n, 1), 2);
     R = lsqvce.engine.fitDeclaration(struct('batchFcn', srcOf(B), 'numUnknowns', u, 'numBatches', 2), Verbose=false);
     short = @(k) shortBatch(R.batchFcn, k);
-    verifyError(tc, @() lsqvce.engine.verdict.diagnose(R.source, short, 'nBatch', R.nBatch, ...
-                'test', 'mad'), 'lsqvce:diagnose:batchMismatch');
+    verifyError(tc, @() lsqvce.engine.verdict.diagnose(R.source, short, 'NBatch', R.nBatch, ...
+                'Test', 'mad'), 'lsqvce:diagnose:batchMismatch');
 end
 
 function [A, l, p] = shortBatch(f, k)
@@ -694,7 +694,7 @@ function test_snoop_refuses_when_too_contaminated(tc)
     % Rejecting 30% of the data is not outlier rejection; it is laundering a
     % model error. snoop must REFUSE rather than quietly delete a third of the
     % dataset.
-    verifyError(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false), ...
+    verifyError(tc, @() lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false), ...
         'lsqvce:snoop:tooContaminated');
 end
 
@@ -735,8 +735,8 @@ function test_snoop_force_overrides_refusal(tc)
 
     % 'force' must still WARN -- an override should never be silent.
     verifyWarning(tc, ...
-        @() lsqvce.engine.verdict.snoop(sol, D, src, 'verbose', false, 'force', true, ...
-                          'test', 'mad'), ...
+        @() lsqvce.engine.verdict.snoop(sol, D, src, 'Verbose', false, 'Force', true, ...
+                          'Test', 'mad'), ...
         'lsqvce:snoop:forcedContaminated');
 end
 
@@ -818,14 +818,14 @@ function test_stageB_signature_redundancy(tc)
     try
         lsqvce.engine.redundancy([], [], 'TraceMethod', 'Hutchinson');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'redundancy TraceMethod ''Hutchinson'' must fail');
     ok = false;
     try
         lsqvce.engine.redundancy([], [], 'Parallel', 'PARFOR');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'redundancy Parallel ''PARFOR'' must fail (value casing)');
 end
@@ -840,14 +840,14 @@ function test_stageC2_signatures_classes(tc)
     try
         lsqvce.engine.BlockAccumulator(3, 'Backend', 'QR');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'BlockAccumulator Backend ''QR'' must fail');
     ok = false;
     try
         lsqvce.engine.BlockAccumulator(3, 'CondWarn', -1);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'BlockAccumulator CondWarn < 0 must fail the signature');
 end

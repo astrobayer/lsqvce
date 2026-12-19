@@ -1,4 +1,4 @@
-function out = solveContributions(C, c, opt)
+function out = solveContributions(C, c, varargin)
 %LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without re-reading them.
 %
 %   out = LSQVCE.SOLVECONTRIBUTIONS(C, c)
@@ -100,9 +100,11 @@ function out = solveContributions(C, c, opt)
 arguments
     C (1,1) struct
     c double
-    opt.Locals (1,1) logical = false
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("solveContributions", string.empty, varargin);
     need = {'nc', 'backend', 'prior', 'days', 'items', 'weights'};
     if ~all(isfield(C, need))
         error('lsqvce:solveContributions:badContributions', ...

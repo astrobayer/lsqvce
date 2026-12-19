@@ -1,4 +1,4 @@
-function vc = vce(accFcn, opt)
+function vc = vce(accFcn, varargin)
 %LSQVCE.ENGINE.VCE  Helmert variance component estimation, per arc.
 %
 %   vc = LSQVCE.ENGINE.VCE(accFcn, 'Name', value, ...)
@@ -162,19 +162,12 @@ function vc = vce(accFcn, opt)
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     accFcn                       % WP-134: untyped, so lsqvce:vce:badAccFcn (below) can fire
-    opt.Groups = []
-    opt.GroupBy = 'arc'
-    opt.InitialSigma double = []
-    opt.MaxIter (1,1) double {mustBeInteger, mustBePositive} = 8
-    opt.Tol (1,1) double {mustBePositive} = 1e-3
-    opt.MinRedundancy (1,1) double {mustBePositive} = 50
-    opt.FreezeR (1,1) double {mustBePositive} = 1
-    opt.Verbose (1,1) logical = true
-    opt.TraceMethod (1,1) string {mustBeMember(opt.TraceMethod, ["exact","hutchinson"])} = "exact"
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("vce", ["Groups" "GroupBy"], varargin);
+data = dataArguments(dataPairs{:});
     narginchk(1,inf);
     if ~isa(accFcn, 'function_handle')
         error('lsqvce:vce:badAccFcn', ...
@@ -194,11 +187,11 @@ end
     end
 
     % ---- pass 0: discover the groups --------------------------------------
-    groups = opt.Groups;
+    groups = data.Groups;
     if isempty(groups)
         acc0 = accFcn([]);                          % [] -> unit weights
         sol0 = acc0.solve();
-        red0 = lsqvce.engine.redundancy(acc0, sol0, 'GroupBy', opt.GroupBy, ...
+        red0 = lsqvce.engine.redundancy(acc0, sol0, 'GroupBy', data.GroupBy, ...
                               'Collect', false, 'Verbose', false);
         groups = {red0.group.key};
     end
@@ -223,14 +216,14 @@ end
 
     if lsqvce.util.verbosity.progress(opt.Verbose)
         lsqvce.util.log.msg('%s%d groups, grouping by ''%s''\n', ...
-            lsqvce.util.verbosity.banner('Variance components'), nG, groupByLabel(opt.GroupBy));
+            lsqvce.util.verbosity.banner('Variance components'), nG, groupByLabel(data.GroupBy));
     end
 
     warnedFreeze = false;                        % WP-40: one warning per run
     for it = 1:opt.MaxIter
         acc = accFcn(sig);
         sol = acc.solve();
-        red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
+        red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', data.GroupBy, ...
                              'MinRedundancy', opt.MinRedundancy, ...
                              'Collect', false, 'Verbose', false);
 
@@ -258,7 +251,7 @@ end
         % denominator that is orders of magnitude too small (F-01: measured
         % 8.4x inflation / divergence to 1e23; v10review.py T2b/c).
         if strcmpi(opt.TraceMethod, 'hutchinson')
-            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
+            sc = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', data.GroupBy, ...
                      'Groups', groups, 'NumProbes', opt.NumProbes, 'TraceSeed', traceSeed, ...
                      'WantDiag', false, 'Verbose', false);
             [tf2, loc2] = ismember(cellstr(string({sc.group.key})), ...
@@ -318,7 +311,7 @@ end
     % ---- final state, with the converged weighting ------------------------
     acc = accFcn(sig);
     sol = acc.solve();
-    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', opt.GroupBy, ...
+    red = lsqvce.engine.redundancy(acc, sol, 'GroupBy', data.GroupBy, ...
                          'MinRedundancy', opt.MinRedundancy, 'Verbose', opt.Verbose, ...
                          'TraceMethod', opt.TraceMethod, 'NumProbes', opt.NumProbes, ...
                          'TraceSeed', traceSeed);
@@ -332,7 +325,7 @@ end
                          cellstr(string(groups)));
     rFinal(locF) = [red.group.r];
     if strcmpi(opt.TraceMethod, 'hutchinson')
-        scF = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', opt.GroupBy, ...
+        scF = lsqvce.engine.streamContribution(acc, sol, 'GroupBy', data.GroupBy, ...
                   'Groups', groups, 'NumProbes', opt.NumProbes, 'TraceSeed', traceSeed, ...
                   'WantDiag', false, 'Verbose', false);
         [~, locS] = ismember(cellstr(string({scF.group.key})), ...
@@ -371,4 +364,12 @@ function s = groupByLabel(g)
     else
         s = char(string(g));
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Groups = []
+    data.GroupBy = 'arc'
+end
 end

@@ -1,4 +1,4 @@
-function [t, info] = traceEstimate(M, opt)
+function [t, info] = traceEstimate(M, varargin)
 %LSQVCE.ENGINE.TRACEESTIMATE  Stochastic (Hutchinson) trace estimator, Ellmer 2018 6.5.6.
 %
 %   t = LSQVCE.ENGINE.TRACEESTIMATE(M)
@@ -147,13 +147,13 @@ function [t, info] = traceEstimate(M, opt)
 
 arguments
     M
-    opt.ProbeBlock double = []
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.Size double {mustBeScalarOrEmpty} = []
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
-    opt.Distribution (1,1) string {mustBeMember(opt.Distribution, ["rademacher","gaussian"])} = "rademacher"
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("traceEstimate", ["ProbeBlock"], varargin);
+data = dataArguments(dataPairs{:});
+opt.ProbeBlock = data.ProbeBlock;   % data beside the choices (never stamped)
     narginchk(1, inf);
 
     dist = lower(char(opt.Distribution));
@@ -258,4 +258,12 @@ end
 function s = sourceOfP(probeBlock)
 %SOURCEOFP  Where P came from, for the sizeMismatch message (WP-193).
     if isempty(probeBlock), s = 'the size of M'; else, s = 'the ''ProbeBlock'' row count'; end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.ProbeBlock double = []
+end
 end

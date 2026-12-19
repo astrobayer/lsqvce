@@ -1,5 +1,20 @@
 # lsqvce release notes
 
+
+## 10.0.0 — 2026-12-18 (WP-205)
+
+Every name-value option goes through the common options engine of the astrobayer
+toolboxes (the options standard in ci-admin). Breaking: option names are exact, and a
+wrong option raises `lsqvce:options:<kind>`.
+
+- `lsqvce.optionSet(target, ...)`: the options of any function as one complete, checked,
+  stamped struct; `"-doc"` prints them. Every function with options takes name-value
+  pairs, that struct, or both (pairs win).
+- `lsqvce.Options` takes its values through the engine (target `Options`; the five groups
+  are sub-options, `"NoiseEstimation.Grid", 16`); its group defaults live in the schema.
+  `lsqvce.fit(task, opts, Name, Value)` lays only the chosen options over `opts`.
+- Option names are matched exactly (they matched in any case since D-011).
+
 ## 9.0.2 — 2026-12-12 (WP-204: the common repository layout)
 
 The file layout every astrobayer toolbox shares (ci-admin docs/REPO_LAYOUT.md; the owner,

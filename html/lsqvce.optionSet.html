@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>lsqvce.optionSet</title><style>
+body { font-family: Helvetica, Arial, sans-serif; font-size: 14px;
+       color: #000; background: #fff; margin: 0; padding: 0 20px 40px 20px;
+       max-width: 900px; line-height: 1.5; }
+h1 { font-size: 24px; font-weight: normal; color: #d9541e;
+     border-bottom: 1px solid #d9541e; padding-bottom: 6px; margin-top: 24px; }
+h2 { font-size: 18px; font-weight: bold; color: #000; margin-top: 28px; }
+h3 { font-size: 15px; font-weight: bold; margin-top: 20px; }
+.purpose { font-size: 15px; font-style: italic; color: #444;
+           margin: 4px 0 20px 0; }
+pre.syntax, pre.example {
+  background: #f3f3f3; border: 1px solid #d3d3d3; border-left: 4px solid #d9541e;
+  padding: 10px 12px; font-family: Menlo, Consolas, monospace; font-size: 13px;
+  overflow-x: auto; white-space: pre-wrap; }
+pre.example { border-left-color: #4a90d9; }
+code { font-family: Menlo, Consolas, monospace; background: #f3f3f3;
+       padding: 1px 4px; border-radius: 2px; }
+table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+th { background: #eee; text-align: left; padding: 6px 10px;
+     border: 1px solid #ccc; font-size: 13px; }
+td { padding: 6px 10px; border: 1px solid #ccc; vertical-align: top;
+     font-size: 13px; }
+td.name { font-family: Menlo, Consolas, monospace; white-space: nowrap;
+          width: 1%; }
+.warn { background: #fff4e5; border-left: 4px solid #e8912d; padding: 10px 12px;
+        margin: 14px 0; }
+.danger { background: #fdecea; border-left: 4px solid #c0392b; padding: 10px 12px;
+          margin: 14px 0; }
+.note { background: #eaf3fb; border-left: 4px solid #4a90d9; padding: 10px 12px;
+        margin: 14px 0; }
+.nav { font-size: 13px; color: #666; margin: 14px 0 0 0; }
+.nav a { color: #0b5ea8; text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
+a { color: #0b5ea8; }
+.seealso { margin-top: 26px; padding-top: 10px; border-top: 1px solid #ddd;
+           font-size: 13px; }
+.footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid #ddd;
+          font-size: 12px; color: #888; }
+</style></head>
+<body>
+<div class="nav"><a href="index.html">lsqvce</a> &rsaquo; lsqvce.optionSet</div>
+<h1>lsqvce.optionSet</h1>
+<div class="purpose">Complete, check and stamp the options of a function.</div>
+<h2>Description</h2>
+<pre class="example">targets = LSQVCE.OPTIONSET() lists the options targets: one per function or
+method that takes name-value options (named after it; a method Class_method),
+and &quot;Options&quot;, the settings of lsqvce.Options and lsqvce.fit.
+
+opts = LSQVCE.OPTIONSET(target, Name, Value, ...) returns every option of
+TARGET, with its default where none was given, checked against the target&#x27;s
+schema and stamped (opts.meta, with a SHA-256 of the content).
+
+opts = LSQVCE.OPTIONSET(target, partial, Name, Value, ...) completes a struct
+of options given so far; the pairs win over the struct.
+
+T = LSQVCE.OPTIONSET(target, &quot;-doc&quot;) returns the table of the options.
+
+Every function of the toolbox completes and checks its options in the same
+way on entry (the options standard of the astrobayer toolboxes, ci-admin
+docs/OPTIONS_STANDARD.md), so this function is needed only to prepare,
+inspect, save or reuse them:
+    o = lsqvce.optionSet(&quot;Options&quot;, &quot;Estimate&quot;, &quot;noise&quot;, &quot;NoiseEstimation.Grid&quot;, 16);
+    R = lsqvce.fit(task, o);
+What a function takes as data (a TaskDefinition, a Noise law, a function
+handle such as OnPass) is no option and is not in opts.</pre>
+<h3>Input</h3>
+<pre class="example">target    1x1 string   a target; omitted: the list of targets
+partial   1x1 struct   options given so far, possibly stamped
+Name      1x1 string   an option of the target, exact and case-sensitive
+                       (&quot;Group.Field&quot; for a field of a group), or a flag:
+                       &quot;-doc&quot;, &quot;-save&quot; file, &quot;-load&quot; file, &quot;-preset&quot; name
+Value     any          its value</pre>
+<h3>Output</h3>
+<pre class="example">opts      1x1 struct   every option in the schema&#x27;s order, and .meta:
+                       target, schemaVersion, engine, level, assumed (the
+                       options taken from defaults), hash
+targets   1xn string   the targets
+T         nx6 table    Name, Class, Size, Default, Kind, Description</pre>
+<h3>Accuracy</h3>
+<pre class="example">Not applicable: values are passed on unchanged; a number of another class
+is converted only when the conversion is exact.</pre>
+<h3>Errors</h3>
+<pre class="example">Options: lsqvce:options:&lt;kind&gt;, the kinds of the common options engine
+(unknownTarget, unknownName with the nearest name, badType, badSize,
+badRange, notAllowed, badValue, badCall); several problems of one call are
+one error, each a cause (ME.cause{k}).</pre>
+<h3>Example</h3>
+<pre class="example">  targets = lsqvce.optionSet();
+  T = lsqvce.optionSet(&quot;Options&quot;, &quot;-doc&quot;);
+
+See also LSQVCE.OPTIONS, LSQVCE.FIT
+
+Created 2026-12-18 (CET, UTC+01:00) for the options standard.
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+<div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
+<div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
+</body></html>

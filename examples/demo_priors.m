@@ -97,7 +97,7 @@ function [R, s] = demo_priors(varargin)
 %     addPrior refuses a group without Sigma
 %     (lsqvce:TaskDefinition:missingArgument), with both On and L or neither
 %     (lsqvce:TaskDefinition:priorTarget), and an Estimate other than "none" or
-%     "scale" (MATLAB:validators:mustBeMember). What only the columns can tell
+%     "scale" (lsqvce:options:notAllowed). What only the columns can tell
 %     is refused when fit runs: an L of the wrong width (lsqvce:fit:badPrior
 %     for a common group, lsqvce:makeLoader:badPrior for a local one) and a
 %     LOCAL row that couples two days (lsqvce:makeLoader:badPrior). A COMMON

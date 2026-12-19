@@ -805,7 +805,7 @@ function testDemoNoisePolicyIsTheWorkedPolicyExample(tc)
     % WP-161: the demo declares a lsqvce.TaskDefinition, whose addStream
     % validates Estimate on the spot; the engine's own check on the compiled
     % struct stays pinned on the declaration of this suite's shared run
-    tc.verifyEqual(s.badEstimate, "MATLAB:validators:mustBeMember", ...
+    tc.verifyEqual(s.badEstimate, "lsqvce:options:notAllowed", ...
                    'a policy that is not one of the three names is refused when declared');
     d = tc.TestData.data;
     if isa(d, 'lsqvce.TaskDefinition'), d = d.declaration(); end

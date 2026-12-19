@@ -1,4 +1,4 @@
-function R = fitDeclaration(data, opts, nv)
+function R = fitDeclaration(data, varargin)
 %LSQVCE.ENGINE.FITDECLARATION  Fit a compiled declaration (the engine tier of LSQVCE.FIT).
 %
 %   R = lsqvce.engine.fitDeclaration(data)                every default (one GLS solve)
@@ -200,18 +200,21 @@ function R = fitDeclaration(data, opts, nv)
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 arguments
     data (1,1) struct
-    opts (1,1) lsqvce.Options = lsqvce.Options()
-    nv.?lsqvce.Options
 end
-    f = fieldnames(nv);
-    for k = 1:numel(f)
-        % WP-131: a partial GROUP struct overrides the fields it names on OPTS,
-        % as the help says; the group setter alone merges onto the defaults,
-        % so fit(data, Options(NoiseEstimation=struct('Whitener',"ar")), NoiseEstimation=struct('Grid',16))
-        % ran with the default whitener
-        v = nv.(f{k});
-        if isstruct(v) && isstruct(opts.(f{k})), v = lsqvce.util.mergeStruct(opts.(f{k}), v); end
-        opts.(f{k}) = v;
+arguments (Repeating)
+    varargin
+end
+    % The options standard: an optional lsqvce.Options object, then pairs or a struct
+    % of the target "Options" (lsqvce.optionSet), checked by the engine. Only what the
+    % call CHOSE overrides OPTS, a partial group field by field (WP-131: a group given
+    % in part keeps the template's other fields).
+    opts = lsqvce.Options();
+    if ~isempty(varargin) && isa(varargin{1}, 'lsqvce.Options')
+        opts = varargin{1};
+        varargin = varargin(2:end);
+    end
+    if ~isempty(varargin)
+        opts = lsqvce.Options.over(opts, varargin);
     end
 
     % R5 M1: this run's warning inventory -- reset ONCE, here, before anything

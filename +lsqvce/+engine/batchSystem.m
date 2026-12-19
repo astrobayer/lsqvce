@@ -1,4 +1,4 @@
-function L = batchSystem(u, batchFcn, nBatch, opt)
+function L = batchSystem(u, batchFcn, nBatch, varargin)
 %LSQVCE.ENGINE.BATCHSYSTEM  A batch source as ONE streaming system (local-free by default).
 %   L = lsqvce.engine.batchSystem(u, batchFcn, nBatch)
 %   L = lsqvce.engine.batchSystem(u, batchFcn, nBatch, 'State', xState, ...)
@@ -84,22 +84,22 @@ arguments
     u (1,1) double {mustBeInteger, mustBePositive}
     batchFcn
     nBatch (1,1) double {mustBeInteger, mustBePositive}
-    opt.State = []
-    opt.Name (1,:) char = 'batch'
-    opt.LocalColumns (1,:) double {mustBeInteger, mustBePositive} = zeros(1, 0)
-    opt.SystemId = 1
-    opt.NumGroups (1,1) double {mustBeInteger, mustBeNonnegative} = 0
 end
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("batchSystem", ["State", "SystemId"], varargin);
+data = dataArguments(dataPairs{:});
     if ~isa(batchFcn, 'function_handle')
         error('lsqvce:batchSystem:badSource', 'batchFcn must be a function handle.');
     end
-    if opt.NumGroups > 0 && isempty(opt.State)
+    if opt.NumGroups > 0 && isempty(data.State)
         error('lsqvce:batchSystem:badGroups', ...
               'observation groups (NumGroups %d) need the nonlinear source: give ''State''.', ...
               opt.NumGroups);
     end
     % nc / cols carried here: the non-scoped loader passes no info struct
-    po = struct('batchFcn', batchFcn, 'state', opt.State, 'nc', u, 'cols', opt.LocalColumns, ...
+    po = struct('batchFcn', batchFcn, 'state', data.State, 'nc', u, 'cols', opt.LocalColumns, ...
                 'nGroups', opt.NumGroups);
     arcs = @(day, obsType) 1;                         % one arc per batch
     if opt.NumGroups > 0, arcs = opt.NumGroups; end   % WP-170: arc g = group g
@@ -108,12 +108,12 @@ end
     % the previous x, and Gauss-Newton would take one step and then see the
     % same numbers for ever (found by the trilateration oracle: "converged"
     % to the wrong point). Linear sources keep the cache.
-    L = lsqvce.engine.makeLoader(@batchDay, 'Cache', isempty(opt.State), ...
+    L = lsqvce.engine.makeLoader(@batchDay, 'Cache', isempty(data.State), ...
             'ObservationTypes', {'obs'}, ...
             'Covariance', struct('obs', struct('type', 'diag', 'sigma', 1)), ...
             'Arcs', arcs, ...
             'NumCommon', u, 'NumLocal', numel(opt.LocalColumns), 'Days', 1:nBatch, ...
-            'SystemId', opt.SystemId, 'Name', opt.Name, 'ProcessingOptions', po);
+            'SystemId', data.SystemId, 'Name', opt.Name, 'ProcessingOptions', po);
 end
 
 function D = batchDay(day, ~, ~, ~, po, ~)
@@ -210,4 +210,12 @@ function D = groupArcs(A, B, l, g, ex, po)
         D.A{k} = A(r, :);  D.B{k} = B(r, :);  D.l{k} = l(r);  D.t{k} = t(r);
         if ~isempty(ex), D.excluded{k} = ex{1}(r); end
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.State = []
+    data.SystemId = 1      % numeric, or one character ('C'); handed to makeLoader as given
+end
 end

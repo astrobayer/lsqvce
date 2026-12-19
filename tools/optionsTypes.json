@@ -1,0 +1,28 @@
+{
+ "BlockAccumulator": {
+  "UserOpt": "data"
+ },
+ "TaskDefinition_addSystem": {
+  "Id": "data",
+  "Settings": "data"
+ },
+ "batchSystem": {
+  "SystemId": "data"
+ },
+ "contribution": {
+  "GroupBy": "data"
+ },
+ "makeLoader": {
+  "CommonPlan": "data",
+  "Priors": "data",
+  "ProcessingOptions": "data",
+  "SystemId": "data"
+ },
+ "outliers": {
+  "GroupBy": "data"
+ },
+ "vce": {
+  "GroupBy": "data",
+  "Groups": "data"
+ }
+}

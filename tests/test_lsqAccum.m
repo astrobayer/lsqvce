@@ -645,7 +645,7 @@ function [x, w, Aw] = batchedSweeps(L, nc, nl, bs)
     acc.addSystem(1, nl, L.closure, 1);
     sol = acc.solve();
     x = sol.x;
-    res = lsqvce.engine.residuals(acc, sol, 'verbose', false);
+    res = lsqvce.engine.residuals(acc, sol, 'Verbose', false);
     w = res.sys(1).obs(1).w;
     [~, batchFcn, nB] = lsqvce.engine.verdict.source(acc, sol);
     Aw = [];

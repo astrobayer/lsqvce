@@ -1,4 +1,4 @@
-function [a, b, s2] = ar2arma(aHi, s2Hi, q, opt)
+function [a, b, s2] = ar2arma(aHi, s2Hi, q, varargin)
 %LSQVCE.KERNEL.AR2ARMA  Reduce a high-order AR to a compact ARMA(p,q) (Durbin's method).
 %
 %   [a, b, s2] = LSQVCE.KERNEL.AR2ARMA(aHi, s2Hi, q)
@@ -94,10 +94,11 @@ arguments
     aHi
     s2Hi
     q
-    opt.ArmaP = 10
-    opt.ArmaN = 4096
 end
-
+arguments (Repeating)
+    varargin
+end
+opt = lsqvce.internal.optionsEntry("ar2arma", string.empty, varargin);
     aHi = aHi(:).';
     validateattributes(aHi,  {'double'}, {'row','finite','nonempty'}, mfilename, 'aHi', 1);
     validateattributes(s2Hi, {'double'}, {'scalar','finite','positive'}, mfilename, 's2Hi', 2);

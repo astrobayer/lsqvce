@@ -1,4 +1,4 @@
-function [B, info] = datum(N, opt)
+function [B, info] = datum(N, varargin)
 %LSQVCE.ENGINE.DATUM  Detect a datum defect and construct the datum matrix B.
 %
 %   [B, info] = LSQVCE.ENGINE.DATUM(N) inspects a (possibly rank-deficient) normal
@@ -106,11 +106,13 @@ function [B, info] = datum(N, opt)
 % semantics; enum VALUES case-sensitive lowercase).
 arguments
     N
-    opt.DatumB double = []
-    opt.Tol (1,1) double {mustBePositive} = 1e-10
-    opt.Verbose (1,1) logical = true
 end
-
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry("datum", ["DatumB"], varargin);
+data = dataArguments(dataPairs{:});
+opt.DatumB = data.DatumB;   % data beside the choices (never stamped)
 o = struct('datumB', opt.DatumB, 'tol', opt.Tol, 'verbose', opt.Verbose);
 
 u = size(N, 1);
@@ -216,5 +218,13 @@ if lsqvce.util.verbosity.progress(o.verbose)
     lsqvce.util.log.msg(['Datum: auto-detected %d defect(s). Eigenvalue ratios: %s\n' ...
              '       Redundancy will use n - %d.\n'], ...
              d, mat2str(evr(1:min(d+2, u)).', 3), u - d);
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.DatumB double = []
 end
 end

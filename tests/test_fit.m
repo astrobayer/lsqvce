@@ -1220,7 +1220,7 @@ function testSignatureRejectsNonStructAndNonOptions(tc)
     try
         lsqvce.engine.fitDeclaration(randn(5, 2));
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     tc.verifyTrue(ok, 'a matrix first argument must be rejected by the signature');
     [data, ~] = declaration();
@@ -1228,7 +1228,7 @@ function testSignatureRejectsNonStructAndNonOptions(tc)
     try
         lsqvce.engine.fitDeclaration(data, struct('Model', 'gls'));
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     tc.verifyTrue(ok, 'opts must be an lsqvce.Options, not a struct');
 end
@@ -1314,7 +1314,7 @@ function testCoefficientsTable(tc)
     try
         R.coefficients(Alpha = 1.5);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     tc.verifyTrue(ok, 'Alpha outside (0,1) must be rejected by the signature');
     sol = rmfield(R.sol, 'Cxx');                          % a Results without a covariance
@@ -2427,7 +2427,7 @@ function testMadScaleLeavesTheDatumRowsOut(tc)
         for sg = [1 1e3]
             pri = struct('L', {Kt, Kr}, 'sigma', {sg, sg}, 'name', {'trans', 'rot'});
             R = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l, 'priors', pri), Verbose=false, Backend=bk);
-            Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'nBatch', R.nBatch, 'Test', "mad");
+            Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'NBatch', R.nBatch, 'Test', "mad");
             msg = sprintf('%s, datum sigma %g', bk, sg);
             tc.verifyEqual(Dm.robustScale, R.diag.robustScale, ['the mad sweep is the fused one: ' msg]);
             tc.verifyEqual(Dm.fhat, R.diag.fhat, msg);
@@ -2441,7 +2441,7 @@ function testMadScaleLeavesTheDatumRowsOut(tc)
     l = A*[0; 1.5; -0.7; 2.2] + 0.01*randn(rs, m, 1);  l(3) = l(3) + 0.2;
     R = lsqvce.engine.fitDeclaration(struct('A', A, 'l', l, 'priors', struct('L', ones(1, 4), 'sigma', 1e3, 'name', 'datum')), ...
                    Verbose=false);
-    Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'nBatch', R.nBatch, 'Test', "mad");
+    Dm = lsqvce.engine.verdict.diagnose(R.source, R.batchFcn, 'NBatch', R.nBatch, 'Test', "mad");
     [~, REJ] = R.snoop('Verbose', false, 'Test', "mad");
     tc.assertEqual(REJ.idx(1), 3, 'the blunder');
     % tol: 1e-10 relative -- the same raw score over the same MAD, two sweeps

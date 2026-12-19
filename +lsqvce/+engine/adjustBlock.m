@@ -1,4 +1,4 @@
-function R = adjustBlock(systems, days, opt)
+function R = adjustBlock(systems, days, varargin)
 %LSQVCE.ENGINE.ADJUSTBLOCK  One-call block-arrow adjustment: accumulate, solve, judge.
 %   R = lsqvce.engine.adjustBlock(systems, days)
 %   R = lsqvce.engine.adjustBlock(systems, days, Name, Value, ...)
@@ -143,22 +143,20 @@ function R = adjustBlock(systems, days, opt)
 arguments
     systems
     days
-    opt.Backend  (1,1) string {mustBeMember(opt.Backend, ["normal","qr"])} = "qr"
-    opt.PsdMode  (1,1) string {mustBeMember(opt.PsdMode, ["","toeplitz","ar","arma"])} = ""
-    opt.Reg      (1,1) string {mustBeMember(opt.Reg, ["none","tikhonov","tsvd","lm","auto"])} = "none"
-    opt.RegLambda (1,1) double {mustBeNonnegative} = 0
-    opt.RegMatrix double = []
-    opt.Parallel (1,1) string {mustBeMember(opt.Parallel, ["serial","parfor","spmd"])} = "serial"
-    opt.DistributeDays (1,1) logical = false
-    opt.ParallelThreshold (1,1) double {mustBeInteger, mustBeNonnegative} = 8
-    opt.Verbose  (1,1) logical = false
-    opt.Prior = []                       % R5 M5 5b: lsqvce.engine.CommonPrior on the common
                                          % block (data.priors, stacked by lsqvce.fit), or []
-    opt.Diagnostics cell = {}          % R5 M5 5b': Name-Value pairs for lsqvce.engine.verdict.diagnose
-    opt.Provenance struct = struct()     % R5 M2: the RESOLVED user options to record
                                          % in Results.meta instead of this driver's own
                                          % option struct (lsqvce.fit passes opts.toStruct()
                                          % with .kind); empty = record o (engine-tier use)
+end
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "adjustBlock", ["Prior" "Diagnostics" "Provenance" "RegMatrix"], varargin);
+data = dataArguments(dataPairs{:});
+opt.RegMatrix = data.RegMatrix;   % data beside the choices (never stamped)
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     narginchk(2, inf);
     % WP-39 stage (a): typed `arguments` signature; names UpperCamelCase
@@ -215,4 +213,14 @@ function uo = psdUserOpt(md)
 %   struct() when md is empty (the covariance model's own default).
     uo = struct();
     if strlength(md) > 0, uo.psdMode = char(md); end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.RegMatrix double = []
+    data.Prior = []
+    data.Diagnostics cell = {}
+    data.Provenance struct = struct()
+end
 end

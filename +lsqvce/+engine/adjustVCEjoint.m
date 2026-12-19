@@ -1,4 +1,4 @@
-function out = adjustVCEjoint(accFcn, opt)
+function out = adjustVCEjoint(accFcn, varargin)
 %LSQVCE.ENGINE.ADJUSTVCEJOINT  Joint (co-estimated) stochastic-model loop.
 %
 %   out = LSQVCE.ENGINE.ADJUSTVCEJOINT(accFcn)
@@ -380,23 +380,8 @@ function out = adjustVCEjoint(accFcn, opt)
     % tightened. Release note: HANDOVER §9 WP-39.
 arguments
     accFcn (1,1) function_handle
-    opt.NumLags  (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(opt.NumLags, 2)} = 60
-    opt.S0       double = []
-    opt.Sigma2_0 double = []
-    opt.MaxIter  (1,1) double {mustBeInteger, mustBePositive} = 10
-    opt.Tol      (1,1) double {mustBePositive} = 1e-2
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
-    opt.StepSchedule (1,1) string {mustBeMember(opt.StepSchedule, ["none","decay"])} = "none"
-    opt.AvgTail  (1,1) double {mustBeInteger, mustBeNonnegative} = 0
-    opt.SkipThreshold (1,1) double {mustBeInRange(opt.SkipThreshold, 0, 1)} = 0.2
-    opt.Smooth   (1,1) double {mustBeInteger, mustBeNonnegative} = 0      % R7-22: psdVCE's moving average
-    opt.FreezeRedundancy (1,1) double {mustBeNonnegative} = 0             % R7-22: psdVCE's freeze
     % R5 M3 3d: per-stream policy (WP-83, decision R5-D4). Streams are keyed
     % 'satKey|obsType' (matlab.lang.makeValidName of the system id).
-    opt.Pool (1,1) string {mustBeMember(opt.Pool, ["all","obsType","stream"])} = "stream"   % WP-157
-    opt.Estimate = []            % containers.Map key -> "none"|"scale"|"law"; [] = "law" for all
-    opt.ArcFactors = []          % containers.Map key -> logical;              [] = true for all
     % R6 WP-105: the ROBUST pass inside the loop. "none" = the plain estimator
     % (bitwise the old behaviour). Otherwise every pass's sweep forms Baarda's
     % w per EPOCH (WP-156) and the influence turns it into the next pass's
@@ -406,14 +391,17 @@ arguments
     % cm.nugget; R7 WP-115 part 3b), while the sweep's component update sees
     % only the rejected epochs (help, 'Influence'). Prior streams are never
     % re-weighted (a down-weighted datum is a rank defect, not an outlier).
-    opt.Influence (1,1) string {mustBeMember(opt.Influence, ["none","huber","igg3","bisquare"])} = "none"
-    opt.Tuning double = []       % tuning constants of the influence ([] = its defaults)
-    opt.OnPass = []              % R5 M5 5c': function handle fired after EVERY pass
                                  % with the ctx below (see lsqvce.util.onPass); return
                                  % false to stop the loop (stopReason "userStop")
-    opt.OnPassContext struct = struct()   % extra ctx fields (fit: data, processingOptions)
-    opt.PriorDev = []            % WP-134: @() [dev, pending] of the accFcn's own components
-    opt.Verbose  (1,1) logical = false
+end
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "adjustVCEjoint", ["Estimate" "ArcFactors" "OnPass" "OnPassContext" "PriorDev"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
 end
     o = opt;
     % R7-37: an unseeded run PINS one probe seed up front (the package-private
@@ -2180,4 +2168,15 @@ function last = lastSolOf(acc, sol)
     if ~isfinite(sol.s0sq)
         last.Ninv = acc.commonCofactor();
     end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Estimate = []
+    data.ArcFactors = []
+    data.OnPass = []
+    data.OnPassContext struct = struct()
+    data.PriorDev = []
+end
 end

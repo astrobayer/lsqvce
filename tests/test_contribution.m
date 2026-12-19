@@ -382,28 +382,28 @@ function test_stageB_signatures_contribution_family(tc)
     try
         lsqvce.engine.vce(dummy, 'TraceMethod', 'Exact');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'vce TraceMethod ''Exact'' must fail mustBeMember');
     ok = false;
     try
         lsqvce.engine.streamContribution([], [], 'NumProbes', 0);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'streamContribution Probes = 0 must fail the signature');
     ok = false;
     try
         lsqvce.engine.contribution([], [], 'Level', 3);
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'contribution Level = 3 must fail mustBeMember');
     ok = false;
     try
         lsqvce.engine.sharedProbe(eye(3), 'Distribution', 'Rademacher');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'sharedProbe Distribution ''Rademacher'' must fail');
 end

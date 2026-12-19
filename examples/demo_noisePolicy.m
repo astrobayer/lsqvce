@@ -96,7 +96,7 @@ function [R, s] = demo_noisePolicy(varargin)
 %
 %   ERRORS  none of its own. A policy that is not one of the three names is
 %     refused where it is declared, by addStream, with
-%     MATLAB:validators:mustBeMember (shown by the demo, s.badEstimate);
+%     lsqvce:options:notAllowed (shown by the demo, s.badEstimate);
 %     asking for "law" on a stream whose sigma is a per-row vector
 %     (lsqvce.Noise.white of a column: a FIXED structure, which can carry a
 %     level but not a shape) is refused by fit with

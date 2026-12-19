@@ -1,4 +1,4 @@
-function out = streamContribution(acc, sol, opt)
+function out = streamContribution(acc, sol, varargin)
 %LSQVCE.ENGINE.STREAMCONTRIBUTION  Streaming, matrix-free per-group N^-1 N_g^cc probes.
 %
 %   out = LSQVCE.ENGINE.STREAMCONTRIBUTION(acc, sol)
@@ -190,16 +190,16 @@ function out = streamContribution(acc, sol, opt)
 arguments
     acc
     sol
-    opt.GroupBy = 'system'
-    opt.Groups = []
-    opt.NumProbes (1,1) double {mustBeInteger, mustBePositive} = 100
-    opt.TraceSeed double {mustBeScalarOrEmpty} = []
-    opt.WantDiag (1,1) logical = true
-    opt.Verbose (1,1) logical = false
 end
-
-    % WP-39 stage (b): typed `arguments` signature (names already
-    % UpperCamelCase; NAME matching case-insensitive per MATLAB semantics).
+arguments (Repeating)
+    varargin
+end
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "streamContribution", ["GroupBy" "Groups"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    opt.(dataName) = data.(dataName);
+end
     o = opt;
     wantDiag = logical(o.WantDiag);
 
@@ -448,3 +448,11 @@ function [AZ, Nlc, Mll, nRows] = arcCommonProbe(st, obsType, arc, day, uo, Z)
 end
 
 %==========================================================================
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.GroupBy = 'system'
+    data.Groups = []
+end
+end

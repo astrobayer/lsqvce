@@ -456,7 +456,7 @@ function testAdjustNonlinearContract(tc)
     verifyError(tc, @() lsqvce.engine.adjustNonlinear(0, bf, 1, 1), ...
                 'MATLAB:validators:mustBePositive');
     verifyError(tc, @() lsqvce.engine.adjustNonlinear(2, bf, 1, [0; 0], 'Backend', "lu"), ...
-                'MATLAB:validators:mustBeMember');
+                'lsqvce:options:notAllowed');
 end
 
 function testDiagnoseContract(tc)
@@ -465,9 +465,9 @@ function testDiagnoseContract(tc)
     verifyError(tc, @() lsqvce.engine.verdict.diagnose(struct(), @(k) deal(1, 1, 1)), ...
                 'lsqvce:diagnose:nBatch');
     verifyError(tc, @() lsqvce.engine.verdict.diagnose(struct(), [], 'Test', "bogus"), ...
-                'MATLAB:validators:mustBeMember');
+                'lsqvce:options:notAllowed');
     verifyError(tc, @() lsqvce.engine.verdict.diagnose(struct(), [], 'Alpha', 2), ...
-                'MATLAB:validators:mustBeLessThan');
+                'lsqvce:options:badRange');
 end
 
 function testResolveNcContract(tc)
@@ -554,7 +554,7 @@ function testFtestContract(tc)
     verifyError(tc, @() lsqvce.engine.verdict.ftest(s(3, 10, 0), s(2, 10, 0), 'Verbose', false), ...
                 'lsqvce:ftest:zeroVariance');
     verifyError(tc, @() lsqvce.engine.verdict.ftest(s(3, 10, 2), s(2, 10, 3), 'Alpha', 2), ...
-                'MATLAB:validators:mustBeLessThan');
+                'lsqvce:options:badRange');
     % WP-135 (review 3, lane 1): the full model's redundancy where it carries
     % one -- rows of weight 0 and a rank-deficient local block make it differ
     % from n - rank (compare() passes R.diag.r)
@@ -597,11 +597,11 @@ function testAdjustRobustContract(tc)
 % categories: contract
     % the argument block rejects before any system is read
     verifyError(tc, @() lsqvce.engine.adjustRobust({}, 1, 'Influence', "cauchy"), ...
-                'MATLAB:validators:mustBeMember');
+                'lsqvce:options:notAllowed');
     verifyError(tc, @() lsqvce.engine.adjustRobust({}, 1, 'MaxIter', 0), ...
-                'MATLAB:validators:mustBePositive');
+                'lsqvce:options:badRange');
     verifyError(tc, @() lsqvce.engine.adjustRobust({}, 1, 'Backend', "lu"), ...
-                'MATLAB:validators:mustBeMember');
+                'lsqvce:options:notAllowed');
 end
 
 function testDeclarationContract(tc)
