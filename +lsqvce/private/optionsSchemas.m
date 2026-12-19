@@ -71,8 +71,6 @@ registry = struct();
     registry.dctI = @iTarget_dctI;
     registry.redundancyLags = @iTarget_redundancyLags;
     registry.toeplitzCofactor = @iTarget_toeplitzCofactor;
-    registry.DayContext_cols = @iTarget_DayContext_cols;
-    registry.DayData_addArc = @iTarget_DayData_addArc;
     registry.Noise_custom = @iTarget_Noise_custom;
     registry.Noise_var = @iTarget_Noise_var;
     registry.Noise_acf = @iTarget_Noise_acf;
@@ -942,34 +940,6 @@ S.fields = {
     "Check", true, "logical", [1 1], ...
         "see the help of lsqvce.kernel.toeplitzCofactor", ...
         {}
-    };
-S.rules = cell(0, 3);
-end
-
-% ------------------------------------------------------------------------------------------------
-function S = iTarget_DayContext_cols()
-% The options of lsqvce.DayContext.cols,
-% generated from its arguments block by convertToEngine.py.
-S.name = "DayContext_cols";
-S.version = 1;
-S.fields = {
-    "Arc", [], "double", [1 1], ...
-        "see the help of lsqvce.DayContext.cols", ...
-        {"AllowEmpty", true, "AllowNaN", true}
-    };
-S.rules = cell(0, 3);
-end
-
-% ------------------------------------------------------------------------------------------------
-function S = iTarget_DayData_addArc()
-% The options of lsqvce.DayData.addArc,
-% generated from its arguments block by convertToEngine.py.
-S.name = "DayData_addArc";
-S.version = 1;
-S.fields = {
-    "Arc", [], "double", [1 1], ...
-        "see the help of lsqvce.DayData.addArc", ...
-        {"AllowEmpty", true, "AllowNaN", true}
     };
 S.rules = cell(0, 3);
 end

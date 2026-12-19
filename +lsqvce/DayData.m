@@ -121,20 +121,19 @@ classdef DayData < handle
     end
 
     methods
-        function varargout = addArc(obj, A, l, t, varargin)
+        function varargout = addArc(obj, A, l, t, opts)
             arguments
                 obj (1,1) lsqvce.DayData
                 A (:,:) {mustBeNumeric}
                 l (:,1) {mustBeNumeric}
                 t (:,1) {mustBeNumeric}
+                opts.Local cell = {}
+                opts.B {mustBeNumeric} = []
+                opts.Sigma {mustBeNumeric} = []
+                opts.Excluded {mustBeNumericOrLogical} = []
+                opts.Arc double {mustBeScalarOrEmpty} = []
             end
-            arguments (Repeating)
-                varargin
-            end
-            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
-                "DayData_addArc", ["Local" "B" "Sigma" "Excluded"], varargin);
-            data = dataArguments_DayData_addArc(dataPairs{:});
-            if ~isempty(data.Local) && ~isempty(data.B)
+            if ~isempty(opts.Local) && ~isempty(opts.B)
                 error('lsqvce:DayData:localAndB', ...
                       ['Stream "%s", day %s: an arc gives its local partials either by name ' ...
                        '(Local=) or as a matrix (B=), not both.'], obj.Stream, string(obj.Day));
@@ -144,17 +143,17 @@ classdef DayData < handle
             arcId = [];
             if ~isempty(ids), arcId = ids(pos); end
             m = size(A, 1);
-            if ~isempty(data.B)
-                B = data.B;
-            elseif ~isempty(data.Local)
-                B = obj.placeLocal(data.Local, m, arcId);
+            if ~isempty(opts.B)
+                B = opts.B;
+            elseif ~isempty(opts.Local)
+                B = obj.placeLocal(opts.Local, m, arcId);
             elseif obj.Ctx.NumLocal == 0
                 B = zeros(m, 0);
             else
                 B = sparse(m, obj.Ctx.NumLocal);
             end
             obj.Arcs(end + 1) = struct('Pos', pos, 'A', A, 'B', B, 'l', l, 't', t, ...
-                                       'Sigma', data.Sigma, 'Excluded', data.Excluded);
+                                       'Sigma', opts.Sigma, 'Excluded', opts.Excluded);
             % WP-189: the DayData back on request, so a Build can be one expression,
             % @(day, ctx) ctx.newDay().addArc(...); a statement call returns nothing.
             if nargout > 0, varargout{1} = obj; end
@@ -248,14 +247,4 @@ classdef DayData < handle
             end
         end
     end
-end
-
-function data = dataArguments_DayData_addArc(data)
-% The data this function takes by name: what is no option (options standard, section 2).
-arguments
-    data.Local cell = {}
-    data.B {mustBeNumeric} = []
-    data.Sigma {mustBeNumeric} = []
-    data.Excluded {mustBeNumericOrLogical} = []
-end
 end

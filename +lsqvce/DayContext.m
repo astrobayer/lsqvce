@@ -139,15 +139,12 @@ classdef DayContext
             out = lsqvce.DayData(obj);
         end
 
-        function c = cols(obj, names, varargin)
+        function c = cols(obj, names, opts)
             arguments
                 obj (1,1) lsqvce.DayContext
                 names {mustBeText, mustBeNonzeroLengthText}
+                opts.Arc double {mustBeScalarOrEmpty} = []
             end
-            arguments (Repeating)
-                varargin
-            end
-            opts = lsqvce.internal.optionsEntry("DayContext_cols", string.empty, varargin);
             names = reshape(string(names), 1, []);
             isC = ismember(names, obj.Spec.CommonNames);
             if any(isC) && ~all(isC)

@@ -1,2 +1,4 @@
 # The public functions that keep their arguments block, and why (options
 # standard R1). function <name> <reason>   target <name> <reason>
+function DayData per-arc kernel (addArc) of the generated build (WP-160): called once per arc and build, the engine's 0.6 ms per call broke the task overhead bound
+function DayContext per-arc kernel (cols) of the generated build (WP-160): called once per arc and build, as DayData.addArc

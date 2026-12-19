@@ -14872,5 +14872,20 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
   `TaskDefinition.addPrior`), `X0` (`fromBatches`) and `Weights` (`fromMatrices`) leave the
   schema for the functions' `dataArguments` (class `double`, the same size rule; the
   functions' own checks unchanged). Names, defaults and results unchanged; the test count
-  unchanged (913). The seventh run judges the time.
+  unchanged (913).
+- CI at `03ff7a8`: test_fit 4 errors (`lsqvce:options:badSchema`: `fromMatrices` was left with an
+  empty field list `{}`, which the engine refuses; now `cell(0, 6)`) and the 8 minutes again.
+  The second cost, profiled in test_lsqvce on the PC: `Options.groupFromSchema` ran the engine
+  on the target `Options` for every group default it read, 6215 runs in that suite. The
+  completed defaults are now kept for the session (no default of `Options` is derived).
+  PC, `68a8582`: test_lsqvce 38.4 -> 12.1 s (`main` 7.1), test_fit 118.9 -> 50.5 s (34.8),
+  test_lsqvce_ext 35.5 -> 8.2 s (4.6).
+- CI at `68a8582` (job 155697296382): the suite ran in the 8 minutes, **912 / 913**:
+  `test_taskDefinition/testTaskOverheadIsSmall` (WP-160, the generated build against the
+  struct, ratio below 2.0) failed on A8. `DayData.addArc` and `DayContext.cols` run once per
+  arc and build; through the engine an `Arc` given cost 0.57 ms a call (PC), and the ratio
+  rose from 1.43-1.63 (WP-160) to 1.69 on the PC, past 2.0 on the slower A8. Both are
+  **per-arc kernels and keep their arguments blocks** (the owner's ruling on kernels,
+  2026-12-18: "Exempt kernels"), with rows in `tests/optionsExempt.txt`; their targets left
+  the schema. The tolerance is unchanged. The test count is unchanged (913).
 - Sixth run (`c585897`, engine 1.3.3, one more carried point): **913 / 913 passed, 32 / 32 suites accounted for, GREEN** - the postflight this PR cites. Since then only `tests/tOptionsConformance.m` 1.2.0 (a classdef file at the repository root is a unit; lsqvce has none).

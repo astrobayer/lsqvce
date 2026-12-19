@@ -2,11 +2,6 @@
  "BlockAccumulator": {
   "UserOpt": "data"
  },
- "DayData_addArc": {
-  "B": "data",
-  "Excluded": "data",
-  "Sigma": "data"
- },
  "TaskDefinition_addSystem": {
   "Id": "data",
   "Settings": "data"
