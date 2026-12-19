@@ -14950,4 +14950,7 @@ ubuntu-24.04 has no TeX installed (installing one to compare would also pin its 
 (`cmp`); `qpdf --check` of the manual finds no syntax or stream error; `tools/audit_tree.py`
 and `tools/audit_selftest.py` clean. The build self-test gains B8 (two builds under the
 faked pandoc, whose PDF now carries an identifier that differs on every call, give the same
-bytes); fault-injected: with the identifier left as built, B8 fails. No MATLAB code changed; the test count is unchanged (913).
+bytes); fault-injected: with the identifier left as built, B8 fails.
+
+- **Postflight, matthiaspc, scratch clone at `49aa687`, setup `Save=false`, `pathdef.m`
+  unchanged: GREEN, 913 / 913, 32 / 32 suites accounted for** (the prediction, 913, met). No MATLAB code changed; the test count is unchanged (913).
