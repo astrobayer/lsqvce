@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.0.0 — API Reference"
+title: "lsqvce 10.0.1 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
