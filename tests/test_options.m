@@ -140,6 +140,8 @@ function testGroupMergeOntoDefaults(tc)
     % unknownName; assigned to an existing object the class's setter still refuses it
     o = lsqvce.Options();
     tc.verifyError(@() setGroup(o, 'NoiseEstimation', struct('Lags', 5)), 'lsqvce:Options:badGroupField');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', 1.5)), 'lsqvce:Options:badGrid', ...
+        'a number of the right class but no integer >= 2 is the class''s own refusal');
     tc.verifyError(@() lsqvce.Options(Diagnostics=42), 'lsqvce:options:badType', 'a non-struct is refused by the type');
 end
 
