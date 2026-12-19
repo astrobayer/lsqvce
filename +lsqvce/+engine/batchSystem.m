@@ -88,7 +88,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opt, dataPairs] = lsqvce.internal.optionsEntry("batchSystem", ["State"], varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("batchSystem", ["State", "SystemId"], varargin);
 data = dataArguments(dataPairs{:});
     if ~isa(batchFcn, 'function_handle')
         error('lsqvce:batchSystem:badSource', 'batchFcn must be a function handle.');
@@ -113,7 +113,7 @@ data = dataArguments(dataPairs{:});
             'Covariance', struct('obs', struct('type', 'diag', 'sigma', 1)), ...
             'Arcs', arcs, ...
             'NumCommon', u, 'NumLocal', numel(opt.LocalColumns), 'Days', 1:nBatch, ...
-            'SystemId', opt.SystemId, 'Name', opt.Name, 'ProcessingOptions', po);
+            'SystemId', data.SystemId, 'Name', opt.Name, 'ProcessingOptions', po);
 end
 
 function D = batchDay(day, ~, ~, ~, po, ~)
@@ -216,5 +216,6 @@ function data = dataArguments(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.State = []
+    data.SystemId = 1      % numeric, or one character ('C'); handed to makeLoader as given
 end
 end

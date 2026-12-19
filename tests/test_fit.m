@@ -1220,7 +1220,7 @@ function testSignatureRejectsNonStructAndNonOptions(tc)
     try
         lsqvce.engine.fitDeclaration(randn(5, 2));
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     tc.verifyTrue(ok, 'a matrix first argument must be rejected by the signature');
     [data, ~] = declaration();
@@ -1228,7 +1228,7 @@ function testSignatureRejectsNonStructAndNonOptions(tc)
     try
         lsqvce.engine.fitDeclaration(data, struct('Model', 'gls'));
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     tc.verifyTrue(ok, 'opts must be an lsqvce.Options, not a struct');
 end
@@ -1314,7 +1314,7 @@ function testCoefficientsTable(tc)
     try
         R.coefficients(Alpha = 1.5);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     tc.verifyTrue(ok, 'Alpha outside (0,1) must be rejected by the signature');
     sol = rmfield(R.sol, 'Cxx');                          % a Results without a covariance

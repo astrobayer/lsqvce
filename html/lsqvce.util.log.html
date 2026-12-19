@@ -133,8 +133,8 @@ EXAMPLE (parfor-safe)
 flag, the worker queue); no number is formed. WP-139.</pre>
 <h3>Errors</h3>
 <pre class="example">  lsqvce:log:badKey             an unknown internal state key (not reachable
-                                through set, whose unknown name raises
-                                MATLAB:InputParser:UnmatchedParameter)
+                                through set: the options engine refuses
+                                a name set does not take)
 
 IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
   lsqvce:log:noParallelQueue                 [warning] Worker log messages cannot be forwarded to the client (X); they are p...
@@ -145,6 +145,8 @@ See also FPRINTF, WARNING, PARALLEL.POOL.DATAQUEUE, LSQVCE.ENGINE.ADJUSTVCEJOINT
 Created 2026-07-16 (CEST, UTC+02:00) with assistance from
 Claude (Anthropic), model Claude Opus 4.8.
 Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013, D-004; 8.0.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-19 02:05 (UTC), WP-205 (set through the common options engine; 10.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>

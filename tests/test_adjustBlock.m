@@ -528,7 +528,7 @@ function test_block_signature_types_and_enum_values(tc)
     try
         lsqvce.engine.adjustBlock({}, [], 'Backend', 'QR');   % enum VALUE casing
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, ...
         'Backend value ''QR'' must be rejected (case-sensitive mustBeMember)');
@@ -536,14 +536,14 @@ function test_block_signature_types_and_enum_values(tc)
     try
         lsqvce.engine.adjustBlock({}, [], 'RegLambda', -1);   % typed constraint
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'negative RegLambda must be rejected by the signature');
     ok = false;
     try
         lsqvce.engine.adjustBlock({}, [], 'Backend', 'qr', 'nosuchopt', 1);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'an unknown option name must be rejected');
 end

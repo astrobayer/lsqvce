@@ -1342,14 +1342,14 @@ function test_stageB_signatures_psd_and_lags(tc)
     try
         lsqvce.engine.psdVCE(ones(4,2), ones(4,2), ones(4,1), 'Gamma', 1.5);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'psdVCE Gamma > 1 must fail the typed constraint');
     ok = false;
     try
         lsqvce.kernel.redundancyLags(ones(6,2), eye(6), ones(2,3), [], 0);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'redundancyLags nMaxLag = 0 must fail the signature');
 end
@@ -1366,21 +1366,21 @@ function test_joint_signature_types_and_enum_values(tc)
     try
         lsqvce.engine.adjustVCEjoint(dummy, 'StepSchedule', 'Decay');
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'StepSchedule ''Decay'' must be rejected (value casing)');
     ok = false;
     try
         lsqvce.engine.adjustVCEjoint(dummy, 'MaxIter', 'three');
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'non-numeric MaxIter must be rejected by the signature');
     ok = false;
     try
         lsqvce.engine.adjustVCEjoint(dummy, 'NoSuchOption', 1);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:');
+        ok = startsWith(e.identifier, ["MATLAB:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'an unknown option name must be rejected');
 end

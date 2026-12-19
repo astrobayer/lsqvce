@@ -48,7 +48,7 @@ function n = declaredPoints(file)
     inBlock = false;
     % A class-based suite (the carried tests of the options standard, tOptions*.m):
     % its points are the t<Name>(tc) methods of its methods (Test) blocks.
-    isClass = ~isempty(regexp(txt, '^\s*classdef\b', 'once', 'lineanchors'));
+    isClass = ~isempty(regexp(txt, '^\s*classdef\>', 'once', 'lineanchors'));
     inTest = false;
     for k = 1:numel(lines)
         s = strtrim(lines{k});
@@ -59,8 +59,8 @@ function n = declaredPoints(file)
         if strcmp(s, '%}'), inBlock = false; continue; end
         if inBlock, continue; end
         if isClass
-            if ~isempty(regexp(s, '^methods\b', 'once'))
-                inTest = ~isempty(regexp(s, '^methods\s*\(\s*Test\b', 'once'));
+            if ~isempty(regexp(s, '^methods\>', 'once'))
+                inTest = ~isempty(regexp(s, '^methods\s*\(\s*Test\>', 'once'));
             end
             if inTest && ~isempty(regexp(s, '^function\s+t\w*\s*\(\s*tc', 'once'))
                 n = n + 1;

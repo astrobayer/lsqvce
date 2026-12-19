@@ -11,13 +11,17 @@
   "Id": "data",
   "Settings": "data"
  },
+ "batchSystem": {
+  "SystemId": "data"
+ },
  "contribution": {
   "GroupBy": "data"
  },
  "makeLoader": {
   "CommonPlan": "data",
   "Priors": "data",
-  "ProcessingOptions": "data"
+  "ProcessingOptions": "data",
+  "SystemId": "data"
  },
  "outliers": {
   "GroupBy": "data"

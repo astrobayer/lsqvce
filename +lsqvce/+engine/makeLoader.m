@@ -341,7 +341,7 @@ end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
     "makeLoader", ...
     ["Covariance", "Arcs", "LocalsPerArc", "Priors", "CommonParams", "LocalParams", ...
-     "ProcessingOptions", "PrepareDay", "CommonPlan"], varargin);
+     "ProcessingOptions", "PrepareDay", "CommonPlan", "SystemId"], varargin);
 data = dataArguments(dataPairs{:});
     if ~isa(buildDay, 'function_handle')
         error('lsqvce:makeLoader:buildDay', 'buildDay must be a function handle.');
@@ -473,7 +473,7 @@ data = dataArguments(dataPairs{:});
     % constrained local columns of that day). The
     % accumulator, the elimination, the sweeps and the redundancy count treat
     % them exactly as data (Koch: a prior is a group with a redundancy).
-    L.priors = validatePriors(data.Priors, plan, opt.SystemId, data.LocalParams, opt.NameColumn);
+    L.priors = validatePriors(data.Priors, plan, data.SystemId, data.LocalParams, opt.NameColumn);
     checkStreamNames(obsTypes, L.priors);
     for g = 1:numel(L.priors)
         ot = L.priors(g).obsType;
@@ -481,7 +481,7 @@ data = dataArguments(dataPairs{:});
         covSpec.(ot) = struct('type', 'diag', 'sigma', 1, 'estimate', L.priors(g).estimate, 'arcFactors', false);
     end
     L.isLoader = true;
-    L.sysID    = opt.SystemId;
+    L.sysID    = data.SystemId;
     L.nl       = nlFinal;
     L.obsTypes = obsTypes;
     L.cov      = covSpec;
@@ -1768,5 +1768,6 @@ arguments
     data.ProcessingOptions (1,1) struct = struct()
     data.PrepareDay = []
     data.CommonPlan = []
+    data.SystemId = 1      % numeric, or one character ('C'); carried on L as given
 end
 end

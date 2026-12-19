@@ -93,8 +93,8 @@ classdef log
 %
 %   ERRORS
 %     lsqvce:log:badKey             an unknown internal state key (not reachable
-%                                   through set, whose unknown name raises
-%                                   MATLAB:InputParser:UnmatchedParameter)
+%                                   through set: the options engine refuses
+%                                   a name set does not take)
 %
 %   IDENTIFIERS ALSO RAISED (R5 M1, documented = raised; audit check 20)
 %     lsqvce:log:noParallelQueue                 [warning] Worker log messages cannot be forwarded to the client (X); they are p...
@@ -106,6 +106,8 @@ classdef log
 %   Claude (Anthropic), model Claude Opus 4.8.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013, D-004; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-19 02:05 (UTC), WP-205 (set through the common options engine; 10.0.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     methods (Static)
 
@@ -113,15 +115,13 @@ classdef log
         %SET  Configure the log file identifier and/or the screen flag.
         %   lsqvce.util.log.set('fid', fid, 'screen', screen)
         %   Either name/value pair may be given alone. The names must be given
-        %   in full ('fid', 'screen'; no abbreviation), case is ignored.
+        %   in full and in this case ('fid', 'screen'; no abbreviation).
         %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013; 8.0.0).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
-            p = inputParser;  p.FunctionName = 'lsqvce.util.log.set';
-            p.PartialMatching = false;                % D-013: exact names only
-            p.addParameter('fid',    [], @(v) isnumeric(v) && isscalar(v));
-            p.addParameter('screen', [], @(v) islogical(v) && isscalar(v));
-            p.parse(varargin{:});
-            o = p.Results;
+        %   Updated 2026-12-19 02:05 (UTC), WP-205 (the options engine: exact names, 10.0.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+            % 10.0.0: through the options engine (ci-admin's options standard), exact names
+            o = lsqvce.internal.optionsEntry("log_set", string.empty, varargin);
             if ~isempty(o.fid),    lsqvce.util.log.state('fid',    o.fid);    end
             if ~isempty(o.screen), lsqvce.util.log.state('screen', o.screen); end
         end

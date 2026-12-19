@@ -818,14 +818,14 @@ function test_stageB_signature_redundancy(tc)
     try
         lsqvce.engine.redundancy([], [], 'TraceMethod', 'Hutchinson');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'redundancy TraceMethod ''Hutchinson'' must fail');
     ok = false;
     try
         lsqvce.engine.redundancy([], [], 'Parallel', 'PARFOR');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'redundancy Parallel ''PARFOR'' must fail (value casing)');
 end
@@ -840,14 +840,14 @@ function test_stageC2_signatures_classes(tc)
     try
         lsqvce.engine.BlockAccumulator(3, 'Backend', 'QR');
     catch e
-        ok = strcmp(e.identifier, 'MATLAB:validators:mustBeMember');
+        ok = strcmp(e.identifier, 'lsqvce:options:notAllowed');
     end
     verifyTrue(tc, ok, 'BlockAccumulator Backend ''QR'' must fail');
     ok = false;
     try
         lsqvce.engine.BlockAccumulator(3, 'CondWarn', -1);
     catch e
-        ok = startsWith(e.identifier, 'MATLAB:validators:');
+        ok = startsWith(e.identifier, ["MATLAB:validators:" "lsqvce:options:"]);
     end
     verifyTrue(tc, ok, 'BlockAccumulator CondWarn < 0 must fail the signature');
 end
