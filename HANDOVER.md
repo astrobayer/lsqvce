@@ -14842,3 +14842,19 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
 
 **Count predicted before the run.** Fast tier = `main`'s, measured the same day on the PC (861 / 861, 29 suites), + 47 carried (`tOptionsEngine` 41, `tOptionsConformance` 6) + 4 (`test_optionSet`) = **912**, 31 suites.
 
+
+**The runs on matthiaspc (scratch clone, `matlab -batch "runTest_lsqvce"`, setup `Save=false`; `pathdef.m` unchanged at 17-Dez-2026 06:41:41).**
+- First to third run (18-Dec): 514, 708 and 886 of 912 passed. What failed was the conversion,
+  not the numerics: tests that pinned MATLAB's validator identifiers or lower-case names (D-011's
+  any-case matching ended with the engine), a forwarder handing on the stamp, the merge loop's
+  variable clobbering a system called `Arcs` (generator fixed: `dataName`).
+- Fourth run (`8ac7ef9`, 19-Dec): 900 / 912. Fixed after it: `SystemId` is data in `makeLoader`
+  and `batchSystem` (a number or one character, `'i'` included - typed `double` it refused the
+  character ids of WP-135); `log.set` on the engine (it had an `inputParser`, R1); the
+  signature tests accept the engine's identifiers; `declaredPoints` used `\b`, which MATLAB's
+  `regexp` does not know (it is a backspace there), so the carried class suites declared 0;
+  `tOptionsConformance` 1.1.0 (a classdef file's local data functions are no public method; a
+  method's own help counts for its options).
+- Fifth run (`0fb5314`): **912 / 912 passed**; red only on coverage rule 4 (the carried suites had
+  no `test_*.m` file on disk) - `runTest_lsqvce` counts `tOptions*.m` as on disk since `1fbc9a3`.
+  The sixth run, at that commit or later, is the postflight this PR cites.
