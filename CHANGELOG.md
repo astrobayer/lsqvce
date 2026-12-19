@@ -1,6 +1,15 @@
 # lsqvce release notes
 
 
+## 10.0.2 — 2026-12-19 (WP-207)
+
+- The three PDFs are reproducible: built twice from the same sources with the same pandoc
+  and TeX, they are byte-identical. `tools/build_manual.py` gives xelatex `SOURCE_DATE_EPOCH`
+  (the date of `Contents.m`) with `FORCE_SOURCE_DATE=1` and writes the file identifier as a
+  digest of the PDF's own bytes (xdvipdfmx derived it from pandoc's temporary folder, a new
+  name on every build); `docs/src/theory/build.sh` gives pdflatex the same date. Before, every
+  rebuild changed the dates and the identifier. No function changes.
+
 ## 10.0.1 — 2026-12-19 (WP-206)
 
 - The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small

@@ -40,7 +40,7 @@ failure caught per document, the four outputs staged and replaced together,
 check mode writes nothing, UTF-8 decoding. With assistance from Claude
 (Anthropic), model Claude Opus 5.5.
 """
-import os, re, shutil, subprocess, sys, csv, io, tempfile
+import csv, datetime, hashlib, io, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.getcwd()
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -146,15 +146,50 @@ class BuildError(Exception):
     """A document's build failed; the message says which step."""
 
 
-def pandoc(args, what):
+def pandoc(args, what, env=None):
     """Run pandoc; its messages decoded as UTF-8 (B6: the locale code page, cp1252
-    on Windows, raised on a byte it could not map); a non-zero exit is BuildError."""
-    r = subprocess.run(['pandoc'] + args, capture_output=True, encoding='utf-8', errors='replace')
+    on Windows, raised on a byte it could not map); a non-zero exit is BuildError.
+    ENV, if given, is the environment of pandoc and the xelatex it starts."""
+    r = subprocess.run(['pandoc'] + args, capture_output=True, encoding='utf-8', errors='replace',
+                       env=env)
     if r.returncode != 0:
         raise BuildError('%s failed (pandoc exit %d):\n%s' % (what, r.returncode, (r.stderr or '')[-2000:]))
 
 
-def build_one(name, ver, check):
+def source_date_env(date):
+    """The environment that makes the PDF's bytes a function of its sources
+    (WP-207): SOURCE_DATE_EPOCH, the date of Contents.m (dd-Mmm-yyyy, UTC
+    midnight), with FORCE_SOURCE_DATE=1, so xelatex takes it for the creation
+    and modification dates and xdvipdfmx derives the file identifier from it
+    instead of the clock. A caller's SOURCE_DATE_EPOCH wins."""
+    env = dict(os.environ)
+    stamp = datetime.datetime.strptime(date, '%d-%b-%Y').replace(tzinfo=datetime.timezone.utc)
+    env.setdefault('SOURCE_DATE_EPOCH', str(int(stamp.timestamp())))
+    env['FORCE_SOURCE_DATE'] = '1'
+    return env
+
+
+TRAILER_ID = re.compile(rb'/ID\s*\[\s*<([0-9A-Fa-f]{32})>\s*<([0-9A-Fa-f]{32})>\s*\]')
+
+
+def fix_trailer_id(path):
+    """Replace the PDF's file identifier by a digest of its own bytes (WP-207).
+    xdvipdfmx derives the identifier from the date AND the output's full path,
+    and pandoc builds in a temporary folder of a new name every time, so two
+    builds of the same sources differed in these 64 hex digits only. The digest
+    is taken with the identifier zeroed and written back in place at the same
+    length, so no byte offset of the cross-reference table moves."""
+    data = open(path, 'rb').read()
+    m = TRAILER_ID.search(data)
+    if m is None:
+        raise BuildError('no file identifier in %s' % path)
+    zeroed = data[:m.start(1)] + b'0' * 32 + data[m.end(1):m.start(2)] + b'0' * 32 + data[m.end(2):]
+    digest = hashlib.md5(zeroed).hexdigest().encode('ascii')
+    open(path, 'wb').write(data[:m.start(1)] + digest + data[m.end(1):m.start(2)] + digest
+                           + data[m.end(2):])
+
+
+def build_one(name, ver, check, date='01-Jan-2000'):
     """Build one document in a temporary directory. With CHECK, return whether
     the committed HTML differs from the fresh one, writing nothing in the tree.
     Without, replace its four outputs together (the module docstring's
@@ -185,7 +220,9 @@ def build_one(name, ver, check):
         pandoc([mdpath, '--toc', '--toc-depth=2', '--number-sections', '-V', 'geometry:margin=2.2cm',
                 '-V', 'fontsize=10pt', '-V', 'colorlinks=true', '--pdf-engine=xelatex',
                 '-V', 'fontfamily=mathptmx', '-V', 'mainfont=DejaVu Serif',
-                '-V', 'monofont=DejaVu Sans Mono', '-o', pdf], 'the PDF build (%s)' % name)
+                '-V', 'monofont=DejaVu Sans Mono', '-o', pdf], 'the PDF build (%s)' % name,
+               source_date_env(date))
+        fix_trailer_id(pdf)
         # every output built: stage each beside its target, then replace -- the PDF
         # first, the one a viewer locks; a failure leaves every output as it was
         # except when a LATER replace fails, which the caller reports by name
@@ -218,8 +255,9 @@ def build_one(name, ver, check):
 
 def main(check=False):
     """Build both documents; with check=True return the names whose HTML is stale."""
-    ver = re.search(r'^%\s*Version\s+(\S+)', open(os.path.join(ROOT, '+lsqvce', 'Contents.m'),
-                    encoding='utf-8').read(), re.M).group(1)
+    ver, date = re.search(r'^%\s*Version\s+(\S+)\s+(\d{1,2}-[A-Za-z]{3}-\d{4})',
+                          open(os.path.join(ROOT, '+lsqvce', 'Contents.m'),
+                               encoding='utf-8').read(), re.M).groups()
     css = os.path.join(ROOT, 'html', 'lsqvce_manual.css')
     if not check and not os.path.exists(css):
         open(css, 'w', encoding='utf-8').write(CSS)
@@ -228,7 +266,7 @@ def main(check=False):
     written = []
     for n in DOCS:                                       # every one, also after a failure
         try:
-            written.append(build_one(n, ver, False))
+            written.append(build_one(n, ver, False, date))
         except Exception as e:                           # B2: ANY failure is this document's
             left = '' if getattr(e, 'partial', False) else '; its outputs were left as they were'
             print('build failed (%s)%s: %s' % (n, left, e))

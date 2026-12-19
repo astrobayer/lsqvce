@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.0.1 — User Manual"
+title: "lsqvce 10.0.2 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
