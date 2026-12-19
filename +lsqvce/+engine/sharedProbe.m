@@ -94,7 +94,9 @@ end
 arguments (Repeating)
     varargin
 end
-opt = lsqvce.internal.optionsEntry("sharedProbe", string.empty, varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("sharedProbe", ["ProbeBlock"], varargin);
+data = dataArguments(dataPairs{:});
+opt.ProbeBlock = data.ProbeBlock;   % data beside the choices (never stamped)
     o = struct('numProbes', opt.NumProbes, 'seed', opt.TraceSeed, ...
                'probeBlock', opt.ProbeBlock, 'distribution', char(opt.Distribution));
 
@@ -123,4 +125,12 @@ opt = lsqvce.internal.optionsEntry("sharedProbe", string.empty, varargin);
     UiZ  = U \ Zbar;                         % the shared triangular solve
 
     out = struct('UiZ', UiZ, 'Zbar', Zbar, 'numProbes', Z, 'P', P);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.ProbeBlock double = []
+end
 end

@@ -14858,4 +14858,19 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
 - Fifth run (`0fb5314`): **912 / 912 passed**; red only on coverage rule 4 (the carried suites had
   no `test_*.m` file on disk) - `runTest_lsqvce` counts `tOptions*.m` as on disk since `1fbc9a3`.
   The sixth run, at that commit or later, is the postflight this PR cites.
+- CI on A8 at `aad4c1e` (run 50440295313, attempt 2): stopped by the job's 8-minute limit in
+  the MATLAB step, every suite green up to it, test_fit 201.5 s (51 s before WP-205). The
+  sixth PC run (913 / 913) took 646 s against 213 s of fast points before (WP-199). Profiled on
+  the PC (`test_vcePolicy/testConvergenceTableShape`, 4.5 s on `main`, 26 s here): 22.6 s of the
+  39.7 s in the engine's canonical form for the stamp's hash, from 1015 calls, most of them
+  `kernel.redundancyLags` (480), which took its arc's matrices (`LocalBbar`, `LocalLl`,
+  `Nugget`, `LawW`) as options and so hashed them on every call. **Arrays that grow with the
+  data are data** (the hand-review item of ci-admin `docs/OPTIONS_STANDARD.md`, the same
+  finding as in NonGravForces 5.0.0): those four, `RegMatrix` (`engine.BlockAccumulator`,
+  `engine.adjustBlock`), `DatumB` (`engine.datum`), `ProbeBlock` (`engine.sharedProbe`,
+  `engine.traceEstimate`), the prior's `L` and `Value` (`SystemDefinition.addPrior`,
+  `TaskDefinition.addPrior`), `X0` (`fromBatches`) and `Weights` (`fromMatrices`) leave the
+  schema for the functions' `dataArguments` (class `double`, the same size rule; the
+  functions' own checks unchanged). Names, defaults and results unchanged; the test count
+  unchanged (913). The seventh run judges the time.
 - Sixth run (`c585897`, engine 1.3.3, one more carried point): **913 / 913 passed, 32 / 32 suites accounted for, GREEN** - the postflight this PR cites. Since then only `tests/tOptionsConformance.m` 1.2.0 (a classdef file at the repository root is a unit; lsqvce has none).

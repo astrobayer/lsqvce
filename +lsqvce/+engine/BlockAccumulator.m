@@ -311,8 +311,10 @@ classdef BlockAccumulator < handle
         arguments (Repeating)
             varargin
         end
-        [opt, dataPairs] = lsqvce.internal.optionsEntry("BlockAccumulator", "UserOpt", varargin);
+        [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+            "BlockAccumulator", ["UserOpt" "RegMatrix"], varargin);
         data = dataArguments_BlockAccumulator(dataPairs{:});
+        opt.RegMatrix = data.RegMatrix;   % data beside the choices (never stamped)
             r = struct('nc', nc, 'Backend', char(opt.Backend), ...
                        'BatchSize', opt.BatchSize, 'BatchOverlap', opt.BatchOverlap, ...
                        'Reg', char(opt.Reg), 'RegLambda', opt.RegLambda, ...
@@ -2186,6 +2188,7 @@ end
 function data = dataArguments_BlockAccumulator(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
+    data.RegMatrix double = []
     data.UserOpt (1,1) struct = struct()
 end
 end

@@ -196,8 +196,11 @@ classdef SystemDefinition < handle
             arguments (Repeating)
                 varargin
             end
-            opts = lsqvce.internal.optionsEntry( ...
-                "SystemDefinition_addPrior", string.empty, varargin);
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "SystemDefinition_addPrior", ["L" "Value"], varargin);
+            data = dataArguments_SystemDefinition_addPrior(dataPairs{:});
+            opts.L = data.L;   % data beside the choices (never stamped)
+            opts.Value = data.Value;   % data beside the choices (never stamped)
             obj.Priors(end + 1) = lsqvce.TaskDefinition.priorEntry(name, opts, string({obj.Priors.Name}));
         end
     end
@@ -329,5 +332,14 @@ arguments
     data.Build = []
     data.Noise lsqvce.Noise {mustBeScalarOrEmpty} = lsqvce.Noise.empty
     data.Arcs = []
+end
+end
+
+function data = dataArguments_SystemDefinition_addPrior(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.L double = []
+    data.Value double = 0
 end
 end

@@ -152,8 +152,9 @@ arguments (Repeating)
     varargin
 end
 [opt, dataPairs] = lsqvce.internal.optionsEntry( ...
-    "adjustBlock", ["Prior" "Diagnostics" "Provenance"], varargin);
+    "adjustBlock", ["Prior" "Diagnostics" "Provenance" "RegMatrix"], varargin);
 data = dataArguments(dataPairs{:});
+opt.RegMatrix = data.RegMatrix;   % data beside the choices (never stamped)
 for dataName = string(fieldnames(data))'
     opt.(dataName) = data.(dataName);
 end
@@ -217,6 +218,7 @@ end
 function data = dataArguments(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
+    data.RegMatrix double = []
     data.Prior = []
     data.Diagnostics cell = {}
     data.Provenance struct = struct()

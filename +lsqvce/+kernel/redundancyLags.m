@@ -194,7 +194,13 @@ end
 arguments (Repeating)
     varargin
 end
-opt = lsqvce.internal.optionsEntry("redundancyLags", string.empty, varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry( ...
+    "redundancyLags", ["LocalBbar" "LocalLl" "Nugget" "LawW"], varargin);
+data = dataArguments(dataPairs{:});
+opt.LocalBbar = data.LocalBbar;   % data beside the choices (never stamped)
+opt.LocalLl = data.LocalLl;   % data beside the choices (never stamped)
+opt.Nugget = data.Nugget;   % data beside the choices (never stamped)
+opt.LawW = data.LawW;   % data beside the choices (never stamped)
     [N, P] = size(Abar);
     if size(cholSigma,1) ~= N || size(cholSigma,2) ~= N
         error('lsqvce:redundancyLags:badW', ...
@@ -475,4 +481,15 @@ function z = toeplitzTimes(c, y)
     e = [c(:); 0; c(N:-1:2)];
     z = ifft(fft(e) .* fft([y(:); zeros(N, 1)]), 'symmetric');
     z = z(1:N);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.LocalBbar double = []
+    data.LocalLl double = []
+    data.Nugget double = []
+    data.LawW double = []
+end
 end

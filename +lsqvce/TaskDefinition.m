@@ -219,7 +219,11 @@ classdef TaskDefinition < handle
             arguments (Repeating)
                 varargin
             end
-            opts = lsqvce.internal.optionsEntry("TaskDefinition_addPrior", string.empty, varargin);
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_addPrior", ["L" "Value"], varargin);
+            data = dataArguments_TaskDefinition_addPrior(dataPairs{:});
+            opts.L = data.L;   % data beside the choices (never stamped)
+            opts.Value = data.Value;   % data beside the choices (never stamped)
             if opts.On ~= "" && obj.Kind ~= "streaming"
                 error('lsqvce:TaskDefinition:wrongKind', ...
                       ['addPrior(..., On=...) matches parameter names; an in-memory task has ' ...
@@ -340,8 +344,10 @@ classdef TaskDefinition < handle
             arguments (Repeating)
                 varargin
             end
-            opts = lsqvce.internal.optionsEntry( ...
-                "TaskDefinition_fromMatrices", string.empty, varargin);
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_fromMatrices", ["Weights"], varargin);
+            data = dataArguments_TaskDefinition_fromMatrices(dataPairs{:});
+            opts.Weights = data.Weights;   % data beside the choices (never stamped)
             task = lsqvce.TaskDefinition();
             task.Kind = "matrices";
             task.InMemory = struct('A', A, 'l', l);
@@ -355,8 +361,10 @@ classdef TaskDefinition < handle
             arguments (Repeating)
                 varargin
             end
-            opts = lsqvce.internal.optionsEntry( ...
-                "TaskDefinition_fromBatches", string.empty, varargin);
+            [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
+                "TaskDefinition_fromBatches", ["X0"], varargin);
+            data = dataArguments_TaskDefinition_fromBatches(dataPairs{:});
+            opts.X0 = data.X0;   % data beside the choices (never stamped)
             if isempty(opts.NumBatches)
                 error('lsqvce:TaskDefinition:missingArgument', ...
                       'fromBatches needs NumBatches=K, the number of batches batchFcn serves.');
@@ -564,5 +572,30 @@ arguments
     data.Settings (1,1) struct = struct()
     data.Arcs = []
     data.Id = []
+end
+end
+
+function data = dataArguments_TaskDefinition_addPrior(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.L double = []
+    data.Value double = 0
+end
+end
+
+function data = dataArguments_TaskDefinition_fromBatches(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.X0 (:,1) double = []
+end
+end
+
+function data = dataArguments_TaskDefinition_fromMatrices(data)
+% The data this function takes by name: what is no option (options standard, section 2);
+% arrays that grow with the data are data (they are never stamped).
+arguments
+    data.Weights (:,1) double = []
 end
 end
