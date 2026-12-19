@@ -140,7 +140,7 @@ classdef SystemDefinition < handle
                 varargin
             end
             [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
-                "SystemDefinition_addLocal", ["Info"], varargin);
+                "SystemDefinition_addLocal", "Info", varargin);
             data = dataArguments_SystemDefinition_addLocal(dataPairs{:});
             names = lsqvce.TaskDefinition.nameList(names);
             lsqvce.TaskDefinition.checkNew(names, obj.localNames(), 'local parameter');

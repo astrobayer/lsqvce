@@ -1352,7 +1352,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_systematic", ["Covariates"], varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_systematic", "Covariates", varargin);
 data = dataArguments_verdict_systematic(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opt.(dataName) = data.(dataName);
@@ -1544,7 +1544,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_ftest", ["CheckD"], varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("verdict_ftest", "CheckD", varargin);
 data = dataArguments_verdict_ftest(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opt.(dataName) = data.(dataName);

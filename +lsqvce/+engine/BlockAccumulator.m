@@ -311,7 +311,7 @@ classdef BlockAccumulator < handle
         arguments (Repeating)
             varargin
         end
-        [opt, dataPairs] = lsqvce.internal.optionsEntry("BlockAccumulator", ["UserOpt"], varargin);
+        [opt, dataPairs] = lsqvce.internal.optionsEntry("BlockAccumulator", "UserOpt", varargin);
         data = dataArguments_BlockAccumulator(dataPairs{:});
             r = struct('nc', nc, 'Backend', char(opt.Backend), ...
                        'BatchSize', opt.BatchSize, 'BatchOverlap', opt.BatchOverlap, ...

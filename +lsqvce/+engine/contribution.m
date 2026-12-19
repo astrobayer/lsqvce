@@ -120,7 +120,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opt, dataPairs] = lsqvce.internal.optionsEntry("contribution", ["GroupBy"], varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("contribution", "GroupBy", varargin);
 data = dataArguments(dataPairs{:});
 for dataName = string(fieldnames(data))'
     opt.(dataName) = data.(dataName);

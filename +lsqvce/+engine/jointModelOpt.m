@@ -134,7 +134,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opt, dataPairs] = lsqvce.internal.optionsEntry("jointModelOpt", ["Base"], varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("jointModelOpt", "Base", varargin);
 data = dataArguments(dataPairs{:});
     o = struct('PsdMode', char(opt.PsdMode), 'Sigma', opt.Sigma, 'Base', data.Base);
 

@@ -112,7 +112,7 @@ end
 arguments (Repeating)
     varargin
 end
-[opt, dataPairs] = lsqvce.internal.optionsEntry("outliers", ["GroupBy"], varargin);
+[opt, dataPairs] = lsqvce.internal.optionsEntry("outliers", "GroupBy", varargin);
 data = dataArguments(dataPairs{:});
     narginchk(2,inf);
 

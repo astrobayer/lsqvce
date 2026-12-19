@@ -174,7 +174,7 @@ classdef TaskDefinition < handle
                 varargin
             end
             [opts, dataPairs] = lsqvce.internal.optionsEntry( ...
-                "TaskDefinition_addCommon", ["Info"], varargin);
+                "TaskDefinition_addCommon", "Info", varargin);
             data = dataArguments_TaskDefinition_addCommon(dataPairs{:});
             obj.requireKind("streaming", 'addCommon');
             names = lsqvce.TaskDefinition.nameList(names);
