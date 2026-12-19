@@ -14889,3 +14889,38 @@ from the other six categories with a reason; a row in `tools/tiers.csv`; its pag
   2026-12-18: "Exempt kernels"), with rows in `tests/optionsExempt.txt`; their targets left
   the schema. The tolerance is unchanged. The test count is unchanged (913).
 - Sixth run (`c585897`, engine 1.3.3, one more carried point): **913 / 913 passed, 32 / 32 suites accounted for, GREEN** - the postflight this PR cites. Since then only `tests/tOptionsConformance.m` 1.2.0 (a classdef file at the repository root is a unit; lsqvce has none).
+
+### 12.139 WP-206 — the common entry helper with a memo (2026-12-19, model Claude Opus 5.5, tier B in the container; tier A owed; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 206 | The common entry helper `optionsEntry` 1.3.0 (ci-admin #69; the owner, 2026-12-19: "Yes go ahead", to the engine-side fast path for options already checked): a call of small name-value pairs alone, or of a stamped struct alone, is answered from a memo of the struct the engine returned for the same input; `tests/tOptionsConformance.m` re-pinned; and the owner's ruling on the kernels exempted in WP-205 | 205 | **DONE** (2026-12-19; v10.0.1) |
+
+**Why.** After WP-205 the fast tier ran 7 min 59 s of A8's 8 (job 155714409286, `f0d26a5`;
+about 6 min 35 s before WP-205). Profiled on matthiaspc (test_fit, test_lsqvce,
+test_lsqvce_ext): about 9600 internal calls through the engine, from
+`engine.BlockAccumulator` (1757), `Options` (1237), `engine.mapreduce` (1170),
+`kernel.redundancyLags` (1156), `engine.makeLoader` (701), `engine.verdict.diagnose` (645),
+`engine.batchSystem`, `residuals`, `engine.adjustBlock`, `report`. An entry with one pair
+cost 1.28 ms; a stamped struct 0.88 ms, because the engine hashes it again to trust its stamp.
+Handing on stamped structs (the first proposal) would have saved a third; the memo in the
+common helper answers a repeated call in 84 us (pairs) and 130 us (a stamped struct), measured
+on ci-admin's demo target. A hit is the struct the engine returned for the same input; a
+target with a derived default, a former name and a failed call are never memoised.
+
+**The kernels.** The owner, 2026-12-19, "Both yes": `DayData` (`addArc`) and `DayContext`
+(`cols`) stay exempt as per-arc kernels with their arguments blocks (rows in
+`tests/optionsExempt.txt`, WP-205).
+
+**Verification.** Tier B: `tools/audit_tree.py` and `tools/audit_selftest.py` clean; the
+carried files equal ci-admin's (`pinOptions.py --check`). The test count is unchanged (913).
+Tier A and the CI time are recorded below when they are run.
+
+- CI at `7486fe7` (the first 1.3.0, before its fix): 913 / 913, 354.7 s of points, job 7 min 03 s.
+- CI at `88fbb9c` (1.3.0 as merged in ci-admin #69: an empty string array no longer breaks the
+  memo's key, found by odeSuite's CI): **913 / 913, 352.1 s of points, job 6 min 59 s**
+  (7 min 59 s at `f0d26a5` before the memo).
+- **Postflight, matthiaspc, scratch clone at `88fbb9c`, setup `Save=false`, `pathdef.m`
+  unchanged: GREEN, 913 / 913, 32 / 32 suites accounted for, 216.3 s** (237.1 s at `68a8582`
+  before the memo; 195.2 s of the same suites on `main` before WP-205). The prediction (913) met.
+

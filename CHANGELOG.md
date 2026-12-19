@@ -1,6 +1,14 @@
 # lsqvce release notes
 
 
+## 10.0.1 — 2026-12-19 (WP-206)
+
+- The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small
+  name-value pairs, or only a stamped options struct, is answered from a memo of what the
+  engine returned for the same input (not for a derived default, a former name or a failed
+  call). It removes most of what the internal calls of a fit paid the engine since 10.0.0.
+  No result changes.
+
 ## 10.0.0 — 2026-12-18 (WP-205)
 
 Every name-value option goes through the common options engine of the astrobayer
