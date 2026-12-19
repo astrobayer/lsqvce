@@ -76,7 +76,7 @@ function testTypedRefusalsAtAssignment(tc)
     tc.verifyError(@() lsqvce.Options(Tolerance=0),      'lsqvce:options:badRange');
     tc.verifyError(@() lsqvce.Options(Backend="lu"),     'lsqvce:options:notAllowed');
     tc.verifyError(@() lsqvce.Options(Verbose=7),        'lsqvce:Options:badVerbose');
-    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', "lots")), 'lsqvce:Options:badGrid');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Grid', "lots")), 'lsqvce:options:badType');
 end
 
 function testConstructorMatchesNamesLikeFit(tc)
@@ -115,7 +115,7 @@ function testWhitenerIsValidatedInAnyCase(tc)
     % worked under Estimate "none" and died mid-run under "noise"
     % (jointModelOpt's mustBeMember), "foo" ran until an engine refused it.
     tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', "foo")), 'lsqvce:Options:badWhitener');
-    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', 3)), 'lsqvce:Options:badWhitener');
+    tc.verifyError(@() lsqvce.Options(NoiseEstimation=struct('Whitener', 3)), 'lsqvce:options:badType');
     o = lsqvce.Options(NoiseEstimation=struct('Whitener', "AR"));
     a = o.engineArgs('adjustBlock');
     tc.verifyEqual(a.nv{find(strcmp(a.nv(1:2:end), 'PsdMode')) * 2}, "ar");

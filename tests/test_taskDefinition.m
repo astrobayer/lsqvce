@@ -170,7 +170,7 @@ function testDeclarationRefusesWhatItCannotCompile(tc)
     t.addCommon(["a" "b"]);
     tc.verifyError(@() t.addCommon("a"), 'lsqvce:TaskDefinition:duplicateName');
     tc.verifyError(@() t.addCommon(["c" "c"]), 'lsqvce:TaskDefinition:duplicateName');
-    tc.verifyError(@() t.addCommon("c", Scope="arc"), 'MATLAB:validators:mustBeMember');
+    tc.verifyError(@() t.addCommon("c", Scope="arc"), 'lsqvce:options:notAllowed');
     tc.verifyError(@() t.addCommon("c", Valid=[3 2]), 'lsqvce:TaskDefinition:badValid');
     tc.verifyError(@() t.addCommon("c", Valid=[1 2 3]), 'lsqvce:TaskDefinition:badValid');
     tc.verifyError(@() t.addCommon(["c" "d"], Info=table(1)), 'lsqvce:TaskDefinition:infoRows');
@@ -188,7 +188,7 @@ function testDeclarationRefusesWhatItCannotCompile(tc)
     tc.verifyError(@() s.addStream("y", Build=@(d) d, Noise=lsqvce.Noise.white(1)), ...
                    'lsqvce:TaskDefinition:badHandle');
     tc.verifyError(@() s.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1), Estimate="all"), ...
-                   'MATLAB:validators:mustBeMember');
+                   'lsqvce:options:notAllowed');
     tc.verifyError(@() t.declaration(), 'lsqvce:SystemDefinition:incomplete');  % a system without a stream
     s.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1));
     tc.verifyError(@() s.addStream("y", Build=@(d, c) c, Noise=lsqvce.Noise.white(1)), ...
@@ -400,7 +400,7 @@ function testNoiseIsTheEnginesSpecification(tc)
     tc.verifyError(@() lsqvce.Noise.white(-1), 'MATLAB:validators:mustBePositive');
     tc.verifyError(@() lsqvce.Noise.white(Inf), 'MATLAB:validators:mustBeFinite');
     tc.verifyError(@() lsqvce.Noise.acf(3, 1), 'MATLAB:validation:UnableToConvert');
-    tc.verifyError(@() lsqvce.Noise.white(1, MaxDenseArc=1.5), 'MATLAB:validators:mustBeInteger');
+    tc.verifyError(@() lsqvce.Noise.white(1, MaxDenseArc=1.5), 'lsqvce:options:badRange');
     % a per-row sigma vector: a level, no shape
     t = lsqvce.TaskDefinition(Days=1);
     t.addCommon("c");
@@ -671,8 +671,8 @@ function out = tinyBuild(~, ctx, mode, scheduled)
         case "badReturn",       out = 42;
         case "localAndB",       out.addArc(A, l, t, Local=good, B=sparse(m, ctx.NumLocal));
         case "localOneColumn",  out.addArc(A, l, t, Local={"b"});
-        case "localWrongSize",  out.addArc(A, l, t, Local={"B", ones(m, 2)});
-        case "localTwice",      out.addArc(A, l, t, Local={"B", ones(m, 1); "B", ones(m, 1)});
+        case "localWrongSize",  out.addArc(A, l, t, Local={"b", ones(m, 2)});
+        case "localTwice",      out.addArc(A, l, t, Local={"b", ones(m, 1); "b", ones(m, 1)});
         case "localNotText",    out.addArc(A, l, t, Local={3, ones(m, 1)});
         case "arcUnscheduled",  out.addArc(A, l, t, Local=good, Arc=4);
         case "arcTwice"

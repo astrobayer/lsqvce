@@ -272,9 +272,9 @@ function testAccumulatorRejectsBadConstruction(tc)
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(0),  'MATLAB:validators:mustBePositive');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(-3), 'MATLAB:validators:mustBePositive');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'Backend','bogus'), ...
-                   'MATLAB:validators:mustBeMember');
+                   'lsqvce:options:notAllowed');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'Reg','bogus'), ...
-                   'MATLAB:validators:mustBeMember');
+                   'lsqvce:options:notAllowed');
     tc.verifyError(@() lsqvce.engine.BlockAccumulator(5, 'CondWarn',1e15, 'CondAbort',1e10), ...
                    'lsqvce:BlockAccumulator:badThresholds');
 end

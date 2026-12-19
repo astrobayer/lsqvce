@@ -259,7 +259,7 @@ function testMakeLoaderShortAliasesRemoved(tc)
     tc.verifyError(@() lsqvce.engine.makeLoader(@(d,ot) buildDayImpl(cfg,d,ot), ...
             'ObservationTypes',{'pos'}, 'Covariance',cfg.cov, ...
             'sysID',3, 'NumLocal',4, 'NumCommon',6), ...
-        'MATLAB:TooManyInputs');
+        'lsqvce:options:unknownName');   % 10.0.0: the options engine names it
 end
 
 %% ============================================================ recover errors
@@ -556,7 +556,7 @@ function test_signature_typed_arguments(tc)
     sys = struct('sysID', 1, 'nl', 2, 'nc', 3, ...
                  'loader', @(varargin) struct('A',[],'B',[],'l',[]));
     mustErr = { ...
-        @() lsqvce.engine.adjustBlock(sys, 1, 'Backend', 'qr'), ...     % old casing
+        @() lsqvce.engine.adjustBlock(sys, 1, 'backend', 'qr'), ...     % old casing
         @() lsqvce.engine.adjustBlock(sys, 1, 'Backend', 'QR'), ...     % enum casing
         @() lsqvce.engine.adjustBlock(sys, 1, 'Backend', 'cholesky'),...% bad enum
         @() lsqvce.engine.adjustBlock(sys, 1, 'RegLambda', -1), ...     % sign
@@ -899,14 +899,14 @@ function L = raggedLoader(tc, arcPlan, localsPerArc, seen)   %#ok<INUSD>
         arcsSpec = arcPlan;
         days = 1:3;
     end
-    args = {'observationTypes', {'pot'}, ...
-            'covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
-            'arcs', arcsSpec, 'days', days, 'numCommon', nc, 'systemId', 1};
+    args = {'ObservationTypes', {'pot'}, ...
+            'Covariance', struct('pot', struct('type','diag','sigma',1e-3)), ...
+            'Arcs', arcsSpec, 'Days', days, 'NumCommon', nc, 'SystemId', 1};
     if isempty(localsPerArc)
-        args = [args, {'numLocal', 1}];
+        args = [args, {'NumLocal', 1}];
         builder = @(d, ot) raggedDay(d, ot, arcPlan, nc, [], seen);
     else
-        args = [args, {'localsPerArc', localsPerArc}];
+        args = [args, {'LocalsPerArc', localsPerArc}];
         builder = @(d, ot, cm, lo, po, ai) raggedDay(d, ot, arcPlan, nc, ai, seen);
     end
     L = lsqvce.engine.makeLoader(builder, args{:});
