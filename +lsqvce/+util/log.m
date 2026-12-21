@@ -10,12 +10,14 @@ classdef log
 %   inventory('reset') -- lsqvce.fit resets at start and stores the list in
 %   R.meta.warnings, so a run's warnings are a RESULT, not scrollback.
 %
-%   TWO SETTINGS (persistent for the MATLAB session)
+%   TWO SETTINGS (persistent for the MATLAB session; 10.1.0: set as 'FileID' and
+%   'ShowOnScreen', the names of every astrobayer toolbox (ci-admin R8), formerly
+%   'fid' and 'screen'; lsqvce.util.log.scope overrides them for one call)
 %     'fid'    a FILE IDENTIFIER that receives ALL output ("standard output").
 %              Defaults to 1 (the MATLAB command window). Set it to the fid
 %              returned by fopen(...,'a') to capture to a file, e.g.
 %                  fid = fopen('run.log','a');
-%                  lsqvce.util.log.set('fid', fid, 'screen', false);
+%                  lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
 %              Everything the toolbox prints, and every warning it raises, is
 %              then written to run.log.
 %     'screen' a LOGICAL. When true (default), output ALSO appears on screen
@@ -36,7 +38,7 @@ classdef log
 %   registers the warning and writes it to the log file).
 %
 %   CONFIGURE
-%     lsqvce.util.log.set('fid', fid, 'screen', screen)       set either/both
+%     lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', screen)  set either/both
 %                          (the names in full; case is ignored)
 %     [fid, screen] = lsqvce.util.log.get()                   read current state
 %     lsqvce.util.log.reset()                                 back to (1, true)
@@ -69,14 +71,14 @@ classdef log
 %     A = [ones(60, 1), (1:60).' / 60];  l = A * [2; 0.5] + 0.1 * randn(60, 1);
 %     task = lsqvce.TaskDefinition.fromMatrices(A, l, Weights=100 * ones(60, 1));
 %     fid = fopen('vce.log', 'w');
-%     lsqvce.util.log.set('fid', fid, 'screen', true);   % file AND screen
+%     lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', true);   % file AND screen
 %     R = lsqvce.fit(task, Verbose=true);                % all output captured
 %     lsqvce.util.log.reset();
 %     fclose(fid);
 %
 %   EXAMPLE (parfor-safe)
 %     nTask = 4;
-%     fid = fopen('run.log','w');  lsqvce.util.log.set('fid', fid);
+%     fid = fopen('run.log','w');  lsqvce.util.log.set('FileID', fid);
 %     q = lsqvce.util.log.startParallel();               % client installs sink
 %     ids = cell(nTask, 1);
 %     parfor k = 1:nTask
@@ -108,22 +110,48 @@ classdef log
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-19 02:05 (UTC), WP-205 (set through the common options engine; 10.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-21 (UTC), WP-209 (messages through the carried logbook, ci-admin R8; 10.1.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     methods (Static)
 
         function set(varargin)
         %SET  Configure the log file identifier and/or the screen flag.
-        %   lsqvce.util.log.set('fid', fid, 'screen', screen)
+        %   lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', screen)
         %   Either name/value pair may be given alone. The names must be given
-        %   in full and in this case ('fid', 'screen'; no abbreviation).
+        %   in full and in this case (no abbreviation). 10.1.0 (R8): the names of
+        %   every astrobayer toolbox; 'fid' and 'screen' are their former names,
+        %   accepted with a warning.
         %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-022, D-013; 8.0.0).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
         %   Updated 2026-12-19 02:05 (UTC), WP-205 (the options engine: exact names, 10.0.0).
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+        %   Updated 2026-12-21 (UTC), WP-209 (FileID / ShowOnScreen, formerly fid / screen; 10.1.0).
+        %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             % 10.0.0: through the options engine (ci-admin's options standard), exact names
             o = lsqvce.internal.optionsEntry("log_set", string.empty, varargin);
-            if ~isempty(o.fid),    lsqvce.util.log.state('fid',    o.fid);    end
-            if ~isempty(o.screen), lsqvce.util.log.state('screen', o.screen); end
+            if ~isempty(o.FileID),       lsqvce.util.log.state('fid',    o.FileID);       end
+            if ~isempty(o.ShowOnScreen), lsqvce.util.log.state('screen', o.ShowOnScreen); end
+        end
+
+        function restore = scope(fileID, showOnScreen)
+        %SCOPE  Set the log's (fid, screen) for one call and put them back after it.
+        %   restore = lsqvce.util.log.scope(fileID, showOnScreen) sets each value
+        %   that is not empty and returns an onCleanup that restores the state as
+        %   found when it is cleared; an empty value keeps the session's setting.
+        %   The entry points that print (lsqvce.fit through lsqvce.Options,
+        %   lsqvce.report, Results.compare) call it with their options FileID and
+        %   ShowOnScreen (ci-admin R8, 10.1.0): a per-call override of the
+        %   session state lsqvce.util.log.set holds.
+        %   INPUTS   fileID        [] | 1x1 double   file identifier from fopen, -1: none
+        %            showOnScreen  [] | 1x1 logical  print on screen
+        %   OUTPUT   restore       1x1 onCleanup     keep it until the call ends
+        %   Created 2026-12-21 (UTC), WP-209, with assistance from Claude (Anthropic),
+        %   model Claude Opus 5.5.
+            [fid0, screen0] = lsqvce.util.log.get();
+            if ~isempty(fileID),       lsqvce.util.log.state('fid',    fileID);       end
+            if ~isempty(showOnScreen), lsqvce.util.log.state('screen', showOnScreen); end
+            restore = onCleanup(@() lsqvce.util.log.scopeRestore(fid0, screen0));
         end
 
         function [fid, screen] = get()
@@ -255,6 +283,12 @@ classdef log
 
     methods (Static, Hidden)
 
+        function scopeRestore(fid, screen)
+        %SCOPERESTORE  scope's cleanup: the (fid, screen) as found.
+            lsqvce.util.log.state('fid', fid);
+            lsqvce.util.log.state('screen', screen);
+        end
+
         function raise(id, once, varargin)
         %RAISE  warn's body; once = true when called by warnOnce (R7-41: the
         %   client shows a once-per-run warning ONCE across all workers).
@@ -309,15 +343,16 @@ classdef log
             % No colour: the sink may be a file, and ANSI escapes written to a
             % file are noise. On screen MATLAB's own warning() above already
             % renders in the command window's warning colour.
-            if fid ~= 1
+            if fid ~= 1 && fid >= 0
                 try
-                    fprintf(fid, '\n%s\n\n', ...
-                        lsqvce.util.log.wrapWarning(txt));
+                    lsqvce.internal.logbook(sprintf('\n%s\n\n', ...
+                        lsqvce.util.log.wrapWarning(txt)), fid, false);    % R8
                 catch ME
                     % The log FILE is unwritable: the warning is on screen
                     % already; say the file lost it (R5 M1, no empty catch).
-                    fprintf(1, '[lsqvce.util.log: warning not written to the log file: %s]\n', ...
-                            ME.identifier);
+                    lsqvce.internal.logbook(sprintf( ...
+                        '[lsqvce.util.log: warning not written to the log file: %s]\n', ...
+                        ME.identifier), -1, true);
                 end
             end
         end
@@ -340,8 +375,8 @@ classdef log
                 sent = true;
             catch ME
                 sent = false;                  % the caller emits locally; the
-                fprintf(1, '[lsqvce.util.log: queue send failed, %s]\n', ...
-                        ME.identifier);        % reason is printed first (R5 M1)
+                lsqvce.internal.logbook(sprintf( ...   % reason is printed first (R5 M1)
+                    '[lsqvce.util.log: queue send failed, %s]\n', ME.identifier), -1, true);
             end
         end
 
@@ -427,22 +462,23 @@ classdef log
 
         function emit(fid, screen, txt)
         %EMIT  Write txt to fid, and to screen (fid 1) if requested and distinct.
+        %   Through the carried lsqvce.internal.logbook (ci-admin R8, 10.1.0): fid 1
+        %   IS the screen, so it is written there once whatever 'screen' says; a fid
+        %   below 1 (-1, the logbook's "no file") writes no file.
             if isempty(txt), return, end
-            wroteScreen = false;
-            if ~isempty(fid) && fid >= 1
-                try
-                    fprintf(fid, '%s', txt);
-                    wroteScreen = (fid == 1);
-                catch ME
-                    % bad fid -> the screen, WITH the reason, so nothing is lost
-                    % and nothing is silent (R5 M1)
-                    fprintf(1, '[lsqvce.util.log: file write failed, %s]\n%s', ...
-                            ME.identifier, txt);
-                    wroteScreen = true;
-                end
+            if ~isempty(fid) && fid == 1
+                lsqvce.internal.logbook(txt, -1, true);
+                return
             end
-            if screen && ~wroteScreen
-                fprintf(1, '%s', txt);
+            file = -1;
+            if ~isempty(fid) && fid > 1, file = fid; end
+            try
+                lsqvce.internal.logbook(txt, file, screen);
+            catch ME
+                % bad fid -> the screen, WITH the reason, so nothing is lost
+                % and nothing is silent (R5 M1)
+                lsqvce.internal.logbook(sprintf('[lsqvce.util.log: file write failed, %s]\n%s', ...
+                    ME.identifier, txt), -1, true);
             end
         end
 

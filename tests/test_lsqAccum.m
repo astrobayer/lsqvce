@@ -574,7 +574,7 @@ function testResidualsInheritTheAccumulatorVerbosity(tc)
 
     f = [tempname, '.log'];  fid = fopen(f, 'w');
     c = onCleanup(@() cleanupResidLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     acc.residuals(sol);                 % NO 'Verbose' -> must inherit silence
     lsqvce.util.log.reset();
 
@@ -595,7 +595,7 @@ function testResidualsExplicitVerboseStillWins(tc)
 
     f = [tempname, '.log'];  fid = fopen(f, 'w');
     c = onCleanup(@() cleanupResidLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     acc.residuals(sol, 'Verbose', true);      % opt IN despite a quiet acc
     lsqvce.util.log.reset();
 

@@ -223,6 +223,9 @@ end
     % kind-A run that fired it first made the kind-B warnOnce silent too.
     lsqvce.util.log.inventory('reset');
     opts.validate();
+    % R8 (10.1.0): opts.FileID / opts.ShowOnScreen override lsqvce.util.log's state for
+    % this run and are put back when it ends; [] keeps the session's
+    logScope = lsqvce.util.log.scope(opts.FileID, opts.ShowOnScreen); %#ok<NASGU>
 
     % ---- kinds B / C (R4 WP-56b): no systems, no loaders -------------------
     f = fieldnames(data);

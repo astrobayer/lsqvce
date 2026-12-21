@@ -64,7 +64,7 @@ function varargout = optionSet(target, varargin)
     end
     out = optionsEngine(optionsSchemas(), "lsqvce", target, varargin{:});
     if nargout == 0 && istable(out)
-        disp(out);
+        lsqvce.internal.logbook(formattedDisplayText(out));   % R8
     else
         varargout{1} = out;
     end

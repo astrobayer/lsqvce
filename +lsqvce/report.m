@@ -24,6 +24,9 @@ function V = report(D, varargin)
 %   NAME-VALUE
 %     'Verbose'  true  print the report (default true)
 %     'Width'    78    line width (>= 40)
+%     'FileID'   []    file identifier from fopen the report goes to (-1: none);
+%                      [] keeps lsqvce.util.log's (ci-admin R8, 10.1.0)
+%     'ShowOnScreen' [] print the report on screen; [] keeps lsqvce.util.log's
 %     'Provenance' struct()  a run-provenance struct (LSQVCE.RESULTS .meta);
 %                      when non-empty, ONE level-0 NOTE line
 %                      (code 'PROVENANCE') states toolbox version, MATLAB
@@ -93,6 +96,8 @@ function V = report(D, varargin)
 %
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-191 (readability review, structural splits C-013).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-21 (UTC), WP-209 (messages through the carried logbook, ci-admin R8; 10.1.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
 % WP-39 b2: typed `arguments` signature (canonical Verbose/Width;
 % legacy casings keep matching -- MATLAB NV semantics).
@@ -113,6 +118,7 @@ for dataName = string(fieldnames(data))'
 end
 verbose = opt.Verbose;
 W = opt.Width;
+logScope = lsqvce.util.log.scope(opt.FileID, opt.ShowOnScreen); %#ok<NASGU> R8 (10.1.0)
 
 F = {};   % findings
     function push(lvl, sev, code, fmt, varargin)

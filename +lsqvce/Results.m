@@ -181,6 +181,8 @@ classdef Results < handle
 %   Claude (Anthropic), model Claude Opus 4.8.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-196 (a residuals Stream that matches no key is unknownStream).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-21 (UTC), WP-209 (compare: FileID / ShowOnScreen, ci-admin R8; 10.1.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties (SetAccess = immutable)
         x
@@ -519,7 +521,9 @@ classdef Results < handle
         %   zero", u counting the eliminated locals too (R7-19: R.diag.u). Both Results must carry a honest v'Pv (NaN-honest folds refuse
         %   with lsqvce:Results:noVPv). The residual-sum PREMISE (same rows) is
         %   checked by the engine when both Results have diagnostics.
-        %   INPUT   Rred 1x1 lsqvce.Results; Alpha (0.05); Verbose (false)
+        %   INPUT   Rred 1x1 lsqvce.Results; Alpha (0.05); Verbose (false);
+        %           FileID ([]: lsqvce.util.log's), ShowOnScreen ([]: lsqvce.util.log's)
+        %           - where the messages go for this call (ci-admin R8, 10.1.0)
         %   OUTPUT  F    1x1 struct  the engine's record (.F .p .df1 .df2 .significant
         %                            .alpha .valid) -- see LSQVCE.ENGINE.VERDICT.FTEST
         %   ONE FIXED WEIGHTING (WP-150): the test is valid only when both fits used
@@ -541,6 +545,7 @@ classdef Results < handle
             varargin
         end
         opt = lsqvce.internal.optionsEntry("Results_compare", string.empty, varargin);
+        logScope = lsqvce.util.log.scope(opt.FileID, opt.ShowOnScreen); %#ok<NASGU> R8 (10.1.0)
             for Rk = {obj, Rred}
                 how = estimatedWeights(Rk{1});
                 if ~isempty(how)

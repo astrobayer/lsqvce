@@ -161,7 +161,8 @@ function results = run_all_lsqvce(root, skip)
         fullfile(root, 'tests','test_helpExamples.m'), ...    % WP-189
         fullfile(root, 'tests','test_optionSet.m'), ...       % the options standard
         fullfile(root, 'tests','tOptionsEngine.m'), ...       % carried (options standard)
-        fullfile(root, 'tests','tOptionsConformance.m') };    % carried (options standard)
+        fullfile(root, 'tests','tOptionsConformance.m'), ...  % carried (options standard)
+        fullfile(root, 'tests','tLogbook.m') };               % carried (R8, 10.1.0)
     % Note: test_speed.m is a benchmark, not a pass/fail suite; run it manually.
 
     % WP-173: 'suite/point' entries leave single points to the deep tier.

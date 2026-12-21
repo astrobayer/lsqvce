@@ -2,3 +2,6 @@
 # standard R1). function <name> <reason>   target <name> <reason>
 function DayData per-arc kernel (addArc) of the generated build (WP-160): called once per arc and build, the engine's 0.6 ms per call broke the task overhead bound
 function DayContext per-arc kernel (cols) of the generated build (WP-160): called once per arc and build, as DayData.addArc
+# The files that print on screen themselves (R8). print <name> <reason>
+print Options a disp method of the class: MATLAB calls it with the object alone
+print TaskDefinition a disp method of the class: MATLAB calls it with the object alone

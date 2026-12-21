@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.0.2 — API Reference"
+title: "lsqvce 10.1.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -385,6 +385,8 @@ R = lsqvce.fit(task, Estimate="noise", MaxPasses=6);     % name-value pairs stra
 | `Backend` | `"qr"`, `"normal"` | `"qr"` | square-root information (Householder QR) or normal equations (Cholesky); the same numbers to rounding, QR the safer on ill-conditioned common blocks |
 | `CacheDays` | > 0 | 1 | built days kept resident per system; `Inf` keeps the calendar and builds each day once per run (a built type-day is m × nc doubles); a system's `prepareDay` result is the current day's only, whatever `CacheDays` |
 | `Verbose` | logical, or 0 / 1 / 2 | `false` | screen messages: 0 silent, 1 progress (2 is accepted and acts as 1) |
+| `FileID` | `[]` or a file identifier | `[]` | where the run's messages go: a file identifier from `fopen` (-1: none); `[]` keeps `lsqvce.util.log`'s (ci-admin R8, 10.1.0) |
+| `ShowOnScreen` | `[]` or logical | `[]` | whether the run's messages appear on screen; `[]` keeps `lsqvce.util.log`'s (R8, 10.1.0) |
 | `OnPass` | `[]` or `@(ctx)` | `[]` | inspection hook called after every pass of every iterative run (below) |
 
 ### `OnPass`
@@ -1798,6 +1800,11 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                   logical(Verbose) to every driver, so 2
                                   behaves as 1: the DETAIL level is not
                                   reachable through fit
+    FileID     [] | double        file identifier from fopen the run's messages go
+                                  to (-1: none); [] keeps lsqvce.util.log's
+                                  (ci-admin R8, 10.1.0)
+    ShowOnScreen [] | logical     print the run's messages on screen; [] keeps
+                                  lsqvce.util.log's (R8, 10.1.0)
     OnPass     [] | @(ctx)        YOUR inspection hook, called at the end of
                                   EVERY pass of every iterative run (the
                                   variance-component loop, IRLS, Gauss-Newton)
@@ -2148,6 +2155,9 @@ LSQVCE.REPORT  Judge a least-squares adjustment and say so in words.
   NAME-VALUE
     'Verbose'  true  print the report (default true)
     'Width'    78    line width (>= 40)
+    'FileID'   []    file identifier from fopen the report goes to (-1: none);
+                     [] keeps lsqvce.util.log's (ci-admin R8, 10.1.0)
+    'ShowOnScreen' [] print the report on screen; [] keeps lsqvce.util.log's
     'Provenance' struct()  a run-provenance struct (LSQVCE.RESULTS .meta);
                      when non-empty, ONE level-0 NOTE line
                      (code 'PROVENANCE') states toolbox version, MATLAB

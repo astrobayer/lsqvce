@@ -127,7 +127,7 @@ function txt = runAtLevel(lvl)
     fid = fopen(f, 'w');
     c   = onCleanup(@() cleanupLevelLog(fid, f));   %#ok<NASGU>
 
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     try
         [~, task] = demo_grace_dataLoader();      % its lsqvce.TaskDefinition
         % MaxPasses 1 keeps the demo quick: the point is WHAT is

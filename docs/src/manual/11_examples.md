@@ -952,7 +952,7 @@ There are no outputs; everything is printed. A file that cannot be opened
 raises `demo_messaging:badFile`.
 
 **Logic.** For each level, `runAtLevel` redirects the toolbox log with
-`lsqvce.util.log.set('fid', fid, 'screen', false)` and builds
+`lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false)` and builds
 `demo_grace_dataLoader()`. It runs
 `Options(Estimate="noise", Pool="stream", ArcFactors=false, Verbose=lvl, MaxPasses=1)`,
 then reads the captured text and prints it under a header. The header gives
