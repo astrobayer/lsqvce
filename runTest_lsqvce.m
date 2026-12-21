@@ -206,7 +206,8 @@ end
 
     % --- gather the coverage evidence ------------------------------------
     d = [dir(fullfile(here, 'test_*.m')); ...
-         dir(fullfile(here, 'tOptions*.m'))];       % the carried suites (options standard)
+         dir(fullfile(here, 'tOptions*.m')); ...    % the carried suites (options standard)
+         dir(fullfile(here, 'tLogbook.m'))];        % carried (R8, 10.1.0)
     onDisk = cellfun(@(f) f(1:end-2), {d.name}, 'UniformOutput', false);
     excluded = {'test_speed'};      % benchmark, not pass/fail (see the
                                     % note in run_all_lsqvce's suite list).

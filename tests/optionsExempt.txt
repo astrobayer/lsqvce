@@ -5,3 +5,4 @@ function DayContext per-arc kernel (cols) of the generated build (WP-160): calle
 # The files that print on screen themselves (R8). print <name> <reason>
 print Options a disp method of the class: MATLAB calls it with the object alone
 print TaskDefinition a disp method of the class: MATLAB calls it with the object alone
+print Results a disp method of the class (its lines go through lsqvce.util.log, the logbook's writer): MATLAB calls it with the object alone, and the scanner reads its signature as a call
