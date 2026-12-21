@@ -14954,3 +14954,11 @@ bytes); fault-injected: with the identifier left as built, B8 fails.
 
 - **Postflight, matthiaspc, scratch clone at `49aa687`, setup `Save=false`, `pathdef.m`
   unchanged: GREEN, 913 / 913, 32 / 32 suites accounted for** (the prediction, 913, met). No MATLAB code changed; the test count is unchanged (913).
+
+### 12.141 WP-208 — records-only commits skip MATLAB (2026-12-21, model Claude Opus 5.5, tier B in the container; CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 208 | Records-only commits skip MATLAB (ci-actions v3.1.0) | 207 | **DONE** (2026-12-21; no release) |
+
+CI only, no version change: the pull-request job `local` runs on ci-actions v3.1.0 with `records-only: HANDOVER.md, CHANGELOG.md` and `actions: read` (the owner, 2026-12-19: "Do 1 to 5", item 2; the runner group admits v3.1.0 since 2026-12-21). A commit that changes only these files since MATLAB last ran green on the pull request runs the static script and skips MATLAB; the job still reports. No MATLAB test reads them. Piloted in gracefoReading #11: its HANDOVER-only commit ran in 45 s, both MATLAB steps skipped. No MATLAB code changed; the count is unchanged (913). `tools/audit_tree.py` and `tools/audit_selftest.py` clean.
