@@ -38,6 +38,8 @@ R = lsqvce.fit(task, Estimate="noise", MaxPasses=6);     % name-value pairs stra
 | `Backend` | `"qr"`, `"normal"` | `"qr"` | square-root information (Householder QR) or normal equations (Cholesky); the same numbers to rounding, QR the safer on ill-conditioned common blocks |
 | `CacheDays` | > 0 | 1 | built days kept resident per system; `Inf` keeps the calendar and builds each day once per run (a built type-day is m × nc doubles); a system's `prepareDay` result is the current day's only, whatever `CacheDays` |
 | `Verbose` | logical, or 0 / 1 / 2 | `false` | screen messages: 0 silent, 1 progress (2 is accepted and acts as 1) |
+| `FileID` | `[]` or a file identifier | `[]` | where the run's messages go: a file identifier from `fopen` (-1: none); `[]` keeps `lsqvce.util.log`'s (ci-admin R8, 10.1.0) |
+| `ShowOnScreen` | `[]` or logical | `[]` | whether the run's messages appear on screen; `[]` keeps `lsqvce.util.log`'s (R8, 10.1.0) |
 | `OnPass` | `[]` or `@(ctx)` | `[]` | inspection hook called after every pass of every iterative run (below) |
 
 ### `OnPass`

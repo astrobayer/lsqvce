@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 10.0.2 — User Manual</title>
+  <title>lsqvce 10.1.0 — User Manual</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 10.0.2 — User Manual</h1>
+<h1 class="title">lsqvce 10.1.0 — User Manual</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -5952,8 +5952,8 @@ class="sourceCode matlab"><code class="sourceCode matlab"><span id="cb79-1"><a h
 opened raises <code>demo_messaging:badFile</code>.</p>
 <p><strong>Logic.</strong> For each level, <code>runAtLevel</code>
 redirects the toolbox log with
-<code>lsqvce.util.log.set('fid', fid, 'screen', false)</code> and builds
-<code>demo_grace_dataLoader()</code>. It runs
+<code>lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false)</code>
+and builds <code>demo_grace_dataLoader()</code>. It runs
 <code>Options(Estimate="noise", Pool="stream", ArcFactors=false, Verbose=lvl, MaxPasses=1)</code>,
 then reads the captured text and prints it under a header. The header
 gives the level and

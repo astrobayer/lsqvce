@@ -86,7 +86,7 @@ import xml.etree.ElementTree as ET
 # organisation's text, not this toolbox's rules; tOptionsConformance checks they are
 # the pinned ones. No check of this audit reads them.
 CARRIED = {'optionsEngine.m', 'optionsEntry.m', 'tOptionsEngine.m',
-           'tOptionsConformance.m'}
+           'tOptionsConformance.m', 'logbook.m', 'tLogbook.m'}
 
 
 def pglob(pattern, **kw):

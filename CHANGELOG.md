@@ -1,6 +1,23 @@
 # lsqvce release notes
 
 
+## 10.1.0 — 2026-12-21 (WP-209)
+
+- Every message goes through `lsqvce.internal.logbook(msg, fileID, showOnScreen)`, carried word
+  for word from ci-admin `options/` (1.0.0, ci-admin R8, the options standard; pinned by
+  `tests/tLogbook.m` and `tests/tOptionsConformance.m` 1.3.0). The owner, 2026-12-21: "Adopt for
+  all messaging in all repos the attached function for messaging. fileID and showOnScreen become
+  Options in every function that prints messages on the screen", and for lsqvce: the logbook as
+  the writer of `lsqvce.util.log`, and a per-call override.
+- `lsqvce.util.log.set` takes `FileID` and `ShowOnScreen`; `fid` and `screen` are their former
+  names and still work, with a warning. `lsqvce.util.log.scope(fileID, showOnScreen)` sets them
+  for one call and puts them back.
+- `lsqvce.Options` (so `lsqvce.fit`), `lsqvce.report` and `Results.compare` take `FileID` and
+  `ShowOnScreen`, default `[]`: the session's `lsqvce.util.log` state; a value overrides it for
+  that call. A call that names neither prints as before.
+- `optionSet`'s printed table goes through the logbook; the `disp` methods of `Options` and
+  `TaskDefinition` print themselves (exempted, `tests/optionsExempt.txt`).
+
 ## 10.0.2 — 2026-12-19 (WP-207)
 
 - The three PDFs are reproducible: built twice from the same sources with the same pandoc

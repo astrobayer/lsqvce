@@ -126,6 +126,11 @@ TOP LEVEL
                                 logical(Verbose) to every driver, so 2
                                 behaves as 1: the DETAIL level is not
                                 reachable through fit
+  FileID     [] | double        file identifier from fopen the run&#x27;s messages go
+                                to (-1: none); [] keeps lsqvce.util.log&#x27;s
+                                (ci-admin R8, 10.1.0)
+  ShowOnScreen [] | logical     print the run&#x27;s messages on screen; [] keeps
+                                lsqvce.util.log&#x27;s (R8, 10.1.0)
   OnPass     [] | @(ctx)        YOUR inspection hook, called at the end of
                                 EVERY pass of every iterative run (the
                                 variance-component loop, IRLS, Gauss-Newton)
@@ -261,7 +266,9 @@ Created 2026-09-03 (CEST, UTC+02:00) with assistance from Claude
 Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface D-001, A-018, A-009, A-010; 8.0.0).
 With assistance from Claude (Anthropic), model Claude Opus 5.5.
 Updated 2026-12-09 (CET, UTC+01:00), WP-197 (a rejected confirming step at the noise floor; Lambda0&#x27;s help).
-With assistance from Claude (Anthropic), model Claude Fable 5.2.</pre>
+With assistance from Claude (Anthropic), model Claude Fable 5.2.
+Updated 2026-12-21 (UTC), WP-209 (messages through the carried logbook, ci-admin R8; 10.1.0).
+With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

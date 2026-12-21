@@ -10,8 +10,8 @@ function [L, task] = lsqvce_template(procOpt)
 %   from that task:
 %
 %       [L, task] = myCase(procOpt);
-%       lsqvce.util.log.set('fid', procOpt.loggingOverviewFileID, ...
-%               'screen', procOpt.loggingLevel > 0);    % one sink for the text
+%       lsqvce.util.log.set('FileID', procOpt.loggingOverviewFileID, ...
+%               'ShowOnScreen', procOpt.loggingLevel > 0);    % one sink for the text
 %       R = lsqvce.engine.adjustBlock(L, procOpt.days, ...
 %               'Verbose', procOpt.loggingLevel > 0);   % one GLS solve on the Loaders
 %
@@ -100,7 +100,7 @@ function [L, task] = lsqvce_template(procOpt)
 %       procOpt.loggingOverviewFileID 1x1  fid
 %                                     NOT an engine argument: route it to the
 %                                     toolbox-wide logger before the solve,
-%                                     lsqvce.util.log.set('fid', ...) (user
+%                                     lsqvce.util.log.set('FileID', ...) (user
 %                                     tier: lsqvce.util.log's file sink).
 %       procOpt.showAndSaveGraphics   1x1  gates hook attachment (an IF in your
 %                                     driver, not a toolbox option)

@@ -84,6 +84,11 @@ classdef Options
 %                                   logical(Verbose) to every driver, so 2
 %                                   behaves as 1: the DETAIL level is not
 %                                   reachable through fit
+%     FileID     [] | double        file identifier from fopen the run's messages go
+%                                   to (-1: none); [] keeps lsqvce.util.log's
+%                                   (ci-admin R8, 10.1.0)
+%     ShowOnScreen [] | logical     print the run's messages on screen; [] keeps
+%                                   lsqvce.util.log's (R8, 10.1.0)
 %     OnPass     [] | @(ctx)        YOUR inspection hook, called at the end of
 %                                   EVERY pass of every iterative run (the
 %                                   variance-component loop, IRLS, Gauss-Newton)
@@ -223,6 +228,8 @@ classdef Options
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 %   Updated 2026-12-09 (CET, UTC+01:00), WP-197 (a rejected confirming step at the noise floor; Lambda0's help).
 %   With assistance from Claude (Anthropic), model Claude Fable 5.2.
+%   Updated 2026-12-21 (UTC), WP-209 (messages through the carried logbook, ci-admin R8; 10.1.0).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.5.
 
     properties
         Estimate   (1,1) string {mustBeMember(Estimate, ["none","noise"])} = "none"
@@ -236,6 +243,8 @@ classdef Options
         TraceSeed  double = []
         CacheDays  (1,1) double {mustBePositive} = 1
         Verbose    = false
+        FileID     = []                % R8 (10.1.0): [] = lsqvce.util.log's file identifier
+        ShowOnScreen = []              % R8 (10.1.0): [] = lsqvce.util.log's screen flag
         OnPass     = []
 
         NoiseEstimation (1,1) struct = lsqvce.Options.noiseEstimationDefaults()   % WP-192 (A-010)
@@ -484,7 +493,7 @@ classdef Options
         function t = groupTable()
             t = {'What to estimate',   {'Estimate', 'Pool', 'ArcFactors', 'Robust'}; ...
                  'The loop',           {'MaxPasses', 'Tolerance', 'NumProbes', 'TraceSeed'}; ...
-                 'Run control',        {'Backend', 'CacheDays', 'Verbose', 'OnPass'}; ...
+                 'Run control',        {'Backend', 'CacheDays', 'Verbose', 'FileID', 'ShowOnScreen', 'OnPass'}; ...
                  'Groups',             {'NoiseEstimation', 'RobustOpts', 'Diagnostics', 'Parallel', 'GaussNewton'}};
         end
         function s = fmt(v)

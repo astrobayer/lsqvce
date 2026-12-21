@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 10.0.2 — API Reference</title>
+  <title>lsqvce 10.1.0 — API Reference</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 10.0.2 — API Reference</h1>
+<h1 class="title">lsqvce 10.1.0 — API Reference</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -1648,6 +1648,21 @@ only, whatever <code>CacheDays</code></td>
 <td><code>false</code></td>
 <td>screen messages: 0 silent, 1 progress (2 is accepted and acts as
 1)</td>
+</tr>
+<tr class="even">
+<td><code>FileID</code></td>
+<td><code>[]</code> or a file identifier</td>
+<td><code>[]</code></td>
+<td>where the run’s messages go: a file identifier from
+<code>fopen</code> (-1: none); <code>[]</code> keeps
+<code>lsqvce.util.log</code>’s (ci-admin R8, 10.1.0)</td>
+</tr>
+<tr class="odd">
+<td><code>ShowOnScreen</code></td>
+<td><code>[]</code> or logical</td>
+<td><code>[]</code></td>
+<td>whether the run’s messages appear on screen; <code>[]</code> keeps
+<code>lsqvce.util.log</code>’s (R8, 10.1.0)</td>
 </tr>
 <tr class="even">
 <td><code>OnPass</code></td>
@@ -4325,6 +4340,11 @@ groups.</p>
                                   logical(Verbose) to every driver, so 2
                                   behaves as 1: the DETAIL level is not
                                   reachable through fit
+    FileID     [] | double        file identifier from fopen the run&#39;s messages go
+                                  to (-1: none); [] keeps lsqvce.util.log&#39;s
+                                  (ci-admin R8, 10.1.0)
+    ShowOnScreen [] | logical     print the run&#39;s messages on screen; [] keeps
+                                  lsqvce.util.log&#39;s (R8, 10.1.0)
     OnPass     [] | @(ctx)        YOUR inspection hook, called at the end of
                                   EVERY pass of every iterative run (the
                                   variance-component loop, IRLS, Gauss-Newton)
@@ -4667,6 +4687,9 @@ words.</p>
   NAME-VALUE
     &#39;Verbose&#39;  true  print the report (default true)
     &#39;Width&#39;    78    line width (&gt;= 40)
+    &#39;FileID&#39;   []    file identifier from fopen the report goes to (-1: none);
+                     [] keeps lsqvce.util.log&#39;s (ci-admin R8, 10.1.0)
+    &#39;ShowOnScreen&#39; [] print the report on screen; [] keeps lsqvce.util.log&#39;s
     &#39;Provenance&#39; struct()  a run-provenance struct (LSQVCE.RESULTS .meta);
                      when non-empty, ONE level-0 NOTE line
                      (code &#39;PROVENANCE&#39;) states toolbox version, MATLAB

@@ -108,7 +108,7 @@ function testLogMsgWritesToFile(tc)
     f = [tempname, '.log'];
     fid = fopen(f, 'w');
     c1 = onCleanup(@() cleanupLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     lsqvce.util.log.msg('hello %d\n', 42);
     lsqvce.util.log.reset();
     fclose(fid);
@@ -122,7 +122,7 @@ function testLogWarnRaisesAndMirrors(tc)
     f = [tempname, '.log'];
     fid = fopen(f, 'w');
     c1 = onCleanup(@() cleanupLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     ws = warning('off', 'lsqvce:test:logwarn');
     c2 = onCleanup(@() warning(ws));
     lastwarn('');
@@ -138,7 +138,7 @@ end
 function testLogSetPartial(tc)
 % categories: contract
     lsqvce.util.log.reset();
-    lsqvce.util.log.set('screen', false);        % set only one field
+    lsqvce.util.log.set('ShowOnScreen', false);        % set only one field
     [fid, screen] = lsqvce.util.log.get();
     tc.verifyEqual(fid, 1);                       % fid untouched
     tc.verifyFalse(screen);
@@ -181,7 +181,7 @@ function testLogSendToQueueFalseOnClient(tc)
     % and a client msg still reaches the file
     f = [tempname, '.log'];  fid = fopen(f, 'w');
     c2 = onCleanup(@() cleanupLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     lsqvce.util.log.msg('client %d\n', 7);
     lsqvce.util.log.reset();
     tc.verifyTrue(contains(fileread(f), 'client 7'));
@@ -345,7 +345,7 @@ function testVerbosityBannerRendersThroughLog(tc)
     % bug class that went undetected because no test read the output.
     f = [tempname, '.log'];  fid = fopen(f, 'w');
     c = onCleanup(@() cleanupLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     lsqvce.util.log.msg('%sdone: %d group(s)\n', ...
         lsqvce.util.verbosity.banner('Variance components'), 3);
     lsqvce.util.log.reset();
@@ -367,7 +367,7 @@ function testLogSingleArgExpandsEscapes(tc)
     % systematic, adjustVCE) and NOT ONE was covered, so it stayed latent.
     f = [tempname, '.log'];  fid = fopen(f, 'w');
     c = onCleanup(@() cleanupLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     lsqvce.util.log.msg('  PER-SENSOR SUMMARY\n');
     lsqvce.util.log.reset();
     txt = fileread(f);
@@ -383,7 +383,7 @@ function testLogSingleArgKeepsEscapedPercent(tc)
     % a literal percent '%%', and it must still arrive as one '%'.
     f = [tempname, '.log'];  fid = fopen(f, 'w');
     c = onCleanup(@() cleanupLog(fid, f));
-    lsqvce.util.log.set('fid', fid, 'screen', false);
+    lsqvce.util.log.set('FileID', fid, 'ShowOnScreen', false);
     lsqvce.util.log.msg('share 61.2%% of the information\n');
     lsqvce.util.log.reset();
     txt = fileread(f);

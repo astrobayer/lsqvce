@@ -14962,3 +14962,19 @@ bytes); fault-injected: with the identifier left as built, B8 fails.
 | 208 | Records-only commits skip MATLAB (ci-actions v3.1.0) | 207 | **DONE** (2026-12-21; no release) |
 
 CI only, no version change: the pull-request job `local` runs on ci-actions v3.1.0 with `records-only: HANDOVER.md, CHANGELOG.md` and `actions: read` (the owner, 2026-12-19: "Do 1 to 5", item 2; the runner group admits v3.1.0 since 2026-12-21). A commit that changes only these files since MATLAB last ran green on the pull request runs the static script and skips MATLAB; the job still reports. No MATLAB test reads them. Piloted in gracefoReading #11: its HANDOVER-only commit ran in 45 s, both MATLAB steps skipped. No MATLAB code changed; the count is unchanged (913). `tools/audit_tree.py` and `tools/audit_selftest.py` clean.
+
+### 12.142 WP-209 — every message through the carried logbook (2026-12-21, model Claude Opus 5.5, tier B in the container; matthiaspc and CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 209 | Every message through the carried logbook (ci-admin R8, ci-admin #72): `lsqvce.util.log` writes through `lsqvce.internal.logbook`; `FileID` / `ShowOnScreen` as the names of `log.set` and as per-call options of `Options`, `report`, `Results.compare` | 208 | **DONE** (2026-12-21; PR #267; v10.1.0) |
+
+The owner, 2026-12-21: "Adopt for all messaging in all repos the attached function for messaging. fileID and showOnScreen become Options in every function that prints messages on the screen." Asked how lsqvce, which has its own session-wide sink (`lsqvce.util.log`, 141 call sites, a parallel drain), should adopt it, the owner chose "Writer + per-call override". What is true after it:
+
+- `+lsqvce/+internal/logbook.m` and `tests/tLogbook.m` are carried word for word (ci-admin `options/`, 1.0.0; pinned with the others by `tests/tOptionsConformance.m` 1.3.0; in `tools/audit_tree.py`'s CARRIED and in `run_all_lsqvce`'s suite list).
+- `lsqvce.util.log.emit` and the three fallback lines of `util.log` write through the logbook. `fid` 1 is still the screen (written once whatever `screen` says); a `fid` below 1 writes no file.
+- `lsqvce.util.log.set` takes `FileID` and `ShowOnScreen`, the names of every astrobayer toolbox; `fid` and `screen` are their former names (engine `Aliases`, deprecated since 10.1.0, warned). Every call in the tree, the template and the Manual uses the new names.
+- `lsqvce.util.log.scope(fileID, showOnScreen)` sets the non-empty ones for one call and restores the state when its onCleanup goes. `lsqvce.Options` (so `fit`, through `engine.fitDeclaration`), `lsqvce.report` and `Results.compare` take `FileID` and `ShowOnScreen`, default `[]` (the session state).
+- `optionSet`'s printed table goes through the logbook; the `disp` methods of `Options` and `TaskDefinition` are exempt (`tests/optionsExempt.txt`).
+
+Predicted: the fast tier + 10 (`tLogbook` 7, `tOptionsConformance` 3): **923** (913 at WP-207). **Postflight on matthiaspc at `b1f6e94`: 921 / 923, 2 failed, and the gate's coverage check refused `tLogbook`** (a suite that ran without a `test_*.m`/`tOptions*.m` file): `test_options/testKnobCountIsDeliberate` pinned 17 Options fields (now 19), and `tOptionsConformance` read `Results`' `function disp(obj)` as a call (the class's `disp` prints through `util.log`; exempted like `Options` and `TaskDefinition`); `runTest_lsqvce` counts `tLogbook.m` among the suites on disk. The count is the prediction. **Postflight at `44eb23e`: `runTest_lsqvce` green, 923 / 923** (matthiaspc, scratch clones, every setup `Save=false`, `pathdef.m` unchanged). `tools/audit_tree.py` clean; Manual and API reference rebuilt (pandoc in the container).
