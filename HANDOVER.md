@@ -15048,4 +15048,4 @@ The owner, 2026-12-29, in a routeB session on daily gravity fields to degree 31 
 - Backend "normal" is refused: a day alone need not determine the commons, and its normal matrix has then no factor.
 - One correlation time per column. A sum of a slow and a fast process was measured in routeB (January 2020): the likelihood reduces the fast part to 1 %.
 
-**Verification.** `test_linkedDays`, 5 points: the same model as a dense generalised least squares with the departures in the observations' covariance (x, departures, covariances, mean, locals 1e-9; likelihood differences 1e-8), the limits sigma -> 0 and tau = 0 against fits, the residuals, every refusal. Predicted: the fast tier 928 + 5 = **933**.
+**Verification.** `test_linkedDays`, 5 points: the same model as a dense generalised least squares with the departures in the observations' covariance (x, departures, covariances, mean, locals 1e-9; likelihood differences 1e-8), the limits sigma -> 0 and tau = 0 against fits, the residuals, every refusal. Predicted: the fast tier 928 + 5 = **933**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 933/933, 34/34 suites.
