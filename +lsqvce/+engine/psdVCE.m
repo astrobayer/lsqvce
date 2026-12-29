@@ -36,7 +36,11 @@ function out = psdVCE(Q, T, Sprior, varargin)
 %
 %   OPTIONS (Name/Value)
 %     'Gamma'  1x1 in (0,1], default 1.  Damping of the multiplicative update,
-%              Shat = alpha2.^Gamma .* Sprior (WP-40 r2): 1 is the plain step;
+%              Shat = Sprior.^(1-Gamma) .* F.^Gamma with F the plain step's
+%              spectrum, smoothing included (without smoothing alpha2.^Gamma .*
+%              Sprior, WP-40 r2). A damped loop then settles where the plain
+%              one does; smoothing the damped step did not (WP-211). 1 is the
+%              plain step;
 %              a closed-loop caller may pass a DECAYING Gamma per pass.
 %     'Smooth' 1x1 integer >= 0, default 0.  Half-width of a moving average over
 %              neighbouring bins (reflected edges), trading resolution for
@@ -119,6 +123,8 @@ function out = psdVCE(Q, T, Sprior, varargin)
 %   model Claude Opus 4.8.
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-010; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-29 (CET, UTC+01:00), WP-211 (Gamma with Smooth).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.6.
 arguments
     Q (:,:) double
     T (:,:) double
@@ -155,13 +161,15 @@ opt = lsqvce.internal.optionsEntry("psdVCE", string.empty, varargin);
     abar = sum(wS(free) .* alpha2(free)) / sum(wS(free));
     if ~(isfinite(abar) && abar > 0), abar = 1; end
     alpha2(frozen) = abar;
-    if opt.Gamma == 1
+    if opt.Smooth > 0
+        % WP-211: damp the SMOOTHED step. Smoothing the damped one, S = smooth(alpha2^Gamma S),
+        % has another fixed point: the data pull by Gamma, the smoothing whole
+        Shat = smoothSpectrum(alpha2 .* Sprior, opt.Smooth);
+        if opt.Gamma ~= 1, Shat = Sprior .^ (1 - opt.Gamma) .* Shat .^ opt.Gamma; end
+    elseif opt.Gamma == 1
         Shat = alpha2 .* Sprior;
     else
         Shat = (alpha2 .^ opt.Gamma) .* Sprior;
-    end
-    if opt.Smooth > 0
-        Shat = smoothSpectrum(Shat, opt.Smooth);
     end
     Shat = max(Shat, 1e-10 * max(Shat));              % the ONE numerical floor, relative
     dev = zeros(L, 1);

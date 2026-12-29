@@ -45,7 +45,8 @@ end
 function testEveryHelpExampleRuns(tc)
 % categories: robustness
     % Every failure is collected before any is reported: a run that stops at
-    % the first broken example hides the others.
+    % the first broken example hides the others. The files common to all toolboxes
+    % (+internal) write "demoBox" for the toolbox that carries them: lsqvce here.
     ex = tc.TestData.ex;
     skip = exemptions();
     tmp = tempname;  mkdir(tmp);
@@ -60,7 +61,7 @@ function testEveryHelpExampleRuns(tc)
         s0 = rng;
         rng(0, 'twister');
         try
-            runExample(ex(k).code);
+            runExample(strrep(ex(k).code, 'demoBox.', 'lsqvce.'));
             nRun = nRun + 1;
         catch ME
             bad{end+1} = sprintf('%s (line %d; %s: %s)', ex(k).key, ex(k).line, ...
@@ -119,7 +120,9 @@ function m = exemptions()
       'setup_lsqvce.m#1', ['it changes the MATLAB path and, by default, saves it ' ...
                            '(savepath): a test must not write pathdef.m']; ...
       '+lsqvce/+util/log.m#2', ['it shows the parfor-safe pattern: parfor cannot run in ' ...
-                           'evalc''d text, and run for real it may start a parallel pool'] };
+                           'evalc''d text, and run for real it may start a parallel pool']; ...
+      '+lsqvce/+internal/optionsEntry.m#1', ['it defines a function, which evaluated text ' ...
+                           'cannot; every function with options calls the entry in the tests'] };
     m = containers.Map(T(:, 1), T(:, 2));
 end
 
