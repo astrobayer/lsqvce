@@ -144,6 +144,8 @@ classdef Results < handle
 %                                   WP-135); use Estimate = "noise"
 %     lsqvce:Results:noCovariance   coefficients() on a Results whose sol
 %                                   carries no Cxx
+%     lsqvce:Results:noTests        report()/systematic()/snoop()/reliability()/ellipse() on a
+%                                   fit with Diagnostics.Test "none"
 %     lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
 %                                   built without an accumulator (by hand;
 %                                   every task kind of lsqvce.fit carries one)
@@ -277,6 +279,7 @@ classdef Results < handle
                     ~strcmp(char(obj.noise.robust.influence), 'none')    % WP-131: the joint loop
                 it.influence = char(obj.noise.robust.influence);          % records "none" too
             end
+            obj.requireTests('report');
             V = lsqvce.report(obj.diag, 'Provenance', obj.meta, 'Iteration', it, ...
                               varargin{:});
         end
@@ -414,6 +417,11 @@ classdef Results < handle
         %     Collect   logical (true)   return the per-observation series
         %                                (false: the sums only, memory-light)
         %     Verbose   logical (true)   progress messages
+        %     Snoop     double (Inf)     a finite threshold (robust sigmas) tests
+        %                                every epoch for a gross error, on the
+        %                                arc's own robust scale (LSQVCE.KERNEL.EPOCHSNOOP):
+        %                                .z, .snooped and .scale of the series.
+        %                                Exclude the snooped epochs in the next fit
         %   OUTPUT  res 1x1 struct
         %     .sys(k)       one per system: .sysID (the system Id), .y and .Cyy
         %                   (local estimates and their covariance), .vPv (v'Pv
@@ -595,6 +603,7 @@ classdef Results < handle
         %   (LSQVCE.ENGINE.VERDICT.SYSTEMATIC on R.diag; Name-Value pairs --
         %   Covariates, NBins, Lags, Alpha, Verbose -- pass straight through).
         %   OUTPUT  S  1x1 struct  the three tests and the verdict string
+            obj.requireTests('systematic');
             S = lsqvce.engine.verdict.systematic(obj.diag, varargin{:});
         end
 
@@ -616,6 +625,7 @@ classdef Results < handle
         %   (R.x + increment). The rejection is one linear step about R.x, not a
         %   re-converged nonlinear solution -- refit without the rejected rows
         %   for that.
+            obj.requireTests('snoop');
             dflt = {};
             if isstruct(obj.diag) && isfield(obj.diag, 'alpha')
                 t = "pope";  if strcmp(lsqvce.util.getfielddef(obj.diag, 'test', ''), 'mad'), t = "mad"; end
@@ -653,6 +663,7 @@ classdef Results < handle
         %   the default).
         %   ERRORS  lsqvce:Results:noPerObservation  R.diag keeps no per-
         %           observation vectors (Store "flagged" or "none")
+            obj.requireTests('reliability');
             D = obj.diag;
             if ~all(isfield(D, {'v', 'rNum', 'w', 'mdb'}))
                 error('lsqvce:Results:noPerObservation', ...
@@ -678,6 +689,7 @@ classdef Results < handle
         %   (LSQVCE.ENGINE.VERDICT.ELLIPSE on R.diag; Name-Value pairs -- Conf,
         %   Scale, NPts -- pass straight through).
         %   OUTPUT  E  1x1 struct  semi-axes, orientation, the outline .xy
+            obj.requireTests('ellipse');
             E = lsqvce.engine.verdict.ellipse(obj.diag, [i j], varargin{:});
         end
 
@@ -1085,6 +1097,17 @@ classdef Results < handle
     end
 
     methods (Access = private)
+        function requireTests(obj, caller)
+        %REQUIRETESTS  Refuse when the fit ran without its per-observation tests.
+        %   Created 2026-12-29 (CET, UTC+01:00), WP-210. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.6.
+            if isstruct(obj.diag) && strcmp(lsqvce.util.getfielddef(obj.diag, 'test', ''), 'none')
+                error('lsqvce:Results:noTests', ...
+                    ['%s() judges the per-observation tests, and this fit ran without them ' ...
+                     '(Diagnostics.Test = "none"). Fit again with another Test.'], caller);
+            end
+        end
+
         function requireAccumulator(obj, caller)
         %REQUIREACCUMULATOR  Refuse cleanly when this Results has no accumulator
         %   (one built by hand; every task kind of LSQVCE.FIT carries one since

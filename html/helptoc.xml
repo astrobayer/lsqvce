@@ -84,6 +84,7 @@
       <tocitem target="lsqvce.kernel.varWhiten.html">lsqvce.kernel.varWhiten</tocitem>
       <tocitem target="lsqvce.kernel.armaWhiten.html">lsqvce.kernel.armaWhiten</tocitem>
       <tocitem target="lsqvce.kernel.decorrFactor.html">lsqvce.kernel.decorrFactor</tocitem>
+      <tocitem target="lsqvce.kernel.epochSnoop.html">lsqvce.kernel.epochSnoop</tocitem>
       <tocitem target="lsqvce.kernel.levinsonDurbin.html">lsqvce.kernel.levinsonDurbin</tocitem>
       <tocitem target="lsqvce.kernel.whittle.html">lsqvce.kernel.whittle</tocitem>
       <tocitem target="lsqvce.kernel.ar2arma.html">lsqvce.kernel.ar2arma</tocitem>

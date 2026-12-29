@@ -29,7 +29,7 @@ the map.
 | `R.convergence()` | one row per pass: the stream levels, whiteness, `maxDev`, and the stop-rule quantities `binRatio` and `levelDev`, with the solution's step `xStep` (iterative runs) |
 | `R.coefficients(Alpha=a)` | estimates with formal errors and (1 − a) confidence bounds |
 | `R.toTable(task)` | one table of every parameter instance (`System`, `Name`, `Scope`, `Day`, `Arc`, `Estimate`, `Std`); `System` is `""` for commons |
-| `R.residuals(...)` | whitened (and raw) residuals per stream, re-read from the arcs |
+| `R.residuals(...)` | whitened (and raw) residuals per stream, re-read from the arcs; `Snoop=6` also tests every epoch for a gross error and names the epochs to exclude from the next fit |
 | `R.contributions()` | every (system, day)'s reduced contribution under the run's final weights, for `lsqvce.solveContributions` (one more pass over the data) |
 | `R.contribution(...)` | the share of every group in the common solution, t_g = tr(N⁻¹N_g) (Level 2: per parameter) |
 | `R.redundancy()` | the total redundancy n − u |

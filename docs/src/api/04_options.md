@@ -86,7 +86,7 @@ is merged onto the defaults; an unknown field is refused
 | `Beta` | 0.2 | type-II error; the power of the minimal detectable bias is 1 − β |
 | `RMin` | 0.01 | redundancy number below which an observation is untestable |
 | `RWeak` | 0.1 | redundancy number below which it is weakly controlled |
-| `Test` | `"auto"` | `"pope"` (σ₀ estimated), `"baarda"` (σ₀ known), `"mad"` (robust scale), or automatic |
+| `Test` | `"auto"` | `"pope"` (σ₀ estimated), `"baarda"` (σ₀ known), `"mad"` (robust scale), or automatic; `"none"` leaves the whole pass out: `R.report`, `R.systematic`, `R.snoop`, `R.reliability` and `R.ellipse` then refuse |
 | `RobustCheck` | `true` | run the MAD-scale check that flags a contaminated fit |
 | `Store` | `"all"` | keep the per-observation arrays for all observations, only `"flagged"` ones, or `"none"` |
 | `NWorst` | 1000 | how many worst observations `R.report` keeps |

@@ -449,7 +449,12 @@ function D = diagnose(sol, batchFcn, varargin)
 %                   the same as Options.Diagnostics.RMin -- R7-35)
 %     'RWeak'       redundancy below which an observation is flagged as
 %                   weakly controlled                        (default 0.10)
-%     'Test'        'auto' | 'pope' | 'baarda' | 'mad'   (default 'auto')
+%     'Test'        'auto' | 'pope' | 'baarda' | 'mad' | 'none'   (default 'auto')
+%                   'none' (WP-210): no second pass at all. D holds the solve's
+%                   own numbers only (n, u, r, rank, x, Q, vPv, s0sq, s0,
+%                   sigma0, varRatio, truncation, the conditions): no
+%                   observation is judged, and a v'Pv the backend refused
+%                   stays NaN (R.residuals supersedes it).
 %                   'baarda' assumes sigma0 is known a priori; 'pope'
 %                   studentises with the estimated s0. 'auto' picks pope,
 %                   because in practice sigma0 is essentially never known.
@@ -553,6 +558,7 @@ arguments (Repeating)
     varargin
 end
 opt = lsqvce.internal.optionsEntry("verdict_diagnose", string.empty, varargin);
+if strcmpi(opt.Test, 'none'), D = untested(sol, opt); return, end      % WP-210
 nB = opt.NBatch;
 if isempty(nB)
     if isfield(sol, 'nBatch') && sol.nBatch > 0
@@ -565,8 +571,7 @@ end
 
 Q  = sol.Q;
 x  = sol.x;
-n  = sol.n;
-u  = sol.u;
+n  = sol.n;  u = sol.u;
 rdf = sol.r;                          % redundancy r: n - u, less the rows of weight 0, plus a ridge's defect
 
 % -------------------------------------------------------------- test setup
@@ -2413,6 +2418,17 @@ function [mdbPool, nMdbSeen] = reservoirAdd(mdbPool, nMdbSeen, mv, mdbCap, mdbRn
             end
         end
     end
+end
+
+function D = untested(sol, opt)
+%UNTESTED  diagnose's D under 'Test', 'none': what the solve knows without a data pass.
+    D = struct('test', 'none', 'store', char(opt.Store), 'n', sol.n, 'u', sol.u, 'r', sol.r, ...
+               'nBatch', lsqvce.util.getfielddef(sol, 'nBatch', 0), 'x', sol.x, 'Q', sol.Q, ...
+               'vPv', sol.vPv, 'vPvSource', sol.vPvSource, 's0sq', sol.s0sq, ...
+               's0', sqrt(sol.s0sq), 'sigma0', sol.sigma0, 'varRatio', sol.s0sq / sol.sigma0^2, ...
+               'truncation', lsqvce.util.getfielddef(sol, 'truncation', 1), ...
+               'condR', sol.condR, 'condN', sol.condN);
+    if isfield(sol, 'rank'), D.rank = sol.rank; end
 end
 
 function D = assembleDiagnostics(state, setup, sol, opt, robustScale, madAvailable, fhat, nScored)

@@ -3629,3 +3629,77 @@ function D = bootDay(src, ot, info, m)
         D.l{a} = A * [0.3; -0.8; 1.1] + B * (0.1 * (1:info.nl).') + e(51:end);
     end
 end
+% WP-210: R.residuals(Snoop=) names the disturbed epochs of a coloured stream and of a
+% three-axis one weighted down tenfold; the off switch changes no number of the solve.
+function testResidualsSnoopNamesTheEpochs(tc)
+% categories: contract, precision, robustness
+    task = snoopTask([40 41 200], 77);
+    R = lsqvce.fit(task, 'Verbose', false);
+    res = R.residuals('Verbose', false, 'Snoop', 6);
+    obs = res.sys(1).obs;
+    ran = obs(string({obs.obsType}) == "ranging");
+    pos = obs(string({obs.obsType}) == "position");
+    tc.verifyEqual(find(ran.snooped).', [40 41 200]);
+    tc.verifyEqual(find(pos.snooped).', 77);
+    tc.verifySize(pos.z, [150 1]);
+    v2 = sum(reshape(pos.v, 3, []).^2, 1);                  % declared sigma 1
+    tc.verifyEqual(pos.scale, sqrt(median(v2) / (2 * gammaincinv(0.5, 1.5))), ...
+        'RelTol', 0.03);                                    % tol: 4 parameters on 450 rows
+    plain = R.residuals('Verbose', false);
+    tc.verifyEmpty(plain.sys(1).obs(1).snooped);
+    tc.verifyEqual(ran.v, plain.sys(1).obs(string({obs.obsType}) == "ranging").v);
+    tc.verifyError(@() R.residuals('Verbose', false, 'Snoop', 6, 'Collect', false), ...
+        'lsqvce:residuals:snoopNeedsSeries');
+    % a vector-AR law is a covariance over rows, not over epochs
+    rs = RandStream('mt19937ar', 'Seed', 2);
+    [C, u] = deal(randn(rs, 80, 1), randn(rs, 80, 1));
+    task = lsqvce.TaskDefinition(Days = 59000, Name = "var");
+    task.addCommon("c1");
+    sys = task.addSystem("one");
+    sys.addStream("xy", Build = @(d, ctx) oneArc(ctx, C, u, repelem((0:39).', 2), zeros(80, 0)), ...
+        Noise = lsqvce.Noise.var(0.5 * eye(2), eye(2)), Axes = 2, Estimate = "none", ...
+        ArcFactors = false);
+    R = lsqvce.fit(task, 'Verbose', false);
+    tc.verifyError(@() R.residuals('Verbose', false, 'Snoop', 6), 'lsqvce:residuals:noEpochLaw');
+end
+function testWithoutTheTestsTheSolveIsTheSame(tc)
+% categories: precision, contract
+    task = snoopTask([40 41 200], 77);
+    R = lsqvce.fit(task, 'Verbose', false);
+    N = lsqvce.fit(task, 'Verbose', false, 'Diagnostics', struct('Test', "none"));
+    tc.verifyEqual(N.x, R.x);                               % bitwise: the same solve
+    tc.verifyEqual(N.sigma0, R.sigma0);
+    tc.verifyEqual(N.sol.Cxx, R.sol.Cxx);
+    tc.verifyEqual(N.redundancy(), R.redundancy());
+    tc.verifyEqual(N.diag.s0, R.diag.s0, 'RelTol', 1e-10);  % tol: the second pass's v'Pv
+    for call = {@() N.report(), @() N.systematic(), @() N.snoop(), @() N.reliability(), ...
+            @() N.ellipse(1, 2)}
+        tc.verifyError(call{1}, 'lsqvce:Results:noTests');
+    end
+end
+function task = snoopTask(badRanging, badPosition)
+% One day: 600 epochs of a coloured scalar stream, 150 of a white 3-axis one whose
+% declared sigma is ten times its scatter, two commons and two locals.
+    rs = RandStream('mt19937ar', 'Seed', 9);
+    f = linspace(0, 0.1, 301).';  S = 1 + 50 ./ (1 + (f / 0.004).^2);
+    [m, q] = deal(600, 150);  t = 5 * (0:m-1).';
+    A = randn(rs, m, 2);  B = [ones(m, 1), t / 3000];
+    [b, a] = deal(1, [1 -0.9]);
+    l = A * [1; 2] + B * [3; -1] + 0.5 * filter(b, a, randn(rs, m, 1));
+    l(badRanging) = l(badRanging) + 25;
+    Ap = randn(rs, 3 * q, 2);  Bp = randn(rs, 3 * q, 2);
+    p = Ap * [1; 2] + Bp * [3; -1] + 0.1 * randn(rs, 3 * q, 1);
+    p(3 * badPosition - 1) = p(3 * badPosition - 1) + 3;
+    task = lsqvce.TaskDefinition(Days = 59000, Name = "snoop");
+    task.addCommon("c" + (1:2));
+    sys = task.addSystem("one");
+    sys.addLocal(["y1" "y2"], Scope = "day");
+    sys.addStream("ranging", Build = @(d, ctx) oneArc(ctx, A, l, t, B), ...
+        Noise = lsqvce.Noise.psd(f, S), Estimate = "none", ArcFactors = false);
+    sys.addStream("position", Build = @(d, ctx) oneArc(ctx, Ap, p, repelem(30 * (0:q-1).', 3), Bp), ...
+        Noise = lsqvce.Noise.white(1), Axes = 3, Estimate = "none", ArcFactors = false);
+end
+function out = oneArc(ctx, A, l, t, B)
+    out = ctx.newDay();
+    out.addArc(A, l, t, B = B);
+end

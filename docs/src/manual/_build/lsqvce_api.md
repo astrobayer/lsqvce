@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.1.0 — API Reference"
+title: "lsqvce 10.2.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -433,7 +433,7 @@ is merged onto the defaults; an unknown field is refused
 | `Beta` | 0.2 | type-II error; the power of the minimal detectable bias is 1 − β |
 | `RMin` | 0.01 | redundancy number below which an observation is untestable |
 | `RWeak` | 0.1 | redundancy number below which it is weakly controlled |
-| `Test` | `"auto"` | `"pope"` (σ₀ estimated), `"baarda"` (σ₀ known), `"mad"` (robust scale), or automatic |
+| `Test` | `"auto"` | `"pope"` (σ₀ estimated), `"baarda"` (σ₀ known), `"mad"` (robust scale), or automatic; `"none"` leaves the whole pass out: `R.report`, `R.systematic`, `R.snoop`, `R.reliability` and `R.ellipse` then refuse |
 | `RobustCheck` | `true` | run the MAD-scale check that flags a contaminated fit |
 | `Store` | `"all"` | keep the per-observation arrays for all observations, only `"flagged"` ones, or `"none"` |
 | `NWorst` | 1000 | how many worst observations `R.report` keeps |
@@ -550,7 +550,7 @@ the map.
 | `R.convergence()` | one row per pass: the stream levels, whiteness, `maxDev`, and the stop-rule quantities `binRatio` and `levelDev`, with the solution's step `xStep` (iterative runs) |
 | `R.coefficients(Alpha=a)` | estimates with formal errors and (1 − a) confidence bounds |
 | `R.toTable(task)` | one table of every parameter instance (`System`, `Name`, `Scope`, `Day`, `Arc`, `Estimate`, `Std`); `System` is `""` for commons |
-| `R.residuals(...)` | whitened (and raw) residuals per stream, re-read from the arcs |
+| `R.residuals(...)` | whitened (and raw) residuals per stream, re-read from the arcs; `Snoop=6` also tests every epoch for a gross error and names the epochs to exclude from the next fit |
 | `R.contributions()` | every (system, day)'s reduced contribution under the run's final weights, for `lsqvce.solveContributions` (one more pass over the data) |
 | `R.contribution(...)` | the share of every group in the common solution, t_g = tr(N⁻¹N_g) (Level 2: per parameter) |
 | `R.redundancy()` | the total redundancy n − u |
@@ -1875,7 +1875,10 @@ LSQVCE.OPTIONS  The one settings object for LSQVCE.FIT: 12 knobs and 5 groups.
                                    uncontrolled (no test reported)
                  RWeak 0.1         redundancy number below which a row is
                                    weakly controlled (flagged)
-                 Test "auto"|"pope"|"baarda"|"mad"   the outlier statistic;
+                 Test "auto"|"pope"|"baarda"|"mad"|"none"   the outlier statistic;
+                                   "none" leaves the whole pass out (R.report,
+                                   R.systematic, R.snoop, R.reliability and
+                                   R.ellipse then refuse),
                                    "auto" = "pope" (estimated sigma0),
                                    "baarda" assumes sigma0 known, "mad" a
                                    robust scale
@@ -2090,6 +2093,8 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
                                   WP-135); use Estimate = "noise"
     lsqvce:Results:noCovariance   coefficients() on a Results whose sol
                                   carries no Cxx
+    lsqvce:Results:noTests        report()/systematic()/snoop()/reliability()/ellipse() on a
+                                  fit with Diagnostics.Test "none"
     lsqvce:Results:noAccumulator  residuals()/contribution() on a Results
                                   built without an accumulator (by hand;
                                   every task kind of lsqvce.fit carries one)
@@ -2394,6 +2399,7 @@ What `fit` dispatches to and what it is built from: one line per public unit, fr
 | `redundancyLags` | redundancy per lag without the dense W^-1 |
 | `truncationDeficit` | the redundancy a robust sample loses to its truncation |
 | `winsorDeficit` | Huber's winsorisation of an arc and the redundancy it costs |
+| `epochSnoop` | data snooping of a solved arc's epochs, on its robust scale |
 | `wSnoop` | Baarda's w per epoch with iterative data snooping |
 | `separableWhiten` | separable (temporal x axis) whitening |
 | `stat` | distributions and test thresholds, base MATLAB only |
@@ -2442,6 +2448,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:Results:noCovariance` | Results | error | v4.0 |
 | `lsqvce:Results:noHistory` | Results | error | v4.0 |
 | `lsqvce:Results:noPerObservation` | Results | error | v6.5.0 |
+| `lsqvce:Results:noTests` | Results | error | v10.2.0 |
 | `lsqvce:Results:noVPv` | Results | error | v4.0 |
 | `lsqvce:Results:compareEstimatedWeights` | Results | error | v6.28.0 |
 | `lsqvce:Results:tableMismatch` | Results | error | v4.0 |
@@ -2590,6 +2597,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:verdict:noSystems` | engine.verdict | error | v8.0.0 |
 | `lsqvce:ellipse:badPair` | engine.verdict | error | v4.0 |
 | `lsqvce:ellipse:samePair` | engine.verdict | error | v4.0 |
+| `lsqvce:epochSnoop:badSize` | kernel.epochSnoop | error | v10.2.0 |
 | `lsqvce:fit:badArcs` | engine.declaration | error | v4.0 |
 | `lsqvce:fit:badEstimate` | engine.fitDeclaration | error | v4.0 |
 | `lsqvce:fit:badGroups` | engine.fitDeclaration | error | v7.2 |
@@ -2701,7 +2709,9 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:redundancyLags:badUiZ` | kernel.redundancyLags | error | v4.0 |
 | `lsqvce:redundancyLags:badW` | kernel.redundancyLags | error | v4.0 |
 | `lsqvce:residuals:badSol` | engine.residuals | error | v4.0 |
+| `lsqvce:residuals:noEpochLaw` | engine.private.snoopArc | error | v10.2.0 |
 | `lsqvce:residuals:noStore` | engine.residuals | error | v4.0 |
+| `lsqvce:residuals:snoopNeedsSeries` | engine.residuals | error | v10.2.0 |
 | `lsqvce:residuals:sigma0Mismatch` | engine.residuals | warning | v4.0 |
 | `lsqvce:residuals:supersedesSol` | engine.residuals | warning | v4.0 |
 | `lsqvce:resolveNc:conflict` | engine.resolveNc | error | v4.0 |

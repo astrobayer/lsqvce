@@ -252,6 +252,8 @@ engine.verdict,speed,covered by the fit-level solve budget (test_speedBudget) an
 kernel.lawInverse,vectorisation,already the vectorised form (one column update of the Trench recursion per step, BLAS on the dense path); a loop reference would be the slower twin, and the speed budget pins the fast one (test_speedBudget testLawInverseBeatsTheDenseInverse)
 kernel.wSnoop,vectorisation,already the vectorised form (rank-one updates and matrix-vector products); a loop reference would be the slower twin
 kernel.wSnoop,speed,its cost is inside its caller's budget (the noise sweep, O(m^2) per snooped epoch against the sweep's O(m^3) factor; HANDOVER 12.91); a standalone budget would pin BLAS, not the toolbox
+kernel.epochSnoop,vectorisation,already the vectorised form (matrix products and rank-one updates); a loop reference would be the slower twin
+kernel.epochSnoop,speed,its cost is inside its caller's pass over the data (engine.residuals); a standalone budget would pin BLAS, not the toolbox
 kernel.truncationDeficit,vectorisation,already the vectorised form (FFT lag sums in column blocks, the private columnLagSums the speed budget pins through redundancyLags); a loop reference would be the slower twin
 kernel.truncationDeficit,speed,its cost is inside its caller's budget (the noise sweep, O(m^2 log m) against the sweep's O(m^3) factor; measured 0.12 s at m = 4000, HANDOVER 12.91); a standalone budget would pin FFTW, not the toolbox
 kernel.winsorDeficit,vectorisation,already the vectorised form (one dense product R D^-1/2 K D^-1/2 R per axis and h by interpolation on the whole correlation matrix); a loop reference would be the slower twin

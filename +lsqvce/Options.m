@@ -159,7 +159,10 @@ classdef Options
 %                                    uncontrolled (no test reported)
 %                  RWeak 0.1         redundancy number below which a row is
 %                                    weakly controlled (flagged)
-%                  Test "auto"|"pope"|"baarda"|"mad"   the outlier statistic;
+%                  Test "auto"|"pope"|"baarda"|"mad"|"none"   the outlier statistic;
+%                                    "none" leaves the whole pass out (R.report,
+%                                    R.systematic, R.snoop, R.reliability and
+%                                    R.ellipse then refuse),
 %                                    "auto" = "pope" (estimated sigma0),
 %                                    "baarda" assumes sigma0 known, "mad" a
 %                                    robust scale

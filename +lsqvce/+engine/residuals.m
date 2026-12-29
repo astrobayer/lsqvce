@@ -27,6 +27,14 @@ function res = residuals(acc, sol, varargin)
 %     'Collect'    true (default)  return the per-observation residual series.
 %                                  Set false for a memory-light sigma0 check.
 %     'Verbose'    true (default)
+%     'Snoop'      Inf (default)   a finite threshold tests every epoch of every arc for a
+%                                  gross error (Baarda's data snooping for a correlated
+%                                  law, LSQVCE.KERNEL.EPOCHSNOOP) against the arc's own robust
+%                                  scale: .z, .snooped and .scale of the series, one value
+%                                  per epoch; the same pass over the data. It needs
+%                                  'Collect'. The solution is not changed: the snooped
+%                                  epochs are for the caller to exclude in the next fit.
+%                                  A prior's pseudo-observations are not tested
 %
 %   OUTPUT
 %     res.sys(k).sysID
@@ -45,6 +53,9 @@ function res = residuals(acc, sol, varargin)
 %                             per-epoch error information as the loader
 %                             returned them -- the joint estimator's robust
 %                             pass descales .v by them, R6 WP-105)
+%                             (with 'Snoop': .z the statistic in units of .scale, per epoch,
+%                             NaN where not tested; .snooped the epochs beyond the
+%                             threshold; [] else)
 %     res.vPv, res.r, res.s0sq, res.sigma0    recomputed globally (vPv is
 %                             v'Pv, r the redundancy, s0sq = v'Pv/r,
 %                             sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH
@@ -130,11 +141,16 @@ function res = residuals(acc, sol, varargin)
 %     lsqvce:residuals:badSol       the solution is not from this accumulator
 %     lsqvce:residuals:noStore      nothing was retained; construct the accumulator
 %                                   with 'KeepLocal', true
+%     lsqvce:residuals:snoopNeedsSeries  'Snoop' together with 'Collect', false
+%     lsqvce:residuals:noEpochLaw   'Snoop': an arc's law is no covariance over its epochs (a
+%                                   dense whitener, a vector-AR law)
 %
 %   See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 %
 %   Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
 %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
+%   Updated 2026-12-29 (CET, UTC+01:00), WP-210 (Snoop).
+%   With assistance from Claude (Anthropic), model Claude Opus 5.6.
 
 arguments
     acc
@@ -148,6 +164,12 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
 
     if ~isstruct(sol) || ~isfield(sol,'x')
         error('lsqvce:residuals:badSol', 'sol must be the struct returned by acc.solve().');
+    end
+
+    snoop = opt.Snoop < Inf;
+    if snoop && ~opt.Collect
+        error('lsqvce:residuals:snoopNeedsSeries', ...
+              'Snoop returns its statistic with the residual series: it needs Collect, true.');
     end
 
     % WP-133 (finding 4): Gauss-Newton rows are increments about sol.xLin (= sol.x):
@@ -186,6 +208,9 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
 
         S = struct('sysID', ids(k), 'y', y, 'Cyy', Cyy, ...
                    'vPv', 0, 'm', 0, 'rms', NaN, 'obs', struct([]));
+
+        opt.Qll = [];                      % the locals' cofactor, the commons fixed
+        if snoop, opt.Qll = acc.localCovariance(ids(k), sparse(acc.nc, acc.nc), 1); end
 
         uo = st.uo;
         % The readable label travels on UserOpt, published by
@@ -394,8 +419,11 @@ function [S, uo, otKeys] = arcPass(st, d, a, uo, x, y, S, otMap, otKeys, opt)
                    'nAxis', lsqvce.util.getfielddef(arc, 'nAxis', 1), ...   % R6 WP-105
                    'Cep', lsqvce.util.getfielddef(arc, 'Cep', []), ...
                    'excluded', logical(ex(:)), ...                       % WP-133
-                   'v', v, 'w', []);
+                   'v', v, 'w', [], 'z', [], 'snooped', [], 'scale', []);   % WP-210
         if opt.Whitened, e.w = w; end
+        if opt.Snoop < Inf && ~lsqvce.util.priorStream.is(char(string(uo.obsType)))
+            [e.z, e.snooped, e.scale] = snoopArc(arc, v, opt.Qll, uo, opt.Snoop);
+        end
         if isempty(S.obs), S.obs = e; else, S.obs(end+1) = e; end
     end
 end

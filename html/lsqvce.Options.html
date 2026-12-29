@@ -201,7 +201,10 @@ GROUPS (structs; set fields one at a time or give a whole struct)
                                  uncontrolled (no test reported)
                RWeak 0.1         redundancy number below which a row is
                                  weakly controlled (flagged)
-               Test &quot;auto&quot;|&quot;pope&quot;|&quot;baarda&quot;|&quot;mad&quot;   the outlier statistic;
+               Test &quot;auto&quot;|&quot;pope&quot;|&quot;baarda&quot;|&quot;mad&quot;|&quot;none&quot;   the outlier statistic;
+                                 &quot;none&quot; leaves the whole pass out (R.report,
+                                 R.systematic, R.snoop, R.reliability and
+                                 R.ellipse then refuse),
                                  &quot;auto&quot; = &quot;pope&quot; (estimated sigma0),
                                  &quot;baarda&quot; assumes sigma0 known, &quot;mad&quot; a
                                  robust scale
