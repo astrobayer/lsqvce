@@ -1,6 +1,16 @@
 # lsqvce release notes
 
 
+## 10.3.0 — 2026-12-29 (WP-212)
+
+- `lsqvce.solveLinkedDays(C, columns, sigma, correlationDays)`: common parameters that vary from
+  day to day, the days linked by a first-order Gauss-Markov prior. It works on `R.contributions()`
+  of a fit without daily parameters and reads no data. It returns the departure of every day, also
+  of days without data, all covariances, the mean over the days, and the likelihood to choose the
+  process by.
+- `R.linkedResiduals(L)`: the residuals of that solution, every day with its own parameters.
+
+
 ## 10.2.1 — 2026-12-29 (WP-211)
 
 - **`Robust="huber"` with an estimated law read a time-correlated stream's variance too low** where

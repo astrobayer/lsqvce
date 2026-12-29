@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.2.1 — User Manual"
+title: "lsqvce 10.3.0 — User Manual"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -59,6 +59,7 @@ has these user-facing names:
 | `lsqvce.Results` | what `fit` returns: estimates, errors, diagnostics, plots |
 | `lsqvce.report` | prints the verdict (`R.report` calls it for you) |
 | `lsqvce.solveContributions` | re-solves a fit for any weighting of its days (bootstrap) |
+| `lsqvce.solveLinkedDays` | lets common parameters vary from day to day, the days linked by a correlation in time |
 
 ## Is it for you?
 
@@ -167,7 +168,7 @@ setup_lsqvce('uninstall')  % removes the two path entries and the Help browser i
 
 | folder / file | content |
 |---|---|
-| `+lsqvce/` | the package: the user tier (`fit`, `Options`, `Results`, `report`, `solveContributions`) and the `engine`, `kernel` and `util` tiers below it |
+| `+lsqvce/` | the package: the user tier (`fit`, `Options`, `Results`, `report`, `solveContributions`, `solveLinkedDays`) and the `engine`, `kernel` and `util` tiers below it |
 | `examples/` | runnable examples (chapter *The examples*); start with the three `demo_tutorial*` |
 | `template/` | starting points for your own case: `kbr_variational.m` (GRACE-FO Level-1B range-rates and orbits), `gravfire_data.m` (a GRAVFIRE bundle to a task definition), `lsqvce_template.m` |
 | `html/` | this Manual, the API reference and one page per public unit |
@@ -3173,6 +3174,14 @@ solves a replicate from them in O(D·nc²): `c` says how often the replicate dre
 The days keep the run's final weights; the noise model and robust weights are not
 re-estimated per replicate. Declare day-specific unknowns per day or per arc: a local that
 spans days couples them, and the days then have no separate contributions.
+
+## Parameters that vary from day to day
+
+A common parameter has one value for all days. Where it changes and a single day determines
+it poorly, `lsqvce.solveLinkedDays(R.contributions(), columns, sigma, correlationDays)` gives it
+a value per day and links the days by a Gauss–Markov process. Fit without daily parameters
+first; the days' contributions hold all that is needed. Choose `sigma` and `correlationDays` by
+`L.logLikelihood`, and check the choice on days that were left out.
 
 ## Backend
 

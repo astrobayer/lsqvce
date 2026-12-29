@@ -74,6 +74,7 @@ function testTheLimitsAreKnownFits(tc)
     tc.verifyEqual(L.Cxx, R.sol.Cxx, 'RelTol', 1e-7, 'AbsTol', 1e-12);
     tc.verifyEqual(L.sigma0, R.sigma0, 'RelTol', 1e-8);
     res = R.residuals(Verbose=false);
+    % tol: 1e-8 relative, as above
     tc.verifyEqual([L.departure(:, 2); L.departure(:, 4)], ...
         [res.sys.y(7:8); res.sys.y(15:16)], 'RelTol', 1e-8);
 end
@@ -93,6 +94,7 @@ function testResidualsTakeEveryDaysOwnParameters(tc)
         k = find(L.days == e.day);
         [A, B, l] = dayData(e.day);
         x = L.x;  x(J) = x(J) + L.departure(:, k);
+        % tol: rounding of residuals of order 1
         tc.verifyEqual(e.v, l - A * x - B * L.locals([L.locals.day] == e.day).y, 'AbsTol', 1e-11);
     end
     % a finite Snoop runs in the same pass
@@ -101,26 +103,25 @@ function testResidualsTakeEveryDaysOwnParameters(tc)
 end
 
 function testRefusals(tc)
-% categories: contract
+% categories: contract, robustness
     C = tc.TestData.C;  R = tc.TestData.R;
     f = @lsqvce.solveLinkedDays;
-    id = @(s) ['lsqvce:solveLinkedDays:' s];
-    tc.verifyError(@() f(rmfield(C, 'items'), 2, 1, 1), id('badContributions'));
-    tc.verifyError(@() f(C, [2 2], 1, 1), id('badColumns'));
-    tc.verifyError(@() f(C, 6, 1, 1), id('badColumns'));
-    tc.verifyError(@() f(C, 2, 0, 1), id('badProcess'));
-    tc.verifyError(@() f(C, 2, 1, Inf), id('badProcess'));
-    tc.verifyError(@() f(C, [2 4], [1 1 1], 1), id('badProcess'));
-    tc.verifyError(@() f(C, 2, 1, 1, 'Days', 1:3), id('badDays'));
+    tc.verifyError(@() f(rmfield(C, 'items'), 2, 1, 1), 'lsqvce:solveLinkedDays:badContributions');
+    tc.verifyError(@() f(C, [2 2], 1, 1), 'lsqvce:solveLinkedDays:badColumns');
+    tc.verifyError(@() f(C, 6, 1, 1), 'lsqvce:solveLinkedDays:badColumns');
+    tc.verifyError(@() f(C, 2, 0, 1), 'lsqvce:solveLinkedDays:badProcess');
+    tc.verifyError(@() f(C, 2, 1, Inf), 'lsqvce:solveLinkedDays:badProcess');
+    tc.verifyError(@() f(C, [2 4], [1 1 1], 1), 'lsqvce:solveLinkedDays:badProcess');
+    tc.verifyError(@() f(C, 2, 1, 1, 'Days', 1:3), 'lsqvce:solveLinkedDays:badDays');
     normal = C;  normal.backend = 'normal';
-    tc.verifyError(@() f(normal, 2, 1, 1), id('needsFactor'));
+    tc.verifyError(@() f(normal, 2, 1, 1), 'lsqvce:solveLinkedDays:needsFactor');
     blind = C;                                             % nothing observes parameter 1
     for i = 1:numel(blind.items)
         rows = blind.items(i).red.Rows;  rows(:, 1) = 0;
         blind.items(i).red = lsqvce.engine.ReducedContribution.fromRows(blind.items(i).red.r, rows);
     end
     blind.prior = [];
-    tc.verifyError(@() f(blind, 2, 1, 1), id('rankDeficient'));
+    tc.verifyError(@() f(blind, 2, 1, 1), 'lsqvce:solveLinkedDays:rankDeficient');
     L = f(C, 2, 1, 1);
     tc.verifyError(@() R.linkedResiduals(rmfield(L, 'days')), 'lsqvce:Results:notLinked');
     L.x(end) = [];

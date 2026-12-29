@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.2.1 — API Reference"
+title: "lsqvce 10.3.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -551,7 +551,8 @@ the map.
 | `R.coefficients(Alpha=a)` | estimates with formal errors and (1 − a) confidence bounds |
 | `R.toTable(task)` | one table of every parameter instance (`System`, `Name`, `Scope`, `Day`, `Arc`, `Estimate`, `Std`); `System` is `""` for commons |
 | `R.residuals(...)` | whitened (and raw) residuals per stream, re-read from the arcs; `Snoop=6` also tests every epoch for a gross error and names the epochs to exclude from the next fit |
-| `R.contributions()` | every (system, day)'s reduced contribution under the run's final weights, for `lsqvce.solveContributions` (one more pass over the data) |
+| `R.contributions()` | every (system, day)'s reduced contribution under the run's final weights, for `lsqvce.solveContributions` and `lsqvce.solveLinkedDays` (one more pass over the data) |
+| `R.linkedResiduals(L)` | the residuals of `lsqvce.solveLinkedDays`' solution `L`, every day with its own common parameters |
 | `R.contribution(...)` | the share of every group in the common solution, t_g = tr(N⁻¹N_g) (Level 2: per parameter) |
 | `R.redundancy()` | the total redundancy n − u |
 | `R.reliability()` | per observation: r, w, the minimal detectable bias and its quadrant |
@@ -599,6 +600,42 @@ fit's is. Contributions exist only where the days are separable:
 | `lsqvce:Results:contributionsInconsistent` | the redundancies of the days do not add up to the run's |
 | `lsqvce:solveContributions:badContributions` | `C` is not the struct `R.contributions()` returns |
 | `lsqvce:solveContributions:badMultiplicity` | `c` does not fit `C.days`, or is negative, or draws nothing |
+
+## `lsqvce.solveLinkedDays` — common parameters that vary from day to day
+
+`L = lsqvce.solveLinkedDays(C, columns, sigma, correlationDays)` gives the common parameters
+named by `columns` a departure per day. Day k observes x + E d_k, and the departures follow a
+first-order Gauss–Markov process, one per column:
+
+    cov(d_k, d_l) = sigma^2 exp(-|t_k - t_l| / correlationDays)
+
+A departure is estimated from its own day and, with weights that fall off in time, from the
+others. `C = R.contributions()` comes from a fit without daily parameters: a departure enters
+the observations as its common parameter does, so no data are read again. The solution is the
+least-squares one of all days together, in one square-root step per day and a backward pass.
+`sigma` and `correlationDays` hold one value or one per column, `sigma` in the parameter's own
+unit.
+
+| output | meaning |
+|---|---|
+| `L.x`, `L.Cxx`, `L.sigma0`, `L.s0sq`, `L.r`, `L.vPv` | the common parameters (the process's mean) and the solution's sums; `vPv` holds the departures' prior (`L.priorVPv`) |
+| `L.days`, `L.departure`, `L.departureStd` | the departures, one column per day |
+| `L.mean`, `L.Cmean` | x plus the mean departure over `L.days` |
+| `L.logLikelihood` | up to a constant of `C`: compares two choices of `sigma` and `correlationDays` |
+| `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy` |
+
+`'Days', days` adds days without data: their departures are predicted from the others, and
+`L.mean` is then the mean over all of them. `R.linkedResiduals(L)` returns the residuals.
+
+| identifier | cause |
+|---|---|
+| `lsqvce:solveLinkedDays:badContributions` | `C` is not the struct `R.contributions()` returns |
+| `lsqvce:solveLinkedDays:needsFactor` | the fit ran with `Backend = "normal"` |
+| `lsqvce:solveLinkedDays:badColumns` | `columns` are not distinct indices of common parameters |
+| `lsqvce:solveLinkedDays:badProcess` | `sigma` or `correlationDays` of another size or outside its range |
+| `lsqvce:solveLinkedDays:badDays` | `Days` not finite and distinct, or without a day of `C` |
+| `lsqvce:solveLinkedDays:rankDeficient` | the days together do not determine the common parameters |
+| `lsqvce:Results:notLinked` | `linkedResiduals` got something else than this output for this run |
 
 
 # The compiled declaration (engine tier)
@@ -2042,7 +2079,9 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
                                    pass (options and fields: R.residuals help).
     C = R.contributions()          Every (system, day)'s reduced contribution under
                                    the run's final weights, for
-                                   LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
+                                   LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days)
+                                   and LSQVCE.SOLVELINKEDDAYS.
+    res = R.linkedResiduals(L)     The residuals of LSQVCE.SOLVELINKEDDAYS' solution L.
     con = R.contribution(...)      Per-group information share.
     T = R.convergence(Name,Value)  Per-ITERATION trajectory: when the loop
                                    settled (needs .history).
@@ -2113,6 +2152,8 @@ LSQVCE.RESULTS  The outcome of a recovery: solution, diagnostics, provenance.
                                   Gauss-Newton run
     lsqvce:Results:contributionsInconsistent contributions() whose days'
                                   redundancies do not add up to the run's
+    lsqvce:Results:notLinked      linkedResiduals() of a struct that is not
+                                  lsqvce.solveLinkedDays' for this run
 
   ACCURACY
     Results adds no numerics: x and sigma0 are the engine's (sigma0 is the
@@ -2332,6 +2373,115 @@ LSQVCE.SOLVECONTRIBUTIONS  Solve a weighted combination of a run's days without 
 ```
 
 
+## lsqvce.solveLinkedDays
+
+LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days linked by a prior.
+
+```
+LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days linked by a prior.
+
+  out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays)
+  out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays, 'Days', days)
+
+  A fit has one value of every common parameter for all its days. Here the
+  parameters named by columns may depart from it, day by day: day k observes
+      x + E d_k,      E the columns named,
+  x the common parameters, d_k the day's departure. The departures are a
+  stationary first-order Gauss-Markov process with zero mean, independent
+  from column to column:
+      cov(d_k(i), d_l(i)) = sigma(i)^2 exp(-|t_k - t_l| / correlationDays(i)),
+  t the day numbers, so a gap counts with its true length. A departure is
+  estimated from its own day and from the neighbouring days, the less the
+  farther they are. The use: the daily gravity fields of a month, which one
+  day's data determine poorly.
+
+  C = R.contributions() holds the days' reduced rows of a fit WITHOUT daily
+  parameters: a departure enters the observations as its common parameter
+  does, so these rows hold all that is needed and no data are read. The
+  solution is the least-squares one of all days, all departures and x
+  together; one step per day (a square-root information filter, orthogonal
+  transformations only), then a backward pass for the departures and all
+  covariances. The cost is O(D (nc + 2 nd)^3) for D days, nc common and nd
+  varying parameters.
+
+  INPUT
+    C        1x1 struct   R.contributions() of a linear fit, Backend "qr"
+    columns  1 x nd | nd x 1   indices of the common parameters that vary, distinct
+    sigma    1x1 | nd x 1  standard deviation of a departure, > 0, in the
+                      parameter's own unit (absolute: like a prior's Sigma it
+                      belongs to noise laws given in absolute units)
+    correlationDays 1x1 | nd x 1  correlation time in days, finite, >= 0;
+                      0: independent days
+
+  OPTIONS (Name/Value)
+    'Days'    1 x M double  the day numbers to solve for: every day of C.days and
+                      any without data, whose departure is then predicted
+                      from the others ([]: the days of C)
+
+  OUTPUT
+    out.x        nc x 1   the common parameters: where columns vary, the
+                          process's mean
+    out.Cxx      nc x nc  their covariance (with the factor s0sq, as fit's)
+    out.sigma0, out.s0sq, out.r, out.vPv   as fit's; vPv holds the
+                          departures' prior, r counts its rows
+    out.logLikelihood 1x1 the restricted log-likelihood of the days' data at
+                          sigma0 = 1, up to a constant of C: its difference
+                          between two calls with the same C compares their
+                          sigma and correlationDays (larger is better)
+    out.days     1 x M    the days, ascending
+    out.columns  nd x 1   columns
+    out.departure     nd x M  d_k
+    out.departureStd  nd x M  their standard deviations (with s0sq)
+    out.mean     nc x 1   x plus the mean departure over out.days: the mean of
+                          the days' values (with 'Days' the whole month, the
+                          month's mean)
+    out.Cmean    nc x nc  its covariance (with s0sq)
+    out.priorVPv 1x1      the departures' share of vPv
+    out.locals   struct array, one per system and day: .sysID, .day,
+                          .localIdx (the system's local indices), .y, .Cyy
+    out.weights  1x1      C.weights
+  R.linkedResiduals(out) returns the residuals of this solution.
+
+  EXAMPLE
+    % a level that wanders over 20 days, each day observed 50 times
+    level = 5 + cumsum(0.3 * randn(RandStream('twister', 'Seed', 1), 20, 1));
+    draw  = @(day) 0.5 * randn(RandStream('twister', 'Seed', 100 + day), 50, 1);
+    build = @(day, ctx) ctx.newDay().addArc(ones(50, 1), level(day) + draw(day), (1:50).');
+    task = lsqvce.TaskDefinition(Days=1:20);
+    task.addCommon("level");
+    task.addSystem("gauge").addStream("y", Build=build, Noise=lsqvce.Noise.white(0.5));
+    R = lsqvce.fit(task);                                % one level for all days
+    L = lsqvce.solveLinkedDays(R.contributions(), 1, 1, 10);
+    plot(L.days, L.x + L.departure, 1:20, level)         % the estimate and the truth
+
+  ACCURACY
+    Against the dense generalised least squares of the same model (the
+    departures' covariance in the observations', solved by its Cholesky
+    factor) x, the departures, their covariances and the mean agree to 1e-9
+    relative, differences of the likelihood to 1e-8 (test_linkedDays
+    (testEqualsTheDenseGeneralisedLeastSquares)). With sigma toward 0 it is
+    LSQVCE.SOLVECONTRIBUTIONS, with correlationDays 0 a fit with one free
+    set of parameters per day under its prior (testTheLimitsAreKnownFits).
+
+  ERRORS
+    lsqvce:solveLinkedDays:badContributions C is not R.contributions()'s struct
+    lsqvce:solveLinkedDays:needsFactor      C is of Backend "normal": a day alone
+                                            need not determine the commons, and its
+                                            normal matrix has then no factor
+    lsqvce:solveLinkedDays:badColumns       columns are not distinct indices 1..C.nc
+    lsqvce:solveLinkedDays:badProcess       sigma or correlationDays of another size, or
+                                            outside its range
+    lsqvce:solveLinkedDays:badDays          Days not finite and distinct, or without a day of C
+    lsqvce:solveLinkedDays:rankDeficient    the days together do not determine x
+
+  LIMITATIONS
+    The weights are the run's final ones, as in LSQVCE.SOLVECONTRIBUTIONS.
+    One correlation time per column: a sum of two processes is not offered.
+
+  See also LSQVCE.FIT, LSQVCE.RESULTS, LSQVCE.SOLVECONTRIBUTIONS
+```
+
+
 # The engine, kernel and util tiers
 
 What `fit` dispatches to and what it is built from: one line per public unit, from the `Contents.m` files (generated). `doc lsqvce.engine.<name>` opens the full page. Calls go downward only: the user tier calls the engine, the engine calls kernel and util.
@@ -2449,6 +2599,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:Results:noHistory` | Results | error | v4.0 |
 | `lsqvce:Results:noPerObservation` | Results | error | v6.5.0 |
 | `lsqvce:Results:noTests` | Results | error | v10.2.0 |
+| `lsqvce:Results:notLinked` | Results | error | v10.3.0 |
 | `lsqvce:Results:noVPv` | Results | error | v4.0 |
 | `lsqvce:Results:compareEstimatedWeights` | Results | error | v6.28.0 |
 | `lsqvce:Results:tableMismatch` | Results | error | v4.0 |
@@ -2745,6 +2896,12 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:snoop:tooContaminated` | engine.verdict | error | v4.0 |
 | `lsqvce:solveContributions:badContributions` | solveContributions | error | v6.35.0 |
 | `lsqvce:solveContributions:badMultiplicity` | solveContributions | error | v6.35.0 |
+| `lsqvce:solveLinkedDays:badColumns` | solveLinkedDays | error | v10.3.0 |
+| `lsqvce:solveLinkedDays:badContributions` | solveLinkedDays | error | v10.3.0 |
+| `lsqvce:solveLinkedDays:badDays` | solveLinkedDays | error | v10.3.0 |
+| `lsqvce:solveLinkedDays:badProcess` | solveLinkedDays | error | v10.3.0 |
+| `lsqvce:solveLinkedDays:needsFactor` | solveLinkedDays | error | v10.3.0 |
+| `lsqvce:solveLinkedDays:rankDeficient` | solveLinkedDays | error | v10.3.0 |
 | `lsqvce:stat:badDof` | kernel.stat | error | v4.0 |
 | `lsqvce:stat:badProb` | kernel.stat | error | v4.0 |
 | `lsqvce:stat:sizeMismatch` | kernel.stat | error | v4.0 |

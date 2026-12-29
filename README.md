@@ -1,4 +1,4 @@
-# lsqvce v10.2.1 — least-squares adjustment with variance component estimation
+# lsqvce v10.3.0 — least-squares adjustment with variance component estimation
 
 Declare your problem as a `lsqvce.TaskDefinition`, `fit` it, and get a judged
 result: estimates with formal errors, per-observation diagnostics, and a
@@ -7,7 +7,7 @@ five-level verdict that says whether to believe them.
 **The user surface** at `lsqvce.` is the declaration — `TaskDefinition` (with the
 `SystemDefinition` its `addSystem` returns), `Noise` (the temporal laws), and the
 `DayContext` / `DayData` your `Prepare` and `Build` functions receive and fill — and the
-run: `fit`, `Options`, `Results`, `report` and `solveContributions` (a fit's days re-weighted without re-reading them: a
+run: `fit`, `Options`, `Results`, `report`, `solveLinkedDays` (common parameters that vary from day to day), `solveContributions` (a fit's days re-weighted without re-reading them: a
 bootstrap). The API reference (`doc lsqvce`) specifies every one. Everything
 that does the work lives one level down (`lsqvce.engine.*` drivers,
 accumulators, loaders, VCE, diagnostics; `lsqvce.kernel.*` transforms, filters,
