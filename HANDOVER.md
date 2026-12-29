@@ -14983,7 +14983,7 @@ Predicted: the fast tier + 10 (`tLogbook` 7, `tOptionsConformance` 3): **923** (
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 210 | `R.residuals(Snoop=)`: Baarda's data snooping per epoch of a solved, correlated arc on its own robust scale (`lsqvce.kernel.epochSnoop`); `Diagnostics.Test = "none"` | 209 | **DONE** (2026-12-29; PR #@@; v10.2.0) |
+| 210 | `R.residuals(Snoop=)`: Baarda's data snooping per epoch of a solved, correlated arc on its own robust scale (`lsqvce.kernel.epochSnoop`); `Diagnostics.Test = "none"` | 209 | **DONE** (2026-12-29; PR #268; v10.2.0) |
 
 The owner, 2026-12-29, on routeB's monthly solve, whose outlier rule is a multiple of the residuals' scatter while lsqvce's tests ran beside it unused (about 35 % of the solve): "Wouldn't it be better to run it in the first, skip the found observations and then skip the test. That was the idea of the test. Find gross outliers, remove or downweight them and get a better solution"; on the plan of this work package: "Go".
 
@@ -14995,7 +14995,7 @@ The owner, 2026-12-29, on routeB's monthly solve, whose outlier rule is a multip
 - `R.residuals(Snoop=thr)` adds `.z`, `.snooped`, `.scale` to the series, in the pass it makes anyway. A law without a covariance over epochs (a dense whitener, a vector-AR law) is refused.
 - `Diagnostics.Test = "none"`: no second pass; the solution bitwise the same; the readers that judge the tests refuse (`lsqvce:Results:noTests`).
 
-**Verification.** The statistic after deletions against the adjustment solved again without the epochs, two axes sharing parameters, one row excluded, prior information: 1e-9 relative. Predicted: the fast tier + 4 = **927**. @@POST
+**Verification.** The statistic after deletions against the adjustment solved again without the epochs, two axes sharing parameters, one row excluded, prior information: 1e-9 relative. Predicted: the fast tier + 4 = **927**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 927/927, 33/33 suites (the first run was red on a warning of the new test's own fixture, a three-axis arc without `Sigma`). `ci.yml` tier=docs green (run 52489810273).
 
 **Found, not of this package.** `test_vcePolicy/testHuberKeepsTheCleanLevel` (level -1.94 %, sigma0^2 -1.15e-4) and `test_helpExamples/testEveryHelpExampleRuns` (the examples of the carried `logbook` and `optionsEntry`) fail on `main` f28473f as well; both are points of the deep list, which the gate does not run.
 
