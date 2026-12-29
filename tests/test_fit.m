@@ -3696,10 +3696,11 @@ function task = snoopTask(badRanging, badPosition)
     sys.addLocal(["y1" "y2"], Scope = "day");
     sys.addStream("ranging", Build = @(d, ctx) oneArc(ctx, A, l, t, B), ...
         Noise = lsqvce.Noise.psd(f, S), Estimate = "none", ArcFactors = false);
-    sys.addStream("position", Build = @(d, ctx) oneArc(ctx, Ap, p, repelem(30 * (0:q-1).', 3), Bp), ...
+    sys.addStream("position", Build = @(d, ctx) oneArc(ctx, Ap, p, repelem(30 * (0:q-1).', 3), Bp, ...
+        Sigma = ones(q, 3)), ...                 % equally accurate epochs, said
         Noise = lsqvce.Noise.white(1), Axes = 3, Estimate = "none", ArcFactors = false);
 end
-function out = oneArc(ctx, A, l, t, B)
+function out = oneArc(ctx, A, l, t, B, varargin)
     out = ctx.newDay();
-    out.addArc(A, l, t, B = B);
+    out.addArc(A, l, t, "B", B, varargin{:});
 end
