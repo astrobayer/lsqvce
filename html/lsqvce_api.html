@@ -2460,15 +2460,19 @@ day and a backward pass. <code>sigma</code> and
 <td>the departures, one column per day</td>
 </tr>
 <tr class="odd">
+<td><code>L.valueStd</code></td>
+<td>standard deviations of the days’ values, x plus the departure</td>
+</tr>
+<tr class="even">
 <td><code>L.mean</code>, <code>L.Cmean</code></td>
 <td>x plus the mean departure over <code>L.days</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>L.logLikelihood</code></td>
 <td>up to a constant of <code>C</code>: compares two choices of
 <code>sigma</code> and <code>correlationDays</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>L.locals</code></td>
 <td>per system and day <code>.sysID</code>, <code>.day</code>,
 <code>.localIdx</code>, <code>.y</code>, <code>.Cyy</code></td>
@@ -5047,6 +5051,8 @@ the days linked by a prior.</p>
     out.columns  nd x 1   columns
     out.departure     nd x M  d_k
     out.departureStd  nd x M  their standard deviations (with s0sq)
+    out.valueStd nd x M   standard deviations of the days&#39; values x(columns) + d_k
+                          (with s0sq): what a day knows of its parameter
     out.mean     nc x 1   x plus the mean departure over out.days: the mean of
                           the days&#39; values (with &#39;Days&#39; the whole month, the
                           month&#39;s mean)

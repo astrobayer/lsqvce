@@ -53,6 +53,8 @@ function out = solveLinkedDays(C, columns, sigma, correlationDays, varargin)
 %     out.columns  nd x 1   columns
 %     out.departure     nd x M  d_k
 %     out.departureStd  nd x M  their standard deviations (with s0sq)
+%     out.valueStd nd x M   standard deviations of the days' values x(columns) + d_k
+%                           (with s0sq): what a day knows of its parameter
 %     out.mean     nc x 1   x plus the mean departure over out.days: the mean of
 %                           the days' values (with 'Days' the whole month, the
 %                           month's mean)
@@ -168,7 +170,8 @@ opt = lsqvce.internal.optionsEntry("solveLinkedDays", string.empty, varargin);
     Rxi = solveU(Rx, eye(nc));
     P = Rxi * Rxi.';  Qxx = P;
     u = x;  s = zeros(nd, 1);  Pss = zeros(nd);  Psu = zeros(nd, nc);
-    [departure, departureStd] = deal(zeros(nd, D));
+    [departure, departureStd, valueStd] = deal(zeros(nd, D));
+    varX = diag(Qxx);  varX = varX(J);
     locals = struct('sysID', {}, 'day', {}, 'localIdx', {}, 'y', {}, 'Cyy', {});
     for k = D:-1:1
         H = solveU(step(k).Rd, step(k).Rn);
@@ -185,6 +188,7 @@ opt = lsqvce.internal.optionsEntry("solveLinkedDays", string.empty, varargin);
         P = [Pdd, Pdx; Pdx.', Qxx];
         u = [dk; x];  s = s + dk / D;
         departure(:, k) = dk;  departureStd(:, k) = sqrt(max(diag(Pdd), 0) * s0sq);
+        valueStd(:, k) = sqrt(max(diag(Pdd) + 2 * diag(Pdx(:, J)) + varX, 0) * s0sq);
         for it = C.items([C.items.day] == days(k))
             if isempty(it.R11), continue, end
             G = solveU(it.R11, it.R12);  R1i = solveU(it.R11, eye(size(it.R11, 1)));
@@ -205,7 +209,8 @@ opt = lsqvce.internal.optionsEntry("solveLinkedDays", string.empty, varargin);
 
     out = struct('x', x, 'Cxx', s0sq * Qxx, 'sigma0', sqrt(s0sq), 's0sq', s0sq, 'r', r, 'vPv', vPv, ...
                  'logLikelihood', -(vPv + logSolved - logPrior) / 2, 'days', days, 'columns', J, ...
-                 'departure', departure, 'departureStd', departureStd, 'mean', xMean, ...
+                 'departure', departure, 'departureStd', departureStd, ...
+                 'valueStd', valueStd, 'mean', xMean, ...
                  'Cmean', s0sq * (Qmean + Qmean.') / 2, ...
                  'priorVPv', processVPv(departure, sigma, tau, days), ...
                  'locals', locals, 'weights', C.weights);

@@ -99,6 +99,7 @@ unit.
 |---|---|
 | `L.x`, `L.Cxx`, `L.sigma0`, `L.s0sq`, `L.r`, `L.vPv` | the common parameters (the process's mean) and the solution's sums; `vPv` holds the departures' prior (`L.priorVPv`) |
 | `L.days`, `L.departure`, `L.departureStd` | the departures, one column per day |
+| `L.valueStd` | standard deviations of the days' values, x plus the departure |
 | `L.mean`, `L.Cmean` | x plus the mean departure over `L.days` |
 | `L.logLikelihood` | up to a constant of `C`: compares two choices of `sigma` and `correlationDays` |
 | `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy` |

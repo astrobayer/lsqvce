@@ -620,6 +620,7 @@ unit.
 |---|---|
 | `L.x`, `L.Cxx`, `L.sigma0`, `L.s0sq`, `L.r`, `L.vPv` | the common parameters (the process's mean) and the solution's sums; `vPv` holds the departures' prior (`L.priorVPv`) |
 | `L.days`, `L.departure`, `L.departureStd` | the departures, one column per day |
+| `L.valueStd` | standard deviations of the days' values, x plus the departure |
 | `L.mean`, `L.Cmean` | x plus the mean departure over `L.days` |
 | `L.logLikelihood` | up to a constant of `C`: compares two choices of `sigma` and `correlationDays` |
 | `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy` |
@@ -2432,6 +2433,8 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
     out.columns  nd x 1   columns
     out.departure     nd x M  d_k
     out.departureStd  nd x M  their standard deviations (with s0sq)
+    out.valueStd nd x M   standard deviations of the days' values x(columns) + d_k
+                          (with s0sq): what a day knows of its parameter
     out.mean     nc x 1   x plus the mean departure over out.days: the mean of
                           the days' values (with 'Days' the whole month, the
                           month's mean)

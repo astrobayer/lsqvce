@@ -31,6 +31,7 @@ function testEqualsTheDenseGeneralisedLeastSquares(tc)
     tc.verifyEqual(L.Cxx, D.Cxx, tol{:});
     tc.verifyEqual(L.departure, D.departure, tol{:});
     tc.verifyEqual(L.departureStd, D.departureStd, tol{:});
+    tc.verifyEqual(L.valueStd, D.valueStd, tol{:});
     tc.verifyEqual(L.mean, D.mean, tol{:});
     tc.verifyEqual(L.Cmean, D.Cmean, tol{:});
     tc.verifyEqual(L.vPv, D.vPv, tol{:});
@@ -194,6 +195,8 @@ function D = denseSolution(obsDays, days, J, sigma, tau)
     D.x = b(1:nx);  D.Cxx = s0sq * Q(1:nx, 1:nx);
     D.departure = reshape(d, nd, nM);
     D.departureStd = reshape(sqrt(s0sq * diag(Qdd)), nd, nM);
+    own = 2 * diag(Qdx(:, repmat(J(:).', 1, nM))) + repmat(diag(Q(J, J)), nM, 1);
+    D.valueStd = reshape(sqrt(s0sq * (diag(Qdd) + own)), nd, nM);
     E = zeros(nx, nd);  E(J, :) = eye(nd);
     W = kron(ones(1, nM) / nM, E);                         % the mean departure from d
     D.mean = D.x + W * d;
