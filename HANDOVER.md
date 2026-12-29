@@ -15005,7 +15005,7 @@ The owner, 2026-12-29, on routeB's monthly solve, whose outlier rule is a multip
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 211 | The two points on which the deep tier was red: Huber's level of a red stream (finding F1 of WP-199 / WP-201) and the help examples of the two carried files | 210 | **DONE** (2026-12-29; PR #@@; v10.2.1) |
+| 211 | The two points on which the deep tier was red: Huber's level of a red stream (finding F1 of WP-199 / WP-201) and the help examples of the two carried files | 210 | **DONE** (2026-12-29; PR #269; v10.2.1) |
 
 The owner, 2026-12-29: "fix the two failing deep tests in lsqvce too".
 
@@ -15028,4 +15028,4 @@ What it is not: a small-sample effect (3 and 12 days: -1.94 and -2.21 %), nor to
 
 **Not changed, for the owner.** The smoothing itself wears a sharp peak down: the plain level of the same red stream is 2.3 % (0.9) low at 60 bins and 5.5 % (1.1) at 30. That is the trade stated in the Manual, section 7.
 
-**Verification.** Predicted fast tier 927 + 1 = **928**. @@POST
+**Verification.** Predicted fast tier 927 + 1 = **928**. Local postflight GREEN on matthiaspc, 928/928, 33/33 suites. On A8 `ci.yml` tier=deep GREEN: fast 928/928, deep 34/34 (run 52501204736), the first green deep tier since F1 was recorded; tier=docs green (52501199495). The deep tier owed for 10.2.0 ran after its merge (52496180329): red on these two points alone, the speed budgets kept.
