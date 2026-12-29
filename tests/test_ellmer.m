@@ -564,6 +564,23 @@ function test_psdVCE_smoothed_fixed_point_settles(tc)
         'Smooth 0: max|alpha2 / abar - 1|');
 end
 
+function test_psdVCE_damped_and_smoothed_settles_where_the_plain_step_does(tc)
+% categories: metamorphic, precision
+    % WP-211 (finding F1): Gamma damped the ratio and the smoothing then acted whole, so a
+    % damped loop had another fixed point: Huber's red level was 2 % low at 60 bins.
+    rs = RandStream('mt19937ar', 'Seed', 211);
+    L = 16;  T = ones(L, 1);  Q = 0.5 + rand(rs, L, 1);  S = 1 + 9 ./ (1 + (0:L-1).'.^2);
+    step = @(S, gamma) lsqvce.engine.psdVCE(Q, T, S, 'Smooth', 1, 'Gamma', gamma).Shat;
+    % tol: 1e-14 -- one square root and one product
+    tc.verifyEqual(step(S, 0.5), sqrt(S .* step(S, 1)), 'RelTol', 1e-14, 'the geometric mean of both ends');
+    for it = 1:1500
+        S = step(S, 1);  S = S / sum(S);
+    end
+    next = step(S, 0.5);
+    % tol: 1e-8 -- the plain iteration's contraction
+    tc.verifyEqual(next / sum(next), S, 'RelTol', 1e-8, 'the plain fixed point is the damped one');
+end
+
 function test_psdVCE_reports_each_bins_deviation_and_redundancy(tc)
 % categories: contract, precision
     % WP-147: the joint loop's stop rule reads each bin's deviation against

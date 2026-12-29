@@ -15000,3 +15000,32 @@ The owner, 2026-12-29, on routeB's monthly solve, whose outlier rule is a multip
 **Found, not of this package.** `test_vcePolicy/testHuberKeepsTheCleanLevel` (level -1.94 %, sigma0^2 -1.15e-4) and `test_helpExamples/testEveryHelpExampleRuns` (the examples of the carried `logbook` and `optionsEntry`) fail on `main` f28473f as well; both are points of the deep list, which the gate does not run.
 
 **Manual.** Built here with pandoc 3.11 and carried over to the committed build of 3.1.3 as a three-way merge (`ci.yml` tier=docs compares it byte for byte); the PDFs by WSL's xelatex.
+
+### 12.144 WP-211 — finding F1 solved: a damped step that kept the whole smoothing (2026-12-29, model Claude Opus 5.6, matthiaspc and CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 211 | The two points on which the deep tier was red: Huber's level of a red stream (finding F1 of WP-199 / WP-201) and the help examples of the two carried files | 210 | **DONE** (2026-12-29; PR #@@; v10.2.1) |
+
+The owner, 2026-12-29: "fix the two failing deep tests in lsqvce too".
+
+**F1, the cause.** `psdVCE` formed `smooth(alpha2^Gamma .* S)`. `NoiseEstimation.Smooth` is 1 by default, and a Huber run relaxes the law's update with Gamma 0.5 (WP-182): each pass took half of the data's step and the whole of the smoothing, so the loop settled where the peak of a red spectrum is worn down further than in the plain run. WP-182's statement that the relaxation "keeps the fixed point" holds without smoothing only.
+
+| red stream's Huber level against the plain run's, clean data, phi 0.9, 12 days | mean | standard error |
+|---|---|---|
+| Grid 30, before | -4.83 % | 0.49 % |
+| Grid 60 / 120 / 240, before | -2.21 / -1.12 / -0.96 % | 0.33 / 0.55 / 0.67 % |
+| Grid 30, Smooth 0 (nothing changed) | -0.03 % | 0.52 % |
+| Grid 30, the smoothed step damped (this WP) | -1.00 % | 0.53 % |
+
+What it is not: a small-sample effect (3 and 12 days: -1.94 and -2.21 %), nor too few passes. A further power 1 / k1^2 on the step (the winsorised residual answers a misfit of the law by k1^2 only) gave +0.94 %: not used.
+
+**The fix.** `Shat = S^(1-Gamma) .* smooth(alpha2 .* S)^Gamma`. Gamma 1 and Smooth 0 are the old lines, so runs without Huber and without StepSchedule "decay" are unchanged.
+
+**The test.** `testHuberKeepsTheCleanLevel`, 64 seeds, the bounds of the two levels as they were: white +0.32 % (1.09), red -0.77 % (1.76). Its third bound compared the wrong thing: Huber's sigma0^2 is 1 to 5e-16, and the -0.0115 % was the PLAIN run's, which stops at its Tolerance (sigma0^2 - 1 over six seeds: 5.4e-5 at 1e-2, -1.9e-6 at 1e-3, -8e-8 at 1e-4). It is now Huber's sigma0^2 = 1 to 1e-12. Fast guard: `test_psdVCE_damped_and_smoothed_settles_where_the_plain_step_does`.
+
+**The help examples.** `logbook` and `optionsEntry` are carried word for word and write "demoBox" for the toolbox: the test puts lsqvce there; `optionsEntry`'s example defines a function and is exempt with that reason.
+
+**Not changed, for the owner.** The smoothing itself wears a sharp peak down: the plain level of the same red stream is 2.3 % (0.9) low at 60 bins and 5.5 % (1.1) at 30. That is the trade stated in the Manual, section 7.
+
+**Verification.** Predicted fast tier 927 + 1 = **928**. @@POST

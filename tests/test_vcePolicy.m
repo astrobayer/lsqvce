@@ -1701,11 +1701,13 @@ function testHuberKeepsTheCleanLevel(tc)
     % nothing. Now 64 seeds and one bound per quantity, four standard errors of
     % its mean from the per-seed scatter measured on seeds 1..64 (2026-12-09).
     % Measured there: the white stream +0.27 % (sd 2.17 %), the red stream
-    % -1.94 % (sd 3.51 %), sigma0^2 -0.0115 % (sd 0.0122 %). The red stream and
-    % sigma0^2 miss their bounds: the finding stands, open, until its cause is
-    % known (the law estimated from winsorised residuals reads less correlated,
-    % lag 1 -0.0021, and the variance low; with the true law declared it does
-    % not). Deep tier only (CI_GUIDE D-27, D4).
+    % -1.94 % (sd 3.51 %). WP-211 found the cause (psdVCE smoothed the damped
+    % step, so the relaxed loop settled below the plain one) and measured
+    % +0.32 % and -0.77 % with the bounds unchanged. sigma0^2 is no longer
+    % held to the plain run's: Huber's is 1 to rounding (each level is its own
+    % pooled pair), and the -0.0115 % between them is the plain loop's stop
+    % rule (its sigma0^2 - 1 is 5e-5 at Tolerance 1e-2, -8e-8 at 1e-4).
+    % Deep tier only (CI_GUIDE D-27, D4).
     base = {'Estimate', "noise", 'Pool', "stream", 'MaxPasses', 30, 'Verbose', false};
     lv = @(R, st) (R.noise.model{find(strcmp(R.noise.stream, st), 1)}.sigma * R.sigma0)^2;
     nSeed = 64;  r = nan(nSeed, 2);  rs = nan(nSeed, 1);
@@ -1715,17 +1717,16 @@ function testHuberKeepsTheCleanLevel(tc)
         Rh = lsqvce.engine.fitDeclaration(data, lsqvce.Options(base{:}, 'Robust', "huber"));
         tc.verifyTrue(Rh.converged, sprintf('seed %d: the Huber loop converges', sd));
         r(sd, :) = [lv(Rh, 'x1|a') / lv(Rp, 'x1|a'), lv(Rh, 'x1|b') / lv(Rp, 'x1|b')] - 1;
-        rs(sd) = (Rh.sigma0 / Rp.sigma0)^2 - 1;
+        rs(sd) = Rh.sigma0^2 - 1;
     end
     % tol: 1.09 % -- four standard errors of the mean over 64 seeds, per-seed sd 2.17 %
     tc.verifyEqual(mean(r(:, 1)), 0, 'AbsTol', 0.0109, sprintf( ...
         'the white stream''s Huber level is the plain one (mean %+.3f %%)', 100 * mean(r(:, 1))));
     % tol: 1.76 % -- four standard errors of the mean over 64 seeds, per-seed sd 3.51 %
     tc.verifyEqual(mean(r(:, 2)), 0, 'AbsTol', 0.0176, sprintf( ...
-        'the red stream''s Huber level is the plain one (mean %+.3f %%; finding F1)', 100 * mean(r(:, 2))));
-    % tol: 0.0061 % -- four standard errors of the mean over 64 seeds, per-seed sd 0.0122 %
-    tc.verifyEqual(mean(rs), 0, 'AbsTol', 6.1e-5, sprintf( ...
-        'sigma0^2 is the plain one (mean %+.4f %%; finding F1)', 100 * mean(rs)));
+        'the red stream''s Huber level is the plain one (mean %+.3f %%)', 100 * mean(r(:, 2))));
+    % tol: 1e-12 -- rounding of two sums over the arcs (measured 5e-16)
+    tc.verifyEqual(max(abs(rs)), 0, 'AbsTol', 1e-12, 'sigma0^2 is 1: every level is estimated');
 end
 
 function testTightRejectionPointIsWarned(tc)

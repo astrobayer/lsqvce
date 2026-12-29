@@ -712,8 +712,9 @@ function [S, C, pv, blocking, streamOf, polOf] = updateLaws(Qb, Tb, S, C, Smap, 
     % WP-182 review round: under Huber the clipped set moves with the
     % shape and the plain step two-cycles (maxDev 1.25 / 1.89 for 30
     % passes); a fixed step of 0.5 maps that eigenvalue -1 to 0 and keeps
-    % the fixed point (10 passes). The decaying step froze the shape
-    % early (a clean red level -10 %), so it is not used here.
+    % the fixed point (10 passes; with Smooth > 0 since WP-211, psdVCE). The
+    % decaying step froze the shape early (a clean red level -10 %, measured
+    % before WP-211), so it is not used here.
     gammaIt = 1;
     if strcmpi(o.StepSchedule, 'decay'), gammaIt = 2 / (2 + it); end
     if rob.on && ~isempty(rob.winsor) && it > 1, gammaIt = 0.5; end

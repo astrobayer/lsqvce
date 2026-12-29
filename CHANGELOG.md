@@ -1,6 +1,17 @@
 # lsqvce release notes
 
 
+## 10.2.1 — 2026-12-29 (WP-211)
+
+- **`Robust="huber"` with an estimated law read a time-correlated stream's variance too low** where
+  `NoiseEstimation.Smooth` is on, as it is by default: about 2 % at 60 bins and 5 % at 30, against
+  the plain run on the same clean data (finding F1, WP-211). The relaxed update took half of the
+  data's step and the whole of the smoothing, in every pass; it now takes half of both, so the loop
+  settles where the unrelaxed one does. What remains at 30 bins is about 1 %. Results of other
+  `Robust` settings and of `"huber"` without an estimated law are unchanged.
+- The help examples of the two files common to all toolboxes no longer fail the deep tier.
+
+
 ## 10.2.0 — 2026-12-29 (WP-210)
 
 - `R.residuals(Snoop=6)` tests every epoch of every arc for a gross error, in the pass that forms
