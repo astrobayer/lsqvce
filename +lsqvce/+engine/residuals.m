@@ -175,6 +175,7 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
     % WP-133 (finding 4): Gauss-Newton rows are increments about sol.xLin (= sol.x):
     % the zero step's residuals (the absolute x as the step: sigma0 623x too large)
     x   = sol.x(:) - lsqvce.util.getfielddef(sol, 'xLin', zeros(size(sol.x(:))));
+    linked = lsqvce.util.getfielddef(sol, 'linked', []);     % solveLinkedDays' (WP-212)
     ids = acc.systemIDs();
     if isempty(ids)
         error('lsqvce:residuals:noStore', ...
@@ -203,8 +204,12 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
         st = acc.getStore(ids(k));
 
         % ---- back-substitution of the local block ------------------------
-        y   = lsqvce.engine.BlockAccumulator.localSolveOf(st, x);   % WP-128: on the factor if kept
-        Cyy = acc.localCovariance(ids(k), sol.Cxx, sol.s0sq);   % R7-40: the ONE formula
+        if isempty(linked)
+            y   = lsqvce.engine.BlockAccumulator.localSolveOf(st, x);   % WP-128: on the factor if kept
+            Cyy = acc.localCovariance(ids(k), sol.Cxx, sol.s0sq);   % R7-40: the ONE formula
+        else
+            [y, Cyy] = linkedLocals(linked, ids(k), st.nl);     % WP-212: each day's own commons
+        end
 
         S = struct('sysID', ids(k), 'y', y, 'Cyy', Cyy, ...
                    'vPv', 0, 'm', 0, 'rms', NaN, 'obs', struct([]));
@@ -220,6 +225,10 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
         for d = st.dayList(:).'
             tDay = tic;
             mDay0 = S.m;
+            xDay = x;
+            if ~isempty(linked)
+                xDay(linked.columns) = x(linked.columns) + linked.departure(:, linked.days == d);
+            end
             meta = st.dataFcn('meta', d, [], uo);
 
             dayType = struct('obsType', {}, 'm', {}, 'seconds', {});
@@ -228,7 +237,7 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
                 tType = tic;  mType0 = S.m;
 
                 for a = meta.arcs{ot}(:).'
-                    [S, uo, otKeys] = arcPass(st, d, a, uo, x, y, S, otMap, otKeys, opt);
+                    [S, uo, otKeys] = arcPass(st, d, a, uo, xDay, y, S, otMap, otKeys, opt);
                 end
                 dayType(end+1) = struct('obsType', char(uo.obsType), ...
                                         'm', S.m - mType0, ...
@@ -265,6 +274,9 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
         res.prior = struct('nk', acc.prior.nk, 'vPv', acc.prior.vPv(x));
         vPvTot = vPvTot + res.prior.vPv;  res.vPv = vPvTot;  nk = acc.prior.nk;
     end
+    if ~isempty(linked)                        % the departures' prior: as many rows as unknowns
+        vPvTot = vPvTot + linked.priorVPv;  res.vPv = vPvTot;
+    end
     % WP-133: + a ridge's defect (the solve counts it); / the joint hard solution's tau
     res.r      = mTot + nk - nParTot + acc.regularisationDefect();
     res.s0sq   = vPvTot / max(res.r, 1) / lsqvce.util.getfielddef(sol, 'truncation', 1);
@@ -291,6 +303,17 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
     logSummary(res, opt.Verbose);
 
     res = crossCheck(res, sol);
+end
+
+%==========================================================================
+function [y, Cyy] = linkedLocals(linked, sysID, nl)
+%LINKEDLOCALS  The local parameters (nl x 1) of one system and their covariance from
+%   lsqvce.solveLinkedDays, day by day; between two days Cyy holds zeros (not computed).
+    y = zeros(nl, 1);  Cyy = zeros(nl);
+    for L = linked.locals(arrayfun(@(q) isequal(q.sysID, sysID), linked.locals))
+        y(L.localIdx) = L.y;
+        Cyy(L.localIdx, L.localIdx) = L.Cyy;
+    end
 end
 
 %==========================================================================

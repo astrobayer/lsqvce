@@ -93,7 +93,9 @@ classdef Results < handle
 %                                    pass (options and fields: R.residuals help).
 %     C = R.contributions()          Every (system, day)'s reduced contribution under
 %                                    the run's final weights, for
-%                                    LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
+%                                    LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days)
+%                                    and LSQVCE.SOLVELINKEDDAYS.
+%     res = R.linkedResiduals(L)     The residuals of LSQVCE.SOLVELINKEDDAYS' solution L.
 %     con = R.contribution(...)      Per-group information share.
 %     T = R.convergence(Name,Value)  Per-ITERATION trajectory: when the loop
 %                                    settled (needs .history).
@@ -164,6 +166,8 @@ classdef Results < handle
 %                                   Gauss-Newton run
 %     lsqvce:Results:contributionsInconsistent contributions() whose days'
 %                                   redundancies do not add up to the run's
+%     lsqvce:Results:notLinked      linkedResiduals() of a struct that is not
+%                                   lsqvce.solveLinkedDays' for this run
 %
 %   ACCURACY
 %     Results adds no numerics: x and sigma0 are the engine's (sigma0 is the
@@ -442,6 +446,35 @@ classdef Results < handle
         %   With assistance from Claude (Anthropic), model Claude Opus 5.5.
             obj.requireAccumulator('residuals');
             res = obj.acc.residuals(obj.sol, varargin{:});
+        end
+
+        function res = linkedResiduals(obj, linked, varargin)
+        %LINKEDRESIDUALS  The residuals of a solution with linked days (WP-212).
+        %   res = R.linkedResiduals(L)
+        %   res = R.linkedResiduals(L, Whitened=false, Collect=false, Verbose=false, Snoop=6)
+        %   L = lsqvce.solveLinkedDays(R.contributions(), ...). As R.residuals, with
+        %   every day's own common parameters, L.x plus the day's departure; .sys(k).y
+        %   and .Cyy are L.locals' (zeros in .Cyy between two days), .vPv holds the
+        %   departures' prior (L.priorVPv).
+        %   INPUT   L  1x1 struct   lsqvce.solveLinkedDays' output for this run
+        %   OPTIONS and OUTPUT  R.residuals'
+        %   ERRORS  lsqvce:Results:noAccumulator      no accumulator on this Results
+        %           lsqvce:Results:notLinked          L is not that function's output, or of
+        %                                             another run's size or days
+        %   Created 2026-12-29 (CET, UTC+01:00), WP-212. With assistance from Claude
+        %   (Anthropic), model Claude Opus 5.6.
+            obj.requireAccumulator('linkedResiduals');
+            need = {'x', 'Cxx', 's0sq', 'columns', 'days', 'departure', 'priorVPv', 'locals'};
+            if ~isstruct(linked) || ~isscalar(linked) || ~all(isfield(linked, need)) || ...
+                    numel(linked.x) ~= numel(obj.x) || ~all(ismember(obj.acc.allDays(), linked.days))
+                error('lsqvce:Results:notLinked', ...
+                      ['linkedResiduals takes the output of lsqvce.solveLinkedDays for the ' ...
+                       'contributions of this run (its %d common parameters and its days).'], numel(obj.x));
+            end
+            s = struct('x', linked.x, 'Cxx', linked.Cxx, 's0sq', linked.s0sq, ...
+                       'sigma0', linked.sigma0, 'linked', linked, ...
+                       'truncation', lsqvce.util.getfielddef(obj.sol, 'truncation', 1));
+            res = obj.acc.residuals(s, varargin{:});
         end
 
         function C = contributions(obj)

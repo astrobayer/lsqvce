@@ -92,6 +92,7 @@ registry = struct();
     registry.TaskDefinition = @iTarget_TaskDefinition;
     registry.report = @iTarget_report;
     registry.solveContributions = @iTarget_solveContributions;
+    registry.solveLinkedDays = @iTarget_solveLinkedDays;
 end
 
 % ------------------------------------------------------------------------------------------------
@@ -1300,6 +1301,19 @@ S.version = 1;
 S.fields = {
     "Locals", false, "logical", [1 1], ...
         "see the help of lsqvce.solveContributions", ...
+        {}
+    };
+S.rules = cell(0, 3);
+end
+
+% ------------------------------------------------------------------------------------------------
+function S = iTarget_solveLinkedDays()
+% The options of lsqvce.solveLinkedDays (WP-212).
+S.name = "solveLinkedDays";
+S.version = 1;
+S.fields = {
+    "Days", [], "double", [NaN NaN], ...
+        "see the help of lsqvce.solveLinkedDays", ...
         {}
     };
 S.rules = cell(0, 3);

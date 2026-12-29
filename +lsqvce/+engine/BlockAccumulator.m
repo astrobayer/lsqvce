@@ -785,6 +785,11 @@ classdef BlockAccumulator < handle
         end
 
         %------------------------------------------------------------------
+        function days = allDays(obj)
+        %ALLDAYS  The distinct days of all kept systems, 1 x D, ascending (WP-212).
+            days = unique([obj.store.dayList]);
+        end
+
         function tbl = report(obj)
         %REPORT  Per-system diagnostics as a table.
         %
