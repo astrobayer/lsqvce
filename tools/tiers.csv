@@ -69,6 +69,7 @@ kernel.whitenessCorr,KERNEL,largest absolute autocorrelation over lags 1..maxLag
 kernel.redundancyLags,KERNEL,redundancy per lag without the dense W^-1
 kernel.lawInverse,KERNEL,explicit inverse of an arc's covariance law (Trench / Cholesky)
 kernel.wSnoop,KERNEL,Baarda's w per epoch with iterative data snooping (the robust statistic)
+kernel.epochSnoop,KERNEL,data snooping of a solved arc's epochs on its own robust scale
 kernel.truncationDeficit,KERNEL,the redundancy a robust sample loses to its truncation per lag
 kernel.winsorDeficit,KERNEL,Huber's winsorisation of an arc and the redundancy it costs per lag
 util.getfielddef,KERNEL,struct field with default

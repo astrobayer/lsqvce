@@ -67,7 +67,15 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
                              (WP-131)
 &#x27;Collect&#x27;    true (default)  return the per-observation residual series.
                              Set false for a memory-light sigma0 check.
-&#x27;Verbose&#x27;    true (default)</pre>
+&#x27;Verbose&#x27;    true (default)
+&#x27;Snoop&#x27;      Inf (default)   a finite threshold tests every epoch of every arc for a
+                             gross error (Baarda&#x27;s data snooping for a correlated
+                             law, LSQVCE.KERNEL.EPOCHSNOOP) against the arc&#x27;s own robust
+                             scale: .z, .snooped and .scale of the series, one value
+                             per epoch; the same pass over the data. It needs
+                             &#x27;Collect&#x27;. The solution is not changed: the snooped
+                             epochs are for the caller to exclude in the next fit.
+                             A prior&#x27;s pseudo-observations are not tested</pre>
 <h3>Output</h3>
 <pre class="example">  res.sys(k).sysID
   res.sys(k).y            local parameter estimate
@@ -85,6 +93,9 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
                           per-epoch error information as the loader
                           returned them -- the joint estimator&#x27;s robust
                           pass descales .v by them, R6 WP-105)
+                          (with &#x27;Snoop&#x27;: .z the statistic in units of .scale, per epoch,
+                          NaN where not tested; .snooped the epochs beyond the
+                          threshold; [] else)
   res.vPv, res.r, res.s0sq, res.sigma0    recomputed globally (vPv is
                           v&#x27;Pv, r the redundancy, s0sq = v&#x27;Pv/r,
                           sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH
@@ -166,11 +177,16 @@ title(&#x27;ACF of whitened residuals -- should be white&#x27;);</pre>
 <pre class="example">  lsqvce:residuals:badSol       the solution is not from this accumulator
   lsqvce:residuals:noStore      nothing was retained; construct the accumulator
                                 with &#x27;KeepLocal&#x27;, true
+  lsqvce:residuals:snoopNeedsSeries  &#x27;Snoop&#x27; together with &#x27;Collect&#x27;, false
+  lsqvce:residuals:noEpochLaw   &#x27;Snoop&#x27;: an arc&#x27;s law is no covariance over its epochs (a
+                                dense whitener, a vector-AR law)
 
 See also LSQVCE.ENGINE.BLOCKACCUMULATOR, LSQVCE.ENGINE.CHECKPSD
 
 Updated 2026-12-04 (CET, UTC+01:00), WP-192 (readability review, interface A-002; 8.0.0).
-With assistance from Claude (Anthropic), model Claude Opus 5.5.</pre>
+With assistance from Claude (Anthropic), model Claude Opus 5.5.
+Updated 2026-12-29 (CET, UTC+01:00), WP-210 (Snoop).
+With assistance from Claude (Anthropic), model Claude Opus 5.6.</pre>
 <div class="seealso"><b>See also:</b> <a href="index.html">lsqvce function index</a></div>
 <div class="footer">lsqvce 1.0 &mdash; consolidated diagnostics + streaming VCE toolbox. Page generated from the function help block with assistance from Claude (Anthropic), Claude Opus 4.8, 2026-07-18.</div>
 </body></html>

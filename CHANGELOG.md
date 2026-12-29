@@ -1,6 +1,20 @@
 # lsqvce release notes
 
 
+## 10.2.0 — 2026-12-29 (WP-210)
+
+- `R.residuals(Snoop=6)` tests every epoch of every arc for a gross error, in the pass that forms
+  the residuals: Baarda's data snooping for a correlated law, one epoch at a time, the others
+  tested again after each (`lsqvce.kernel.epochSnoop`). `.z`, `.snooped` and `.scale` of the
+  series, one value per epoch. The statistic is in units of the arc's own robust scale, so a
+  stream that is weighted with another sigma than its scatter is judged by its scatter. The use:
+  solve, exclude the snooped epochs, solve again. `R.snoop` works on whitened rows, which under a
+  coloured law are mixtures of epochs, and scales all streams by one factor.
+- `Diagnostics.Test = "none"` leaves the per-observation tests out (a second pass over the data):
+  the solution is bitwise the same; `R.report`, `R.systematic`, `R.snoop`, `R.reliability` and
+  `R.ellipse` refuse (`lsqvce:Results:noTests`).
+
+
 ## 10.1.0 — 2026-12-21 (WP-209)
 
 - Every message goes through `lsqvce.internal.logbook(msg, fileID, showOnScreen)`, carried word

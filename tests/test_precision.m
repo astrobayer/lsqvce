@@ -1688,3 +1688,65 @@ function testSnoopingByProjectionIsTheReducedSystem(tc)
     % tol: 1e-10 relative -- the projection against the explicit reduced system
     tc.verifyEqual(z(K), wK, 'RelTol', 1e-10, 'AbsTol', 1e-12);
 end
+% WP-210: the snooping of a SOLVED arc against adjustments solved without the
+% epochs: two correlated axes that share local parameters, one row excluded,
+% information on the parameters from elsewhere (N0).
+function testEpochSnoopEqualsTheAdjustmentWithoutTheEpochs(tc)
+% categories: precision, reference
+    [m, d, n] = deal(90, 2, 5);
+    rs = RandStream('mt19937ar', 'Seed', 11);
+    Sig = toeplitz(0.8 .^ (0:m-1));  P = lsqvce.kernel.lawInverse(Sig);
+    B = randn(rs, m * d, n);  B(:, 2) = 1e4 * B(:, 2);      % the units differ
+    E = chol(Sig, 'lower') * randn(rs, m, d);
+    E(30, :) = E(30, :) + [9 -7];  E(31, 1) = E(31, 1) + 5;
+    l = reshape(E.', [], 1);
+    ex = false(m, d);  ex(12, 1) = true;
+    exRow = reshape(ex.', [], 1);
+    B(exRow, :) = 0;  l(exRow) = 0;
+    N0 = diag([3 0 0 1 0]);
+    full = kron(Sig, eye(d));                               % epoch-major
+    [y, Q] = solveOn(find(~exRow));
+    v = reshape(l - B * y, d, m).';
+    [z, del, s] = lsqvce.kernel.epochSnoop(P, v, B, Q, ex, 4);
+    tc.verifyEqual(find(del).', [30 31]);
+    [yK, QK] = solveOn(find(~exRow & ~reshape(repmat(del.', d, 1), [], 1)));
+    K = find(~exRow & ~reshape(repmat(del.', d, 1), [], 1));
+    W = inv(full(K, K));
+    g = W * (l(K) - B(K, :) * yK);
+    R = W - W * B(K, :) * QK * B(K, :).' * W;
+    w = nan(m * d, 1);  w(K) = g ./ sqrt(diag(R));
+    w = reshape(w, d, m).' / s;
+    one = sum(isfinite(w), 2) == 1;                         % the epoch with one axis
+    tc.verifyEqual(find(one).', 12);
+    tc.verifyEqual(z(12), w(12, 2), 'RelTol', 1e-9);        % tol: two exact solves
+    k = find(~del & ~one);
+    want = sqrt(2) * erfcinv(gammainc(sum(w(k, :).^2, 2) / 2, 1, 'upper'));
+    tc.verifyEqual(abs(z(k)), want, 'RelTol', 1e-9);        % tol: as above
+    function [y, Q] = solveOn(K)
+        W = inv(full(K, K));
+        Q = inv(N0 + B(K, :).' * W * B(K, :));
+        y = Q * (B(K, :).' * W * l(K));
+    end
+end
+function testEpochSnoopUsesTheArcsOwnScale(tc)
+% categories: metamorphic, robustness, contract
+% The statistic does not know the declared level: a law ten times too large (a
+% stream weighted down on purpose) gives the same z and the same epochs, also with a
+% fifth of the epochs disturbed; an epoch that alone determines a parameter is not judged.
+    m = 400;  rs = RandStream('mt19937ar', 'Seed', 5);
+    v = randn(rs, m, 3);  bad = 5:5:m;
+    v(bad, :) = v(bad, :) + 30;
+    [z1, d1, s1] = lsqvce.kernel.epochSnoop(eye(m), v, zeros(3 * m, 0), [], false(m, 3), 6);
+    [z2, d2, s2] = lsqvce.kernel.epochSnoop(eye(m) / 100, v, zeros(3 * m, 0), [], false(m, 3), 6);
+    tc.verifyEqual(find(d1).', bad);
+    tc.verifyEqual(d2, d1);
+    tc.verifyEqual(z2, z1, 'RelTol', 1e-12);                % tol: rounding of the factor
+    tc.verifyEqual(s2, s1 / 10, 'RelTol', 1e-12);           % tol: as above
+    B = zeros(m, 1);  B(7) = 1;
+    z = lsqvce.kernel.epochSnoop(eye(m), v(:, 1), B, 1, false(m, 1), Inf);
+    tc.verifyTrue(isnan(z(7)) && nnz(isnan(z)) == 1);
+    [z, del, s] = lsqvce.kernel.epochSnoop(eye(4), ones(4, 1), zeros(4, 0), [], true(4, 1), 3);
+    tc.verifyTrue(all(isnan(z)) && ~any(del) && isnan(s));
+    tc.verifyError(@() lsqvce.kernel.epochSnoop(eye(4), ones(3, 1), zeros(3, 0), [], false(3, 1), 3), ...
+        'lsqvce:epochSnoop:badSize');
+end

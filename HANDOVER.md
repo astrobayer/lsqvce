@@ -14978,3 +14978,25 @@ The owner, 2026-12-21: "Adopt for all messaging in all repos the attached functi
 - `optionSet`'s printed table goes through the logbook; the `disp` methods of `Options` and `TaskDefinition` are exempt (`tests/optionsExempt.txt`).
 
 Predicted: the fast tier + 10 (`tLogbook` 7, `tOptionsConformance` 3): **923** (913 at WP-207). **Postflight on matthiaspc at `b1f6e94`: 921 / 923, 2 failed, and the gate's coverage check refused `tLogbook`** (a suite that ran without a `test_*.m`/`tOptions*.m` file): `test_options/testKnobCountIsDeliberate` pinned 17 Options fields (now 19), and `tOptionsConformance` read `Results`' `function disp(obj)` as a call (the class's `disp` prints through `util.log`; exempted like `Options` and `TaskDefinition`); `runTest_lsqvce` counts `tLogbook.m` among the suites on disk. The count is the prediction. **Postflight at `44eb23e`: `runTest_lsqvce` green, 923 / 923** (matthiaspc, scratch clones, every setup `Save=false`, `pathdef.m` unchanged). `tools/audit_tree.py` clean; Manual and API reference rebuilt (pandoc in the container).
+
+### 12.143 WP-210 — the epochs of a first solution tested, and a switch for the tests (2026-12-29, model Claude Opus 5.6, matthiaspc and CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 210 | `R.residuals(Snoop=)`: Baarda's data snooping per epoch of a solved, correlated arc on its own robust scale (`lsqvce.kernel.epochSnoop`); `Diagnostics.Test = "none"` | 209 | **DONE** (2026-12-29; PR #268; v10.2.0) |
+
+The owner, 2026-12-29, on routeB's monthly solve, whose outlier rule is a multiple of the residuals' scatter while lsqvce's tests ran beside it unused (about 35 % of the solve): "Wouldn't it be better to run it in the first, skip the found observations and then skip the test. That was the idea of the test. Find gross outliers, remove or downweight them and get a better solution"; on the plan of this work package: "Go".
+
+**Why `R.diag` / `R.snoop` could not serve.** (1) They work on whitened rows. Under a coloured law a whitened row is a combination of epochs, so a flagged row names no epoch to exclude. (2) One scale (`s0`, or one MAD) for all streams: a stream declared with ten times its scatter, on purpose, because its errors are correlated, is tested against the wrong size.
+
+**What is true now.**
+- `lsqvce.kernel.epochSnoop(P, v, B, Q, excl, thr)`: g = P v, R = P - P B Q B' P, w_i = g_i / sqrt(R_ii); the largest epoch beyond the threshold is deleted (one rank-one update of g and R per row), the rest tested again. Q is the cofactor of the local parameters with the commons fixed (`BlockAccumulator.localCovariance` with a zero C_xx), so it holds the other arcs and the priors; `wSnoop` estimates the arc's parameters from the arc alone and is given its scale. The scale is the arc's: sqrt(median(w'w / median chi^2_d)).
+- Not in R: the commons' uncertainty. Exact, it is the cost that made `diagnose` expensive (nc^2 per row); left out, w is too small by about half the commons' share of the observations.
+- `R.residuals(Snoop=thr)` adds `.z`, `.snooped`, `.scale` to the series, in the pass it makes anyway. A law without a covariance over epochs (a dense whitener, a vector-AR law) is refused.
+- `Diagnostics.Test = "none"`: no second pass; the solution bitwise the same; the readers that judge the tests refuse (`lsqvce:Results:noTests`).
+
+**Verification.** The statistic after deletions against the adjustment solved again without the epochs, two axes sharing parameters, one row excluded, prior information: 1e-9 relative. Predicted: the fast tier + 4 = **927**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 927/927, 33/33 suites (the first run was red on a warning of the new test's own fixture, a three-axis arc without `Sigma`). `ci.yml` tier=docs green (run 52489810273).
+
+**Found, not of this package.** `test_vcePolicy/testHuberKeepsTheCleanLevel` (level -1.94 %, sigma0^2 -1.15e-4) and `test_helpExamples/testEveryHelpExampleRuns` (the examples of the carried `logbook` and `optionsEntry`) fail on `main` f28473f as well; both are points of the deep list, which the gate does not run.
+
+**Manual.** Built here with pandoc 3.11 and carried over to the committed build of 3.1.3 as a three-way merge (`ci.yml` tier=docs compares it byte for byte); the PDFs by WSL's xelatex.

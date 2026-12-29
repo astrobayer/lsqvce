@@ -123,7 +123,7 @@ settings belong to the `Diagnostics` option group:
 | `Beta` | `0.2` | type-II error for the MDB (power 0.8) |
 | `RMin` | `0.01` | redundancy number at or below which an observation is **uncontrolled**: its `w` is set to 0 and its MDB to `Inf` |
 | `RWeak` | `0.1` | redundancy number below which an observation is **weakly controlled** |
-| `Test` | `"auto"` | `"pope"` (studentised by the estimated `s0`), `"baarda"` (by the a-priori sigma0), `"mad"` (by a robust MAD scale); `"auto"` selects `"pope"` |
+| `Test` | `"auto"` | `"pope"` (studentised by the estimated `s0`), `"baarda"` (by the a-priori sigma0), `"mad"` (by a robust MAD scale); `"auto"` selects `"pope"`; `"none"` runs no test and saves the second pass (a fit that is solved again, or judged elsewhere) |
 | `RobustCheck` | `true` | also form the MAD scale and the contamination gauge |
 | `Store` | `"all"` | keep every per-observation vector, or only the `"flagged"` ones, or `"none"` |
 | `NWorst` | `1000` | how many largest-`|w|` observations are retained (`R.diag.worstW`, `.worstIdx`) |

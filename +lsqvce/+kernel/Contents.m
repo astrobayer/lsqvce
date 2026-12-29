@@ -17,6 +17,7 @@
 %   redundancyLags       - redundancy per lag without the dense W^-1
 %   truncationDeficit    - the redundancy a robust sample loses to its truncation
 %   winsorDeficit        - Huber's winsorisation of an arc and the redundancy it costs
+%   epochSnoop           - data snooping of a solved arc's epochs, on its robust scale
 %   wSnoop               - Baarda's w per epoch with iterative data snooping
 %   separableWhiten      - separable (temporal x axis) whitening
 %   stat                 - distributions and test thresholds, base MATLAB only

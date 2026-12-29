@@ -1508,6 +1508,7 @@ function out = batchOf(dayFcn, arcs, cov, day, obsType, arcID, runOpt)
     [cm, optC] = deleteExcludedRows(out, cm, optC, runOpt, isVar, d);
     [out.Cfcn, out.Wfcn, info] = lsqvce.engine.covModel(cm, out.t, optC);
     out.filterMemory = info.filterMemory;
+    if isVar, out.rowLaw = true; end                    % WP-210: Cfcn is over rows, not epochs
     if ~isempty(epochW) && ~isVar && any(exEp)          % the nugget above was applied
         % WP-133 (review 3 findings 14/18): the d rows of a rejected epoch are
         % not observations -- out of the solve's dof, 'rejected' in the verdict

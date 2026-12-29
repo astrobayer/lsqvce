@@ -18,6 +18,7 @@ lsqvce:Results:noAccumulator,Results,error,v4.0
 lsqvce:Results:noCovariance,Results,error,v4.0
 lsqvce:Results:noHistory,Results,error,v4.0
 lsqvce:Results:noPerObservation,Results,error,v6.5.0
+lsqvce:Results:noTests,Results,error,v10.2.0
 lsqvce:Results:noVPv,Results,error,v4.0
 lsqvce:Results:compareEstimatedWeights,Results,error,v6.28.0
 lsqvce:Results:tableMismatch,Results,error,v4.0
@@ -166,6 +167,7 @@ lsqvce:verdict:needKeepLocal,engine.verdict,error,v8.0.0
 lsqvce:verdict:noSystems,engine.verdict,error,v8.0.0
 lsqvce:ellipse:badPair,engine.verdict,error,v4.0
 lsqvce:ellipse:samePair,engine.verdict,error,v4.0
+lsqvce:epochSnoop:badSize,kernel.epochSnoop,error,v10.2.0
 lsqvce:fit:badArcs,engine.declaration,error,v4.0
 lsqvce:fit:badEstimate,engine.fitDeclaration,error,v4.0
 lsqvce:fit:badGroups,engine.fitDeclaration,error,v7.2
@@ -277,7 +279,9 @@ lsqvce:redundancyLags:badLocal,kernel.redundancyLags,error,v4.0
 lsqvce:redundancyLags:badUiZ,kernel.redundancyLags,error,v4.0
 lsqvce:redundancyLags:badW,kernel.redundancyLags,error,v4.0
 lsqvce:residuals:badSol,engine.residuals,error,v4.0
+lsqvce:residuals:noEpochLaw,engine.private.snoopArc,error,v10.2.0
 lsqvce:residuals:noStore,engine.residuals,error,v4.0
+lsqvce:residuals:snoopNeedsSeries,engine.residuals,error,v10.2.0
 lsqvce:residuals:sigma0Mismatch,engine.residuals,warning,v4.0
 lsqvce:residuals:supersedesSol,engine.residuals,warning,v4.0
 lsqvce:resolveNc:conflict,engine.resolveNc,error,v4.0
