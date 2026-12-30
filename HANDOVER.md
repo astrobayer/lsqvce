@@ -15054,7 +15054,7 @@ The owner, 2026-12-29, in a routeB session on daily gravity fields to degree 31 
 
 | WP | title | depends on | status |
 |----|-------|-----------|--------|
-| 213 | `lsqvce.solveLinkedDays(..., 'Probe', p)`: known noise as a second observation vector; `.vProbe` in `R.linkedResiduals` | 212 | **DONE** (2026-12-30; PR #PRNO; v10.4.0) |
+| 213 | `lsqvce.solveLinkedDays(..., 'Probe', p)`: known noise as a second observation vector; `.vProbe` in `R.linkedResiduals` | 212 | **DONE** (2026-12-30; PR #271; v10.4.0) |
 
 The owner, 2026-12-30, in the routeB session, on the noise model of the ranging: "Go for option 2" (the share of noise per month from a second right-hand side of the same solve, rather than a stored table).
 
@@ -15065,4 +15065,4 @@ The owner, 2026-12-30, in the routeB session, on the noise model of the ranging:
 - The data's solution, redundancy, likelihood and residuals are those of the fit without the probe. The run's own `R.x` has the probe as an unknown: it is a by-product here.
 - A column with a prior is refused as a probe.
 
-**Verification.** `testAProbeIsTheSolutionOfItsOwnData`: the data's solution against the run without probes, and two probes against runs whose observations are the probe (x, departures, residuals; 1e-9). Predicted: the fast tier 933 + 1 = **934**. MEASURED
+**Verification.** `testAProbeIsTheSolutionOfItsOwnData`: the data's solution against the run without probes, and two probes against runs whose observations are the probe (x, departures, residuals; 1e-9). Predicted: the fast tier 933 + 1 = **934**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 934/934, 34/34 suites.
