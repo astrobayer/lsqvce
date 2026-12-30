@@ -45,8 +45,7 @@ end
 function testEveryHelpExampleRuns(tc)
 % categories: robustness
     % Every failure is collected before any is reported: a run that stops at
-    % the first broken example hides the others. The files common to all toolboxes
-    % (+internal) write "demoBox" for the toolbox that carries them: lsqvce here.
+    % the first broken example hides the others.
     ex = tc.TestData.ex;
     skip = exemptions();
     tmp = tempname;  mkdir(tmp);
@@ -61,7 +60,7 @@ function testEveryHelpExampleRuns(tc)
         s0 = rng;
         rng(0, 'twister');
         try
-            runExample(strrep(ex(k).code, 'demoBox.', 'lsqvce.'));
+            runExample(ex(k).code);
             nRun = nRun + 1;
         catch ME
             bad{end+1} = sprintf('%s (line %d; %s: %s)', ex(k).key, ex(k).line, ...
