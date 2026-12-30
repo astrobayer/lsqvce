@@ -1,6 +1,14 @@
 # lsqvce release notes
 
 
+## 10.4.0 — 2026-12-30 (WP-213)
+
+- `lsqvce.solveLinkedDays(..., 'Probe', p)`: a known noise as a second observation vector, solved
+  with the same factor as the data. `R.linkedResiduals(L)` returns its residuals beside the data's
+  (`.vProbe`), so the share of noise that the parameters absorb is known at every frequency. The
+  solution of the data does not change.
+
+
 ## 10.3.0 — 2026-12-29 (WP-212)
 
 - `lsqvce.solveLinkedDays(C, columns, sigma, correlationDays)`: common parameters that vary from

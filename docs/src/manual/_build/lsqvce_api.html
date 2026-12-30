@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 10.3.0 — API Reference</title>
+  <title>lsqvce 10.4.0 — API Reference</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 10.3.0 — API Reference</h1>
+<h1 class="title">lsqvce 10.4.0 — API Reference</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -2475,7 +2475,13 @@ day and a backward pass. <code>sigma</code> and
 <tr class="even">
 <td><code>L.locals</code></td>
 <td>per system and day <code>.sysID</code>, <code>.day</code>,
-<code>.localIdx</code>, <code>.y</code>, <code>.Cyy</code></td>
+<code>.localIdx</code>, <code>.y</code>, <code>.Cyy</code>,
+<code>.yProbe</code></td>
+</tr>
+<tr class="odd">
+<td><code>L.probe</code></td>
+<td>with <code>Probe</code>: <code>.column</code>, <code>.x</code>,
+<code>.departure</code> of every probe</td>
 </tr>
 </tbody>
 </table>
@@ -2483,6 +2489,15 @@ day and a backward pass. <code>sigma</code> and
 are predicted from the others, and <code>L.mean</code> is then the mean
 over all of them. <code>R.linkedResiduals(L)</code> returns the
 residuals.</p>
+<p><code>'Probe', p</code> shows how much of the noise the parameters
+absorb. A probe is a second observation vector, noise of a known
+spectrum, sent through the same solution. Declare it as a common
+parameter whose partials are the noise and name its column: it is then
+no unknown (<code>L.x(p)</code> is 0), the data’s solution is that of
+the fit without it, and <code>.sys(k).obs(j).vProbe</code> of
+<code>R.linkedResiduals(L)</code> holds what the solution leaves of the
+noise. The ratio of the two spectra is the share left at each
+frequency.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -2515,15 +2530,20 @@ parameters</td>
 or outside its range</td>
 </tr>
 <tr class="odd">
+<td><code>lsqvce:solveLinkedDays:badProbe</code></td>
+<td><code>Probe</code> holds no distinct common columns, one of
+<code>columns</code>, one with a prior, or all of them</td>
+</tr>
+<tr class="even">
 <td><code>lsqvce:solveLinkedDays:badDays</code></td>
 <td><code>Days</code> not finite and distinct, or without a day of
 <code>C</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:solveLinkedDays:rankDeficient</code></td>
 <td>the days together do not determine the common parameters</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:Results:notLinked</code></td>
 <td><code>linkedResiduals</code> got something else than this output for
 this run</td>
@@ -5001,6 +5021,7 @@ the days linked by a prior.</p>
 
   out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays)
   out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays, &#39;Days&#39;, days)
+  out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays, &#39;Probe&#39;, p)
 
   A fit has one value of every common parameter for all its days. Here the
   parameters named by columns may depart from it, day by day: day k observes
@@ -5023,6 +5044,14 @@ the days linked by a prior.</p>
   covariances. The cost is O(D (nc + 2 nd)^3) for D days, nc common and nd
   varying parameters.
 
+  PROBES. How much of the noise do the parameters absorb? A probe is a second
+  observation vector n, known noise, sent through the same solution. It enters
+  the fit as a common parameter: its partials are n. &#39;Probe&#39; names that column.
+  It is then no unknown here: x(p) is 0, and the solution of n (weights and
+  priors as the data&#39;s, the priors&#39; values zero) is in out.probe. The spectrum
+  of R.linkedResiduals(out)&#39;s .vProbe against that of n is the share of noise
+  left at each frequency.
+
   INPUT
     C        1x1 struct   R.contributions() of a linear fit, Backend &quot;qr&quot;
     columns  1 x nd | nd x 1   indices of the common parameters that vary, distinct
@@ -5036,6 +5065,8 @@ the days linked by a prior.</p>
     &#39;Days&#39;    1 x M double  the day numbers to solve for: every day of C.days and
                       any without data, whose departure is then predicted
                       from the others ([]: the days of C)
+    &#39;Probe&#39;   1 x P double  common columns that are observation vectors of their
+                      own and not unknowns ([]: none); none of columns
 
   OUTPUT
     out.x        nc x 1   the common parameters: where columns vary, the
@@ -5060,6 +5091,10 @@ the days linked by a prior.</p>
     out.priorVPv 1x1      the departures&#39; share of vPv
     out.locals   struct array, one per system and day: .sysID, .day,
                           .localIdx (the system&#39;s local indices), .y, .Cyy
+    out.probe    1 x P struct  the probes&#39; solutions: .column, .x (nc x 1, as
+                          out.x, with -1 at the probe&#39;s own column: its
+                          residuals are -A x - B y), .departure (nd x M). The
+                          locals&#39; are out.locals.yProbe (one column per probe)
     out.weights  1x1      C.weights
   R.linkedResiduals(out) returns the residuals of this solution.
 
@@ -5080,7 +5115,9 @@ the days linked by a prior.</p>
     departures&#39; covariance in the observations&#39;, solved by its Cholesky
     factor) x, the departures, their covariances and the mean agree to 1e-9
     relative, differences of the likelihood to 1e-8 (test_linkedDays
-    (testEqualsTheDenseGeneralisedLeastSquares)). With sigma toward 0 it is
+    (testEqualsTheDenseGeneralisedLeastSquares)). A probe&#39;s solution is that
+    of a run whose data are the probe, to 1e-9 relative
+    (testAProbeIsTheSolutionOfItsOwnData). With sigma toward 0 it is
     LSQVCE.SOLVECONTRIBUTIONS, with correlationDays 0 a fit with one free
     set of parameters per day under its prior (testTheLimitsAreKnownFits).
 
@@ -5092,6 +5129,8 @@ the days linked by a prior.</p>
     lsqvce:solveLinkedDays:badColumns       columns are not distinct indices 1..C.nc
     lsqvce:solveLinkedDays:badProcess       sigma or correlationDays of another size, or
                                             outside its range
+    lsqvce:solveLinkedDays:badProbe         Probe holds no distinct common columns, one of
+                                            columns, one with a prior, or all of them
     lsqvce:solveLinkedDays:badDays          Days not finite and distinct, or without a day of C
     lsqvce:solveLinkedDays:rankDeficient    the days together do not determine x
 
@@ -7382,492 +7421,498 @@ the cause.</p>
 <td>v10.3.0</td>
 </tr>
 <tr class="odd">
+<td><code>lsqvce:solveLinkedDays:badProbe</code></td>
+<td>solveLinkedDays</td>
+<td>error</td>
+<td>v10.4.0</td>
+</tr>
+<tr class="even">
 <td><code>lsqvce:solveLinkedDays:badProcess</code></td>
 <td>solveLinkedDays</td>
 <td>error</td>
 <td>v10.3.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:solveLinkedDays:needsFactor</code></td>
 <td>solveLinkedDays</td>
 <td>error</td>
 <td>v10.3.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:solveLinkedDays:rankDeficient</code></td>
 <td>solveLinkedDays</td>
 <td>error</td>
 <td>v10.3.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:stat:badDof</code></td>
 <td>kernel.stat</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:stat:badProb</code></td>
 <td>kernel.stat</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:stat:sizeMismatch</code></td>
 <td>kernel.stat</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:streamContribution:badSol</code></td>
 <td>engine.streamContribution</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:streamContribution:cNotPD</code></td>
 <td>engine.streamContribution</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:streamContribution:noArcs</code></td>
 <td>engine.streamContribution</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:streamContribution:noStore</code></td>
 <td>engine.streamContribution</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:synthLoader:badArc</code></td>
 <td>engine.synthLoader</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:synthLoader:noNoiseModel</code></td>
 <td>engine.synthLoader</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:synthLoader:robustFactors</code></td>
 <td>engine.synthLoader</td>
 <td>error</td>
 <td>v6.22.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:systematic:badCovariate</code></td>
 <td>engine.verdict</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:systematic:lbUnreliable</code></td>
 <td>engine.verdict</td>
 <td>warning</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:systematic:noResiduals</code></td>
 <td>engine.verdict</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:systematic:tooFew</code></td>
 <td>engine.verdict</td>
 <td>warning</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:toeplitzCofactor:badVariance</code></td>
 <td>kernel.toeplitzCofactor</td>
 <td>warning</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:toeplitzCofactor:empty</code></td>
 <td>kernel.toeplitzCofactor</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:toeplitzCofactor:notACV</code></td>
 <td>kernel.toeplitzCofactor</td>
 <td>warning</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:traceEstimate:badOperator</code></td>
 <td>engine.traceEstimate</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:traceEstimate:needSize</code></td>
 <td>engine.traceEstimate</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:traceEstimate:notSquare</code></td>
 <td>engine.traceEstimate</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:traceEstimate:sizeMismatch</code></td>
 <td>engine.traceEstimate</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:truncationDeficit:badSize</code></td>
 <td>kernel.truncationDeficit</td>
 <td>error</td>
 <td>v6.34.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:winsorDeficit:badSize</code></td>
 <td>kernel.winsorDeficit</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:winsorDeficit:badTuning</code></td>
 <td>kernel.winsorDeficit</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:log:badKey</code></td>
 <td>util.log</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:varACV:badA</code></td>
 <td>kernel.varACV</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:varACV:notStationary</code></td>
 <td>kernel.varACV</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:varWhiten:badA</code></td>
 <td>kernel.varWhiten</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:varWhiten:badSigma</code></td>
 <td>kernel.varWhiten</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:varWhiten:badStartup</code></td>
 <td>kernel.varWhiten</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:varWhiten:notWholeEpochs</code></td>
 <td>kernel.varWhiten</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:vce:badAccFcn</code></td>
 <td>engine.vce</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:vce:badInitialSigma</code></td>
 <td>engine.vce</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:vce:groupMismatch</code></td>
 <td>engine.vce</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:vce:hutchGroupMismatch</code></td>
 <td>engine.vce</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:vce:lowRedundancy</code></td>
 <td>engine.vce</td>
 <td>warning</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:vce:notConverged</code></td>
 <td>engine.vce</td>
 <td>warning</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:verbosity:badLevel</code></td>
 <td>util.verbosity</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:verbosity:badTag</code></td>
 <td>util.verbosity</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:wSnoop:badSize</code></td>
 <td>kernel.wSnoop</td>
 <td>error</td>
 <td>v6.34.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:whittle:badG</code></td>
 <td>kernel.whittle</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:whittle:notPD</code></td>
 <td>kernel.whittle</td>
 <td>error</td>
 <td>v4.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:covModel:badNugget</code></td>
 <td>engine.covModel</td>
 <td>error</td>
 <td>v6.6.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:covModel:nuggetNeedsWholeArc</code></td>
 <td>engine.covModel</td>
 <td>error</td>
 <td>v6.6.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:redundancyLags:badNugget</code></td>
 <td>kernel.redundancyLags</td>
 <td>error</td>
 <td>v6.6.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:BlockAccumulator:noRedundancy</code></td>
 <td>engine.BlockAccumulator</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:BlockAccumulator:notBlockDiagonal</code></td>
 <td>engine.BlockAccumulator</td>
 <td>warning</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:BlockAccumulator:duplicateDay</code></td>
 <td>engine.BlockAccumulator</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:BlockAccumulator:mixedIdTypes</code></td>
 <td>engine.BlockAccumulator</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:CommonPrior:zeroRow</code></td>
 <td>engine.CommonPrior</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:arcVarianceFactors:held</code></td>
 <td>engine.arcVarianceFactors</td>
 <td>warning</td>
 <td>v6.21.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:armaACV:truncated</code></td>
 <td>kernel.armaACV</td>
 <td>warning</td>
 <td>v6.21.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:covModel:unevenGrid</code></td>
 <td>engine.covModel</td>
 <td>warning</td>
 <td>v6.21.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:crossCorr:badLength</code></td>
 <td>kernel.crossCorr</td>
 <td>error</td>
 <td>v6.21.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:gcvLambda:badData</code></td>
 <td>engine.gcvLambda</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:gcvLambda:nullUnobserved</code></td>
 <td>engine.gcvLambda</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:duplicateName</code></td>
 <td>SystemDefinition, TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:SystemDefinition:badName</code></td>
 <td>SystemDefinition</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:badValid</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:TaskDefinition:infoRows</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:badHandle</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:TaskDefinition:missingArgument</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:SystemDefinition:missingArgument</code></td>
 <td>SystemDefinition</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:TaskDefinition:priorTarget</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:badGroups</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.2</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:TaskDefinition:wrongKind</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:SystemDefinition:badArcs</code></td>
 <td>SystemDefinition</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:SystemDefinition:badId</code></td>
 <td>SystemDefinition</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:TaskDefinition:incomplete</code></td>
 <td>TaskDefinition</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:SystemDefinition:incomplete</code></td>
 <td>SystemDefinition</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:DayContext:unknownName</code></td>
 <td>DayContext</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:DayContext:arcRequired</code></td>
 <td>DayContext</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:DayContext:mixedTables</code></td>
 <td>DayContext</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:DayContext:badReturn</code></td>
 <td>DayContext</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:DayData:localAndB</code></td>
 <td>DayData</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:DayData:badLocal</code></td>
 <td>DayData</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:DayData:badArc</code></td>
 <td>DayData</td>
 <td>error</td>
 <td>v8.0.0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>lsqvce:fit:structDeclaration</code></td>
 <td>fit</td>
 <td>error</td>
 <td>v7.0.0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>lsqvce:Results:structDeclaration</code></td>
 <td>Results</td>
 <td>error</td>

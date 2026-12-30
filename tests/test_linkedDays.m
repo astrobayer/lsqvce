@@ -1,5 +1,5 @@
 function tests = test_linkedDays
-%TEST_LINKEDDAYS  Unit tests of lsqvce.solveLinkedDays and R.linkedResiduals (WP-212).
+%TEST_LINKEDDAYS  Unit tests of lsqvce.solveLinkedDays and R.linkedResiduals (WP-212; probes: WP-213).
 %
 %   The reference is the same model solved another way: the departures are not
 %   unknowns but part of the observations' covariance, V = s^2 I + Z S Z' (S the
@@ -103,6 +103,46 @@ function testResidualsTakeEveryDaysOwnParameters(tc)
     tc.verifySize(res.sys.obs(1).z, [numel(res.sys.obs(1).v) 1]);
 end
 
+function testAProbeIsTheSolutionOfItsOwnData(tc)
+% categories: reference, contract
+    % two probes as common parameters: the data's solution is that of the run without them,
+    % and each probe's that of a run whose observations are the probe (its prior value zero)
+    J = [4 2];  days = tc.TestData.days;  span = {'Days', [days 9]};
+    noise = @(day, q) randn(RandStream('twister', 'Seed', 1000 * q + day), 40, 1);
+    R = lsqvce.fit(linkedTask(days, [], @(day) [noise(day, 1), noise(day, 2)]), Verbose=false);
+    L = lsqvce.solveLinkedDays(R.contributions(), J, 0.5, 6, 'Probe', [6 7], span{:});
+    plain = lsqvce.solveLinkedDays(tc.TestData.C, J, 0.5, 6, span{:});
+    % tol: 1e-9 relative, the bound of the dense comparison
+    tol = {'RelTol', 1e-9, 'AbsTol', 1e-11};
+    tc.verifyEqual(L.x, [plain.x; 0; 0], tol{:});
+    tc.verifyEqual(L.Cmean, blkdiag(plain.Cmean, zeros(2)), tol{:});
+    tc.verifyEqual(L.departure, plain.departure, tol{:});
+    tc.verifyEqual([L.r L.sigma0], [plain.r plain.sigma0], tol{:});
+    tc.verifyEqual(L.logLikelihood, plain.logLikelihood, tol{:});
+    lastwarn('');
+    res = R.linkedResiduals(L, Verbose=false);
+    [~, id] = lastwarn;
+    tc.verifyEmpty(id, 'the residual pass agrees with the solution');
+    % tol: 1e-9 relative, the pass's own agreement bound is 1e-6
+    tc.verifyEqual(res.sigma0, plain.sigma0, 'RelTol', 1e-9);
+    for q = 1:2
+        own = lsqvce.fit(linkedTask(days, [], [], @(day) noise(day, q)), Verbose=false);
+        Lq = lsqvce.solveLinkedDays(own.contributions(), J, 0.5, 6, span{:});
+        tc.verifyEqual(L.probe(q).x(1:5), Lq.x, tol{:});
+        tc.verifyEqual(L.probe(q).departure, Lq.departure, tol{:});
+        v = own.linkedResiduals(Lq, Verbose=false);
+        for j = 1:numel(days)
+            % tol: rounding of residuals of order 1
+            tc.verifyEqual(res.sys.obs(j).vProbe(:, q), v.sys.obs(j).v, 'AbsTol', 1e-10);
+        end
+    end
+    tc.verifyEmpty(own.linkedResiduals(Lq, Verbose=false).sys.obs(1).vProbe);
+    f = @(p) lsqvce.solveLinkedDays(R.contributions(), J, 0.5, 6, 'Probe', p);
+    for bad = {8, [6 6], 4, 5, [1 3 5 6 7]}           % none, twice, varies, has a prior
+        tc.verifyError(@() f(bad{1}), 'lsqvce:solveLinkedDays:badProbe');
+    end
+end
+
 function testRefusals(tc)
 % categories: contract, robustness
     C = tc.TestData.C;  R = tc.TestData.R;
@@ -140,14 +180,18 @@ function [A, B, l] = dayData(day)
     l = A * x + B * [day; -1] + 0.2 * randn(s, 40, 1);
 end
 
-function task = linkedTask(days, dailySigma)
-%LINKEDTASK  The days as a task; with dailySigma two parameters more per day, under that prior.
+function task = linkedTask(days, dailySigma, probe, own)
+%LINKEDTASK  The days as a task; with dailySigma two parameters more per day, under that prior;
+%   with probe(day) (40 x P) as many common parameters more; own(day) replaces the observations.
     task = lsqvce.TaskDefinition(Days=days);
+    probes = nargin > 2 && ~isempty(probe);
+    replaced = nargin > 3;
     task.addCommon("p" + (1:5));
+    if probes, task.addCommon("probe" + (1:size(probe(1), 2))); end
     task.addPrior("p5", On="^p5$", Value=0, Sigma=2);
     sys = task.addSystem("gauge");
     sys.addLocal(["bias" "drift"], Scope="day");
-    daily = nargin > 1;
+    daily = nargin > 1 && ~isempty(dailySigma);
     if daily
         sys.addLocal(["d2" "d4"], Scope="day");
         sys.addPrior("daily", On="^d[24]$", Value=0, Sigma=dailySigma);
@@ -156,6 +200,8 @@ function task = linkedTask(days, dailySigma)
 
     function out = build(day, ctx)
         [A, B, l] = dayData(day);
+        if probes, A = [A, probe(day)]; end
+        if replaced, l = own(day); end
         partials = {["bias" "drift"], B};
         if daily, partials(2, :) = {["d2" "d4"], A(:, [2 4])}; end
         out = ctx.newDay().addArc(A, l, (1:numel(l)).', Local=partials);

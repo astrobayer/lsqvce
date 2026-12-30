@@ -96,6 +96,8 @@ sol   acc.solve()&#x27;s struct (.xLin: GN&#x27;s linearisation point; .truncati
                           (with &#x27;Snoop&#x27;: .z the statistic in units of .scale, per epoch,
                           NaN where not tested; .snooped the epochs beyond the
                           threshold; [] else)
+                          (.vProbe: the residuals of the probes of
+                          LSQVCE.SOLVELINKEDDAYS, m x P; [] without)
   res.vPv, res.r, res.s0sq, res.sigma0    recomputed globally (vPv is
                           v&#x27;Pv, r the redundancy, s0sq = v&#x27;Pv/r,
                           sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH

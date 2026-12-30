@@ -455,7 +455,8 @@ classdef Results < handle
         %   L = lsqvce.solveLinkedDays(R.contributions(), ...). As R.residuals, with
         %   every day's own common parameters, L.x plus the day's departure; .sys(k).y
         %   and .Cyy are L.locals' (zeros in .Cyy between two days), .vPv holds the
-        %   departures' prior (L.priorVPv).
+        %   departures' prior (L.priorVPv). With probes in L (option 'Probe') every
+        %   .sys(k).obs(j).vProbe holds their residuals, one column per probe (WP-213).
         %   INPUT   L  1x1 struct   lsqvce.solveLinkedDays' output for this run
         %   OPTIONS and OUTPUT  R.residuals'
         %   ERRORS  lsqvce:Results:noAccumulator      no accumulator on this Results

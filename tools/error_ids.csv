@@ -319,6 +319,7 @@ lsqvce:solveContributions:badMultiplicity,solveContributions,error,v6.35.0
 lsqvce:solveLinkedDays:badColumns,solveLinkedDays,error,v10.3.0
 lsqvce:solveLinkedDays:badContributions,solveLinkedDays,error,v10.3.0
 lsqvce:solveLinkedDays:badDays,solveLinkedDays,error,v10.3.0
+lsqvce:solveLinkedDays:badProbe,solveLinkedDays,error,v10.4.0
 lsqvce:solveLinkedDays:badProcess,solveLinkedDays,error,v10.3.0
 lsqvce:solveLinkedDays:needsFactor,solveLinkedDays,error,v10.3.0
 lsqvce:solveLinkedDays:rankDeficient,solveLinkedDays,error,v10.3.0
