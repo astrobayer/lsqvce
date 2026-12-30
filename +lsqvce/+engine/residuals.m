@@ -56,6 +56,8 @@ function res = residuals(acc, sol, varargin)
 %                             (with 'Snoop': .z the statistic in units of .scale, per epoch,
 %                             NaN where not tested; .snooped the epochs beyond the
 %                             threshold; [] else)
+%                             (.vProbe: the residuals of the probes of
+%                             LSQVCE.SOLVELINKEDDAYS, m x P; [] without)
 %     res.vPv, res.r, res.s0sq, res.sigma0    recomputed globally (vPv is
 %                             v'Pv, r the redundancy, s0sq = v'Pv/r,
 %                             sigma0 = sqrt(s0sq) the A-POSTERIORI value) -- WITH
@@ -176,6 +178,7 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
     % the zero step's residuals (the absolute x as the step: sigma0 623x too large)
     x   = sol.x(:) - lsqvce.util.getfielddef(sol, 'xLin', zeros(size(sol.x(:))));
     linked = lsqvce.util.getfielddef(sol, 'linked', []);     % solveLinkedDays' (WP-212)
+    probes = lsqvce.util.getfielddef(linked, 'probe', struct([]));    % its known noise (WP-213)
     ids = acc.systemIDs();
     if isempty(ids)
         error('lsqvce:residuals:noStore', ...
@@ -188,7 +191,7 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
 
     vPvTot  = 0;
     mTot    = 0;
-    nParTot = numel(x);
+    nParTot = numel(x) - numel(probes);        % a probe's column is data, no unknown
     otMap   = containers.Map('KeyType','char','ValueType','any');
     otKeys  = {};
 
@@ -207,8 +210,9 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
         if isempty(linked)
             y   = lsqvce.engine.BlockAccumulator.localSolveOf(st, x);   % WP-128: on the factor if kept
             Cyy = acc.localCovariance(ids(k), sol.Cxx, sol.s0sq);   % R7-40: the ONE formula
+            yProbe = [];
         else
-            [y, Cyy] = linkedLocals(linked, ids(k), st.nl);     % WP-212: each day's own commons
+            [y, Cyy, yProbe] = linkedLocals(linked, ids(k), st.nl, numel(probes));  % WP-212
         end
 
         S = struct('sysID', ids(k), 'y', y, 'Cyy', Cyy, ...
@@ -229,6 +233,7 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
             if ~isempty(linked)
                 xDay(linked.columns) = x(linked.columns) + linked.departure(:, linked.days == d);
             end
+            opt.probe = probeOfDay(probes, linked, d, yProbe);
             meta = st.dataFcn('meta', d, [], uo);
 
             dayType = struct('obsType', {}, 'm', {}, 'seconds', {});
@@ -306,14 +311,28 @@ opt = lsqvce.internal.optionsEntry("residuals", string.empty, varargin);
 end
 
 %==========================================================================
-function [y, Cyy] = linkedLocals(linked, sysID, nl)
+function [y, Cyy, yProbe] = linkedLocals(linked, sysID, nl, nProbe)
 %LINKEDLOCALS  The local parameters (nl x 1) of one system and their covariance from
 %   lsqvce.solveLinkedDays, day by day; between two days Cyy holds zeros (not computed).
-    y = zeros(nl, 1);  Cyy = zeros(nl);
+%   yProbe (nl x nProbe): those of the probes.
+    y = zeros(nl, 1);  Cyy = zeros(nl);  yProbe = zeros(nl, nProbe);
     for L = linked.locals(arrayfun(@(q) isequal(q.sysID, sysID), linked.locals))
         y(L.localIdx) = L.y;
         Cyy(L.localIdx, L.localIdx) = L.Cyy;
+        if nProbe > 0, yProbe(L.localIdx, :) = L.yProbe; end
     end
+end
+
+%==========================================================================
+function p = probeOfDay(probes, linked, day, yProbe)
+%PROBEOFDAY  The probes' parameters on one day: .x (nc x P) and .y (nl x P); [] without probes.
+    p = [];
+    if isempty(probes), return, end
+    X = [probes.x];
+    for q = 1:numel(probes)
+        X(linked.columns, q) = X(linked.columns, q) + probes(q).departure(:, linked.days == day);
+    end
+    p = struct('x', X, 'y', yProbe);
 end
 
 %==========================================================================
@@ -442,7 +461,8 @@ function [S, uo, otKeys] = arcPass(st, d, a, uo, x, y, S, otMap, otKeys, opt)
                    'nAxis', lsqvce.util.getfielddef(arc, 'nAxis', 1), ...   % R6 WP-105
                    'Cep', lsqvce.util.getfielddef(arc, 'Cep', []), ...
                    'excluded', logical(ex(:)), ...                       % WP-133
-                   'v', v, 'w', [], 'z', [], 'snooped', [], 'scale', []);   % WP-210
+                   'v', v, 'w', [], 'z', [], 'snooped', [], 'scale', [], 'vProbe', []);   % WP-210, WP-213
+        if ~isempty(opt.probe), e.vProbe = -arc.A * opt.probe.x - arc.B * opt.probe.y; end
         if opt.Whitened, e.w = w; end
         if opt.Snoop < Inf && ~lsqvce.util.priorStream.is(char(string(uo.obsType)))
             [e.z, e.snooped, e.scale] = snoopArc(arc, v, opt.Qll, uo, opt.Snoop);

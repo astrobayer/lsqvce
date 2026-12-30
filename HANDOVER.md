@@ -15049,3 +15049,20 @@ The owner, 2026-12-29, in a routeB session on daily gravity fields to degree 31 
 - One correlation time per column. A sum of a slow and a fast process was measured in routeB (January 2020): the likelihood reduces the fast part to 1 %.
 
 **Verification.** `test_linkedDays`, 5 points: the same model as a dense generalised least squares with the departures in the observations' covariance (x, departures, covariances, mean, locals 1e-9; likelihood differences 1e-8), the limits sigma -> 0 and tau = 0 against fits, the residuals, every refusal. Predicted: the fast tier 928 + 5 = **933**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 933/933, 34/34 suites.
+
+### 12.146 WP-213 — how much of the noise the parameters absorb: probes in the linked solution (2026-12-30, model Claude Opus 5.6, matthiaspc and CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 213 | `lsqvce.solveLinkedDays(..., 'Probe', p)`: known noise as a second observation vector; `.vProbe` in `R.linkedResiduals` | 212 | **DONE** (2026-12-30; PR #PRNO; v10.4.0) |
+
+The owner, 2026-12-30, in the routeB session, on the noise model of the ranging: "Go for option 2" (the share of noise per month from a second right-hand side of the same solve, rather than a stored table).
+
+**Why.** routeB estimates the noise of the ranging from the residuals of the month's solution. With daily fields to degree 31 the parameters absorb 32 to 46 % of the noise variance between 0.5 and 5.5 mHz (measured in routeB with two extra solves); the count of the monthly coefficients accounts for 13 %. A spectrum taken without that correction falls with every round.
+
+**What is true now.**
+- The probe enters the fit as a common parameter whose partials are the noise, so every accumulation, whitening and elimination of locals treats it as they do any column, and nothing in the engine changed for it. `Probe` takes that column out of the unknowns and to the right-hand sides of the filter.
+- The data's solution, redundancy, likelihood and residuals are those of the fit without the probe. The run's own `R.x` has the probe as an unknown: it is a by-product here.
+- A column with a prior is refused as a probe.
+
+**Verification.** `testAProbeIsTheSolutionOfItsOwnData`: the data's solution against the run without probes, and two probes against runs whose observations are the probe (x, departures, residuals; 1e-9). Predicted: the fast tier 933 + 1 = **934**. MEASURED

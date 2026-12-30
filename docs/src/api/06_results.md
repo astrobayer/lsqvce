@@ -102,10 +102,18 @@ unit.
 | `L.valueStd` | standard deviations of the days' values, x plus the departure |
 | `L.mean`, `L.Cmean` | x plus the mean departure over `L.days` |
 | `L.logLikelihood` | up to a constant of `C`: compares two choices of `sigma` and `correlationDays` |
-| `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy` |
+| `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy`, `.yProbe` |
+| `L.probe` | with `Probe`: `.column`, `.x`, `.departure` of every probe |
 
 `'Days', days` adds days without data: their departures are predicted from the others, and
 `L.mean` is then the mean over all of them. `R.linkedResiduals(L)` returns the residuals.
+
+`'Probe', p` shows how much of the noise the parameters absorb. A probe is a second observation
+vector, noise of a known spectrum, sent through the same solution. Declare it as a common
+parameter whose partials are the noise and name its column: it is then no unknown (`L.x(p)` is 0),
+the data's solution is that of the fit without it, and `.sys(k).obs(j).vProbe` of
+`R.linkedResiduals(L)` holds what the solution leaves of the noise. The ratio of the two spectra is
+the share left at each frequency.
 
 | identifier | cause |
 |---|---|
@@ -113,6 +121,7 @@ unit.
 | `lsqvce:solveLinkedDays:needsFactor` | the fit ran with `Backend = "normal"` |
 | `lsqvce:solveLinkedDays:badColumns` | `columns` are not distinct indices of common parameters |
 | `lsqvce:solveLinkedDays:badProcess` | `sigma` or `correlationDays` of another size or outside its range |
+| `lsqvce:solveLinkedDays:badProbe` | `Probe` holds no distinct common columns, one of `columns`, one with a prior, or all of them |
 | `lsqvce:solveLinkedDays:badDays` | `Days` not finite and distinct, or without a day of `C` |
 | `lsqvce:solveLinkedDays:rankDeficient` | the days together do not determine the common parameters |
 | `lsqvce:Results:notLinked` | `linkedResiduals` got something else than this output for this run |

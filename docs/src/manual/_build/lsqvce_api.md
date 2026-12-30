@@ -1,5 +1,5 @@
 ---
-title: "lsqvce 10.3.0 — API Reference"
+title: "lsqvce 10.4.0 — API Reference"
 subtitle: "least-squares adjustment with variance component estimation"
 ---
 
@@ -623,10 +623,18 @@ unit.
 | `L.valueStd` | standard deviations of the days' values, x plus the departure |
 | `L.mean`, `L.Cmean` | x plus the mean departure over `L.days` |
 | `L.logLikelihood` | up to a constant of `C`: compares two choices of `sigma` and `correlationDays` |
-| `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy` |
+| `L.locals` | per system and day `.sysID`, `.day`, `.localIdx`, `.y`, `.Cyy`, `.yProbe` |
+| `L.probe` | with `Probe`: `.column`, `.x`, `.departure` of every probe |
 
 `'Days', days` adds days without data: their departures are predicted from the others, and
 `L.mean` is then the mean over all of them. `R.linkedResiduals(L)` returns the residuals.
+
+`'Probe', p` shows how much of the noise the parameters absorb. A probe is a second observation
+vector, noise of a known spectrum, sent through the same solution. Declare it as a common
+parameter whose partials are the noise and name its column: it is then no unknown (`L.x(p)` is 0),
+the data's solution is that of the fit without it, and `.sys(k).obs(j).vProbe` of
+`R.linkedResiduals(L)` holds what the solution leaves of the noise. The ratio of the two spectra is
+the share left at each frequency.
 
 | identifier | cause |
 |---|---|
@@ -634,6 +642,7 @@ unit.
 | `lsqvce:solveLinkedDays:needsFactor` | the fit ran with `Backend = "normal"` |
 | `lsqvce:solveLinkedDays:badColumns` | `columns` are not distinct indices of common parameters |
 | `lsqvce:solveLinkedDays:badProcess` | `sigma` or `correlationDays` of another size or outside its range |
+| `lsqvce:solveLinkedDays:badProbe` | `Probe` holds no distinct common columns, one of `columns`, one with a prior, or all of them |
 | `lsqvce:solveLinkedDays:badDays` | `Days` not finite and distinct, or without a day of `C` |
 | `lsqvce:solveLinkedDays:rankDeficient` | the days together do not determine the common parameters |
 | `lsqvce:Results:notLinked` | `linkedResiduals` got something else than this output for this run |
@@ -2383,6 +2392,7 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
 
   out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays)
   out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays, 'Days', days)
+  out = LSQVCE.SOLVELINKEDDAYS(C, columns, sigma, correlationDays, 'Probe', p)
 
   A fit has one value of every common parameter for all its days. Here the
   parameters named by columns may depart from it, day by day: day k observes
@@ -2405,6 +2415,14 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
   covariances. The cost is O(D (nc + 2 nd)^3) for D days, nc common and nd
   varying parameters.
 
+  PROBES. How much of the noise do the parameters absorb? A probe is a second
+  observation vector n, known noise, sent through the same solution. It enters
+  the fit as a common parameter: its partials are n. 'Probe' names that column.
+  It is then no unknown here: x(p) is 0, and the solution of n (weights and
+  priors as the data's, the priors' values zero) is in out.probe. The spectrum
+  of R.linkedResiduals(out)'s .vProbe against that of n is the share of noise
+  left at each frequency.
+
   INPUT
     C        1x1 struct   R.contributions() of a linear fit, Backend "qr"
     columns  1 x nd | nd x 1   indices of the common parameters that vary, distinct
@@ -2418,6 +2436,8 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
     'Days'    1 x M double  the day numbers to solve for: every day of C.days and
                       any without data, whose departure is then predicted
                       from the others ([]: the days of C)
+    'Probe'   1 x P double  common columns that are observation vectors of their
+                      own and not unknowns ([]: none); none of columns
 
   OUTPUT
     out.x        nc x 1   the common parameters: where columns vary, the
@@ -2442,6 +2462,10 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
     out.priorVPv 1x1      the departures' share of vPv
     out.locals   struct array, one per system and day: .sysID, .day,
                           .localIdx (the system's local indices), .y, .Cyy
+    out.probe    1 x P struct  the probes' solutions: .column, .x (nc x 1, as
+                          out.x, with -1 at the probe's own column: its
+                          residuals are -A x - B y), .departure (nd x M). The
+                          locals' are out.locals.yProbe (one column per probe)
     out.weights  1x1      C.weights
   R.linkedResiduals(out) returns the residuals of this solution.
 
@@ -2462,7 +2486,9 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
     departures' covariance in the observations', solved by its Cholesky
     factor) x, the departures, their covariances and the mean agree to 1e-9
     relative, differences of the likelihood to 1e-8 (test_linkedDays
-    (testEqualsTheDenseGeneralisedLeastSquares)). With sigma toward 0 it is
+    (testEqualsTheDenseGeneralisedLeastSquares)). A probe's solution is that
+    of a run whose data are the probe, to 1e-9 relative
+    (testAProbeIsTheSolutionOfItsOwnData). With sigma toward 0 it is
     LSQVCE.SOLVECONTRIBUTIONS, with correlationDays 0 a fit with one free
     set of parameters per day under its prior (testTheLimitsAreKnownFits).
 
@@ -2474,6 +2500,8 @@ LSQVCE.SOLVELINKEDDAYS  Common parameters that vary from day to day, the days li
     lsqvce:solveLinkedDays:badColumns       columns are not distinct indices 1..C.nc
     lsqvce:solveLinkedDays:badProcess       sigma or correlationDays of another size, or
                                             outside its range
+    lsqvce:solveLinkedDays:badProbe         Probe holds no distinct common columns, one of
+                                            columns, one with a prior, or all of them
     lsqvce:solveLinkedDays:badDays          Days not finite and distinct, or without a day of C
     lsqvce:solveLinkedDays:rankDeficient    the days together do not determine x
 
@@ -2902,6 +2930,7 @@ Every identifier the package raises (generated from the identifier catalogue, wh
 | `lsqvce:solveLinkedDays:badColumns` | solveLinkedDays | error | v10.3.0 |
 | `lsqvce:solveLinkedDays:badContributions` | solveLinkedDays | error | v10.3.0 |
 | `lsqvce:solveLinkedDays:badDays` | solveLinkedDays | error | v10.3.0 |
+| `lsqvce:solveLinkedDays:badProbe` | solveLinkedDays | error | v10.4.0 |
 | `lsqvce:solveLinkedDays:badProcess` | solveLinkedDays | error | v10.3.0 |
 | `lsqvce:solveLinkedDays:needsFactor` | solveLinkedDays | error | v10.3.0 |
 | `lsqvce:solveLinkedDays:rankDeficient` | solveLinkedDays | error | v10.3.0 |
