@@ -37,6 +37,14 @@ The days keep the run's final weights; the noise model and robust weights are no
 re-estimated per replicate. Declare day-specific unknowns per day or per arc: a local that
 spans days couples them, and the days then have no separate contributions.
 
+## Parameters that vary from day to day
+
+A common parameter has one value for all days. Where it changes and a single day determines
+it poorly, `lsqvce.solveLinkedDays(R.contributions(), columns, sigma, correlationDays)` gives it
+a value per day and links the days by a Gauss–Markov process. Fit without daily parameters
+first; the days' contributions hold all that is needed. Choose `sigma` and `correlationDays` by
+`L.logLikelihood`, and check the choice on days that were left out.
+
 ## Backend
 
 `Backend = "qr"` (default) keeps the square-root information form and is the safer choice

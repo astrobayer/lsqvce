@@ -15,6 +15,7 @@
       <tocitem target="lsqvce.Results.html">lsqvce.Results</tocitem>
       <tocitem target="lsqvce.report.html">lsqvce.report</tocitem>
       <tocitem target="lsqvce.solveContributions.html">lsqvce.solveContributions</tocitem>
+      <tocitem target="lsqvce.solveLinkedDays.html">lsqvce.solveLinkedDays</tocitem>
     </tocitem>
     <tocitem target="index.html">Solving
       <tocitem target="lsqvce.engine.NormalEqSystem.html">lsqvce.engine.NormalEqSystem</tocitem>

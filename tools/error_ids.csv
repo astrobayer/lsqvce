@@ -19,6 +19,7 @@ lsqvce:Results:noCovariance,Results,error,v4.0
 lsqvce:Results:noHistory,Results,error,v4.0
 lsqvce:Results:noPerObservation,Results,error,v6.5.0
 lsqvce:Results:noTests,Results,error,v10.2.0
+lsqvce:Results:notLinked,Results,error,v10.3.0
 lsqvce:Results:noVPv,Results,error,v4.0
 lsqvce:Results:compareEstimatedWeights,Results,error,v6.28.0
 lsqvce:Results:tableMismatch,Results,error,v4.0
@@ -315,6 +316,12 @@ lsqvce:snoop:rejectFraction,engine.verdict,warning,v4.0
 lsqvce:snoop:tooContaminated,engine.verdict,error,v4.0
 lsqvce:solveContributions:badContributions,solveContributions,error,v6.35.0
 lsqvce:solveContributions:badMultiplicity,solveContributions,error,v6.35.0
+lsqvce:solveLinkedDays:badColumns,solveLinkedDays,error,v10.3.0
+lsqvce:solveLinkedDays:badContributions,solveLinkedDays,error,v10.3.0
+lsqvce:solveLinkedDays:badDays,solveLinkedDays,error,v10.3.0
+lsqvce:solveLinkedDays:badProcess,solveLinkedDays,error,v10.3.0
+lsqvce:solveLinkedDays:needsFactor,solveLinkedDays,error,v10.3.0
+lsqvce:solveLinkedDays:rankDeficient,solveLinkedDays,error,v10.3.0
 lsqvce:stat:badDof,kernel.stat,error,v4.0
 lsqvce:stat:badProb,kernel.stat,error,v4.0
 lsqvce:stat:sizeMismatch,kernel.stat,error,v4.0

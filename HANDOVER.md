@@ -15029,3 +15029,23 @@ What it is not: a small-sample effect (3 and 12 days: -1.94 and -2.21 %), nor to
 **Not changed, for the owner.** The smoothing itself wears a sharp peak down: the plain level of the same red stream is 2.3 % (0.9) low at 60 bins and 5.5 % (1.1) at 30. That is the trade stated in the Manual, section 7.
 
 **Verification.** Predicted fast tier 927 + 1 = **928**. Local postflight GREEN on matthiaspc, 928/928, 33/33 suites. On A8 `ci.yml` tier=deep GREEN: fast 928/928, deep 34/34 (run 52501204736), the first green deep tier since F1 was recorded; tier=docs green (52501199495). The deep tier owed for 10.2.0 ran after its merge (52496180329): red on these two points alone, the speed budgets kept.
+
+### 12.145 WP-212 — common parameters that vary from day to day, the days linked (2026-12-29, model Claude Opus 5.6, matthiaspc and CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 212 | `lsqvce.solveLinkedDays(C, columns, sigma, correlationDays)`: a departure per day of the common parameters named, linked by a first-order Gauss-Markov prior; `R.linkedResiduals` | 158 | **DONE** (2026-12-29; PR #270; v10.3.0) |
+
+The owner, 2026-12-29, in a routeB session on daily gravity fields to degree 31 whose days are linked by a correlation: "Concept is approved"; "You are allowed to merge if CI is green."
+
+**Why here.** A daily field acts on the observations as the monthly one does, so `R.contributions()` of a fit without daily parameters holds the whole problem. routeB owns no numerics. The inter-day coupling was an open direction of this file (the Kvas/ITSG daily constraint).
+
+**What is true now.**
+- Day k observes x + E d_k; cov(d_k, d_l) = sigma^2 exp(-|t_k - t_l| / tau), per column. A square-root information filter eliminates one day's departure after the other by QR; nothing is squared. The backward pass gives every departure, every covariance and the mean over the days with its covariance.
+- Days without data take part when named (`Days`); their departure is the prediction from the others.
+- The restricted likelihood at sigma0 = 1, up to a constant of `C`, compares two processes.
+- `R.linkedResiduals(L)` runs the ordinary residual pass (its Snoop included) with every day's own commons; its sigma0 is held to the solve's by the pass's own check. In a system of several days `.Cyy` holds zeros between two days: those covariances are not computed.
+- Backend "normal" is refused: a day alone need not determine the commons, and its normal matrix has then no factor.
+- One correlation time per column. A sum of a slow and a fast process was measured in routeB (January 2020): the likelihood reduces the fast part to 1 %.
+
+**Verification.** `test_linkedDays`, 5 points: the same model as a dense generalised least squares with the departures in the observations' covariance (x, departures, covariances, mean, locals 1e-9; likelihood differences 1e-8), the limits sigma -> 0 and tau = 0 against fits, the residuals, every refusal. Predicted: the fast tier 928 + 5 = **933**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 933/933, 34/34 suites.

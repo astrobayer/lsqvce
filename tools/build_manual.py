@@ -73,7 +73,8 @@ def chapter_api():
            'The help blocks of the ten user-tier units, verbatim: `help lsqvce.<name>` shows the same '
            'text and `doc lsqvce.<name>` the same page. Generated from the code at build time.\n']
     for name in ['TaskDefinition', 'SystemDefinition', 'Noise', 'DayContext', 'DayData',
-                 'fit', 'Options', 'Results', 'report', 'solveContributions']:
+                 'fit', 'Options', 'Results', 'report', 'solveContributions',
+                 'solveLinkedDays']:
         h1, body = help_block(os.path.join(ROOT, '+lsqvce', name + '.m'))
         out.append('\n## lsqvce.%s\n\n%s\n\n```\n%s\n```\n' % (name, h1.strip(), body.rstrip()))
     return '\n'.join(out)

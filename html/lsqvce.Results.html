@@ -137,7 +137,9 @@ METHODS
                                  pass (options and fields: R.residuals help).
   C = R.contributions()          Every (system, day)&#x27;s reduced contribution under
                                  the run&#x27;s final weights, for
-                                 LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days).
+                                 LSQVCE.SOLVECONTRIBUTIONS (a bootstrap over days)
+                                 and LSQVCE.SOLVELINKEDDAYS.
+  res = R.linkedResiduals(L)     The residuals of LSQVCE.SOLVELINKEDDAYS&#x27; solution L.
   con = R.contribution(...)      Per-group information share.
   T = R.convergence(Name,Value)  Per-ITERATION trajectory: when the loop
                                  settled (needs .history).
@@ -204,7 +206,9 @@ lsqvce:Results:compareEstimatedWeights  compare() on fits whose weights
 lsqvce:Results:contributionsNonlinear   contributions() of a
                               Gauss-Newton run
 lsqvce:Results:contributionsInconsistent contributions() whose days&#x27;
-                              redundancies do not add up to the run&#x27;s</pre>
+                              redundancies do not add up to the run&#x27;s
+lsqvce:Results:notLinked      linkedResiduals() of a struct that is not
+                              lsqvce.solveLinkedDays&#x27; for this run</pre>
 <h3>Accuracy</h3>
 <pre class="example">  Results adds no numerics: x and sigma0 are the engine&#x27;s (sigma0 is the
   A-POSTERIORI std of unit weight; sol.Cxx the covariance scaled by it --

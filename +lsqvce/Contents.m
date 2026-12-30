@@ -1,5 +1,5 @@
 % LSQVCE  Batch least squares: accumulation, variance components, and judgment.
-% Version 10.2.1  29-Dec-2026
+% Version 10.3.0  29-Dec-2026
 %
 % lsqvce -- least-squares adjustment with variance component estimation.
 %
@@ -20,6 +20,7 @@
 %   Results        - rich result object: solution, diagnostics, provenance, report()
 %   report         - verdict printer (levels 0-4); Results.report forwards here
 %   solveContributions - a weighted combination of a fit's days (bootstrap) (WP-158)
+%   solveLinkedDays    - common parameters that vary from day to day, the days linked (WP-212)
 %
 % The engines and kernels below fit live in two sub-packages (R4-D1,
 % 2026-09-01); they are reachable for experts and never needed by a user:

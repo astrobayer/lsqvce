@@ -54,6 +54,7 @@ has these user-facing names:
 | `lsqvce.Results` | what `fit` returns: estimates, errors, diagnostics, plots |
 | `lsqvce.report` | prints the verdict (`R.report` calls it for you) |
 | `lsqvce.solveContributions` | re-solves a fit for any weighting of its days (bootstrap) |
+| `lsqvce.solveLinkedDays` | lets common parameters vary from day to day, the days linked by a correlation in time |
 
 ## Is it for you?
 

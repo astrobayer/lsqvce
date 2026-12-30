@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>lsqvce 10.2.1 — User Manual</title>
+  <title>lsqvce 10.3.0 — User Manual</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -90,7 +90,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">lsqvce 10.2.1 — User Manual</h1>
+<h1 class="title">lsqvce 10.3.0 — User Manual</h1>
 <p class="subtitle">least-squares adjustment with variance component
 estimation</p>
 </header>
@@ -464,10 +464,14 @@ class="toc-section-number">12.1</span> Memory</a></li>
 class="toc-section-number">12.2</span> Time</a></li>
 <li><a href="#resampling-days" id="toc-resampling-days"><span
 class="toc-section-number">12.3</span> Resampling days</a></li>
+<li><a href="#parameters-that-vary-from-day-to-day"
+id="toc-parameters-that-vary-from-day-to-day"><span
+class="toc-section-number">12.4</span> Parameters that vary from day to
+day</a></li>
 <li><a href="#backend" id="toc-backend"><span
-class="toc-section-number">12.4</span> Backend</a></li>
+class="toc-section-number">12.5</span> Backend</a></li>
 <li><a href="#before-a-long-run" id="toc-before-a-long-run"><span
-class="toc-section-number">12.5</span> Before a long run</a></li>
+class="toc-section-number">12.6</span> Before a long run</a></li>
 </ul></li>
 <li><a href="#troubleshooting" id="toc-troubleshooting"><span
 class="toc-section-number">13</span> Troubleshooting</a>
@@ -594,6 +598,11 @@ plots</td>
 <tr class="odd">
 <td><code>lsqvce.solveContributions</code></td>
 <td>re-solves a fit for any weighting of its days (bootstrap)</td>
+</tr>
+<tr class="even">
+<td><code>lsqvce.solveLinkedDays</code></td>
+<td>lets common parameters vary from day to day, the days linked by a
+correlation in time</td>
 </tr>
 </tbody>
 </table>
@@ -769,8 +778,9 @@ class="header-section-number">2.6</span> What is in the folder</h2>
 <td><code>+lsqvce/</code></td>
 <td>the package: the user tier (<code>fit</code>, <code>Options</code>,
 <code>Results</code>, <code>report</code>,
-<code>solveContributions</code>) and the <code>engine</code>,
-<code>kernel</code> and <code>util</code> tiers below it</td>
+<code>solveContributions</code>, <code>solveLinkedDays</code>) and the
+<code>engine</code>, <code>kernel</code> and <code>util</code> tiers
+below it</td>
 </tr>
 <tr class="even">
 <td><code>examples/</code></td>
@@ -6086,16 +6096,27 @@ day. The days keep the run’s final weights; the noise model and robust
 weights are not re-estimated per replicate. Declare day-specific
 unknowns per day or per arc: a local that spans days couples them, and
 the days then have no separate contributions.</p>
-<h2 data-number="12.4" id="backend"><span
-class="header-section-number">12.4</span> Backend</h2>
+<h2 data-number="12.4" id="parameters-that-vary-from-day-to-day"><span
+class="header-section-number">12.4</span> Parameters that vary from day
+to day</h2>
+<p>A common parameter has one value for all days. Where it changes and a
+single day determines it poorly,
+<code>lsqvce.solveLinkedDays(R.contributions(), columns, sigma, correlationDays)</code>
+gives it a value per day and links the days by a Gauss–Markov process.
+Fit without daily parameters first; the days’ contributions hold all
+that is needed. Choose <code>sigma</code> and
+<code>correlationDays</code> by <code>L.logLikelihood</code>, and check
+the choice on days that were left out.</p>
+<h2 data-number="12.5" id="backend"><span
+class="header-section-number">12.5</span> Backend</h2>
 <p><code>Backend = "qr"</code> (default) keeps the square-root
 information form and is the safer choice on ill-conditioned common
 blocks; <code>"normal"</code> forms the normal equations and is faster
 on well-conditioned ones. Both give the same numbers to rounding where
 both work. <code>examples/bench_qr_vs_normal.m</code> measures the
 trade-off on your machine.</p>
-<h2 data-number="12.5" id="before-a-long-run"><span
-class="header-section-number">12.5</span> Before a long run</h2>
+<h2 data-number="12.6" id="before-a-long-run"><span
+class="header-section-number">12.6</span> Before a long run</h2>
 <ol type="1">
 <li>Run one day with <code>Estimate = "none"</code> and read the
 report.</li>
