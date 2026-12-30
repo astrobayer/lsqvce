@@ -15066,3 +15066,17 @@ The owner, 2026-12-30, in the routeB session, on the noise model of the ranging:
 - A column with a prior is refused as a probe.
 
 **Verification.** `testAProbeIsTheSolutionOfItsOwnData`: the data's solution against the run without probes, and two probes against runs whose observations are the probe (x, departures, residuals; 1e-9). Predicted: the fast tier 933 + 1 = **934**. Local postflight `runTest_lsqvce` GREEN on matthiaspc: 934/934, 34/34 suites.
+
+### 12.147 WP-214 — the two carried files as the other toolboxes hold them (2026-12-30, model Claude Opus 5.6, CI on A8)
+
+| WP | title | depends on | status |
+|----|-------|-----------|--------|
+| 214 | `logbook.m` and `tOptionsConformance.m` in the version the other toolboxes carry (ci-admin #75) | 213 | **DONE** (2026-12-30; no release) |
+
+The owner, 2026-12-30: "fix the logbook.m differences in the ten toolboxes too". The ten were right: two commits of 2026-12-21 (`32cb7ac`, `a016ea6`) were pushed to ci-admin's `claude/logbook` after #72 was merged, so its `main` kept the earlier originals, and WP-209 copied those. ci-admin #75 brings the two commits to `main`; this WP takes the files.
+
+- `logbook.m`: the help EXAMPLE names `<toolbox>`, in comments. The code is unchanged.
+- `tOptionsConformance.m`: `fprintf([...])` counts as screen output, a `disp` or `display` method's declaration does not; the pin of `logbook.m`. No file of `+lsqvce` prints that way.
+- `test_helpExamples` no longer writes lsqvce for `demoBox` (WP-211): no example that runs names it. `optionsEntry` stays exempt.
+
+No version change: only help text and tests differ. Predicted: the fast tier unchanged, **934**.
